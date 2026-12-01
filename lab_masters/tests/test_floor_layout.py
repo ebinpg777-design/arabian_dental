@@ -459,6 +459,25 @@ class TestFloorLayout(TransactionCase):
         self.assertEqual(steps[2].duration_expected, 13.0, "De Waxing and Packing")
         self.assertEqual(steps[3].state, 'blocked')
 
+    def test_a_two_arch_job_merges_each_arch(self):
+        bom = self._denture_bom()
+        job = self.env['mrp.production'].create({
+            'product_id': bom.product_tmpl_id.product_variant_id.id,
+            'bom_id': bom.id, 'product_qty': 1})
+        job.action_confirm()
+        # the second chain, as an Upper & Lower case has it (lab_workcenter_scan)
+        steps = job.workorder_ids.sorted(lambda w: (w.sequence, w.id))
+        steps.write({'arch': 'upper'})
+        for step in steps:
+            step.copy({'production_id': job.id, 'arch': 'lower', 'sequence': step.sequence + 100})
+        self.Loader._floor_merge_flasking()
+        self.assertFalse(self.Loader.merge_open_flasking(productions=job))
+        for arch in ('upper', 'lower'):
+            chain = job.workorder_ids.filtered(lambda w: w.arch == arch).sorted(lambda w: (w.sequence, w.id))
+            self.assertEqual([w.workcenter_id.name for w in chain],
+                             ['Wax Up', 'Flasking', 'Acrylic/Trimming'], arch)
+            self.assertEqual(chain[1].duration_expected, 33.0, arch)
+
     def test_the_three_benches_go_once_nothing_waits_at_them(self):
         merged = self.Loader._floor_merged_benches()
         self.assertEqual(len(merged), 3)

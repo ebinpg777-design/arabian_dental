@@ -953,9 +953,11 @@ class LabMastersLoader(models.AbstractModel):
             waiting = job.workorder_ids.filtered(
                 lambda w: w.workcenter_id in merged and w.state not in ('done', 'cancel', 'progress'))
             operation = job.bom_id.operation_ids.filtered(lambda o: o.workcenter_id == flasking)[:1]
-            for arch in set(waiting.mapped('arch') if has_arch else [False]):
-                gone = waiting.filtered(lambda w: not has_arch or w.arch == arch).sorted(
-                    lambda w: (w.sequence, w.id))
+            # each arch's steps, read before any of them is deleted
+            plan = [(arch, waiting.filtered(lambda w, a=arch: not has_arch or w.arch == a).sorted(
+                lambda w: (w.sequence, w.id)))
+                for arch in set(waiting.mapped('arch') if has_arch else [False])]
+            for arch, gone in plan:
                 keep = job.workorder_ids.filtered(
                     lambda w: w.workcenter_id == flasking and w.state not in ('done', 'cancel')
                     and (not has_arch or w.arch == arch))[:1]
