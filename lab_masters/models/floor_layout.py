@@ -24,6 +24,13 @@ minute, at no rate, exactly as before.
 So the labour cost of each of the fifteen products is the same before and after,
 to the paisa, and `TestFloorLayout` holds it there.
 
+Flasking, one stage (client, 2026-12-01)
+----------------------------------------
+Flasking, De Waxing, Acrylic/Packing and Curing were four rows of the acrylic sheet.
+The lab works them as one stage, Flasking. It takes the hands-on minutes of De Waxing
+and Packing (same rate, so again no cost moves) and not Curing's machine minutes, by
+the rule above; the three benches are archived.
+
 Opaque and Buildup, apart (client, 2026-11-26)
 ----------------------------------------------
 The ceramic table's first row was one bench, "Opaque & Buildup". The lab works it
@@ -102,10 +109,15 @@ BENCHES = [
     # own names and spelling - it made these two benches itself. (client, 2026-11-25)
     ('trail_carving', 'wc_trail_carving', 'Trail Carving', 'AC-11', 'dept_acrylic', LABOUR, False),
     ('acrylic_wax_up', 'wc_acrylic_wax_up', 'Wax Up', 'AC-12', 'dept_acrylic', LABOUR, False),
+    # one stage since 2026-12-01: Flasking, De Waxing, Packing and Curing are worked as
+    # one ("merge these 4 work centre to a single stage Flasking"). The three that went
+    # into it are archived; AC-06 to AC-08 are not given out again.
     ('flasking', 'wc_flasking', 'Flasking', 'AC-05', 'dept_acrylic', LABOUR, False),
-    ('de_waxing', 'wc_acr_dewaxing', 'De Waxing', 'AC-06', 'dept_acrylic', LABOUR, False),
-    ('acrylic_packing', 'wc_packing_material', 'Packing', 'AC-07', 'dept_acrylic', LABOUR, True),
-    ('curing', 'wc_curing', 'Curing', 'AC-08', 'dept_acrylic', 0.0, False),
+    # a denture brought in for repair (an order marked Repair) is mended here, after
+    # Flasking and before Trimming - on no route: the order adds them to its jobs. The
+    # lab made both benches itself and named them; its spelling. (client, 2026-12-01)
+    ('acrylic_tooth_repair', 'wc_acr_tooth_repair', 'Tooth Repaire', 'AC-13', 'dept_acrylic', LABOUR, True),
+    ('acrylic_repair', 'wc_acr_repair', 'Repaire', 'AC-14', 'dept_acrylic', LABOUR, True),
     ('acrylic_trimming', 'wc_acr_trimming', 'Trimming', 'AC-09', 'dept_acrylic', LABOUR, True),
     ('acrylic_polishing', 'wc_acr_polishing', 'Polishing', 'AC-10', 'dept_acrylic', LABOUR, True),
     # ---- The foot of the sheet: "Final Checked by", "Packed by". The packing
@@ -170,9 +182,10 @@ STAGE_OF = {
     'wc_teeth_setting': ['teeth_setting'],
     'wc_acr_wax_up': ['wax_bite'],
     'wc_flasking': ['flasking'],
-    'wc_acr_dewaxing': ['de_waxing'],
-    'wc_packing_material': ['acrylic_packing'],
-    'wc_curing': ['curing'],
+    # merged into Flasking (2026-12-01)
+    'wc_acr_dewaxing': ['flasking'],
+    'wc_packing_material': ['flasking'],
+    'wc_curing': ['flasking'],
     'wc_acr_trimming': ['acrylic_trimming'],
     'wc_acr_polishing': ['acrylic_polishing'],
     'wc_wire_bending': ['wire_bending'],
@@ -211,8 +224,7 @@ ROUTES = {
     'splint': ['ortho_model_preparation', 'acrylization', 'ortho_trimming'] + FOOT,
     # the pink sheet
     'acrylic': ['acrylic_model_preparation', 'special_tray', 'wax_bite', 'teeth_setting',
-                'trail_carving', 'acrylic_wax_up', 'flasking',
-                'de_waxing', 'acrylic_packing', 'curing', 'acrylic_trimming',
+                'trail_carving', 'acrylic_wax_up', 'flasking', 'acrylic_trimming',
                 'acrylic_polishing'] + FOOT,
 }
 
@@ -236,6 +248,9 @@ BOM_ROUTE = {
 
 OPEN_MO_STATES = ('confirmed', 'progress', 'to_close')
 
+# The benches that became part of Flasking (client, 2026-12-01)
+MERGED_INTO_FLASKING = ('wc_acr_dewaxing', 'wc_packing_material', 'wc_curing')
+
 
 class LabMastersLoader(models.AbstractModel):
     _inherit = 'lab.masters.loader'
@@ -258,6 +273,12 @@ class LabMastersLoader(models.AbstractModel):
                     'sequence': sequence * 10, 'active': True}
             if dept:
                 vals['department_id'] = dept.id
+            if not bench:
+                # a bench the lab already made by hand under this name is the one: the
+                # two repair benches were (2026-12-01), people and all
+                bench = Workcenter.search([('name', '=', vals['name'])], limit=1)
+                if bench:
+                    self._tag('mrp.workcenter', xmlid, bench)
             if bench:
                 changed = {f: v for f, v in vals.items()
                            if (bench[f].id if f == 'department_id' else bench[f]) != v}
@@ -822,6 +843,142 @@ class LabMastersLoader(models.AbstractModel):
             step.name = casting.name
             self._floor_job_is_current(step.production_id)
         return max(0, len(todo) - (limit or len(todo)))
+
+    # ------------------------------------- Flasking, De Waxing, Packing, Curing as one
+    @api.model
+    def _floor_merged_benches(self):
+        Workcenter = self.env['mrp.workcenter'].sudo()
+        for xmlid in MERGED_INTO_FLASKING:
+            Workcenter |= self.env.ref('lab_masters.%s' % xmlid, raise_if_not_found=False) \
+                or Workcenter.browse()
+        return Workcenter
+
+    @api.model
+    def _floor_merge_flasking(self):
+        """De Waxing, Acrylic/Packing and Curing become part of Flasking, in every bill
+        of materials that has them (client, 2026-12-01: "merge these 4 work centre to
+        a single stage Flasking").
+
+        Flasking takes the hands-on minutes of De Waxing and Packing - all three are
+        paid at the same rate, so no product's labour cost moves. Curing is the
+        machine's time, at no rate: as with every merged bench (module docstring), it
+        is not folded into a paid bench's minutes. The three steps are archived, not
+        deleted - finished jobs still point at them - and their minutes are moved,
+        not copied, so the archive does not count them twice. A bill of materials
+        without a Flasking step has its first merged step made the Flasking step.
+
+        Flasking's technicians and leads are everyone who was at any of the four.
+        Returns how many bills of materials were changed.
+        """
+        flasking = self._floor_benches()['flasking']
+        merged = self._floor_merged_benches()
+        if not merged:
+            return 0
+        vals = {}
+        for field in ('users', 'head_user_ids'):
+            if field in flasking._fields:
+                people = (flasking | merged).mapped(field)
+                if people != flasking[field]:
+                    vals[field] = [(6, 0, people.ids)]
+        if vals:
+            flasking.write(vals)
+        # the steps in use only: the archived ones of the first layout keep their minutes
+        boms = self.env['mrp.routing.workcenter'].sudo().search(
+            [('workcenter_id', 'in', merged.ids)]).bom_id
+        changed = 0
+        for bom in boms:
+            steps = bom.operation_ids.sorted(lambda o: (o.sequence, o.id))
+            gone = steps.filtered(lambda o: o.workcenter_id in merged)
+            if not gone:
+                continue
+            before = self._floor_labour(bom)
+            keep = steps.filtered(lambda o: o.workcenter_id == flasking)[:1]
+            if not keep:
+                keep = gone[0]
+                gone -= keep
+                keep.write({'workcenter_id': flasking.id, 'name': flasking.name})
+            minutes = keep.time_cycle_manual
+            for step in gone:
+                if step.workcenter_id.costs_hour > 0 or not flasking.costs_hour:
+                    minutes += step.time_cycle_manual
+            if minutes != keep.time_cycle_manual:
+                keep.time_cycle_manual = minutes
+            gone.write({'time_cycle_manual': 0.0, 'active': False})
+            bom.invalidate_recordset(['operation_ids'])
+            after = self._floor_labour(bom)
+            if abs(before - after) > 0.005:
+                _logger.warning("lab_masters: %s labour moved from %.2f to %.2f",
+                                bom.display_name, before, after)
+            changed += 1
+        self._floor_retire_merged()
+        _logger.info("lab_masters: De Waxing, Packing and Curing merged into Flasking in "
+                     "%s bills of materials", changed)
+        return changed
+
+    @api.model
+    def _floor_retire_merged(self):
+        """Archive the merged benches no step still waits at. Returns those archived."""
+        merged = self._floor_merged_benches().filtered('active')
+        busy = self.env['mrp.workorder'].sudo().search(
+            [('workcenter_id', 'in', merged.ids), ('state', 'not in', ('done', 'cancel')),
+             ('production_id.state', 'not in', ('done', 'cancel'))]).workcenter_id
+        idle = merged - busy
+        if idle:
+            idle.write({'active': False})
+        return idle
+
+    @api.model
+    def merge_open_flasking(self, limit=None, productions=None):
+        """The jobs not yet past Flasking: their De Waxing, Packing and Curing steps
+        go, and the Flasking step of the same arch takes their minutes (the paid ones,
+        as the bills of materials do). Only a step nobody has started. Where the
+        Flasking step is already done, the first of the merged steps becomes the
+        Flasking step, so the job still waits there. Returns how many jobs are left.
+
+        Online after the upgrade, with a limit and a commit between calls; the benches
+        are archived once nothing waits at them. `productions` narrows it to those
+        jobs - a test gives it its own.
+        """
+        flasking = self._floor_benches()['flasking']
+        merged = self._floor_merged_benches()
+        Workorder = self.env['mrp.workorder'].sudo()
+        domain = [('workcenter_id', 'in', merged.ids),
+                  ('state', 'not in', ('done', 'cancel', 'progress')),
+                  ('production_id.state', 'not in', ('done', 'cancel'))]
+        if productions is not None:
+            domain.append(('production_id', 'in', productions.ids))
+        jobs = Workorder.search(domain, order='production_id desc').production_id
+        for job in jobs[:limit] if limit else jobs:
+            has_arch = 'arch' in Workorder._fields
+            waiting = job.workorder_ids.filtered(
+                lambda w: w.workcenter_id in merged and w.state not in ('done', 'cancel', 'progress'))
+            operation = job.bom_id.operation_ids.filtered(lambda o: o.workcenter_id == flasking)[:1]
+            for arch in set(waiting.mapped('arch') if has_arch else [False]):
+                gone = waiting.filtered(lambda w: not has_arch or w.arch == arch).sorted(
+                    lambda w: (w.sequence, w.id))
+                keep = job.workorder_ids.filtered(
+                    lambda w: w.workcenter_id == flasking and w.state not in ('done', 'cancel')
+                    and (not has_arch or w.arch == arch))[:1]
+                if not keep:
+                    keep = gone[0]
+                    gone -= keep
+                # before the bench changes: core times a step again from its operation
+                paid = lambda w: w.workcenter_id == flasking \
+                    or w.workcenter_id.costs_hour > 0 or not flasking.costs_hour   # noqa: E731
+                minutes = (keep.duration_expected or 0.0) if paid(keep) else 0.0
+                if keep.workcenter_id != flasking:
+                    keep.write({'workcenter_id': flasking.id, 'name': flasking.name,
+                                'operation_id': operation.id or False})
+                minutes += sum((step.duration_expected or 0.0) for step in gone if paid(step))
+                if minutes != keep.duration_expected:
+                    keep.duration_expected = minutes
+                # core links the steps that are left again, one after the other
+                gone.unlink()
+            self._floor_job_is_current(job)
+        left = Workorder.search(domain).production_id
+        if not left:
+            self._floor_retire_merged()
+        return len(left)
 
     # ------------------------------------------------------------------- routes
     @api.model

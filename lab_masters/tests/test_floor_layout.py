@@ -19,15 +19,21 @@ class TestFloorLayout(TransactionCase):
     def test_a_row_several_departments_have_is_a_bench_in_each(self):
         """Named Department/Row, as the lab asked; a row only one department has
         keeps its plain name."""
+        # the three merged into Flasking go once nothing waits at them (the online step
+        # after the upgrade); a database with jobs at them still has them for a while
+        self.Loader._floor_merged_benches().write({'active': False})
         names = self.env['mrp.workcenter'].search([]).mapped('name')
         for name in ('Cutting', 'Scooping', 'Blocking', 'Metal/Sintering', 'Metal/Casting',
                      'Metal/Printing', 'Sintering', 'Orthodontic/Model Preparation',
                      'Acrylic/Model Preparation', 'Metal/Trimming', 'Ceramic/Trimming',
                      'Orthodontic/Trimming', 'Acrylic/Trimming', 'Metal/Polishing',
-                     'Acrylic/Polishing', 'Acrylic/Packing', 'Packing', 'Scanning', 'Finishing'):
+                     'Acrylic/Polishing', 'Acrylic/Tooth Repaire', 'Acrylic/Repaire', 'Packing',
+                     'Scanning', 'Finishing'):
             self.assertIn(name, names)
+        for name in ('De Waxing', 'Acrylic/Packing', 'Curing'):
+            self.assertNotIn(name, names, "part of Flasking since 2026-12-01")
         self.assertEqual(len(names), len(set(names)), "no two benches share a name")
-        self.assertEqual(len(names), 38)
+        self.assertEqual(len(names), 37)
 
     def test_the_benches_are_the_rows_of_the_sheets(self):
         for key, xmlid, _row, code, _dept, _rate, _shared in BENCHES:
@@ -186,7 +192,10 @@ class TestFloorLayout(TransactionCase):
         checked = 0
         for bom in self.env['mrp.bom'].search([]):
             every = bom.with_context(active_test=False).operation_ids
-            old = every.filtered(lambda op: not op.active)
+            # a step merged into Flasking is archived with its minutes moved, so it
+            # counts for nothing either side (and a route made since the first layout
+            # has no other archived steps to compare)
+            old = every.filtered(lambda op: not op.active and op.time_cycle_manual)
             if not old:
                 continue
             checked += 1
@@ -197,6 +206,7 @@ class TestFloorLayout(TransactionCase):
         """And leaves alone what the lab has re-timed since."""
         step = self.env.ref('lab_masters.bom_metal_ceramic').operation_ids[0]
         step.time_cycle_manual = 99
+        self.Loader._floor_merged_benches().write({'active': False})   # as the online step leaves them
         result = self.Loader.apply_floor_layout()
         self.assertEqual((result['routes'], result['archived']), (0, 0))
         self.assertEqual(step.time_cycle_manual, 99)
@@ -373,3 +383,89 @@ class TestFloorLayout(TransactionCase):
         self.assertNotIn('Scooping', job.workorder_ids.mapped('workcenter_id.name'),
                          "a model preparation begun as one is finished as one")
 
+
+    # ----------------------------- Flasking, De Waxing, Packing and Curing as one stage
+    def _denture_bom(self):
+        ref = lambda x: self.env.ref('lab_masters.%s' % x)      # noqa: E731
+        return self.env['mrp.bom'].create({
+            'product_tmpl_id': self.env['product.template'].create({'name': 'ZZ Flask Denture'}).id,
+            'operation_ids': [(0, 0, {'name': name, 'workcenter_id': ref(xmlid).id, 'sequence': seq * 10,
+                                      'time_mode': 'manual', 'time_cycle_manual': minutes})
+                              for seq, (name, xmlid, minutes) in enumerate([
+                                  ('Wax Up', 'wc_acrylic_wax_up', 5.0),
+                                  ('Flasking', 'wc_flasking', 20.0),
+                                  ('De Waxing', 'wc_acr_dewaxing', 10.0),
+                                  ('Acrylic/Packing', 'wc_packing_material', 3.0),
+                                  ('Curing', 'wc_curing', 45.0),
+                                  ('Acrylic/Trimming', 'wc_acr_trimming', 8.0)], start=1)]})
+
+    def test_flasking_is_one_stage_and_only_once(self):
+        """(client, 2026-12-01: "merge these 4 work centre to a single stage Flasking")"""
+        bom = self._denture_bom()
+        before = self.Loader._floor_labour(bom)
+        self.assertTrue(self.Loader._floor_merge_flasking())
+        self.assertFalse(self.Loader._floor_merge_flasking(), "a second run finds nothing")
+        steps = bom.operation_ids.sorted(lambda o: (o.sequence, o.id))
+        self.assertEqual(steps.mapped('workcenter_id.name'), ['Wax Up', 'Flasking', 'Acrylic/Trimming'])
+        self.assertEqual(steps[1].time_cycle_manual, 33.0,
+                         "the hands-on minutes of De Waxing and Packing; not the curing machine's")
+        self.assertAlmostEqual(self.Loader._floor_labour(bom), before, places=2)
+        gone = bom.with_context(active_test=False).operation_ids - steps
+        self.assertEqual(len(gone), 3)
+        self.assertFalse(sum(gone.mapped('time_cycle_manual')), "moved, not copied")
+
+    def test_flaskings_people_are_all_four_benches_people(self):
+        flasking = self.env.ref('lab_masters.wc_flasking')
+        dewaxing = self.env.ref('lab_masters.wc_acr_dewaxing')
+        someone = self.env['res.users'].create({'name': 'ZZ Dewaxer', 'login': 'zz_dewaxer'})
+        dewaxing.users = [(4, someone.id)]
+        self.Loader._floor_merge_flasking()
+        self.assertIn(someone, flasking.users)
+
+    def _denture_job(self, bom):
+        job = self.env['mrp.production'].create({
+            'product_id': bom.product_tmpl_id.product_variant_id.id,
+            'bom_id': bom.id, 'product_qty': 1})
+        job.action_confirm()
+        return job
+
+    def test_a_job_on_the_floor_goes_from_flasking_to_trimming(self):
+        bom = self._denture_bom()
+        job = self._denture_job(bom)
+        self.Loader._floor_merge_flasking()
+        self.assertFalse(self.Loader.merge_open_flasking(productions=job))
+        self.assertFalse(self.Loader.merge_open_flasking(productions=job), "and only once")
+        steps = job.workorder_ids.sorted(lambda w: (w.sequence, w.id))
+        self.assertEqual(steps.mapped('workcenter_id.name'), ['Wax Up', 'Flasking', 'Acrylic/Trimming'])
+        self.assertEqual(steps[1].duration_expected, 33.0)
+        self.assertEqual(steps[2].blocked_by_workorder_ids, steps[1], "Trimming waits for Flasking")
+        self.assertEqual(steps.mapped('state'), ['ready', 'blocked', 'blocked'])
+        self.assertFalse(job.is_outdated_bom, "it has every step of its bill of materials again")
+
+    def test_a_job_past_flasking_still_waits_at_flasking(self):
+        """Flasking done, De Waxing next: the stage is not finished, so the job
+        waits at Flasking again, not at Trimming."""
+        bom = self._denture_bom()
+        job = self._denture_job(bom)
+        steps = job.workorder_ids.sorted(lambda w: (w.sequence, w.id))
+        steps[:2].write({'state': 'done'})
+        job.workorder_ids.invalidate_recordset(['state'])
+        self.Loader._floor_merge_flasking()
+        self.assertFalse(self.Loader.merge_open_flasking(productions=job))
+        steps = job.workorder_ids.sorted(lambda w: (w.sequence, w.id))
+        self.assertEqual([w.workcenter_id.name for w in steps],
+                         ['Wax Up', 'Flasking', 'Flasking', 'Acrylic/Trimming'])
+        self.assertEqual(steps[2].state, 'ready')
+        self.assertEqual(steps[2].duration_expected, 13.0, "De Waxing and Packing")
+        self.assertEqual(steps[3].state, 'blocked')
+
+    def test_the_three_benches_go_once_nothing_waits_at_them(self):
+        merged = self.Loader._floor_merged_benches()
+        self.assertEqual(len(merged), 3)
+        job = self._denture_job(self._denture_bom())
+        merged.write({'active': True})
+        self.Loader._floor_merge_flasking()
+        self.assertTrue(merged.filtered('active'), "a job still waits there")
+        self.Loader.merge_open_flasking(productions=job)
+        # other jobs of the database may still wait there; this job's do not
+        self.assertFalse(job.workorder_ids.filtered(lambda w: w.workcenter_id in merged))

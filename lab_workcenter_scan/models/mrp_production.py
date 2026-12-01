@@ -28,9 +28,14 @@ class MrpProduction(models.Model):
     # wire. The routing is therefore doubled into an UPPER chain and a LOWER
     # chain, banded so that walking one arch never steps into the other.
     #
-    # A hundred is wider than any routing in this lab (the longest is six
-    # steps) and keeps the two chains apart under every ordering that reads
-    # (sequence, id). (client, 2026-09-12)
+    # The lower chain starts a hundred on, or as many hundreds as it takes to
+    # clear the upper chain, which keeps the two apart under every ordering that
+    # reads (sequence, id). (client, 2026-09-12) A hundred was wider than any
+    # routing when the routings were six steps; the acrylic sheet is thirteen rows
+    # now, numbered past a hundred, and a lower chain a flat hundred on landed on
+    # the upper chain's numbers. Core renumbers the whole job when two steps share
+    # a number (mrp.workorder.create), which shuffled the two arches together.
+    # (2026-12-01)
     ARCH_BAND = 100
 
     @api.depends('name')
@@ -72,6 +77,10 @@ class MrpProduction(models.Model):
             if not steps or any(step.arch for step in steps):
                 continue
             steps.arch = 'upper'
+            numbers = steps.mapped('sequence')
+            band = self.ARCH_BAND
+            while max(numbers) >= min(numbers) + band:
+                band += self.ARCH_BAND
             for step in steps:
                 made |= Workorder.create({
                     'name': step.name,
@@ -79,7 +88,7 @@ class MrpProduction(models.Model):
                     'workcenter_id': step.workcenter_id.id,
                     'operation_id': step.operation_id.id or False,
                     'duration_expected': step.duration_expected,
-                    'sequence': step.sequence + self.ARCH_BAND,
+                    'sequence': step.sequence + band,
                     'state': step.state,
                     'arch': 'lower',
                 })

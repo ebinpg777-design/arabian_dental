@@ -13,11 +13,18 @@ says which it is now, and the order it makes is that kind from the start.
 sequence. Also another type of SO is needed: Trial SOs. Trial also don't have unit
 price, it should be zero. Use another sequence for trial SOs. Executive can enter
 the Trial and Rework SOs.")
+
+A REPAIR is a denture brought in to be mended. It is charged like any order and keeps
+the ordinary numbers; what it changes is the work: an acrylic job of a repair order
+goes through Acrylic/Tooth Repaire and Acrylic/Repaire before its trimming
+(mrp_production.py). (client, 2026-12-01: "Add an additional type in sale order that
+Repair. It can be added in SO form and case entry by executives. No separate sequence
+needed for this category like Rework and trial work.")
 """
 from odoo import _, api, fields, models
 from odoo.exceptions import UserError, ValidationError
 
-CASE_KINDS = [('new', 'New Work'), ('rework', 'Rework'), ('trial', 'Trial')]
+CASE_KINDS = [('new', 'New Work'), ('rework', 'Rework'), ('trial', 'Trial'), ('repair', 'Repair')]
 
 
 class SaleOrder(models.Model):
@@ -28,10 +35,15 @@ class SaleOrder(models.Model):
         help="A try-in sent to the clinic before the work is finished. Not charged, "
              "and numbered on its own TR sequence.")
 
-    @api.constrains('is_trial', 'is_rework')
+    is_repair = fields.Boolean(
+        'Repair', copy=False, tracking=True,
+        help="A denture brought in to be mended. Charged as usual, on the ordinary "
+             "numbers; its acrylic jobs get the two repair steps before trimming.")
+
+    @api.constrains('is_trial', 'is_rework', 'is_repair')
     def _check_trial_or_rework(self):
-        if any(order.is_trial and order.is_rework for order in self):
-            raise ValidationError(_("An order is a rework or a trial, not both."))
+        if any(order.is_trial + order.is_rework + order.is_repair > 1 for order in self):
+            raise ValidationError(_("An order is one of rework, trial or repair, not two."))
 
     @api.model_create_multi
     def create(self, vals_list):
@@ -50,7 +62,19 @@ class SaleOrder(models.Model):
         flip_on = vals.get('is_trial') and any(not o.is_trial for o in self)
         flip_off = 'is_trial' in vals and not vals['is_trial'] \
             and any(o.is_trial for o in self)
+        repair_was = {o.id: o.is_repair for o in self} if 'is_repair' in vals else {}
         res = super().write(vals)
+        if repair_was:
+            # the jobs already made follow the order: marked Repair after it was
+            # confirmed, its acrylic jobs get the repair steps; unmarked, the ones
+            # nobody has started go again
+            flipped = self.filtered(lambda o: o.is_repair != repair_was[o.id])
+            if flipped:
+                jobs = self.env['mrp.production'].sudo().search([
+                    ('sale_line_id.order_id', 'in', flipped.ids),
+                    ('state', 'not in', ('done', 'cancel'))])
+                jobs._lab_add_repair_steps()
+                jobs._lab_drop_repair_steps()
         if flip_on:
             Seq = self.env['ir.sequence']
             for order in self.filtered(lambda o: o.is_trial):
@@ -97,8 +121,9 @@ class LabCase(models.Model):
 
     case_kind = fields.Selection(
         CASE_KINDS, string='Type of Case', default='new', required=True, tracking=True,
-        help="New work, a rework of an earlier job (not charged, RE number) or a trial "
-             "sent for try-in (not charged, TR number).")
+        help="New work, a rework of an earlier job (not charged, RE number), a trial "
+             "sent for try-in (not charged, TR number) or a repair (charged, ordinary "
+             "number; acrylic jobs get the repair steps).")
     rework_reason_id = fields.Many2one(
         'lab.rework.reason', string='Rework Reason',
         help="Why the work is being made again.")
@@ -128,6 +153,7 @@ class LabCase(models.Model):
         kind = self.case_kind
         vals['is_rework'] = kind == 'rework'
         vals['is_trial'] = kind == 'trial'
+        vals['is_repair'] = kind == 'repair'
         if kind == 'rework':
             reason = self.rework_reason_id
             vals.update({
@@ -138,14 +164,14 @@ class LabCase(models.Model):
             })
         return vals
 
-    # A rework or a trial IS the same patient again: no "same patient recently"
-    # notice on the case, and none on the order.
+    # A rework, a trial or a repair IS the same patient again: no "same patient
+    # recently" notice on the case, and none on the order.
     def _compute_duplicates(self):
         super()._compute_duplicates()
-        for case in self.filtered(lambda c: c.case_kind in ('rework', 'trial')):
+        for case in self.filtered(lambda c: c.case_kind in ('rework', 'trial', 'repair')):
             case.duplicate_warning = False
 
     def _repeat_note(self, order):
-        if self.case_kind in ('rework', 'trial'):
+        if self.case_kind in ('rework', 'trial', 'repair'):
             return False
         return super()._repeat_note(order)

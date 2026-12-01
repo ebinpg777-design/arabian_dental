@@ -19,6 +19,29 @@
         </field>
     </record>
 
+    <!-- REPAIR on the order, beside Rework and Trial: charged, ordinary numbers; its
+         acrylic jobs get the two repair steps. (client, 2026-12-01) -->
+    <record id="view_order_form_repair" model="ir.ui.view">
+        <field name="name">sale.order.form.lab.repair</field>
+        <field name="model">sale.order</field>
+        <field name="inherit_id" ref="lab_rework.view_order_form_trial"/>
+        <field name="arch" type="xml">
+            <field name="is_trial" position="after">
+                <field name="is_repair" widget="boolean_toggle" invisible="is_rework or is_trial"/>
+            </field>
+            <field name="is_trial" position="attributes">
+                <attribute name="invisible">is_rework or is_repair</attribute>
+            </field>
+            <field name="is_rework" position="attributes">
+                <attribute name="invisible">is_trial or is_repair</attribute>
+            </field>
+            <xpath expr="//sheet" position="inside">
+                <widget name="web_ribbon" title="REPAIR" bg_color="text-bg-success"
+                        class="o_lab_ribbon_second" invisible="not is_repair"/>
+            </xpath>
+        </field>
+    </record>
+
     <record id="view_order_list_trial" model="ir.ui.view">
         <field name="name">sale.order.list.lab.trial</field>
         <field name="model">sale.order</field>
@@ -26,6 +49,7 @@
         <field name="arch" type="xml">
             <field name="is_rework" position="after">
                 <field name="is_trial" widget="boolean_toggle" optional="hide" readonly="1"/>
+                <field name="is_repair" widget="boolean_toggle" optional="hide" readonly="1"/>
             </field>
         </field>
     </record>
@@ -37,6 +61,7 @@
         <field name="arch" type="xml">
             <search position="inside">
                 <filter string="Trials" name="filter_trials" domain="[('is_trial', '=', True)]"/>
+                <filter string="Repairs" name="filter_repairs" domain="[('is_repair', '=', True)]"/>
             </search>
         </field>
     </record>
@@ -73,11 +98,11 @@
                         <span class="o_fw_sec_i"><i class="fa fa-tags" title="Type of case"/></span>
                         <div>
                             <div class="o_fw_sec_t">Type of case</div>
-                            <div class="o_fw_sec_s">New work, a rework of an earlier job, or a trial. A rework and a trial are not charged.</div>
+                            <div class="o_fw_sec_s">New work, a rework of an earlier job, a trial, or a repair. A rework and a trial are not charged.</div>
                         </div>
                     </div>
                     <field name="case_kind" widget="fw_choice" readonly="state != 'draft'"
-                           options="{'colors': {'new': 'blue', 'rework': 'amber', 'trial': 'violet'}}"/>
+                           options="{'colors': {'new': 'blue', 'rework': 'amber', 'trial': 'violet', 'repair': 'teal'}}"/>
                     <div invisible="case_kind != 'rework'" class="mt-2">
                         <div class="o_fw_sec_l">Why is it being made again?</div>
                         <field name="rework_reason_id" options="{'no_create': True, 'no_open': True}"
@@ -104,6 +129,7 @@
                 <field name="case_kind" widget="badge" optional="show"
                        decoration-warning="case_kind == 'rework'"
                        decoration-info="case_kind == 'trial'"
+                       decoration-success="case_kind == 'repair'"
                        decoration-muted="case_kind == 'new'"/>
             </field>
         </field>

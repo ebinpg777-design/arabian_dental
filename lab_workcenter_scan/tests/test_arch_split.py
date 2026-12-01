@@ -64,6 +64,22 @@ class TestArchSplit(TransactionCase):
         self.assertLess(max(upper.mapped('sequence')), min(lower.mapped('sequence')),
                         "walking (sequence, id) never steps from one arch into the other")
 
+    def test_a_long_routing_is_banded_clear_too(self):
+        """Thirteen steps ten apart run past a hundred: the lower chain goes as many
+        hundreds on as it takes, and core never renumbers the job. (2026-12-01)"""
+        bench = self.env['mrp.workcenter'].create({'name': 'Arch Long Bench'})
+        self.bom.operation_ids = [(5, 0, 0)] + [
+            (0, 0, {'name': 'Step %02d' % n, 'workcenter_id': bench.id, 'sequence': n * 10})
+            for n in range(1, 14)]
+        _order, mo = self._case('ul')
+        mo.action_confirm()
+        upper = mo.workorder_ids.filtered(lambda w: w.arch == 'upper').sorted('sequence')
+        lower = mo.workorder_ids.filtered(lambda w: w.arch == 'lower').sorted('sequence')
+        self.assertLess(max(upper.mapped('sequence')), min(lower.mapped('sequence')))
+        self.assertEqual(upper.mapped('sequence'), [n * 10 for n in range(1, 14)],
+                         "the upper chain keeps its numbers: nothing was renumbered")
+        self.assertEqual([w.name for w in lower], [w.name for w in upper])
+
     def test_a_single_arch_case_is_left_alone(self):
         for arch in ('upper', 'lower'):
             _order, mo = self._case(arch)

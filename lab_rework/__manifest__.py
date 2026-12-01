@@ -1,13 +1,13 @@
 # -*- coding: utf-8 -*-
 {
     'name': 'Lab Rework',
-    'version': '20.0.2.3.1',
+    'version': '20.0.2.4.0',
     'summary': "Reworks as sale orders: tick Rework, give a reason, optionally point at the original job",
     'author': 'Ebin P G',
     'maintainer': 'Ebin P G',
     'category': 'Manufacturing',
     'license': 'LGPL-3',
-    'depends': ['lab_fieldwork', 'lab_order_control', 'lab_delivery', 'account'],
+    'depends': ['lab_fieldwork', 'lab_order_control', 'lab_delivery', 'account', 'lab_masters', 'lab_workcenter_scan'],
     'data': [
         'data/ir_sequence.xml',
         'data/ir_sequence_trial.xml',
