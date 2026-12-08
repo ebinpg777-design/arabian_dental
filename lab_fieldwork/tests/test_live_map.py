@@ -609,6 +609,59 @@ class TestLiveLayer(LiveTrackCase):
         near = [before, beat, web(at(t0, 843, 70)), web(at(t0, 1700, 75))]
         self.assertEqual(drop(near), near, "70 m in a second is the GPS settling, not a journey")
 
+    def test_the_apps_heartbeat_with_location_off_is_not_where_the_phone_is(self):
+        """Location switched off for three hours (2026-12-05): the app's heartbeat
+        repeats the place it was switched off at, stamped now, and the first fix with
+        Location back on is at home 16 km away, 19 s after the last heartbeat. The
+        heartbeats go, the way home is a stretch nobody recorded; the same fixes with
+        no switch said, heartbeats the phone is found at again, a ride on from there
+        and a day that ends with Location off are left as they were."""
+        t0 = fields.Datetime.now() - timedelta(hours=5)
+        before = at(t0, 0, 0, speed=0.4, motion='foot')
+        beats = [at(t0, 360 + 300 * i, 6) for i in range(36)]
+        last = 360 + 300 * 35
+        home = at(t0, last + 19, 16000, motion='still')
+        off = ((t0 + timedelta(seconds=70), t0 + timedelta(seconds=last + 6)),)
+        fixes = [before] + beats + [home]
+        drop = location_live.drop_blind_beats
+        kept = drop(fixes, off)
+        self.assertEqual(kept, [before, home])
+        points = location_live.drop_impossible(kept)
+        self.assertEqual(points, [before, home], "standing at home after three hours silent is no drift")
+        self.assertAlmostEqual(location_live.mode_km(points)['blind'], 16.0, places=1)
+        # ...where before the heartbeats stood and the way home went as an impossible jump
+        self.assertEqual(location_live.drop_impossible(fixes)[-1], beats[-1])
+        self.assertEqual(drop(fixes, ()), fixes, "no switch said: nothing changes")
+        near = [before] + beats + [at(t0, last + 60, 20, motion='still')]
+        self.assertEqual(drop(near, off), near, "found where it stood")
+        ride = [before] + beats + [at(t0, last + 120, 1500, speed=40.0, motion='vehicle')]
+        self.assertEqual(drop(ride, off), ride, "on from there at a pace a road allows")
+        self.assertEqual(drop([before] + beats, ((off[0][0], None),)), [before] + beats)
+        # a still phone 470 m on after four minutes is still a drift
+        stand, drift = at(t0, 0, 0, speed=0.2, motion='still'), at(t0, 240, 470, speed=0.1, motion='still')
+        self.assertEqual(location_live.drop_impossible([stand, drift]), [stand])
+
+    def test_the_day_leaves_out_the_heartbeats_of_a_location_switched_off(self):
+        """The same through the day's trail: the switch as the app told it."""
+        user = self.exec_user
+        Ping = self.env['lab.location.ping'].sudo()
+        day = Ping._today_for(user)
+        t0 = fields.Datetime.now() - timedelta(hours=5)
+        north = lambda metres: 10.0 + metres / 111_320.0        # noqa: E731
+        rows = [(0, 0, 0.4, 'foot')] + [(360 + 300 * i, 6, 0.0, None) for i in range(36)] \
+            + [(360 + 300 * 35 + 19, 16000, 0.0, 'still')]
+        for seconds, metres, speed, motion in rows:
+            Ping.create({'user_id': user.id, 'date': day, 'source': 'app', 'latitude': north(metres),
+                         'longitude': 76.0, 'accuracy_m': 10, 'speed_kmh': speed, 'motion': motion,
+                         'ts': t0 + timedelta(seconds=seconds)})
+        self.assertEqual(len(Ping._day_points(user, day)), 1 + 36, "the way home dropped as a jump")
+        self.env['lab.location.event'].sudo()._record(user, [
+            {'kind': 'location_off', 'ts': fields.Datetime.to_string(t0 + timedelta(seconds=70))},
+            {'kind': 'location_on', 'ts': fields.Datetime.to_string(t0 + timedelta(seconds=360 + 300 * 35 + 6))}])
+        points = Ping._day_points(user, day)
+        self.assertEqual([round(p[1], 4) for p in points], [round(north(0), 4), round(north(16000), 4)])
+        self.assertAlmostEqual(Ping._trail_split_for(user, day)['travel'], 16.0, places=1)
+
     def test_the_map_goes_where_a_browser_woke_up(self):
         """The same through the map: a clinic 7 km off the line between the fix before
         the silence and the one after the visit is on the trail and in the km."""

@@ -235,6 +235,53 @@ def _stale_beat(before, beat, after, later):
     return _metres(beat, later) > EXCURSION_BACK_M and _step(after, later)[2] <= JUMP_KMH
 
 
+def drop_blind_beats(points, off=()):
+    """The trail without the app's "still here" sent while the phone's Location was
+    switched off, where the phone turned up somewhere else once it was back on.
+
+    With Location off the phone knows nowhere; the app's heartbeat still repeats
+    the last place it saw, stamped now, every five minutes (2026-12-05: Location
+    off for three hours on the way home, the heartbeats where it was switched off,
+    the first fix after it at home, seconds after the last heartbeat). The speed
+    rules took the heartbeat for where the phone was and dropped the true fix as an
+    impossible jump - the whole way home missing from the km.
+
+    `off` is the day's [(switched off, back on or None), ...] (lab.location.event).
+    The heartbeats of a window - app fixes after the switch with no speed reading,
+    under STAY_M from the last fix before it - are dropped only when the fix after
+    them is more than BLIND_METRES from that place AND reached from the last of
+    them faster than JUMP_KMH: they said the phone was somewhere it could not have
+    been. The fix after them then follows the fix before the switch - a stretch
+    the phone did not record, measured along its road (classify_modes: blind).
+    Heartbeats the phone was found at again, or that end the day, stay as they are."""
+    if not off or len(points) < 2:
+        return list(points)
+    drop = set()
+    for start, end in off:
+        before = None
+        index = 0
+        while index < len(points) and points[index][0] <= start:
+            before = points[index]
+            index += 1
+        if before is None:
+            continue
+        beats = []
+        while index < len(points):
+            point = points[index]
+            if (end is None or point[0] < end) and not point[3] and _source(point) == 'app' \
+                    and _metres(before, point) < STAY_M:
+                beats.append(index)
+                index += 1
+                continue
+            break
+        if not beats or index >= len(points):
+            continue
+        after = points[index]
+        if _metres(before, after) > BLIND_METRES and _step(points[beats[-1]], after)[2] > JUMP_KMH:
+            drop.update(beats)
+    return [point for i, point in enumerate(points) if i not in drop]
+
+
 HEADLESS_SECONDS = 300     # a fix with no heading between two with one this close in time
 DETOUR_OUT_M = 100.0       # a lone fix at least this far from the fixes either side of it...
 DETOUR_FACTOR = 3.0        # ...the way round through it this many times the way straight...
@@ -295,14 +342,21 @@ def drop_impossible(points):
     still catches its out-and-back jumps). After a wrong fix kept - the first of
     the day, say - the true ones are far and "fast" from it, but only for the
     minutes it takes for the implied speed to fall under the limit.
+
+    A phone silent longer than TRAIL_GAP_SECONDS since the last fix kept - its
+    Location switched off, say - may be anywhere by then: that it stands still now
+    says nothing of how it got there, and only the pace judges the fix (2026-12-05:
+    the first fix after three hours with Location off, standing at home 16 km on,
+    dropped as a drift and the way home with it).
     """
     out = []
     for i, point in enumerate(points):
         if out:
             prev = points[i - 1]
             limit = _pace_limit(point, prev)
-            metres, _secs, kmh = _step(out[-1], point)
-            if kmh > limit or (metres > STILL_DRIFT_M and _still_by_both(point, prev)):
+            metres, secs, kmh = _step(out[-1], point)
+            drift = metres > STILL_DRIFT_M and secs <= TRAIL_GAP_SECONDS and _still_by_both(point, prev)
+            if kmh > limit or drift:
                 # Too far, too fast for what the phone said of itself - unless the
                 # NEXT fix sits where this one is: a phone really standing somewhere
                 # new (it got there with the sensors lagging) says so twice, while
@@ -997,28 +1051,50 @@ class LabLocationPingLive(models.Model):
                 in self.env.cr.fetchall()]
 
     @api.model
-    def _trail_points(self, fixes):
-        """The fixes worth drawing and measuring: accurate enough to sit on a road,
-        taken where they say (drop_stale), satellite ones where the phone had them
-        (drop_headless), and only where the phone went (drop_detours, drop_wander,
-        drop_excursions)."""
+    def _trail_points(self, fixes, off=()):
+        """The fixes worth drawing and measuring: none the app repeated while the
+        phone's Location was off (`off`, see drop_blind_beats), accurate enough to
+        sit on a road, taken where they say (drop_stale), satellite ones where the
+        phone had them (drop_headless), and only where the phone went (drop_detours,
+        drop_wander, drop_excursions)."""
         limit = self._trail_accuracy()
+        off = tuple(off or ())
 
         def clean():
-            points = [p for p in fixes if not p[6] or p[6] < limit] if limit else list(fixes)
+            points = drop_blind_beats(fixes, off)
+            points = [p for p in points if not p[6] or p[6] < limit] if limit else points
             points = drop_stale(points)
             return drop_spikes(drop_excursions(drop_impossible(drop_wander(drop_detours(
                 drop_headless(points))))))
         try:
-            key = ('trail', limit, _fingerprint(fixes))
+            key = ('trail', limit, _fingerprint(fixes), off)
         except TypeError:
             return clean()
         return list(_memo(key, clean))
 
     @api.model
+    def _location_off(self, users, day):
+        """{user id: ((switched off, back on or None), ...)} - when each phone's
+        Location was switched off on `day`, as its app told (lab.location.event)."""
+        windows = {user_id: [] for user_id in users.ids}
+        events = self.env['lab.location.event'].sudo().search_read(
+            [('user_id', 'in', users.ids), ('date', '=', day), ('kind', 'in', ('location_off', 'location_on'))],
+            ['user_id', 'ts', 'kind'], order='ts, id')
+        open_at = {}
+        for event in events:
+            user_id = event['user_id'][0]
+            if event['kind'] == 'location_off':
+                open_at.setdefault(user_id, event['ts'])
+            elif user_id in open_at:
+                windows[user_id].append((open_at.pop(user_id), event['ts']))
+        for user_id, start in open_at.items():
+            windows[user_id].append((start, None))
+        return {user_id: tuple(found) for user_id, found in windows.items()}
+
+    @api.model
     def _day_points(self, user, day):
         """The day's TRAIL: what the map draws and the distance counts."""
-        return self._trail_points(self._day_fixes(user, day))
+        return self._trail_points(self._day_fixes(user, day), self._location_off(user, day)[user.id])
 
     @api.model
     def _trail_km_for(self, user, day):
@@ -1415,9 +1491,10 @@ class LabLocationPingLive(models.Model):
                     except ValueError:
                         pass
         executives, clinics = [], {}
+        off = self._location_off(users, day) if users else {}
         for index, user in enumerate(users):
             fixes = self._day_fixes(user, day)
-            points = self._trail_points(fixes)
+            points = self._trail_points(fixes, off.get(user.id))
             # the mode of the stretch ending at each point, carried into the legs
             modes = classify_modes(points)
             mode_of = {id(p): m for p, m in zip(points, modes)}
@@ -1638,7 +1715,8 @@ class LabMyDayLive(models.AbstractModel):
         fixes = Ping._day_fixes(user, day)
         now = fields.Datetime.now()
         return {
-            'km_today': mode_km(Ping._trail_points(fixes), steps=Ping._road_steps(user, day))['travel'],
+            'km_today': mode_km(Ping._trail_points(fixes, Ping._location_off(user, day)[user.id]),
+                                steps=Ping._road_steps(user, day))['travel'],
             'fixes_today': len(fixes),
             'last_fix_age_s': int((now - fixes[-1][0]).total_seconds()) if fixes else None,
             'roads': roads['state'],
@@ -1694,7 +1772,8 @@ class LabMyDayLive(models.AbstractModel):
         Ping = self.env['lab.location.ping'].sudo()
         day = Ping._today_for(user)
         fixes = Ping._day_fixes(user, day)
-        state['km_today'] = mode_km(Ping._trail_points(fixes), steps=Ping._road_steps(user, day))['travel']
+        state['km_today'] = mode_km(Ping._trail_points(fixes, Ping._location_off(user, day)[user.id]),
+                                     steps=Ping._road_steps(user, day))['travel']
         state['last_fix_age_s'] = int((fields.Datetime.now() - fixes[-1][0]).total_seconds()) \
             if fixes else None
         nudges = []
