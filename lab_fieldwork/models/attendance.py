@@ -114,18 +114,30 @@ class LabMyDay(models.AbstractModel):
         return fields.Datetime.context_timestamp(self, value).strftime('%H:%M')
 
     @api.model
-    def attendance_toggle(self, latitude=False, longitude=False):
+    def attendance_toggle(self, latitude=False, longitude=False, start=None):
         """Start or end the working day.
 
         One call for both directions, mirroring `hr.employee._attendance_action_change`
         and the card's single button: the state decides what happens, so there is never
         a wrong button to press.
+
+        `start` is what the button said when it was pressed (True "Start my day",
+        False "End the day"). A page that did not see the day start elsewhere - the
+        check-in in the top bar a few seconds before - still says "Start my day", and
+        a plain toggle then ENDED the day it had just begun: nothing recorded until the
+        executive noticed, once eight hours later (2026-12-08). When the day is already
+        where the button wanted it, nothing changes and the card is simply brought up to
+        date. Callers that send no `start` toggle as before.
         """
         employee = self.env.user._fw_employee()
         if not employee:
             raise UserError(_(
                 "You have no employee record, so attendance cannot be marked. Ask HR to "
                 "link your user to an employee."))
+        if start is not None:
+            on_duty = employee.sudo().attendance_state == 'checked_in'
+            if bool(start) == on_duty:
+                return self._attendance_payload()
         geo = None
         if latitude or longitude:
             # The same fix the visit check-in uses, so a day started in the field is

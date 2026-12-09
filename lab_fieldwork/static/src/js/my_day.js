@@ -759,6 +759,9 @@ export class LabMyDay extends Component {
             return;
         }
         this.state.busy = "att";
+        // What the button said: a day started in the top bar a moment ago is not
+        // ended by a card that had not caught up with it yet.
+        const start = !this.onDuty;
         try {
             const exempt = Boolean(session.fw_location_exception);
             const found = exempt ? {} : await this.getPosition("day");
@@ -766,6 +769,7 @@ export class LabMyDay extends Component {
             await this.orm.call("lab.my.day", "attendance_toggle", [], {
                 latitude: coords ? coords.latitude : false,
                 longitude: coords ? coords.longitude : false,
+                start,
             });
             // load() tells the watch which side of the privacy boundary the button
             // just put us on - at once, not on its five-minute timer.

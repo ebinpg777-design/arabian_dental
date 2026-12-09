@@ -1773,6 +1773,36 @@ class TestFieldwork(TransactionCase):
         self.assertTrue(att.check_out)
         self.assertAlmostEqual(att.out_latitude, LAT, places=4)
 
+    def test_start_my_day_never_ends_a_day_started_a_moment_ago(self):
+        """Checked in from the top bar, then "Start my day" on a card that still showed
+        it: the day stays started, with one attendance, not five seconds of one."""
+        emp = self._employee_for(self.exec_user)
+        MyDay = self.env['lab.my.day'].with_user(self.exec_user)
+        Att = self.env['hr.attendance']
+
+        emp.sudo()._attendance_action_change()          # the top bar's check-in
+        att = Att.search([('employee_id', '=', emp.id)], order='id desc', limit=1)
+        after = MyDay.attendance_toggle(latitude=LAT, longitude=LON, start=True)
+        self.assertEqual(after['state'], 'checked_in')
+        self.assertFalse(att.check_out, "the stale Start must not end the day")
+        self.assertEqual(Att.search_count([('employee_id', '=', emp.id)]), 1)
+
+        # The other way round: ended elsewhere, "End the day" does not start a new one.
+        emp.sudo()._attendance_action_change()
+        self.assertTrue(att.check_out)
+        after = MyDay.attendance_toggle(start=False)
+        self.assertEqual(after['state'], 'checked_out')
+        self.assertEqual(Att.search_count([('employee_id', '=', emp.id)]), 1)
+
+        # The button pressed as it reads still works both ways. (That first day moves
+        # an hour back: in one test second both days would start at the same time and
+        # Odoo could take either for the latest.)
+        att.write({'check_in': att.check_in - timedelta(hours=2),
+                   'check_out': att.check_out - timedelta(hours=1)})
+        self.assertEqual(MyDay.attendance_toggle(start=True)['state'], 'checked_in')
+        self.assertEqual(MyDay.attendance_toggle(start=False)['state'], 'checked_out')
+        self.assertEqual(Att.search_count([('employee_id', '=', emp.id)]), 2)
+
     def test_attendance_lands_on_odoos_own_record_not_a_parallel_one(self):
         """Payroll, leave and every HR report read hr.attendance. A second record of
         when somebody started work would be a second answer to the same question."""
