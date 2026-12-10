@@ -129,15 +129,12 @@ class SaleOrder(models.Model):
         help="The order's number before it was marked as a rework.")
 
     def write(self, vals):
-        flip_on = vals.get('is_rework') and any(not o.is_rework for o in self)
-        flip_off = 'is_rework' in vals and not vals['is_rework'] \
-            and any(o.is_rework for o in self)
+        # per order, not for the set: only the orders whose tick really changed
+        was = {o.id: o.is_rework for o in self} if 'is_rework' in vals else {}
         res = super().write(vals)
-        if flip_on:
-            self.filtered(lambda o: o.is_rework)._lab_renumber_as_rework()
-        elif flip_off:
-            self.filtered(lambda o: not o.is_rework and o.rework_prev_name) \
-                ._lab_restore_number()
+        if was:
+            self.filtered(lambda o: o.is_rework and not was[o.id])._lab_renumber_as_rework()
+            self.filtered(lambda o: not o.is_rework and was[o.id])._lab_restore_number()
         return res
 
     def _lab_renumber_as_rework(self):
@@ -150,17 +147,37 @@ class SaleOrder(models.Model):
                 continue
             order._lab_rename(order.name, new_name, keep_prev=True)
 
+    # the numbers of the kinds that have their own: never an order's "own" number
+    _LAB_KIND_PREFIXES = ('RE', 'TR')
+
     def _lab_restore_number(self):
+        """An order that stops being a rework (or a trial) goes back to an ordinary
+        number: the one it had, or - entered as a rework from the start, so it never
+        had one - the next ordinary number. While it is on its way to the other
+        numbered kind (context `lab_kind_passing`) no ordinary number is spent on it."""
+        passing = self.env.context.get('lab_kind_passing')
         for order in self:
+            if not (order.name or '').startswith(self._LAB_KIND_PREFIXES):
+                continue
             prev = order.rework_prev_name
-            if prev and not self.search_count([('name', '=', prev), ('id', '!=', order.id)]):
+            if prev and self.search_count([('name', '=', prev), ('id', '!=', order.id)]):
+                prev = False
+            if not prev and not passing:
+                prev = self.env['ir.sequence'].with_company(order.company_id).next_by_code(
+                    'sale.order', sequence_date=order.date_order)
+            if prev:
                 order._lab_rename(order.name, prev, keep_prev=False)
 
     def _lab_rename(self, old_name, new_name, keep_prev):
         """Rename the order and re-point the documents that carry its number as text."""
         self.ensure_one()
-        self.write({'name': new_name,
-                    'rework_prev_name': old_name if keep_prev else False})
+        # The number kept aside is the order's ORDINARY one. Coming from the other
+        # numbered kind (TR -> RE), what was kept before stays kept.
+        prev = False
+        if keep_prev:
+            prev = self.rework_prev_name \
+                if (old_name or '').startswith(self._LAB_KIND_PREFIXES) else old_name
+        self.write({'name': new_name, 'rework_prev_name': prev})
         pickings = self.env['stock.picking'].sudo().search([('origin', '=', old_name)])
         pickings.write({'origin': new_name})
         self.sudo().invoice_ids.filtered(
@@ -168,7 +185,7 @@ class SaleOrder(models.Model):
         if 'mrp.production' in self.env:
             self.env['mrp.production'].sudo().search(
                 [('origin', '=', old_name)]).write({'origin': new_name})
-        self.message_post(body=_('Renumbered %(old)s → %(new)s (rework).',
+        self.message_post(body=_('Renumbered %(old)s → %(new)s.',
                                  old=old_name, new=new_name))
 
     def action_create_rework(self):

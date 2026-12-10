@@ -1,0 +1,88 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <!-- CHANGE TYPE: a case entered as the wrong kind, put right after it was
+         submitted - the case and its order together. (client, 2026-12-10) -->
+    <record id="view_kind_change_form" model="ir.ui.view">
+        <field name="name">lab.kind.change.form</field>
+        <field name="model">lab.kind.change</field>
+        <field name="arch" type="xml">
+            <form class="o_fw_form o_fw_case">
+                <field name="case_id" invisible="1"/>
+                <field name="order_id" invisible="1"/>
+                <field name="partner_id" invisible="1"/>
+                <field name="kind_was" invisible="1"/>
+                <div class="o_fw_sec o_fw_sec_slate">
+                    <div class="o_fw_sec_h">
+                        <span class="o_fw_sec_i"><i class="fa fa-tags" title="Type of case"/></span>
+                        <div>
+                            <div class="o_fw_sec_t">
+                                <field name="patient" nolabel="1" readonly="1"
+                                       invisible="not patient"/>
+                                <span invisible="not order_name"> · </span>
+                                <field name="order_name" nolabel="1" readonly="1"
+                                       invisible="not order_name"/>
+                            </div>
+                            <div class="o_fw_sec_s">Pick what this case really is. Its order
+                                changes with it: a rework and a trial are not charged and
+                                take RE / TR numbers; new work and a repair are charged.</div>
+                        </div>
+                    </div>
+                    <field name="kind" widget="fw_choice"
+                           options="{'colors': {'new': 'blue', 'rework': 'amber', 'trial': 'violet', 'repair': 'teal'}}"/>
+                    <div invisible="kind != 'rework'" class="mt-2">
+                        <div class="o_fw_sec_l">Why is it being made again?</div>
+                        <field name="rework_reason_id" options="{'no_create': True, 'no_open': True}"
+                               required="kind == 'rework'" placeholder="Rework reason"/>
+                        <div class="o_fw_sec_l">Original order (if you know it)</div>
+                        <field name="rework_origin_id" options="{'no_create': True, 'no_open': True}"
+                               placeholder="The earlier order"/>
+                        <div class="o_fw_sec_l">What came back</div>
+                        <field name="rework_note" placeholder="e.g. loose at the clasp, wrong shade"/>
+                    </div>
+                </div>
+                <footer>
+                    <button name="action_apply" type="object" string="Change Type"
+                            class="btn-primary" invisible="kind == kind_was" data-hotkey="q"/>
+                    <button special="cancel" string="Close" class="btn-secondary" data-hotkey="x"/>
+                </footer>
+            </form>
+        </field>
+    </record>
+
+    <!-- On a case already submitted: under the type it was entered as. -->
+    <record id="view_case_form_kind_change" model="ir.ui.view">
+        <field name="name">lab.case.form.kind.change</field>
+        <field name="model">lab.case</field>
+        <field name="inherit_id" ref="lab_rework.view_case_form_kind"/>
+        <field name="arch" type="xml">
+            <field name="case_kind" position="after">
+                <div class="mt-2" invisible="state not in ('submitted', 'registered')">
+                    <button name="action_change_kind" type="object" string="Change Type"
+                            class="btn btn-secondary" icon="fa-exchange"
+                            invisible="kind_change_block"/>
+                    <div class="d-flex align-items-start text-muted small"
+                         invisible="not kind_change_block">
+                        <i class="fa fa-lock me-2 mt-1" title="Type cannot be changed"/>
+                        <field name="kind_change_block" nolabel="1" readonly="1"/>
+                    </div>
+                </div>
+            </field>
+        </field>
+    </record>
+
+    <!-- On the order, for the executive who opened it from the case: the toggles
+         above are the office's (an executive cannot write an order). -->
+    <record id="view_order_form_kind_change" model="ir.ui.view">
+        <field name="name">sale.order.form.lab.kind.change</field>
+        <field name="model">sale.order</field>
+        <field name="inherit_id" ref="lab_rework.view_order_form_repair"/>
+        <field name="arch" type="xml">
+            <xpath expr="//header" position="inside">
+                <field name="lab_kind_change_block" invisible="1"/>
+                <button name="action_change_kind" type="object" string="Change Type"
+                        icon="fa-exchange" invisible="lab_kind_change_block"
+                        groups="lab_fieldwork.group_fieldwork_executive,lab_fieldwork.group_fieldwork_manager"/>
+            </xpath>
+        </field>
+    </record>
+</odoo>

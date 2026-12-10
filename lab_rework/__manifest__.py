@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 {
     'name': 'Lab Rework',
-    'version': '20.0.2.4.0',
+    'version': '20.0.2.5.0',
     'summary': "Reworks as sale orders: tick Rework, give a reason, optionally point at the original job",
     'author': 'Ebin P G',
     'maintainer': 'Ebin P G',
@@ -15,6 +15,7 @@
         'views/rework_views.xml',
         'views/menus.xml',
         'views/case_kind_views.xml',
+        'views/kind_change_views.xml',
         'data/filter_tiles.xml',
         'security/ir.access.csv',
     ],

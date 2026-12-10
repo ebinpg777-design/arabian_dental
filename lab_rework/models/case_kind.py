@@ -20,11 +20,24 @@ goes through Acrylic/Tooth Repaire and Acrylic/Repaire before its trimming
 (mrp_production.py). (client, 2026-12-01: "Add an additional type in sale order that
 Repair. It can be added in SO form and case entry by executives. No separate sequence
 needed for this category like Rework and trial work.")
+
+The TYPE CAN BE PUT RIGHT afterwards, by the executive too: a rework entered as new
+work, a trial entered as a rework. "Edit Case" only reached orders the office had not
+verified yet, and most case orders are confirmed within the day, so the executive had
+no way left. Change Type changes the case and its order together - number, price and
+the repair steps follow - until the order is invoiced; after that the invoice has to
+be corrected with it, which is the office's. (client, 2026-12-10: "If any executive
+enters a rework as fresh work or trial or vice versa, then he can edit the case and SO
+and change it to correct type.")
 """
 from odoo import _, api, fields, models
 from odoo.exceptions import UserError, ValidationError
 
 CASE_KINDS = [('new', 'New Work'), ('rework', 'Rework'), ('trial', 'Trial'), ('repair', 'Repair')]
+KIND_FLAGS = ('is_rework', 'is_trial', 'is_repair')
+# the kinds the clinic is not charged for
+FREE_KINDS = ('rework', 'trial')
+REWORK_DETAILS = ('rework_reason_id', 'rework_responsibility', 'rework_origin_id', 'rework_note')
 
 
 class SaleOrder(models.Model):
@@ -39,6 +52,39 @@ class SaleOrder(models.Model):
         'Repair', copy=False, tracking=True,
         help="A denture brought in to be mended. Charged as usual, on the ordinary "
              "numbers; its acrylic jobs get the two repair steps before trimming.")
+
+    # Why the type cannot be changed from the field any more (False: it can). No
+    # groups on it: the executive's order form names it.
+    lab_kind_change_block = fields.Char(
+        compute='_compute_lab_kind_change_block', compute_sudo=True)
+
+    @api.depends('state', 'invoice_ids.state')
+    def _compute_lab_kind_change_block(self):
+        for order in self:
+            order.lab_kind_change_block = order._lab_kind_change_refusal()
+
+    def _lab_kind(self):
+        self.ensure_one()
+        return 'rework' if self.is_rework else 'trial' if self.is_trial \
+            else 'repair' if self.is_repair else 'new'
+
+    def _lab_kind_change_refusal(self):
+        """Why the type of this order cannot be changed from the field, or False.
+
+        Until it is invoiced the number, the price and the jobs simply follow the new
+        type. An invoice already says what the clinic was charged: changing the type
+        under it would leave the order saying one thing and the invoice another."""
+        self.ensure_one()
+        order = self.sudo()
+        if order.state == 'cancel':
+            return _("%s is cancelled.", order.name)
+        invoices = order.invoice_ids.filtered(lambda m: m.state != 'cancel')
+        if invoices:
+            names = [m.name if m.name and m.name != '/' else _("draft invoice")
+                     for m in invoices]
+            return _("Already invoiced (%s): ask the office, the invoice has to be "
+                     "corrected with it.", ', '.join(names))
+        return False
 
     @api.constrains('is_trial', 'is_rework', 'is_repair')
     def _check_trial_or_rework(self):
@@ -57,11 +103,21 @@ class SaleOrder(models.Model):
         return super().create(vals_list)
 
     def write(self, vals):
+        # Rework and Trial each move the order onto numbers of their own and put the
+        # old one back when they go. Both in one write - a rework made a trial - had
+        # each undo the other: the trial took the RE number as "the one it had" and
+        # put it back. The one going is written first, and gives the old number back.
+        going = [f for f in ('is_rework', 'is_trial') if f in vals and not vals[f]]
+        coming = [f for f in ('is_rework', 'is_trial') if vals.get(f)]
+        if going and coming:
+            self.with_context(lab_kind_passing=True).write({f: False for f in going})
+            vals = {k: v for k, v in vals.items() if k not in going}
+        kind_was = {o.id: o._lab_kind() for o in self} \
+            if any(f in vals for f in KIND_FLAGS) else {}
         # Ticking Trial on an order moves it onto the TR numbers, as Rework moves it
-        # onto RE; unticking puts the number it had back.
-        flip_on = vals.get('is_trial') and any(not o.is_trial for o in self)
-        flip_off = 'is_trial' in vals and not vals['is_trial'] \
-            and any(o.is_trial for o in self)
+        # onto RE; unticking puts the number it had back. Per order: only the ones
+        # whose tick really changed.
+        trial_was = {o.id: o.is_trial for o in self} if 'is_trial' in vals else {}
         repair_was = {o.id: o.is_repair for o in self} if 'is_repair' in vals else {}
         res = super().write(vals)
         if repair_was:
@@ -75,18 +131,112 @@ class SaleOrder(models.Model):
                     ('state', 'not in', ('done', 'cancel'))])
                 jobs._lab_add_repair_steps()
                 jobs._lab_drop_repair_steps()
-        if flip_on:
+        if trial_was:
             Seq = self.env['ir.sequence']
-            for order in self.filtered(lambda o: o.is_trial):
+            for order in self.filtered(lambda o: o.is_trial and not trial_was[o.id]):
                 if (order.name or '').startswith('TR') or not order.name:
                     continue
                 new_name = Seq.with_company(order.company_id).next_by_code('sale.trial')
                 if new_name:
                     order._lab_rename(order.name, new_name, keep_prev=True)
-        elif flip_off:
-            self.filtered(lambda o: not o.is_trial and o.rework_prev_name) \
-                ._lab_restore_number()
+            self.filtered(lambda o: not o.is_trial and trial_was[o.id])._lab_restore_number()
+        if kind_was:
+            self._lab_after_kind_change(kind_was)
         return res
+
+    def _lab_after_kind_change(self, kind_was):
+        """What follows an order whose type changed, however it changed: the rework
+        details go with Rework, the price comes back with the charge, and the case
+        the order came from says the same type as the order."""
+        changed = self.filtered(lambda o: o._lab_kind() != kind_was[o.id])
+        if not changed:
+            return
+        changed.filtered(lambda o: kind_was[o.id] == 'rework') \
+            .write(dict.fromkeys(REWORK_DETAILS, False))
+        changed.filtered(
+            lambda o: kind_was[o.id] in FREE_KINDS and o._lab_kind() not in FREE_KINDS
+        )._lab_charge_again()
+        changed._lab_case_follows_order()
+
+    def _lab_charge_again(self):
+        """Prices back on an order that is charged again (a rework or trial that was
+        new work after all). The zero a rework set reads to core as a price somebody
+        typed, which it never resets, so each line is priced afresh. Lines already
+        invoiced keep theirs."""
+        for order in self:
+            lines = order.order_line.filtered(
+                lambda l: l.product_id and not l.display_type and not l.qty_invoiced
+                and not l.is_downpayment and not l.is_urgent_service)
+            for line in lines:
+                line._reset_price_unit()
+            # the urgent charge is a share of the urgent work, priced again with it
+            # (sale_custom.compute_emergency's rule, without replacing the line)
+            service = order.order_line.filtered(
+                lambda l: l.is_urgent_service and not l.qty_invoiced)
+            perc = order.company_id.emergency_service_perc
+            if service and perc:
+                urgent = order.order_line.filtered(
+                    lambda l: l.is_urgent and not l.is_urgent_service)
+                service.write({'price_unit': sum(urgent.mapped('price_total')) * perc / 100})
+
+    def _lab_case_follows_order(self):
+        """The case says the type its order is: changed on the order (the office's
+        toggles, Change Type), the case follows, and a later correction of the case
+        does not quietly turn the order back."""
+        cases = self.env['lab.case'].sudo().search([('sale_order_id', 'in', self.ids)])
+        for case in cases:
+            order = case.sale_order_id
+            kind = order._lab_kind()
+            if case.case_kind == kind:
+                continue
+            vals = {'case_kind': kind}
+            if kind == 'rework':
+                vals.update({
+                    'rework_reason_id': order.rework_reason_id.id or False,
+                    'rework_origin_id': order.rework_origin_id.id or False,
+                    'rework_note': order.rework_note or False,
+                })
+            else:
+                vals.update(dict.fromkeys(
+                    ('rework_reason_id', 'rework_origin_id', 'rework_note'), False))
+            case.write(vals)
+
+    def _lab_change_kind(self, kind, reason=None, origin=None, note=False):
+        """Make this order (and its case) a `kind` order: the one way Change Type
+        goes, from the case or from the order."""
+        self.ensure_one()
+        refusal = self._lab_kind_change_refusal()
+        if refusal:
+            raise UserError(refusal)
+        if kind == 'rework' and not reason:
+            raise UserError(_("A rework needs its reason: why is it being made again?"))
+        order = self.sudo()
+        was, old_name = order._lab_kind(), order.name
+        vals = {'is_rework': kind == 'rework', 'is_trial': kind == 'trial',
+                'is_repair': kind == 'repair'}
+        if kind == 'rework':
+            vals.update({
+                'rework_reason_id': reason.id,
+                'rework_responsibility': reason.responsibility_default or False,
+                'rework_origin_id': origin.id if origin else False,
+                'rework_note': note or False,
+            })
+        order.write(vals)
+        if was == kind:
+            return order
+        labels = dict(CASE_KINDS)
+        number = _(" (%(old)s → %(new)s)", old=old_name, new=order.name) \
+            if order.name != old_name else ''
+        order.message_post(body=_(
+            "Type changed from %(was)s to %(now)s%(number)s by %(user)s.",
+            was=labels[was], now=labels[kind], number=number, user=self.env.user.name))
+        return order
+
+    def action_change_kind(self):
+        """Change Type, from the order."""
+        self.ensure_one()
+        case = self.env['lab.case'].sudo().search([('sale_order_id', '=', self.id)], limit=1)
+        return self.env['lab.kind.change']._open(order=self, case=case)
 
 
 class SaleOrderLine(models.Model):
@@ -132,6 +282,19 @@ class LabCase(models.Model):
         domain="[('is_rework', '=', False), ('partner_id', '=?', partner_id)]",
         help="The earlier order being remade, if you know it. Optional.")
     rework_note = fields.Char('What Came Back')
+
+    kind_change_block = fields.Char(compute='_compute_kind_change_block')
+
+    @api.depends('state', 'sale_order_id')
+    def _compute_kind_change_block(self):
+        for case in self:
+            order = case.sudo().sale_order_id
+            case.kind_change_block = order._lab_kind_change_refusal() if order else False
+
+    def action_change_kind(self):
+        """Change Type, from a case already submitted."""
+        self.ensure_one()
+        return self.env['lab.kind.change']._open(order=self.sudo().sale_order_id, case=self)
 
     @api.onchange('case_kind')
     def _onchange_case_kind(self):
