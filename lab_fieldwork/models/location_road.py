@@ -337,12 +337,16 @@ class LabLocationPingRoad(models.Model):
 
     @api.model
     def _hold_road(self, road):
-        """Take the row for this transaction, or say that another one holds it."""
+        """Take the row for this transaction, or say that another one holds it - or
+        has just written it: the row changed since this transaction began, so the
+        roads were asked a moment ago and the next look reads them. The savepoint
+        does not flush: a pending write refused there aborted the whole five-minute
+        job (2026-12-10); it goes out with its own day's commit instead."""
         try:
-            with self.env.cr.savepoint():
+            with self.env.cr.savepoint(flush=False):
                 self.env.cr.execute("SELECT id FROM lab_location_road WHERE id = %s FOR UPDATE NOWAIT", [road.id])
             return True
-        except psycopg2.errors.LockNotAvailable:
+        except (psycopg2.errors.LockNotAvailable, psycopg2.errors.SerializationFailure):
             return False
 
     @api.model
@@ -373,15 +377,33 @@ class LabLocationPingRoad(models.Model):
             [('date', '>=', since), ('state', 'in', ('open', 'closed'))])}
         self.env.cr.execute("SELECT DISTINCT user_id, date FROM lab_location_ping WHERE date >= %s ORDER BY date",
                             [since])
-        filled = 0
+        # Each day kept on its own as soon as it is done, by the job (tests may not
+        # commit): the run was one transaction over 50-odd days, and a phone writing
+        # its trip meanwhile threw all of it away, roads asked included - 131 of the
+        # day's runs on 2026-12-10. A day that collides now waits five minutes alone.
+        in_job = bool(self.env.context.get('ir_cron_progress_id'))
+        Cron = self.env['ir.cron']
+        filled = busy = 0
         for user_id, day in self.env.cr.fetchall():
             user = Users.browse(user_id)
             if day < Ping._today_for(user) - timedelta(days=1) and (user_id, day) not in open_days:
                 continue
-            Ping._road_legs(user, day)
-            Ping._refresh_day_km(user, day)
+            try:
+                Ping._road_legs(user, day)
+                if in_job:
+                    Cron._commit_progress()     # the roads asked are kept, whatever follows
+                Ping._refresh_day_km(user, day)
+                if in_job:
+                    Cron._commit_progress(1)
+            except psycopg2.errors.SerializationFailure:
+                if not in_job:
+                    raise
+                Cron._rollback_progress()
+                busy += 1
+                continue
             filled += 1
-        _logger.info("road trail: %d day(s) of trail brought up to date", filled)
+        _logger.info("road trail: %d day(s) of trail brought up to date%s", filled,
+                     ", %d busy elsewhere, next run" % busy if busy else "")
 
     @api.model
     def _ask_roads(self, url, chunk, match_url=None):

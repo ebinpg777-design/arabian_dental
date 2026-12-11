@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 {
     'name': 'Dynamic Dashboards',
-    'version': '20.0.1.2.0',
+    'version': '20.0.1.2.1',
     'summary': 'Build dashboards from the UI on any model - seventeen kinds of card, live '
                'numbers and charts, every one of them clickable down to the records behind it.',
     'description': """

@@ -1322,7 +1322,7 @@ class LabLocationPingLive(models.Model):
                 trips = trips.with_context(fw_trail_km={
                     '%s/%s' % (user.id, fields.Date.to_string(day)):
                         mode_km(points, steps=self._road_steps(user, day))['travel']})
-            trips._compute_gps_km()
+            trips._refresh_gps_km()
 
     # ---------------------------------------------------------------- the live map
     @api.model

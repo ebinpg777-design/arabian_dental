@@ -98,18 +98,38 @@ class LabTrip(models.Model):
 
     @api.depends('user_id', 'date', 'state', 'distance')
     def _compute_gps_km(self):
+        figures = self._gps_km_figures()
+        for trip in self:
+            trip.gps_km, trip.km_variance_pct = figures[trip.id]
+
+    def _gps_km_figures(self):
+        """{trip id: (gps_km, km_variance_pct)} as the day's trail measures them."""
         Ping = self.env['lab.location.ping'].sudo()
         # the day's travel km when the caller already read the day (a batch, the upgrade)
         known = self.env.context.get('fw_trail_km') or {}
+        figures = {}
         for trip in self:
             key = '%s/%s' % (trip.user_id.id, fields.Date.to_string(trip.date)) if trip.date else None
             if key in known:
                 km = known[key]
             else:
                 km = Ping._trail_km_for(trip.user_id, trip.date) if trip.user_id and trip.date else 0.0
-            trip.gps_km = round(km, 1)
-            trip.km_variance_pct = round((trip.distance - km) / km * 100.0) \
-                if km >= 1.0 and trip.distance else 0.0
+            figures[trip.id] = (round(km, 1), round((trip.distance - km) / km * 100.0)
+                                if km >= 1.0 and trip.distance else 0.0)
+        return figures
+
+    def _refresh_gps_km(self):
+        """The trail figures read again, written only on a trip whose figures moved.
+
+        Every phone batch and the five-minute road job read the day again; writing
+        the same km back each time rewrote every open trip, and the job and the
+        phones kept colliding on those rows ("could not serialize access", 131 job
+        runs lost on 2026-12-10). A phone standing still changes nothing."""
+        figures = self._gps_km_figures()
+        for trip in self:
+            gps_km, variance = figures[trip.id]
+            if round(trip.gps_km or 0.0, 1) != gps_km or round(trip.km_variance_pct or 0.0) != variance:
+                trip.write({'gps_km': gps_km, 'km_variance_pct': variance})
 
     def _day_visits(self):
         """The visits this day's travel paid for.
