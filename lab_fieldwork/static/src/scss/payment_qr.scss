@@ -1,0 +1,50 @@
+// Pay by UPI (2026-12-14): the QR as large as the phone allows, on plain white,
+// so a doctor's camera finds it at arm's length.
+$upi-ink: #1f2937;
+$upi-muted: #6b7280;
+$upi-accent: #0f766e;
+
+.o_fw_upi {
+    .modal-body { padding: 1rem .75rem; }
+    .o_fw_upi_body {
+        display: flex; flex-direction: column; align-items: center; text-align: center;
+        gap: .375rem;
+    }
+    .o_fw_upi_payee { font-size: 1.05rem; font-weight: 700; color: $upi-ink; letter-spacing: .02em; }
+    .o_fw_upi_amount { font-size: 1.9rem; font-weight: 700; color: $upi-accent; line-height: 1.1; }
+    .o_fw_upi_ref { color: $upi-muted; font-size: .85rem; }
+    .o_fw_upi_qr {
+        // Sass's own min() cannot mix vw and rem: the width and its cap apart
+        width: 82vw; max-width: 22rem; height: auto; aspect-ratio: 1; object-fit: contain;
+        margin: .5rem 0; padding: .5rem; background: #fff;
+        border: 1px solid #e5e7eb; border-radius: .75rem;
+        image-rendering: pixelated;
+    }
+    .o_fw_upi_apps { color: $upi-ink; font-size: .9rem; font-weight: 500; }
+    .o_fw_upi_id { color: $upi-muted; font-size: .85rem; b { color: $upi-ink; } }
+    .o_fw_upi_type {
+        margin-top: .25rem; padding: .375rem .75rem; border-radius: .5rem;
+        background: #fff8e6; color: #92400e; font-size: .9rem;
+    }
+    .o_fw_upi_amt {
+        display: flex; align-items: center; gap: .5rem; margin-top: .5rem;
+        font-size: .85rem; color: $upi-muted;
+        input {
+            width: 8.5rem; padding: .375rem .5rem; font-size: 1.05rem; text-align: right;
+            border: 1px solid #d1d5db; border-radius: .375rem; color: $upi-ink;
+        }
+    }
+    .o_fw_upi_note { margin-top: .5rem; color: $upi-muted; font-size: .8rem; max-width: 22rem; }
+    .o_fw_upi_none {
+        text-align: center; padding: 2rem 1rem; color: $upi-ink;
+        .fa-qrcode { font-size: 3rem; color: #9ca3af; margin-bottom: .75rem; }
+    }
+}
+
+// the button under the payment chips
+.o_fw_pay_qr {
+    display: inline-flex; align-items: center; gap: .375rem; margin-top: .5rem;
+    padding: .375rem .75rem; border: 1px solid $upi-accent; border-radius: 1rem;
+    background: #fff; color: $upi-accent; font-weight: 600; font-size: .9rem;
+    &:active { background: #ecfdf5; }
+}

@@ -34,3 +34,4 @@ from . import test_extra_units
 from . import test_unit_ranges
 from . import test_new_clinic
 from . import test_scan_cases
+from . import test_payment_qr

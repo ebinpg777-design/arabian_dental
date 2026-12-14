@@ -49,3 +49,4 @@ from . import ir_http
 from . import extra_units
 from . import unit_ranges
 from . import scan_cases
+from . import payment_qr

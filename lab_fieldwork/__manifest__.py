@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 {
     'name': 'Lab Field Work',
-    'version': '20.0.9.23.0',
+    'version': '20.0.9.24.0',
     'summary': 'Field work for an orthodontic lab: beats, visits, travel and targets',
     'description': """
 Lab Field Work
@@ -139,6 +139,11 @@ in the server, not merely in the form.
             'lab_fieldwork/static/src/xml/geo_button.xml',
             'lab_fieldwork/static/src/js/count_field.js',
             'lab_fieldwork/static/src/xml/count_field.xml',
+            # Pay by UPI (2026-12-14): the dialog is used by the payment chips below
+            # and by My Day, so it loads before both.
+            'lab_fieldwork/static/src/scss/payment_qr.scss',
+            'lab_fieldwork/static/src/js/payment_qr.js',
+            'lab_fieldwork/static/src/xml/payment_qr.xml',
             'lab_fieldwork/static/src/js/mobile_widgets.js',
             'lab_fieldwork/static/src/xml/mobile_widgets.xml',
             'lab_fieldwork/static/src/js/clinic_picker.js',

@@ -11,6 +11,8 @@ import { imageUrl } from "@web/core/utils/urls";
 import { fileTypeMagicWordMap } from "@web/views/fields/image/image_field";
 import { getFieldDomain } from "@web/model/relational_model/utils";
 import { useSpecialData } from "@web/views/fields/relational_utils";
+import { useService } from "@web/core/utils/hooks";
+import { PaymentQrDialog } from "@lab_fieldwork/js/payment_qr";
 
 /**
  * Widgets for a person filling this in one-handed, standing at a clinic door.
@@ -217,6 +219,28 @@ export class FwPayMode extends Component {
         // The whole payment as it stood when Split was chosen: what the parts
         // are expected to add up to, until they add up to more.
         this.state = proxy({ target: 0 });
+        this.dialog = useService("dialog");
+    }
+
+    /** What is being paid by UPI now: the whole, or the UPI part of a split. */
+    get upiAmount() {
+        if (this.value === "online") {
+            return this.record.data[this.props.totalField] || this.amount("online");
+        }
+        return this.value === "mixed" ? this.amount("online") : 0;
+    }
+
+    get showQr() {
+        return !this.props.readonly && (this.value === "online" || (this.value === "mixed" && this.amount("online") > 0));
+    }
+
+    /** The lab's QR on this phone, for the doctor to scan. (client, 2026-12-14) */
+    openQr() {
+        const partner = this.record.data.partner_id;
+        this.dialog.add(PaymentQrDialog, {
+            amount: this.upiAmount || undefined,
+            reference: (partner && partner.display_name) || undefined,
+        });
     }
 
     get record() {

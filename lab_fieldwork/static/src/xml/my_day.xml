@@ -392,6 +392,12 @@
                             <i class="fa fa-inr" title="Cash collected, without a visit"/>
                             <span>Cash in</span>
                         </button>
+                        <!-- The lab's UPI QR, for the doctor to scan off this phone.
+                             (client, 2026-12-14) -->
+                        <button class="o_fw_qa o_fw_qa_upi" t-on-click="() => this.showPaymentQr()">
+                            <i class="fa fa-mobile" title="The lab's UPI QR, for the doctor to scan"/>
+                            <span>UPI QR</span>
+                        </button>
                     </div>
                 </section>
 

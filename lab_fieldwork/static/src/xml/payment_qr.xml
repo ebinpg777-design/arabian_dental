@@ -1,0 +1,43 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<templates xml:space="preserve">
+
+<!-- Pay by UPI (2026-12-14): the lab's QR, as big as the phone allows, for the
+     doctor to scan. -->
+<t t-name="lab_fieldwork.PaymentQrDialog">
+    <Dialog title="this.title" size="'md'" contentClass="'o_fw_upi'">
+        <div t-if="this.state.loading" class="text-center text-muted py-5">
+            <i class="fa fa-circle-o-notch fa-spin fa-2x" title="Loading"/>
+        </div>
+        <div t-elif="!this.src" class="o_fw_upi_none">
+            <i class="fa fa-qrcode" aria-hidden="true"/>
+            <p>The lab's payment QR is not set yet.</p>
+            <p class="text-muted">The office adds it under Settings › Companies › Payment QR.</p>
+        </div>
+        <div t-else="" class="o_fw_upi_body">
+            <div class="o_fw_upi_payee" t-out="this.state.qr.payee"/>
+            <div t-if="this.amount" class="o_fw_upi_amount" t-out="this.money(this.amount)"/>
+            <div t-if="this.props.reference" class="o_fw_upi_ref" t-out="this.props.reference"/>
+            <img class="o_fw_upi_qr" t-att-src="this.src" alt="UPI payment QR code"/>
+            <div class="o_fw_upi_apps">Scan with any UPI app: Google Pay, PhonePe, Paytm, BHIM</div>
+            <div t-if="this.upiId" class="o_fw_upi_id">UPI ID <b t-out="this.upiId"/></div>
+            <div t-if="this.typesAmount" class="o_fw_upi_type">
+                The doctor types <b t-out="this.money(this.amount)"/> in their app.
+            </div>
+            <label t-if="this.upiId" class="o_fw_upi_amt">
+                <span>Amount in the QR</span>
+                <input type="text" inputmode="decimal" placeholder="Doctor types it"
+                       t-att-value="this.state.amount" t-on-change="(ev) => this.onAmount(ev)"/>
+            </label>
+            <div class="o_fw_upi_note">
+                <i class="fa fa-info-circle me-1" aria-hidden="true"/>
+                Turn the brightness up if it does not scan. Once the doctor's app says
+                paid, record it as UPI.
+            </div>
+        </div>
+        <t t-set-slot="footer">
+            <button class="btn btn-primary w-100" t-on-click="() => this.props.close()">Done</button>
+        </t>
+    </Dialog>
+</t>
+
+</templates>

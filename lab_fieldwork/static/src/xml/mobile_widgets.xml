@@ -31,6 +31,9 @@
                 <t t-out="c[1]"/>
             </button>
         </div>
+        <button t-if="this.showQr" type="button" class="o_fw_pay_qr" t-on-click="() => this.openQr()">
+            <i class="fa fa-qrcode" aria-hidden="true"/>Show UPI QR
+        </button>
         <div t-if="this.isSplit" class="o_fw_pay_split">
             <div t-foreach="this.rows" t-as="row" t-key="row.mode" class="o_fw_pay_row"
                  t-att-class="row.amount ? 'o_fw_pay_row_on' : ''">

@@ -12,6 +12,7 @@ import { formatMonetary } from "@web/views/fields/formatters";
 import { clearPositionWarning, locate, warnNoPosition } from "@lab_fieldwork/js/position";
 import { MyTrail } from "@lab_fieldwork/js/my_trail";
 import { RouteDutyDialog, routeColour } from "@lab_fieldwork/js/route_duty_dialog";
+import { PaymentQrDialog } from "@lab_fieldwork/js/payment_qr";
 
 /** "1.2.10" is newer than "1.2.9": compared part by part, as numbers. */
 function newerVersion(candidate, current) {
@@ -823,6 +824,13 @@ export class LabMyDay extends Component {
         this.action.doAction("lab_fieldwork.action_collect_cash", {
             onClose: () => this.load(),
         });
+    }
+
+    /** The lab's UPI QR, big, for the doctor to scan. The payment itself is
+        still recorded in Cash in or on the visit. (client, 2026-12-14) */
+    showPaymentQr() {
+        document.activeElement?.blur();
+        this.dialog.add(PaymentQrDialog, {});
     }
 
     openVisits() {
