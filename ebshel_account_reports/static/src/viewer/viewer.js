@@ -5,6 +5,7 @@ import { NotificationPlugin } from "@web/core/notifications/notification_plugin"
 import { registry } from "@web/core/registry";
 import { standardActionServiceProps } from "@web/webclient/actions/action_plugin";
 import { useService } from "@web/core/utils/hooks";
+import { useSetupAction } from "@web/search/action_hook";
 import { useDebounced } from "@web/core/utils/timing";
 import { _t } from "@web/core/l10n/translation";
 import { DateTimeInput } from "@web/core/datetime/datetime_input";
@@ -36,12 +37,16 @@ export class FinReportViewer extends Component {
         this.notification = usePlugin(NotificationPlugin);
         this.tableRef = signal.ref();
         const params = (this.props.action && this.props.action.params) || {};
-        this.reportKey = params.report_key;
+        // back from an entry by the breadcrumb: the screen as the reader left it. The action
+        // opened the report afresh and every filter set was gone. (client, 2026-12-14)
+        const back = (this.props.state && this.props.state.finScreen) || null;
+        this.back = back;
+        this.reportKey = (back && back.reportKey) || params.report_key;
         this.state = proxy({
             loading: true,
             error: null,
             report: null,
-            options: params.options || {},
+            options: (back && back.options) || params.options || {},
             columns: [],
             lines: [],
             choices: { journals: [], analytic: [], partners: [], presets: [], comparison_modes: [], account_types: [] },
@@ -51,7 +56,7 @@ export class FinReportViewer extends Component {
             canDesign: false,
             canAnnotate: false,
             menu: null,                 // which toolbar popover is open
-            search: "",
+            search: (back && back.search) || "",
             trends: {},
             explain: null,              // {title, accounts, partners, months}
             modal: null,                // {kind, ...}
@@ -76,7 +81,7 @@ export class FinReportViewer extends Component {
             wideQ: {},                  // what is typed in each list of the wider filters
             fiscal: null,               // the fiscal years around the period, for its shortcuts
             pins: [],                   // line ids kept in sight above the table
-            collapsed: {},              // heading line id -> true: its accounts are folded away on the screen
+            collapsed: (back && back.collapsed) || {}, // heading line id -> true: its accounts are folded away on the screen
             took: 0,                    // seconds the last reading took, as the reader felt it
             exporter: null,             // the export panel: {format, scope, orientation, filters, notes, preview}
             refreshing: false,          // a reload under a report already on the screen
@@ -84,6 +89,33 @@ export class FinReportViewer extends Component {
         });
         this.loadToken = 0;
         this.countToken = 0;
+        // what the action hands back when the reader returns by the breadcrumb
+        useSetupAction({
+            getLocalState: () => ({
+                finScreen: {
+                    reportKey: (this.state.report && this.state.report.key) || this.reportKey,
+                    // plain copies: the screen's own objects go with it
+                    options: JSON.parse(JSON.stringify(this.state.options)),
+                    search: this.state.search,
+                    collapsed: { ...this.state.collapsed },
+                    limit: this.state.limit,
+                    scroll: (this.tableRef() && this.tableRef().parentElement
+                             && this.tableRef().parentElement.scrollTop) || 0,
+                },
+            }),
+        });
+        // the lines drawn and the place in them, once the report is back on the screen
+        useLayoutEffect((loading, count) => {
+            if (!this.back || loading || !count) {
+                return;
+            }
+            const { scroll } = this.back;
+            this.back = null;
+            const wrap = this.tableRef() && this.tableRef().parentElement;
+            if (wrap && scroll) {
+                wrap.scrollTop = scroll;
+            }
+        }, () => [this.state.loading, this.state.lines.length, this.state.limit]);
         this.onDocClick = (ev) => {
             if (this.state.menu && !ev.target.closest(".o_efr_pop, .o_efr_popbtn")) {
                 this.state.menu = null;
@@ -173,7 +205,7 @@ export class FinReportViewer extends Component {
             }
             this.state.items = {};
             this.state.selected = {};
-            this.state.limit = PAGE_OF_LINES;
+            this.state.limit = this.back ? Math.max(PAGE_OF_LINES, this.back.limit || 0) : PAGE_OF_LINES;
             this.state.took = (performance.now() - started) / 1000;
             this.state.pins = this.readPins();
             this.compareWithLastLook();
