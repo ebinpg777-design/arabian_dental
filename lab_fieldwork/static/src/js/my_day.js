@@ -835,6 +835,41 @@ export class LabMyDay extends Component {
         this.action.doAction("lab_fieldwork.action_case_new_sent");
     }
 
+    /**
+     * A clinic the lab has never worked for, added to this person's own route.
+     * Its own button, apart from the clinic picker - which stays a list of the
+     * clinics that exist. When one is added the Doctors / Clinics cards open on
+     * it: New visit is then one tap away. (client, 2026-12-14)
+     */
+    addClinic() {
+        // Nothing for the closing dialog to give the focus back to: focusing
+        // this button again scrolled the page back up to it, away from the
+        // new clinic's card.
+        document.activeElement?.blur();
+        this.action.doAction("lab_fieldwork.action_new_clinic", {
+            onClose: async (infos) => {
+                if (!(infos && infos.clinic_id)) {
+                    return;
+                }
+                this.notification.add(
+                    _t("%(clinic)s is on your route %(route)s now.",
+                       { clinic: infos.clinic_name, route: infos.route }),
+                    { type: "success" });
+                // the day first - its reload redraws the page - then the
+                // cards, found by the new clinic's name
+                await this.load();
+                const c = this.state.clinics;
+                c.favouritesOnly = false;
+                c.teamId = null;
+                c.teamName = "";
+                c.open = true;
+                await this.loadClinics(infos.clinic_name);
+                setTimeout(() => this.clinicsPanel()?.scrollIntoView(
+                    { behavior: "smooth", block: "start" }), 150);
+            },
+        });
+    }
+
     openQuickEntry() {
         // One tap from the home screen — the same wizard from a menu would be a
         // second thing to find on a screen used at a clinic door.

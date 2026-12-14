@@ -50,6 +50,17 @@ export class LabNewClinics extends Component {
         this.action.doAction(action);
     }
 
+    /** An executive adds a door they have just opened, from the list of them. */
+    addClinic() {
+        this.action.doAction("lab_fieldwork.action_new_clinic", {
+            onClose: (infos) => {
+                if (infos && infos.clinic_id) {
+                    this.load();
+                }
+            },
+        });
+    }
+
     openClinic(row) {
         this.action.doAction({
             type: "ir.actions.act_window",

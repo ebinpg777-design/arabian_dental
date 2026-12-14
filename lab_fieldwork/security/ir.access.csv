@@ -58,6 +58,8 @@ rule_sale_order_executive_visited,Field executives read confirmed orders of clin
 rule_sale_order_manager_all,Field managers read every order,sale.order,lab_fieldwork.group_fieldwork_manager,r,
 access_collect_cash_exec,record cash collected executive,lab.collect.cash,lab_fieldwork.group_fieldwork_executive,cru,"[('create_uid', '=', user.id)]"
 access_collect_cash_mgr,record cash collected manager,lab.collect.cash,lab_fieldwork.group_fieldwork_manager,cru,
+access_clinic_new_exec,add a clinic executive,lab.clinic.new,lab_fieldwork.group_fieldwork_executive,cru,"[('create_uid', '=', user.id)]"
+access_clinic_new_mgr,add a clinic manager,lab.clinic.new,lab_fieldwork.group_fieldwork_manager,cru,
 rule_cash_collection_own,Cash collection: own,lab.cash.collection,lab_fieldwork.group_fieldwork_executive,cru,"[('user_id', '=', user.id)]"
 rule_cash_collection_all,Cash collection: all,lab.cash.collection,lab_fieldwork.group_fieldwork_manager,crud,
 rule_cash_collection_company,Cash collection: company,lab.cash.collection,,crud,"[('company_id', 'in', company_ids)]"

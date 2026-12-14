@@ -26,6 +26,9 @@ $nc-warm:   #b45309;
         &:hover:not(:disabled) { border-color: $nc-accent; color: $nc-accent; }
         &:disabled { opacity: .4; }
     }
+    .o_fw_nc_add {
+        padding: 0 .875rem; font-weight: 600; color: $nc-accent; border-color: $nc-accent;
+    }
 
     .o_fw_nc_cards { display: flex; gap: .75rem; flex-wrap: wrap; margin-bottom: 1rem; }
     .o_fw_nc_card {
@@ -94,4 +97,25 @@ html .o_web_client > .o_action_manager > .o_action {
         overflow-y: auto; overflow-x: hidden; min-height: 0;
         -webkit-overflow-scrolling: touch;
     }
+}
+
+// The "New clinic" form: the clinics of the round this one may already be.
+// (client, 2026-12-14)
+.o_fw_nclinic {
+    .o_fw_nclinic_similar {
+        margin: .25rem 0 .75rem; padding: .625rem .75rem;
+        border: 1px solid #f0c36d; border-left: 4px solid $nc-warm;
+        border-radius: .5rem; background: #fff8e6;
+    }
+    .o_fw_nclinic_h { font-weight: 700; color: $nc-warm; margin-bottom: .375rem; }
+    .o_fw_nclinic_row {
+        display: flex; flex-direction: column; padding: .375rem 0;
+        border-top: 1px solid rgba($nc-warm, .18);
+        b { color: $o-gray-900; }
+        span { font-size: .8125rem; color: $o-gray-700; }
+        em { font-size: .75rem; font-style: normal; font-weight: 600; color: $nc-warm; }
+    }
+    .o_fw_nclinic_more { font-size: .8125rem; color: $o-gray-700; padding-top: .25rem; }
+    .o_fw_nclinic_say { font-size: .8125rem; color: $o-gray-700; margin-top: .375rem; }
+    .o_field_widget[name="similar_html"] { display: block; width: 100%; }
 }

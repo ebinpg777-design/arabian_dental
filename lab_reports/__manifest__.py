@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 {
     'name': 'Lab Reports',
-    'version': '20.0.1.4.0',
+    'version': '20.0.1.4.1',
     'category': 'Reporting',
     'summary': 'Dental lab QC/registration Excel reports, job cards, production-order labels',
     'description': """

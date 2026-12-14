@@ -81,7 +81,11 @@ class ResPartner(models.Model):
                 # leave a clinic unnumbered.
                 counter = (self._cr_number_max() if counter is None else counter) + 1
                 number = str(counter).zfill(CR_PADDING)
-            partner.cr_number = number
+            # Elevated: the number is the lab's, given by the system. A field
+            # executive may add a clinic to their route but write no contact,
+            # and numbering their new clinic as them refused the whole clinic.
+            # (2026-12-14)
+            partner.sudo().cr_number = number
         if sequence:
             sequence.invalidate_recordset(['number_next', 'number_next_actual'])
 

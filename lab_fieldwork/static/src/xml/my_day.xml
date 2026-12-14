@@ -377,6 +377,13 @@
                             <i class="fa fa-hospital-o" title="Doctors on my round"/>
                             <span>Doctors / Clinics</span>
                         </button>
+                        <!-- A doctor the lab has never worked for: added here, on
+                             their own route, not from inside the clinic picker.
+                             (client, 2026-12-14) -->
+                        <button class="o_fw_qa o_fw_qa_newclinic" t-on-click="() => this.addClinic()">
+                            <i class="fa fa-plus-circle" title="Add a clinic to my route"/>
+                            <span>New clinic</span>
+                        </button>
                         <!-- Money arrives ahead of the paperwork: a doctor settles
                              an old bill while the executive is there for something
                              else. Recording it used to mean inventing a visit that
@@ -540,8 +547,8 @@
                     <t t-out="this.state.clinics.rows.length"/>
                     <t t-if="this.state.clinics.favouritesOnly"> starred</t>
                     <t t-elif="this.state.clinics.query"> matching</t>
-                    <t t-if="this.state.clinics.rows.length > 1">doctors and clinics</t>
-                    <t t-else="">doctor or clinic</t>
+                    <t t-if="this.state.clinics.rows.length > 1"> doctors and clinics</t>
+                    <t t-else=""> doctor or clinic</t>
                     <t t-if="!this.state.clinics.query and !this.state.clinics.favouritesOnly"> on your route</t>
                 </div>
             </div>

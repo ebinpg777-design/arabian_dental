@@ -1,0 +1,58 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <!-- A clinic added from the road: what somebody standing at the door knows,
+         and the clinics of their round it may already be.
+         (client, 2026-12-14) -->
+    <record id="view_new_clinic_form" model="ir.ui.view">
+        <field name="name">lab.clinic.new.form</field>
+        <field name="model">lab.clinic.new</field>
+        <field name="arch" type="xml">
+            <form string="New Clinic" class="o_fw_nclinic">
+                <field name="several_routes" invisible="1"/>
+                <field name="similar_count" invisible="1"/>
+                <field name="country_id" invisible="1"/>
+                <group>
+                    <field name="name" placeholder="The clinic, or the doctor: DR. ..."/>
+                    <field name="doctor_name" placeholder="When the clinic has a name of its own"/>
+                    <field name="phone" widget="phone" placeholder="Mobile or clinic number"/>
+                </group>
+                <!-- Under what was typed, so it is seen while it is typed. -->
+                <div class="o_fw_nclinic_similar" invisible="similar_count == 0">
+                    <div class="o_fw_nclinic_h">
+                        <i class="fa fa-exclamation-triangle me-1" title="Check"/>
+                        Already on your route?
+                    </div>
+                    <field name="similar_html" nolabel="1" readonly="1"/>
+                    <div class="o_fw_nclinic_say">
+                        If it is one of these, close this and use that clinic.
+                        The same clinic twice is two accounts for one doctor.
+                    </div>
+                </div>
+                <group>
+                    <field name="city" placeholder="Town or village"/>
+                    <field name="street" placeholder="Building, road, landmark"/>
+                    <field name="route_key" widget="fw_choice" invisible="not several_routes"/>
+                    <field name="route_name" invisible="several_routes"/>
+                    <field name="state_id" options="{'no_create': True, 'no_open': True}"/>
+                    <field name="district_id" options="{'no_create': True, 'no_open': True}"/>
+                </group>
+                <footer>
+                    <button string="Add Clinic" name="action_add" type="object"
+                            class="btn-primary" invisible="similar_count != 0"/>
+                    <button string="It Is a Different Clinic - Add" name="action_add" type="object"
+                            class="btn-warning" context="{'fw_clinic_different': True}"
+                            invisible="similar_count == 0"/>
+                    <button string="Cancel" class="btn-secondary" special="cancel"/>
+                </footer>
+            </form>
+        </field>
+    </record>
+
+    <record id="action_new_clinic" model="ir.actions.act_window">
+        <field name="name">New Clinic</field>
+        <field name="res_model">lab.clinic.new</field>
+        <field name="view_mode">form</field>
+        <field name="target">new</field>
+        <field name="view_id" ref="view_new_clinic_form"/>
+    </record>
+</odoo>

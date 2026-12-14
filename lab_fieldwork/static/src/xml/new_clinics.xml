@@ -15,6 +15,11 @@
             </div>
             <!-- A month at a time, and never forward past the one in progress. -->
             <div class="o_fw_nc_nav" t-if="this.state.data">
+                <!-- theirs to add: the executive's own routes (client, 2026-12-14) -->
+                <button class="o_fw_nc_btn o_fw_nc_add" t-if="this.state.data.scoped"
+                        t-on-click="() => this.addClinic()">
+                    <i class="fa fa-plus me-1" title="Add a clinic"/>New clinic
+                </button>
                 <button class="o_fw_nc_btn" title="Previous month"
                         t-on-click="() => this.load(this.state.data.prev_month)">
                     <i class="fa fa-chevron-left"/>
