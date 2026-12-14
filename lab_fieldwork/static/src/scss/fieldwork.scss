@@ -334,6 +334,9 @@ $fw-teal:        #0d7c8a;
         grid-template-columns: repeat(3, minmax(0, 1fr));
         gap: .5rem;
         @media (min-width: 768px) { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+        // added 2026-12-14: after every button other modules append, the old
+        // ones keep their places (client: "do not change the order")
+        > .o_fw_qa_newclinic, > .o_fw_qa_upi { order: 1; }
     }
 
     .o_fw_qa {

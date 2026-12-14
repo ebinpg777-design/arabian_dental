@@ -377,13 +377,6 @@
                             <i class="fa fa-hospital-o" title="Doctors on my round"/>
                             <span>Doctors / Clinics</span>
                         </button>
-                        <!-- A doctor the lab has never worked for: added here, on
-                             their own route, not from inside the clinic picker.
-                             (client, 2026-12-14) -->
-                        <button class="o_fw_qa o_fw_qa_newclinic" t-on-click="() => this.addClinic()">
-                            <i class="fa fa-plus-circle" title="Add a clinic to my route"/>
-                            <span>New clinic</span>
-                        </button>
                         <!-- Money arrives ahead of the paperwork: a doctor settles
                              an old bill while the executive is there for something
                              else. Recording it used to mean inventing a visit that
@@ -391,6 +384,17 @@
                         <button class="o_fw_qa" t-on-click="() => this.collectCash()">
                             <i class="fa fa-inr" title="Cash collected, without a visit"/>
                             <span>Cash in</span>
+                        </button>
+                        <!-- The two added on 2026-12-14 come LAST, after every button
+                             other modules put in this grid (lab_delivery's Scan / Deliver /
+                             Collect): they carry a later CSS order (fieldwork.scss), so the
+                             buttons the executives know keep their places. (client) -->
+                        <!-- A doctor the lab has never worked for: added here, on
+                             their own route, not from inside the clinic picker.
+                             (client, 2026-12-14) -->
+                        <button class="o_fw_qa o_fw_qa_newclinic" t-on-click="() => this.addClinic()">
+                            <i class="fa fa-plus-circle" title="Add a clinic to my route"/>
+                            <span>New clinic</span>
                         </button>
                         <!-- The lab's UPI QR, for the doctor to scan off this phone.
                              (client, 2026-12-14) -->
