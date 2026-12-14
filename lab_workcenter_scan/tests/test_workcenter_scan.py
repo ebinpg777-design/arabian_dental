@@ -603,6 +603,10 @@ class TestStationBoard(TransactionCase):
         """Work leaves a bench with a name on it. Finishing a step "nobody" did is how
         the lab lost who made what, and a redo then has nobody to learn from.
         (client, 2026-08-29)"""
+        # (said here, not assumed: a copy of a lab that has switched this on
+        # answered the question below by itself, and the test read as broken)
+        self.env['ir.config_parameter'].sudo().set_str(
+            'lab_workcenter_scan.technician_takes_own_scan', '')
         station = self.env['lab.station'].with_user(self.head)
         station.accept(self.wo_a.id)
         # the model refuses outright…
@@ -634,6 +638,8 @@ class TestStationBoard(TransactionCase):
         only ever themselves. (client, 2026-11-24)"""
         tech = self._bench_user('bench_own', self.wc_a)
         station = self.env['lab.station'].with_user(tech)
+        self.env['ir.config_parameter'].sudo().set_str(
+            'lab_workcenter_scan.technician_takes_own_scan', '')
         # off, as it has always been: the question, and no way for them to answer it
         ask = station.scan(self.mo.name, self.wc_a.id, confirmed=True)
         self.assertEqual((ask['action'], ask['can_assign']), ('needs_person', False))

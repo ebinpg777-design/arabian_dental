@@ -73,11 +73,46 @@ export class LabStation extends Component {
             // card by card. Kept on this device, for this bench, for today.
             // (client, 2026-11-25)
             team: [],
+            // The board is being read again while it stays on screen.
+            refreshing: false,
+            // "Show only" - late, urgent, pending... - over the cards on screen.
+            look: null,
+            // Columns folded away on this device: a head who never reads
+            // "Passed on" gives its width to the queue. (client, 2026-12-14)
+            folded: this.recallFolds(),
         });
         this.typedRef = signal.ref();
         this.findRef = signal.ref();
+        this.colRefs = {
+            arr: signal.ref(), work: signal.ref(), wait: signal.ref(), done: signal.ref(),
+        };
         this.findTimer = null;
+        this.loadSeq = 0;
         onWillStart(() => this.load());
+        // A DESK HAS A KEYBOARD, AND OFTEN A HAND SCANNER THAT TYPES. Either one
+        // should reach the job box without it being clicked first: a number typed
+        // at the board, with nothing else in focus, is a job number.
+        // (client, 2026-12-14)
+        this.onKey = (ev) => {
+            if (ev.defaultPrevented || ev.ctrlKey || ev.metaKey || ev.altKey
+                    || !ev.key || ev.key.length !== 1 || !/[a-z0-9]/i.test(ev.key)) {
+                return;
+            }
+            const at = ev.target;
+            if (at && (at.isContentEditable
+                    || ["INPUT", "TEXTAREA", "SELECT"].includes(at.tagName))) {
+                return;
+            }
+            // a dialog is asking something: the key is its answer, not a job
+            if (document.querySelector(".modal, .o_command_palette")) {
+                return;
+            }
+            const box = this.typedRef();
+            if (box && !box.disabled) {
+                box.focus();
+            }
+        };
+        document.addEventListener("keydown", this.onKey);
         // Polling only while the screen is actually being looked at. This board lives on
         // a phone in an apron pocket; refreshing every few seconds behind a locked
         // screen spends battery and mobile data on a page nobody can see. Coming back
@@ -97,6 +132,7 @@ export class LabStation extends Component {
             clearTimeout(this.findTimer);
             clearInterval(this.timer);
             document.removeEventListener("visibilitychange", this.tick);
+            document.removeEventListener("keydown", this.onKey);
         });
     }
 
@@ -108,12 +144,23 @@ export class LabStation extends Component {
             return;
         }
         this.inFlight = true;
-        if (!quiet) {
+        // THE BOARD STAYS ON SCREEN WHILE IT IS READ AGAIN. It used to be taken
+        // away for a spinner on every search, sort and name tapped - which also
+        // threw the cursor out of the Find box in the middle of a word. Only the
+        // very first read, with nothing to show yet, is a spinner.
+        // (client, 2026-12-14)
+        if (!this.state.data) {
             this.state.loading = true;
+        } else if (!quiet) {
+            this.state.refreshing = true;
         }
+        // The last question asked is the one whose answer is shown: a slow
+        // answer to "ab" must not land on top of the answer to "abc".
+        const ticket = ++this.loadSeq;
         const id = workcenterId ?? (this.state.data?.workcenter?.id || false);
+        let data;
         try {
-            this.state.data = await this.orm.call("lab.station", "get_station", [
+            data = await this.orm.call("lab.station", "get_station", [
                 id,
                 this.state.person,
                 (this.state.data && this.state.data.done_day) || false,
@@ -121,8 +168,15 @@ export class LabStation extends Component {
                 this.state.sort,
             ]);
         } finally {
-            this.inFlight = false;
+            if (ticket === this.loadSeq) {
+                this.inFlight = false;
+                this.state.refreshing = false;
+            }
         }
+        if (ticket !== this.loadSeq) {
+            return;
+        }
+        this.state.data = data;
         this.recallTeam();
         this.state.loading = false;
         this.state.seen = new Date().toLocaleTimeString([], {
@@ -133,6 +187,159 @@ export class LabStation extends Component {
 
     get canScan() {
         return isBarcodeScannerSupported();
+    }
+
+    /** Read the board again now, where it stands. */
+    refresh() {
+        return this.load(false);
+    }
+
+    // ------------------------------------------------------------ the columns
+    /** The four columns as the phone's jump row names them, with their piles. */
+    get columns() {
+        const data = this.state.data;
+        if (!data || !data.workcenter) {
+            return [];
+        }
+        const columns = [
+            { key: "arr", short: _t("Arrived"), count: data.totals.incoming },
+            { key: "work", short: _t("On bench"), count: data.totals.working },
+        ];
+        if (data.awaiting.length) {
+            columns.push({ key: "wait", short: _t("Waiting"), count: data.totals.awaiting });
+        }
+        columns.push({ key: "done", short: _t("Passed on"), count: data.done_total });
+        return columns;
+    }
+
+    get foldKey() {
+        return `lab_station_fold_${user.userId}`;
+    }
+
+    recallFolds() {
+        try {
+            const kept = JSON.parse(browser.localStorage.getItem(this.foldKey) || "{}");
+            return kept && typeof kept === "object" ? kept : {};
+        } catch {
+            return {};
+        }
+    }
+
+    isFolded(key) {
+        return Boolean(this.state.folded[key]);
+    }
+
+    toggleFold(key, folded = !this.isFolded(key)) {
+        this.state.folded = { ...this.state.folded, [key]: folded };
+        try {
+            browser.localStorage.setItem(this.foldKey, JSON.stringify(this.state.folded));
+        } catch {
+            // storage refused (a private window): the fold lasts until the page closes
+        }
+    }
+
+    /** Folded by hand, or holding nothing - an empty column gives its width away. */
+    colClass(key, total) {
+        return { o_st_col_folded: this.isFolded(key), o_st_col_empty: !total };
+    }
+
+    /** A phone shows one column at a time: go to this one, open. */
+    jumpTo(key) {
+        if (this.isFolded(key)) {
+            this.toggleFold(key, false);
+        }
+        const column = this.colRefs[key]();
+        if (column) {
+            column.scrollIntoView({ behavior: "smooth", block: "start" });
+        }
+    }
+
+    // ------------------------------------------------------------- "show only"
+    /**
+     * What needs looking at among the cards on screen, each a tap: the late
+     * ones, today's, the urgent ones, the ones on hold. Only the ones that
+     * exist are offered, so a quiet bench has no row of zeroes.
+     */
+    get looks() {
+        const data = this.state.data;
+        if (!data || !data.workcenter) {
+            return [];
+        }
+        const cards = [...data.incoming, ...data.working];
+        const rows = [
+            { key: "late", icon: "fa-flag-checkered", label: _t("Late"),
+              title: _t("Past the day they were due out") },
+            { key: "today", icon: "fa-calendar-check-o", label: _t("Due today"),
+              title: _t("Due out today") },
+            { key: "urgent", icon: "fa-bolt", label: _t("Urgent"),
+              title: _t("Marked urgent on the order") },
+            { key: "pending", icon: "fa-pause", label: _t("Pending"),
+              title: _t("Cannot go on for now") },
+            { key: "call", icon: "fa-phone", label: _t("Call doctor"),
+              title: _t("The doctor has to be called first") },
+            { key: "amend", icon: "fa-pencil-square-o", label: _t("Amendment"),
+              title: _t("Waiting on a change to the order") },
+            { key: "again", icon: "fa-refresh", label: _t("Again"),
+              title: _t("Being made again") },
+        ];
+        for (const row of rows) {
+            row.count = cards.filter((c) => this.looksLike(c, row.key)).length;
+        }
+        return rows.filter((row) => row.count || row.key === this.state.look);
+    }
+
+    looksLike(card, key) {
+        switch (key) {
+            case "late": return card.due_state === "overdue";
+            case "today": return card.due_state === "today";
+            case "urgent": return Boolean(card.urgent);
+            case "pending": return Boolean(card.pending);
+            case "call": return Boolean(card.call_doctor);
+            case "amend": return Boolean(card.amendment);
+            case "again": return card.redo_count > 0;
+        }
+        return true;
+    }
+
+    toggleLook(key) {
+        this.state.look = this.state.look === key ? null : key;
+    }
+
+    /** A working column's cards, narrowed to what is being looked for. */
+    shown(key) {
+        const data = this.state.data;
+        const cards = key === "arr" ? data.incoming : data.working;
+        const look = this.state.look;
+        return look ? cards.filter((c) => this.looksLike(c, look)) : cards;
+    }
+
+    /** The pile, and how much of it the look leaves: "3 / 12". */
+    countLabel(key) {
+        const totals = this.state.data.totals;
+        const total = key === "arr" ? totals.incoming : totals.working;
+        return this.state.look ? `${this.shown(key).length} / ${total}` : `${total}`;
+    }
+
+    /** How a card looks before it is read: late, due today, urgent, on hold. */
+    cardClass(card) {
+        return {
+            o_st_card_picked: this.isPicked(card),
+            o_st_card_late: card.due_state === "overdue",
+            o_st_card_today: card.due_state === "today",
+            o_st_card_urgent: Boolean(card.urgent),
+            o_st_card_pending: Boolean(card.pending),
+        };
+    }
+
+    /** The step's name says something only where it is not the bench's own. */
+    showsOperation(card) {
+        const bench = (this.state.data?.workcenter?.name || "").trim().toLowerCase();
+        const step = (card.operation || "").trim().toLowerCase();
+        return Boolean(step) && step !== bench;
+    }
+
+    units(qty) {
+        return Number.isInteger(qty) ? qty : Math.round(qty * 100) / 100;
     }
 
     /** The people a job can actually be given to — the strip also carries the
@@ -1291,6 +1498,11 @@ export class LabStation extends Component {
     }
 
     openWorkorder(card) {
+        // A job sent on stands at another bench now: this reader may see that
+        // it waits there, not open that bench's own form.
+        if (card.can_open === false) {
+            return;
+        }
         this.action.doAction({
             type: "ir.actions.act_window",
             res_model: "mrp.workorder",

@@ -188,8 +188,17 @@ class LabStation(models.AbstractModel):
             ('accepted_at', '=', False),
             ('state', 'not in', ('done', 'cancel')),
         ] + self._sender_filter(person_id) + find
-        awaiting = Workorder.search(awaiting_domain, order='id', limit=COLUMN_LIMIT)
-        awaiting_total = Workorder.search_count(awaiting_domain)
+        # READ ELEVATED. What was sent from here now stands at ANOTHER bench, and
+        # a bench-bound reader's own rule hides every job not at a bench of theirs:
+        # the very people this column is for - the bench that sent the work - were
+        # the ones who could never see it, and only an administrator ever did.
+        # The reader is posted to this bench (refused above otherwise) and the
+        # column holds only what this bench itself sent on. (client, 2026-12-14)
+        Sent = Workorder.sudo()
+        awaiting = Sent.search(awaiting_domain, order='id', limit=COLUMN_LIMIT)
+        awaiting_total = Sent.search_count(awaiting_domain)
+        # ...but the job's own form is still the other bench's to open.
+        can_open = set(awaiting.with_env(self.env)._filtered_access('read').ids)
 
         # What left this bench on the day being looked at - today unless the head
         # asked for another. (client, 2026-09-09)
@@ -229,9 +238,7 @@ class LabStation(models.AbstractModel):
             'done_is_today': done_date == self._lab_today(),
             'done_total': done_total,
             'today': fields.Date.to_string(self._lab_today()),
-            'awaiting': [dict(self._card(w, ul_labels, usual),
-                              at_station=w.workcenter_id.sudo().display_name)
-                         for w in awaiting],
+            'awaiting': [self._waiting_card(w, w.id in can_open) for w in awaiting],
             # What the columns would hold if they were not capped, so a lead reading
             # "40" never mistakes the page for the queue.
             'totals': {'incoming': incoming_total, 'working': working_total,
@@ -953,6 +960,32 @@ class LabStation(models.AbstractModel):
         }
 
     @api.model
+    def _waiting_card(self, wo, can_open=True):
+        """A job sent on and not taken yet: what its line on the board says.
+
+        Not a whole card. This column is forty lines of "which job, whose, and
+        where it went"; built as full cards it was half of everything the board
+        sent to a phone (54 KB against 27 KB, measured on a bench with a full
+        column), for fields no line of it shows. (client, 2026-12-14)
+        """
+        production = wo.production_id
+        order = production.sale_id if production else self.env['sale.order']
+        return {
+            'id': wo.id,
+            'name': wo.display_name,
+            'production': production.name if production else '',
+            'order': order.name or '',
+            'patient': order.patient or '',
+            'clinic': order.partner_id.display_name if order else '',
+            'product_name': (production.product_id.name or '').strip() if production else '',
+            'at_station': wo.workcenter_id.sudo().display_name or '',
+            # How long it has stood there untaken: the hand-over the other bench
+            # has ignored longest is the one to walk over about.
+            'waiting_days': self._age(wo, production)['here_days'],
+            'can_open': bool(can_open),
+        }
+
+    @api.model
     def _age(self, wo, production):
         """{here_days, case_days, stale}: how long at this bench, and in the lab."""
         now = fields.Datetime.now()
@@ -961,7 +994,10 @@ class LabStation(models.AbstractModel):
             # The step before this one left at the moment this one arrived.
             # Of its own arch: the lower chain is banded after the upper, so
             # every upper hand-over otherwise read as the lower piece arriving.
-            earlier = production.workorder_ids.filtered(
+            # Elevated: the step before is at another bench, which a bench-bound
+            # reader cannot see - so for them no job had ever "arrived" and the
+            # card could not say how long it had stood here. (client, 2026-12-14)
+            earlier = production.sudo().workorder_ids.filtered(
                 lambda w, this=wo: (w.arch or '') == (this.arch or '')
                 and w.sequence < this.sequence and w.handed_over_at)
             arrived = max(earlier.mapped('handed_over_at'), default=None)

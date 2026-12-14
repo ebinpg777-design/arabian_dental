@@ -192,14 +192,22 @@ class MrpWorkorderHandover(models.Model):
                                         copy=False)
     handed_over_at = fields.Datetime('Handed Over', readonly=True, copy=False, index='btree_not_null')
 
+    # WORKED OUT ELEVATED (`compute_sudo`), both of them. A bench-bound user reads
+    # only the steps at their own benches, so worked out as them the next step
+    # was the next step THEY could see - usually none - and the board told the
+    # whole floor "Hand on to finish" for a job going to the bench beside them,
+    # and asked "hand it to the last step?" before every scan. Where a job goes
+    # is a fact about the job, not about who is asking. (client, 2026-12-14)
     next_workorder_id = fields.Many2one(
-        'mrp.workorder', compute='_compute_next_workorder', string='Goes To')
+        'mrp.workorder', compute='_compute_next_workorder', compute_sudo=True,
+        string='Goes To')
     # Computed alongside, NOT `related='next_workorder_id.workcenter_id'`: a related
     # built on a non-stored compute makes Odoo try to resolve the chain in SQL, and any
     # write that touches workcenter_id then dies with "cannot convert to SQL because it
     # is not stored".
     next_workcenter_id = fields.Many2one(
-        'mrp.workcenter', compute='_compute_next_workorder', string='Next Station')
+        'mrp.workcenter', compute='_compute_next_workorder', compute_sudo=True,
+        string='Next Station')
     is_accepted = fields.Boolean(compute='_compute_is_accepted', search='_search_is_accepted')
 
     @api.depends('accepted_at')

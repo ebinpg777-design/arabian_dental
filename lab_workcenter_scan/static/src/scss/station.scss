@@ -1965,3 +1965,574 @@ $st-danger: #b3261e; // start again — the one act that destroys work
         &:hover { background: $o-gray-100; }
     }
 }
+
+// ═══════════════════════════════════════════════════════════════════════════
+// THE BOARD ON A DESK. (client, 2026-12-14: "In the Desktop view lot of padding
+// and unwanted spaces which makes lot of scrolling ... improve the UI of
+// widgets and colours ... attractive and user friendly to normal users")
+//
+// The same board - the same header, chips, four columns and cards - drawn
+// tighter and flatter:
+//   * the header is four slim rows where it was eight: measured on a 1366px
+//     screen the first card is 256px down where it was 657px;
+//   * on a desktop the columns fill the window and each scrolls by itself: a
+//     queue of forty is no longer a page seven thousand pixels long, and the
+//     scan box and the people never leave the screen;
+//   * an empty column gives its width to the ones holding work, and a column
+//     wide enough lays its cards two abreast;
+//   * flat colour: no gradient, no shouted capitals, one tint per column.
+// Appended, not woven in: the rules above carry a year of the floor's own
+// corrections, and every one of them still applies under these.
+// ═══════════════════════════════════════════════════════════════════════════
+$st-late: #b3261e;
+$st-hold: #9a6700;
+
+.o_st {
+    padding: .625rem .75rem;
+    // The board is a column of rows inside a window of fixed height, and a row
+    // that scrolls sideways may be squeezed to nothing to make the rest fit:
+    // the names vanished from the phone that way. No row gives up its height.
+    > * { flex-shrink: 0; }
+
+    // ---------------------------------------------------------------- flat
+    .o_st_scan {
+        background: $st-work;
+        &:hover { filter: none; background: darken($st-work, 5%); }
+    }
+    .o_st_scan_many:hover { background: rgba($st-work, .08) !important; }
+    .o_st_people_l, .o_st_daybar_l, .o_st_bench_l, .o_st_teambar_l {
+        text-transform: none;
+        letter-spacing: 0;
+        font-size: .8125rem;
+        font-weight: 600;
+        color: $o-gray-700;
+    }
+    .o_st_flag {
+        display: inline-flex;
+        align-items: center;
+        font-weight: 700;
+        letter-spacing: 0;
+        white-space: nowrap;
+        line-height: 1.45;
+    }
+    button.o_st_flag { border: 0; }
+
+    // ---------------------------------------------------------------- the bar
+    // One wrapping row: the station, the two scan buttons, the bench's day, the
+    // day itself; then the typed box and what can be done to a number. The scan
+    // wrapper dissolves so its three children are the bar's own items.
+    .o_st_bar {
+        justify-content: flex-start;
+        align-items: center;
+        gap: .375rem .5rem;
+        margin-bottom: .5rem;
+    }
+    .o_st_scanwrap { display: contents; }
+    .o_st_who { order: 1; }
+    .o_st_pick { order: 2; }
+    .o_st_scan { order: 3; }
+    .o_st_bench { order: 4; }
+    .o_st_daybar { order: 5; }
+    .o_st_type { order: 6; flex: 1 1 100%; }
+
+    .o_st_eyebrow { display: none; }
+    .o_st_id {
+        min-height: 0;
+        gap: .5rem;
+        padding: .125rem .5rem .125rem .125rem;
+    }
+    .o_st_id_chip { width: 2.5rem; height: 2.5rem; font-size: .9375rem; font-weight: 700; }
+    .o_st_id_body { flex-direction: row; flex-wrap: wrap; align-items: center; gap: 0 .5rem; }
+    .o_st_name { font-size: 1.25rem; }
+    .o_st_id_code { align-self: center; margin-top: 0; }
+    .o_st_pick { min-height: 40px; padding: 0 .875rem; font-size: .875rem; }
+
+    // The bench's day, said in the bar: no box of its own.
+    .o_st_bench {
+        flex: 1 1 18rem;
+        min-width: 0;
+        gap: .5rem;
+        margin: 0;
+        padding: 0 .25rem;
+        border: 0;
+        background: transparent;
+    }
+    .o_st_bench_set { padding: .1875rem .625rem; }
+    .o_st_daybar { margin: 0 0 0 auto; gap: .25rem; }
+    .o_st_done_date { flex: 0 0 auto; width: 9rem; min-width: 0; }
+    .o_st_fresh {
+        display: inline-flex;
+        align-items: center;
+        gap: .375rem;
+        min-height: 2rem;
+        padding: 0 .625rem;
+        border: 1px solid $border-color;
+        border-radius: .4rem;
+        background: $body-bg;
+        color: $o-gray-700;
+        font-size: .8rem;
+        font-variant-numeric: tabular-nums;
+        white-space: nowrap;
+        &:hover:not(:disabled) { color: $st-work; border-color: $st-work; }
+    }
+
+    .o_st_type { border-radius: .5rem; }
+    .o_st_type_acts { flex-wrap: wrap; gap: .25rem; }
+
+    // ---------------------------------------------------------------- who the scans go to
+    .o_st_teambar { margin: 0 0 .5rem; padding: .25rem .625rem; border-radius: .5rem; }
+    .o_st_mate_a { font-weight: 700; }
+    // The way in, when no team is chosen: one quiet button at the end of the
+    // people it chooses from.
+    .o_st_teambar_set {
+        width: auto;
+        min-height: 40px;
+        margin-left: auto;
+        padding: 0 .75rem;
+        gap: .25rem;
+        border: 1px dashed rgba($st-work, .55);
+        border-radius: 999px;
+        background: $body-bg;
+        color: darken($st-work, 8%);
+        font-size: .8125rem;
+        font-weight: 600;
+        white-space: nowrap;
+        .fa-users { font-size: .875rem; }
+        &:hover { background: rgba($st-work, .08); }
+    }
+
+    .o_st_people { gap: .3125rem; margin-bottom: .5rem; }
+
+    // ---------------------------------------------------------------- find, order, show only
+    .o_st_findbar { gap: .3125rem .375rem; margin-bottom: .5rem; }
+    .o_st_find { flex: 0 1 22rem; }
+    .o_st_looks { display: inline-flex; flex-wrap: wrap; gap: .25rem; margin-left: auto; }
+    .o_st_look {
+        display: inline-flex;
+        align-items: center;
+        min-height: 40px;
+        padding: 0 .625rem;
+        border: 1px solid $border-color;
+        border-radius: 999px;
+        background: $body-bg;
+        color: $o-gray-800;
+        font-size: .8125rem;
+        font-weight: 600;
+        white-space: nowrap;
+        &:hover { border-color: $o-gray-500; }
+    }
+    .o_st_look_n {
+        min-width: 1.25rem;
+        margin-left: .375rem;
+        padding: 0 .3125rem;
+        border-radius: 999px;
+        background: rgba($o-gray-900, .08);
+        font-size: .75rem;
+        font-weight: 700;
+        text-align: center;
+        font-variant-numeric: tabular-nums;
+    }
+    .o_st_look_late   { color: darken($st-late, 4%); }
+    .o_st_look_today  { color: darken($st-in, 6%); }
+    .o_st_look_urgent { color: $danger; }
+    .o_st_look_pending, .o_st_look_call { color: $st-hold; }
+    .o_st_look_on {
+        background: rgba($st-work, .12);
+        border-color: $st-work;
+        color: darken($st-work, 8%);
+    }
+
+    // The phone's way between columns: nothing on a screen that shows them all.
+    .o_st_jump { display: none; }
+
+    // ---------------------------------------------------------------- the columns
+    .o_st_cols { gap: .5rem; }
+    .o_st_col {
+        display: flex;
+        flex-direction: column;
+        padding: 0;
+        min-height: 0;
+        border-top-width: 1px;
+        border-radius: .5rem;
+        overflow: hidden;
+    }
+    // A heading in the column's own colour: which column this is, read from
+    // across the bench without reading the word.
+    .o_st_col_h {
+        flex: 0 0 auto;
+        gap: .5rem;
+        margin: 0;
+        padding: .375rem .5rem .375rem .625rem;
+        font-size: .875rem;
+        cursor: pointer;
+        user-select: none;
+        border-bottom: 1px solid $border-color;
+        background: rgba($o-gray-900, .05);
+    }
+    .o_st_col_t {
+        flex: 1 1 auto;
+        min-width: 0;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+    }
+    .o_st_col_fold { flex: 0 0 auto; font-size: .6875rem; opacity: .55; }
+    .o_st_count {
+        flex: 0 0 auto;
+        background: $body-bg;
+        border: 1px solid rgba($o-gray-900, .12);
+        font-weight: 700;
+        font-variant-numeric: tabular-nums;
+        white-space: nowrap;
+    }
+    .o_st_col_in {
+        border-color: rgba($st-in, .35);
+        .o_st_col_h { background: rgba($st-in, .11); color: darken($st-in, 10%); }
+    }
+    .o_st_col_work {
+        border-color: rgba($st-work, .35);
+        .o_st_col_h { background: rgba($st-work, .11); color: darken($st-work, 8%); }
+    }
+    .o_st_col_wait {
+        border-color: rgba($st-late, .3);
+        .o_st_col_h { background: rgba($st-late, .08); color: darken($st-late, 6%); }
+    }
+    .o_st_col_done {
+        border-color: rgba($st-done, .4);
+        .o_st_col_h { background: rgba($st-done, .13); color: darken($st-done, 14%); }
+    }
+    .o_st_count_warn { background: $body-bg; border-color: rgba($st-late, .35); color: darken($st-late, 4%); }
+
+    .o_st_col_list { padding: .375rem; min-height: 0; }
+    .o_st_col_folded {
+        .o_st_col_list { display: none; }
+        .o_st_col_h { border-bottom: 0; }
+    }
+    .o_st_col_note { padding: 0 .25rem .375rem; font-size: .75rem; color: $o-gray-700; }
+    .o_st_none { padding: .375rem .25rem; }
+    .o_st_more { padding: .25rem .25rem 0; font-size: .75rem; }
+
+    // ---------------------------------------------------------------- one job
+    // The edge says how the job stands before a word of it is read: late is
+    // red, due today amber, on hold a dull gold.
+    .o_st_card {
+        margin-bottom: .3125rem;
+        border-left: 3px solid $o-gray-300;
+        border-radius: .375rem;
+        // the card measures itself: see the narrow-card rule at the end
+        container-type: inline-size;
+        container-name: st-card;
+    }
+    .o_st_card_today   { border-left-color: $st-in; }
+    .o_st_card_late    { border-left-color: $st-late; }
+    .o_st_card_urgent  { border-left-color: $danger; background-color: rgba($danger, .035); }
+    .o_st_card_pending { border-left-color: $st-hold; background-color: rgba($st-hold, .05); }
+    .o_st_card_wait    { border-left-style: solid; border-left-color: rgba($st-late, .45); padding: .3125rem .5rem; }
+    .o_st_card_done    { border-left-color: rgba($st-done, .6); padding: .3125rem .5rem; }
+    // The round undo button sits on the corner of a passed-on card: the two
+    // lines beside it stop short of it instead of running underneath.
+    .o_st_card_done:has(.o_st_undo_done) {
+        .o_st_title, .o_st_case { padding-right: 2.125rem; }
+    }
+    .o_st_undo_done { top: .25rem; right: .25rem; }
+    // not this reader's to open: no hand, no lift
+    .o_st_card_flat    { cursor: default; &:hover { box-shadow: none; } }
+
+    .o_st_body { padding: .3125rem .5rem .25rem; }
+    .o_st_tick { top: .0625rem; right: .0625rem; width: 34px; height: 34px; font-size: 1rem; }
+    // The number, then what is wrong with the job, sharing a row where both fit.
+    .o_st_top {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: .1875rem .375rem;
+    }
+    .o_st_tick ~ .o_st_top { padding-right: 1.875rem; }
+    .o_st_tick ~ .o_st_top .o_st_flags { padding-right: 0; }
+    .o_st_title {
+        display: flex;
+        align-items: center;
+        gap: .375rem;
+        min-width: 0;
+        font-size: .9375rem;
+        white-space: nowrap;
+    }
+    .o_st_mo { padding: 0 .375rem; font-size: .9375rem; font-weight: 700; letter-spacing: 0; }
+    .o_st_ref { margin-left: 0; vertical-align: baseline; }
+    .o_st_top .o_st_flags { margin: 0; gap: .1875rem; }
+    .o_st_flag { padding: .0625rem .4375rem; }
+    .o_st_case {
+        margin-top: .125rem;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+    }
+    .o_st_product { margin-top: .0625rem; }
+    // Where a sent-on job went, at the end of its own number's row.
+    .o_st_to {
+        flex: 0 1 auto;
+        min-width: 0;
+        margin-left: auto;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+        font-size: .75rem;
+        font-weight: 600;
+        color: darken($st-late, 4%);
+    }
+    // What the piece is, then who has it: one row where the card has room.
+    .o_st_foot {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: .125rem .5rem;
+        margin-top: .1875rem;
+        .o_st_meta { display: flex; flex-wrap: wrap; align-items: center; gap: .25rem; margin: 0; }
+        .o_st_sub { margin: 0; min-width: 0; }
+    }
+    .o_st_op { font-size: .8125rem; color: $o-gray-700; }
+    .o_st_chip {
+        display: inline-block;
+        padding: 0 .375rem;
+        border-radius: .25rem;
+        background: $o-gray-200;
+        color: $o-gray-800;
+        font-size: .75rem;
+        font-weight: 700;
+        line-height: 1.5;
+    }
+    .o_st_chip_shade { background: rgba($st-work, .13); color: darken($st-work, 10%); }
+    .o_st_chip_qty   { background: rgba($o-brand-primary, .12); color: $o-brand-primary; }
+    .o_st_card_done .o_st_meta { font-size: .75rem; }
+
+    // The buttons under a card: white, the verb in the bench's colour.
+    // One line always: the verb whole, the destination cut where the card ends
+    // (the whole of it is in the tooltip).
+    .o_st_go {
+        min-width: 0;
+        min-height: 40px;
+        padding: 0 .5rem;
+        gap: .375rem;
+        background-color: $body-bg;
+        color: darken($st-work, 8%);
+        font-size: .875rem;
+        white-space: nowrap;
+        > span:not(.o_st_go_dot) { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+    }
+    .o_st_alt { width: 46px; min-height: 40px; background-color: $body-bg; }
+
+    // Being read again: the cards stay, a shade quieter. Delayed, so an answer
+    // that comes straight back never flickers.
+    .o_st_cols { transition: opacity .15s ease .25s; }
+    &.o_st_refreshing .o_st_cols { opacity: .6; }
+}
+
+// A MOUSE IS NOT A GLOVED THUMB. Where the pointer is fine the controls come
+// down from 44-52px to 32-36px: on a desk every row of thumb-sized buttons is a
+// row of cards that fell off the screen. Tablets and phones keep their targets.
+@media (min-width: 992px) and (pointer: fine) {
+    .o_st {
+        .o_st_scan { min-height: 38px; padding: .25rem 1rem; font-size: .9375rem; border-radius: .5rem; gap: .5rem; }
+        .o_st_pick { min-height: 34px; padding: 0 .75rem; font-size: .8125rem; }
+        .o_st_type { min-height: 0; padding: .1875rem .25rem .1875rem .5rem; }
+        .o_st_type_in { font-size: .9375rem; }
+        .o_st_type_go { padding: .25rem .625rem; }
+        .o_st_type_find { min-height: 30px; padding: .1875rem .5rem; border-radius: .375rem; }
+        .o_st_person { min-height: 30px; padding: .0625rem .625rem; gap: .375rem; font-size: .8125rem; }
+        .o_st_person_c { font-size: .75rem; }
+        .o_st_teambar_set, .o_st_look, .o_st_sort { min-height: 30px; }
+        .o_st_sort { padding: 0 .625rem; font-size: .8125rem; }
+        .o_st_find { min-height: 32px; }
+        .o_st_find_in { font-size: .875rem; }
+        .o_st_teambar_b { min-height: 30px; }
+        .o_st_go { min-height: 32px; }
+        .o_st_alt,
+        .o_st_col_work .o_st_actions:has(.o_st_go) .o_st_alt { width: 38px; min-height: 32px; }
+        .o_st_actions:not(:has(.o_st_go)) .o_st_alt { min-height: 24px; }
+    }
+}
+
+// THE COLUMNS FILL THE WINDOW AND SCROLL ONE BY ONE. Only where they sit side by
+// side and there is height to give them, and only once there are columns - the
+// station chooser is a page and scrolls like one. `:has()` also lifts this above
+// the rule in flow.scss that makes the whole board one scrolling page.
+// If the header ever needs more than the window leaves (a bench of twenty-two
+// names on a short screen), the columns keep a floor and the page scrolls again.
+@media (min-width: 992px) and (min-height: 540px) {
+    html .o_web_client > .o_action_manager > .o_action.o_st:has(> .o_st_cols) {
+        display: flex;
+        flex-direction: column;
+        max-width: none;
+        overflow-y: auto;
+
+        > * { flex: 0 0 auto; }
+        > .o_st_cols {
+            flex: 1 1 0;
+            min-height: 17rem;
+            display: flex;
+            align-items: stretch;
+        }
+        .o_st_col { flex: 1 1 0; min-width: 0; }
+        // Holding nothing: a narrow strip that still says its name, so the
+        // columns with work get the width - and a job arriving widens it.
+        .o_st_col_empty { flex: 0 1 13rem; }
+        .o_st_col_folded {
+            flex: 0 0 2.5rem;
+            .o_st_col_h {
+                flex: 1 1 auto;
+                flex-direction: column;
+                justify-content: flex-start;
+                padding: .5rem .25rem;
+            }
+            .o_st_col_t { writing-mode: vertical-rl; flex: 0 1 auto; order: 2; .fa { display: none; } }
+            .o_st_count { order: 1; min-width: 0; padding: .125rem .25rem; }
+            .o_st_col_fold { order: 3; transform: rotate(-90deg); }
+            .o_st_col_list { display: none; }
+        }
+        // Two cards abreast where a column is wide enough for both.
+        .o_st_col_list {
+            flex: 1 1 auto;
+            overflow-y: auto;
+            display: grid;
+            // min() written through interpolation: Sass cannot compare rem with %
+            grid-template-columns: repeat(auto-fill, minmax(#{"min(17.5rem, 100%)"}, 1fr));
+            // each row as tall as its cards: left to `auto`, a full column
+            // squeezed every row to fit and cut the buttons off the cards
+            grid-auto-rows: max-content;
+            gap: .3125rem;
+            align-content: start;
+
+            > .o_st_card {
+                margin-bottom: 0;
+                display: flex;
+                flex-direction: column;
+                > .o_st_actions { margin-top: auto; }
+            }
+            > .o_st_none, > .o_st_col_note, > .o_st_more { grid-column: 1 / -1; }
+        }
+        .o_st_bulk { position: static; margin-top: .5rem; padding: .375rem .75rem; }
+    }
+}
+
+// A WIDE DESK: TWO ROWS, WHATEVER THEY HOLD. The bench's day takes what is left
+// of the first row - a long station name, a manager's extra buttons and a
+// target's sentence all fit without pushing anything down - and the day sits
+// at the end of the row the typed number is on.
+@media (min-width: 1340px) {
+    .o_st .o_st_bar {
+        display: grid;
+        grid-template-columns: auto auto auto auto minmax(0, 1fr) auto;
+        align-items: center;
+    }
+    .o_st {
+        // row / column / row end / column end
+        .o_st_who { grid-area: 1 / 1; }
+        .o_st_pick { grid-area: 1 / 2; }
+        .o_st_scan { grid-area: 1 / 3; }
+        .o_st_scan_many { grid-area: 1 / 4; }
+        .o_st_bench { grid-area: 1 / 5 / auto / -1; }
+        // One line: the box for the number gives up its width before a
+        // button is pushed underneath.
+        .o_st_type { grid-area: 2 / 1 / auto / 6; min-width: 0; flex-wrap: nowrap; }
+        .o_st_type_in { flex: 1 1 7rem; width: auto; min-width: 6rem; }
+        .o_st_type_acts { flex: 0 1 auto; min-width: 0; }
+        .o_st_type_find { padding-left: .4375rem; padding-right: .4375rem; }
+        .o_st_daybar { grid-area: 2 / 6; margin-left: 0; }
+    }
+}
+
+// Another day on screen adds "Today" and a sentence to the day bar, and on a
+// laptop that pushed the buttons beside it onto three lines. The sentence goes
+// where there is no room for it: the date is in the box and on the column.
+@media (min-width: 1340px) and (max-width: 1759.98px) {
+    .o_st .o_st_daybar_note { display: none; }
+}
+// ...and on the narrowest of them the calendar says "Day" without the word.
+@media (min-width: 1340px) and (max-width: 1599.98px) {
+    .o_st .o_st_daybar_l { font-size: 0; .fa { font-size: .875rem; margin: 0; } }
+    // With "Back to today" beside it, the refresh button is its arrows alone.
+    .o_st .o_st_daybar:has(.o_st_done_today) {
+        .o_st_fresh_t { display: none; }
+        .o_st_done_date { width: 8.25rem; }
+    }
+}
+
+// A tablet keeps its grid of columns; a folded one is its heading alone.
+@media (max-width: 991.98px) {
+    .o_st .o_st_col { padding: 0; }
+    .o_st .o_st_daybar { margin-left: 0; }
+}
+
+@media (max-width: 599.98px) {
+    .o_st {
+        // The controls in the order a phone is used, each its own row - but
+        // the two scan buttons share one: they were two full rows of thumb.
+        .o_st_bar { flex-direction: row; flex-wrap: wrap; align-items: center; }
+        .o_st_who, .o_st_pick, .o_st_bench, .o_st_daybar, .o_st_type { flex: 0 0 100%; width: 100%; }
+        .o_st_scan { order: 3; flex: 3 1 0; width: auto; min-width: 0; padding-left: .5rem; padding-right: .5rem; }
+        .o_st_scan_many { flex: 2 1 0; }
+        // THE NAMES ARE ONE ROW THAT SLIDES. Wrapped, six names were five rows
+        // and a bench of twenty-two was a screen and a half before any work.
+        .o_st_people, .o_st_looks {
+            flex-wrap: nowrap;
+            overflow-x: auto;
+            scrollbar-width: none;
+            margin-right: -.5rem;
+            padding-right: .5rem;
+            &::-webkit-scrollbar { display: none; }
+            > * { flex: 0 0 auto; }
+        }
+        .o_st_teambar_set { margin-left: 0; }
+        .o_st_looks { margin-left: 0; width: 100%; }
+        .o_st_find { flex: 1 1 100%; max-width: none; }
+        // HOW MUCH IS IN EACH COLUMN, and the way to it: on a phone the four
+        // columns are one long page.
+        .o_st_jump {
+            position: sticky;
+            top: 0;
+            z-index: 4;
+            display: grid;
+            grid-auto-flow: column;
+            grid-auto-columns: minmax(0, 1fr);
+            gap: .25rem;
+            margin: 0 -.5rem .375rem;
+            padding: .25rem .5rem;
+            background: $o-gray-100;
+            border-bottom: 1px solid $border-color;
+        }
+        .o_st_jump_b {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            min-height: 44px;
+            padding: .125rem;
+            border: 1px solid $border-color;
+            border-radius: .5rem;
+            background: $body-bg;
+        }
+        .o_st_jump_n { font-size: 1rem; font-weight: 700; line-height: 1.15; font-variant-numeric: tabular-nums; }
+        .o_st_jump_l { font-size: .6875rem; color: $o-gray-700; white-space: nowrap; }
+        .o_st_jump_arr .o_st_jump_n  { color: darken($st-in, 6%); }
+        .o_st_jump_work .o_st_jump_n { color: darken($st-work, 6%); }
+        .o_st_jump_wait .o_st_jump_n { color: darken($st-late, 4%); }
+        .o_st_jump_done .o_st_jump_n { color: darken($st-done, 12%); }
+        .o_st_col { scroll-margin-top: 4.25rem; }
+    }
+}
+
+// A CARD TOO NARROW FOR ITS BUTTONS: four columns on a tablet leave a card
+// 200px, and four icons beside "Hand on" left the verb no room at all. There
+// the verb takes a row to itself - with the room, at last, to say where to -
+// and the icons share the row beneath. The card measures itself, so this
+// holds wherever a card ends up narrow, whatever the screen.
+@container st-card (max-width: 18.5rem) {
+    .o_st .o_st_actions:has(.o_st_go) {
+        flex-wrap: wrap;
+        .o_st_go { flex: 1 1 100%; }
+        .o_st_go_hand { display: flex; line-height: inherit; }
+        .o_st_go_dest { display: inline; }
+        .o_st_alt { flex: 1 1 0; width: auto; }
+        .o_st_alt:first-of-type { border-left: 0; }
+    }
+}

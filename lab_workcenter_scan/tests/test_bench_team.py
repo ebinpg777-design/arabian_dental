@@ -131,6 +131,10 @@ class TestBenchTeam(TransactionCase):
     def test_a_technicians_scan_carries_no_team(self):
         """Who does which job is the lead's call: a team sent by somebody who is not
         one is not applied, and the scan asks as it always did."""
+        # (where the lab has NOT said a technician's scan takes the job in their
+        # own name - said here, so a copy of a lab that has does not answer it)
+        self.env['ir.config_parameter'].sudo().set_str(
+            'lab_workcenter_scan.technician_takes_own_scan', '')
         mo, wo = self._job()
         answer = self.env['lab.station'].with_user(self.asha).scan(
             mo.name, self.bench.id, team=[self.asha.id, self.ben.id])
