@@ -1,0 +1,210 @@
+// Part of ebshel_time_off_calendar. See LICENSE file for full copyright and licensing details.
+//
+// Flat colours only. A public holiday is the one day on the calendar nobody may
+// miss: a rose cell, its date in red, its name in the day.
+$tocal-holiday-bg: #fdecee;
+$tocal-holiday-ink: #c0263d;
+$tocal-wait: #b45309;
+$tocal-ink: #1f2937;
+$tocal-muted: #6b7280;
+$tocal-line: #e5e7eb;
+
+.o_timeoff_calendar .o_calendar_widget {
+    // ------------------------------------------------------------ holidays
+    .o_tocal_holiday:not(.fc-day-other) {
+        background-color: $tocal-holiday-bg !important;
+
+        .fc-daygrid-day-number { color: $tocal-holiday-ink !important; font-weight: 700; }
+    }
+    .fc-timegrid-col.o_tocal_holiday { background-color: rgba($tocal-holiday-bg, .7) !important; }
+
+    .o_tocal_holiday_name {
+        margin: 0 .25rem .125rem;
+        padding: .0625rem .375rem;
+        border-left: 3px solid $tocal-holiday-ink;
+        border-radius: .25rem;
+        background: #fff;
+        color: $tocal-holiday-ink;
+        font-size: .72rem;
+        font-weight: 600;
+        line-height: 1.35;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+    }
+    .o_tocal_holiday_head {
+        background-color: $tocal-holiday-bg;
+    }
+    .o_tocal_head_holiday {
+        color: $tocal-holiday-ink;
+        font-size: .7rem;
+        font-weight: 600;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+    }
+
+    // ------------------------------------------------------- off each day
+    // top-right corner: Sunday's top-left holds the week number
+    .fc-daygrid-day-frame { position: relative; }
+    .o_tocal_count {
+        position: absolute;
+        top: 3px;
+        right: 4px;
+        z-index: 1;
+        padding: 0 .4rem;
+        border-radius: 1rem;
+        background: #eef2f7;
+        color: #475569;
+        font-size: .68rem;
+        font-weight: 600;
+        line-height: 1.5;
+        cursor: default;
+        white-space: nowrap;
+    }
+    .o_tocal_count_many { background: #fff1e0; color: $tocal-wait; }
+
+    // ------------------------------------------------------ the leave labels
+    // Odoo's pastel chips with grey text were hard to read across a room.
+    .fc-event .fc-event-main,
+    .fc-event .o_event_title {
+        color: $tocal-ink;
+        font-weight: 500;
+    }
+
+    // today: the date itself, unmistakable
+    .fc-day-today:not(.o_calendar_disabled):not(.o_tocal_holiday) {
+        background-color: #f3f7ff;
+    }
+}
+
+// the year view: small cells, the colour says it
+.o_timeoff_calendar .fc-dayGridYear-view .o_tocal_holiday:not(.fc-day-disabled) .fc-daygrid-day-number {
+    border-radius: 50%;
+    background: $tocal-holiday-bg;
+    color: $tocal-holiday-ink !important;
+    font-weight: 700;
+}
+
+// ----------------------------------------------------------------- the panel
+.o_calendar_sidepanel_content {
+    .o_tocal_board {
+        display: flex;
+        flex-direction: column;
+        gap: .625rem;
+        margin: .75rem 0 1rem;
+    }
+    .o_tocal_card {
+        display: block;
+        width: 100%;
+        padding: .625rem .75rem;
+        border: 1px solid $tocal-line;
+        border-radius: .5rem;
+        background: #fff;
+        text-align: left;
+    }
+    .o_tocal_h {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        margin-bottom: .375rem;
+        color: $tocal-ink;
+        font-weight: 700;
+        font-size: .875rem;
+    }
+    .o_tocal_badge {
+        min-width: 1.6rem;
+        padding: 0 .45rem;
+        border-radius: 1rem;
+        background: #eef2f7;
+        color: #334155;
+        font-size: .78rem;
+        text-align: center;
+    }
+    .o_tocal_row {
+        display: flex;
+        flex-direction: column;
+        padding: .3rem 0;
+        border-top: 1px solid #f1f2f4;
+    }
+    .o_tocal_name { color: $tocal-ink; font-size: .84rem; font-weight: 600; }
+    .o_tocal_meta { color: $tocal-muted; font-size: .76rem; }
+    .o_tocal_muted { color: $tocal-muted; font-size: .8rem; }
+    .o_tocal_pending {
+        display: inline-block;
+        white-space: nowrap;
+        margin-left: .35rem;
+        padding: 0 .35rem;
+        border-radius: .25rem;
+        background: #fff1e0;
+        color: $tocal-wait;
+        font-size: .7rem;
+        font-weight: 600;
+    }
+    .o_tocal_more {
+        margin-top: .25rem;
+        padding: 0;
+        border: 0;
+        background: none;
+        color: #2563eb;
+        font-size: .8rem;
+        font-weight: 600;
+    }
+
+    .o_tocal_wait {
+        display: flex;
+        align-items: center;
+        gap: .5rem;
+        border-color: #f6c88f;
+        border-left: 4px solid $tocal-wait;
+        background: #fff8ef;
+        color: $tocal-ink;
+        font-size: .84rem;
+
+        > .fa { color: $tocal-wait; }
+        .o_tocal_wait_text { flex: 1 1 auto; }
+        .o_tocal_wait_go { color: $tocal-wait; font-weight: 700; }
+        &:hover { background: #fff1e0; }
+    }
+    .o_tocal_wait_none {
+        border-color: $tocal-line;
+        border-left-color: #16a34a;
+        background: #fff;
+        > .fa, .o_tocal_wait_go { color: #16a34a; }
+    }
+
+    .o_tocal_hol {
+        display: flex;
+        align-items: center;
+        gap: .625rem;
+        width: 100%;
+        padding: .3rem 0;
+        border: 0;
+        border-top: 1px solid #f1f2f4;
+        background: none;
+        text-align: left;
+        &:hover .o_tocal_name { color: $tocal-holiday-ink; }
+    }
+    .o_tocal_hol_date {
+        display: flex;
+        flex: 0 0 2.6rem;
+        flex-direction: column;
+        align-items: center;
+        padding: .15rem 0;
+        border-radius: .375rem;
+        background: #f3f4f6;
+        color: #374151;
+        line-height: 1.1;
+        b { font-size: 1rem; }
+        small { font-size: .66rem; text-transform: uppercase; }
+    }
+    .o_tocal_hol_soon .o_tocal_hol_date { background: $tocal-holiday-bg; color: $tocal-holiday-ink; }
+    .o_tocal_hol_body { display: flex; flex-direction: column; min-width: 0; }
+
+    .o_tocal_ph_date {
+        padding: 0 .35rem;
+        border-radius: .25rem;
+        background: $tocal-holiday-bg;
+        color: $tocal-holiday-ink;
+    }
+}

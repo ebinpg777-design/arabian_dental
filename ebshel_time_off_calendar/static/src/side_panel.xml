@@ -1,0 +1,72 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Part of ebshel_time_off_calendar. See LICENSE file for full copyright and licensing details. -->
+<templates xml:space="preserve">
+    <t t-inherit="hr_holidays.TimeOffCalendarSidePanel" t-inherit-mode="extension">
+        <!-- Above the list of people: what a planner looks for first. -->
+        <xpath expr="//t[@t-foreach='this.sortedFilterSections']" position="before">
+            <div t-if="this.board.data" class="o_tocal_board">
+                <t t-set="board" t-value="this.board.data"/>
+
+                <button t-if="board.pending !== false" type="button" class="o_tocal_card o_tocal_wait"
+                        t-att-class="{ o_tocal_wait_none: !board.pending }" t-on-click="() => this.openPending()">
+                    <i class="fa fa-hourglass-half" title="Waiting"/>
+                    <span class="o_tocal_wait_text">
+                        <b t-out="board.pending"/>
+                        <t t-if="board.pending === 1"> request waits</t>
+                        <t t-else=""> requests wait</t>
+                        for your approval
+                    </span>
+                    <span class="o_tocal_wait_go">Review</span>
+                </button>
+
+                <div class="o_tocal_card">
+                    <div class="o_tocal_h">
+                        <span><i class="fa fa-user-times me-1" title="Off today"/>Off today</span>
+                        <span class="o_tocal_badge" t-out="board.off_count"/>
+                    </div>
+                    <div t-if="!board.off_count" class="o_tocal_muted">Everyone is in.</div>
+                    <div t-foreach="this.offShown" t-as="person" t-key="person.id" class="o_tocal_row">
+                        <span class="o_tocal_name">
+                            <t t-out="person.employee"/>
+                            <span t-if="person.pending" class="o_tocal_pending">to approve</span>
+                        </span>
+                        <span class="o_tocal_meta">
+                            <t t-if="person.type"><t t-out="person.type"/> · </t>
+                            <t t-out="this.untilText(person)"/>
+                        </span>
+                    </div>
+                    <button t-if="this.offHidden" type="button" class="o_tocal_more"
+                            t-on-click="() => this.board.allOff = true">
+                        Show <t t-out="this.offHidden"/> more
+                    </button>
+                </div>
+
+                <div t-if="board.upcoming.length" class="o_tocal_card">
+                    <div class="o_tocal_h">
+                        <span><i class="fa fa-star me-1" title="Public holidays"/>Public holidays ahead</span>
+                    </div>
+                    <button t-foreach="board.upcoming" t-as="holiday" t-key="holiday.id" type="button"
+                            class="o_tocal_hol" t-att-class="{ o_tocal_hol_soon: holiday.in_days &lt;= 7 }"
+                            t-att-title="'Show ' + holiday.name + ' on the calendar'"
+                            t-on-click="() => this.showHoliday(holiday)">
+                        <t t-set="chip" t-value="this.dayChip(holiday.date)"/>
+                        <span class="o_tocal_hol_date">
+                            <b t-out="chip.day"/><small t-out="chip.month"/>
+                        </span>
+                        <span class="o_tocal_hol_body">
+                            <span class="o_tocal_name" t-out="holiday.name"/>
+                            <span class="o_tocal_meta">
+                                <t t-out="chip.weekday"/> · <t t-out="this.inDaysText(holiday)"/>
+                                <t t-if="holiday.last != holiday.date"> · till <t t-out="this.shortDate(holiday.last)"/></t>
+                            </span>
+                        </span>
+                    </button>
+                </div>
+            </div>
+        </xpath>
+        <!-- the holidays of the days on screen, coloured as on the calendar -->
+        <xpath expr="//li[@t-foreach='this.bankHolidays()']/span" position="attributes">
+            <attribute name="class" add="o_tocal_ph_date" separator=" "/>
+        </xpath>
+    </t>
+</templates>
