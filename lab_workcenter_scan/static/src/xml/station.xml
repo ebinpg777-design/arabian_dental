@@ -41,8 +41,10 @@
                     class="o_st_pick" t-attf-style="--bench-hue: {{ this.stationHue }}"
                     t-on-click="() => this.openStationPicker()">
                 <i class="fa fa-exchange me-1" title="Change station"/>
-                <t t-if="this.state.data.workcenter">Change station</t>
-                <t t-else="">Choose a station</t>
+                <span class="o_st_pick_t">
+                    <t t-if="this.state.data.workcenter">Change station</t>
+                    <t t-else="">Choose a station</t>
+                </span>
                 <span class="o_st_pick_n"><t t-out="this.state.data.stations.length"/></span>
             </button>
             <!-- The picker exists for shared terminals and for a head who runs two
@@ -73,6 +75,11 @@
                 <!-- Typed instead of scanned: a torn label, a card left behind, a
                      laptop with no camera. Same server rule as a scan. (client, 2026-08-29) -->
                 <div class="o_st_type" role="search">
+                    <!-- The number and its Go are one box on a desk: drawn apart,
+                         Go read as the first of the row of buttons after it.
+                         Dissolved (display: contents) wherever the old layout
+                         stands. (client, 2026-12-14) -->
+                    <span class="o_st_type_box">
                     <i class="fa fa-keyboard-o" title="Type a job number"/>
                     <input type="text" class="o_st_type_in" t-ref="this.typedRef"
                            t-model.proxy="this.state.typed"
@@ -85,6 +92,7 @@
                             t-att-disabled="!this.state.typed.trim() or this.state.busy">
                         Go
                     </button>
+                    </span>
                     <!-- The three things done to a TYPED or scanned number, grouped
                          so they can be a row of proper targets on a phone instead of
                          three 25px pills crammed beside the field. (client, 2026-09-12) -->
@@ -97,6 +105,9 @@
                             title="Where is this job right now?">
                         <i class="fa fa-search me-1" title="Find"/>Where?
                     </button>
+                    <!-- Asking / putting right / marking: three short groups read
+                         faster than eight buttons in a line. (client, 2026-12-14) -->
+                    <span class="o_st_type_sep" aria-hidden="true"/>
                     <!-- The wrong name tapped at a hand-over, or a card scanned
                          twice. Correcting it used to mean doing something else
                          over again. (client, 2026-09-12) -->
@@ -125,6 +136,7 @@
                             title="Scan a job card to start that case again">
                         <i class="fa fa-refresh me-1" title="Start again"/>Start again
                     </button>
+                    <span class="o_st_type_sep" aria-hidden="true"/>
                     <!-- The case is waiting on a change - or the change is made.
                          Marks the ORDER, so it cannot be invoiced in between. Any
                          job of the lab: the call often comes after the job has
@@ -169,6 +181,7 @@
                 <span class="o_st_daybar_l">
                     <i class="fa fa-calendar me-1"/>Day
                 </span>
+                <span class="o_st_day_nav">
                 <button class="o_st_done_step" t-att-disabled="this.state.doneBusy"
                         t-on-click="() => this.stepDone(-1)" title="The day before">
                     <i class="fa fa-chevron-left" title="Earlier"/>
@@ -183,6 +196,7 @@
                         t-on-click="() => this.stepDone(1)" title="The day after">
                     <i class="fa fa-chevron-right" title="Later"/>
                 </button>
+                </span>
                 <button t-if="!this.state.data.done_is_today" class="o_st_done_today"
                         t-att-disabled="this.state.doneBusy"
                         t-on-click="() => this.showDone(this.state.data.today)">
@@ -236,14 +250,19 @@
                         </t>
                     </span>
                 </t>
-                <span t-else="" class="o_st_bench_m">
-                    <b t-out="bd.done"/> taken or finished · no target set for this day
-                </span>
+                <t t-else="">
+                    <span class="o_st_bench_m o_st_bench_plain">
+                        <b class="o_st_bench_k" t-out="bd.done"/> taken or finished
+                    </span>
+                    <!-- Beside the bench's name on a desk, where it is the one
+                         thing cut short when the row runs out - never the count. -->
+                    <span class="o_st_bench_nt">no target set for this day</span>
+                </t>
                 <!-- Set where the day is read. Only for whoever may write targets. -->
                 <button t-if="this.state.data.can_set_targets" class="o_st_bench_set"
                         t-on-click="() => this.setTargets()"
                         title="Set this bench's targets for the day">
-                    <i class="fa fa-pencil me-1"/>Set targets
+                    <i class="fa fa-pencil me-1"/><span class="o_st_bench_set_t">Set targets</span>
                 </button>
             </div>
             </t>
@@ -371,6 +390,7 @@
                         t-att-class="{
                             'o_st_person_on': this.state.person === p.id,
                             'o_st_person_free': p.id === 'none',
+                            'o_st_person_idle': p.id === 'none' and !p.load,
                             'o_st_person_far': this.farNames.has(p.id),
                             'o_st_person_lead': p.is_lead }"
                         t-on-click="() => this.showPerson(p)">
@@ -381,6 +401,7 @@
                          to 0 at midnight with work still on the bench, and the work
                          that had been passed on was nowhere. (client, 2026-11-25) -->
                     <span t-if="p.id !== 'none'" class="o_st_person_c o_st_person_hand"
+                          t-att-class="{ 'o_st_person_zero': !p.load }"
                           t-att-title="p.load + ' in hand at this bench'">
                         <i class="fa fa-hand-paper-o me-1" aria-hidden="true"/><t t-out="p.load"/>
                     </span>
@@ -389,7 +410,9 @@
                          what the who-did-it popup spreads by. (client, 2026-09-09) -->
                     <span class="o_st_person_c"
                           t-att-class="{ 'o_st_person_met': p.target_met,
-                                         'o_st_person_short': p.target and !p.target_met }"
+                                         'o_st_person_short': p.target and !p.target_met,
+                                         'o_st_person_did': p.id !== 'none',
+                                         'o_st_person_zero': !(p.id === 'none' ? p.load : p.done_count) }"
                           t-att-title="p.id === 'none' ? 'Waiting to be given out' : (
                               p.all_benches
                               ? p.day_count + ' of ' + p.target + ' taken or finished '

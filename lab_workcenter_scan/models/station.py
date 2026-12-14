@@ -1949,6 +1949,15 @@ class LabStation(models.AbstractModel):
             ['|', '|', ('name', 'ilike', term), ('patient', 'ilike', term),
              ('partner_id', 'ilike', term)],
             order='date_order desc, id desc', limit=FIND_LIMIT)
+        # The number in a technician's hand is the JOB's - it is what the card
+        # and the box ("MO or SO number") both say - and it found nothing: the
+        # case sitting on the asker's own bench was "Nothing matches". A job
+        # number answers with its order, ahead of the looser matches.
+        # (client, 2026-12-14)
+        by_job = self.env['mrp.production'].sudo().search(
+            [('name', 'ilike', term), ('sale_id', '!=', False)],
+            order='id desc', limit=FIND_LIMIT).sale_id
+        orders = (by_job | orders)[:FIND_LIMIT]
         if not orders:
             return []
         productions = self.env['mrp.production'].sudo().search(

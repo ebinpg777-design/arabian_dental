@@ -2684,13 +2684,30 @@ $st-chip-over: #e2e5ea;
         }
     }
     // A target met or missed keeps its filled number: that one is a signal.
+    // Of the plain ones, a nought is said quietly and work is not: what is in
+    // hand is a teal badge, what was finished is green, so a lead reads who is
+    // carrying the bench without reading six pairs of noughts. (client, 2026-12-14)
     .o_st_person_c:not(.o_st_person_met):not(.o_st_person_short) {
         min-width: 0;
         padding: 0;
         background-color: transparent;
         color: $o-gray-600;
+        &.o_st_person_zero { color: $o-gray-500; .fa { opacity: .55; } }
+        &.o_st_person_hand:not(.o_st_person_zero) {
+            min-width: 1.625rem;
+            padding: 0 .4375rem;
+            background-color: rgba($st-work, .14);
+            color: darken($st-work, 8%);
+            font-weight: 600;
+            .fa { opacity: .85; }
+        }
+        &.o_st_person_did:not(.o_st_person_zero) {
+            color: #0b6b3a;
+            font-weight: 600;
+            .fa { opacity: 1; }
+        }
     }
-    .o_st_person_on .o_st_person_c:not(.o_st_person_met):not(.o_st_person_short),
+    .o_st_person_on .o_st_person_c:not(.o_st_person_met):not(.o_st_person_short):not(.o_st_person_hand),
     .o_st_person_free .o_st_person_c { color: inherit; }
     .o_st_person_free .o_st_person_c { font-weight: 700; }
     .o_st_person_c + .o_st_person_c { margin-left: .125rem; }
@@ -2773,4 +2790,339 @@ $st-chip-over: #e2e5ea;
         .o_st_type { grid-area: 2 / 1 / auto / 7; }
         .o_st_daybar { grid-area: 2 / 7; }
     }
+}
+
+// ═══════════════════════════════════════════════════════════════════════════
+// THE HEADER AS ONE DRAWN THING  (client, 2026-12-14: "please improve the UI")
+//
+// The two panels were tidy and still read as a strip of grey with bold words
+// on it: every label the same weight, four kinds of button, a Go that looked
+// switched off, a sentence floating in the first row. Same controls, same
+// places; what changed is how each KIND of thing is drawn, so the eye can
+// tell them apart before it reads them:
+//   * a FIELD is white with an outline (the number, the date, Find);
+//   * a BUTTON is white with an outline and its icon in the colour of what it
+//     does - blue asks, teal puts right, amber marks, red undoes work;
+//   * a FILTER is a pill; the one that is on is teal;
+//   * words are medium weight; bold is kept for the station, the scan
+//     button, what is selected and a number that is not nought.
+// The number row is a toolbar across the foot of the panel, the number and
+// its Go one box, the eight buttons in three groups; the day is one joined
+// control; the bench's day is two short lines at the end of the first row,
+// which it shares with nothing that can push it onto a row of its own.
+// ═══════════════════════════════════════════════════════════════════════════
+$st-look: #2466a8;      // asked, never done: Track, Where?
+$st-band: #f3f5f8;      // the toolbar's own ground
+$st-ctl: #d5dae1;       // a control's outline
+
+.o_st .o_st_type_box,
+.o_st .o_st_day_nav { display: contents; }
+.o_st .o_st_type_sep { display: none; }
+
+@media (min-width: 600px) {
+    .o_st {
+        .o_st_bar, .o_st_filters { border-radius: .625rem; }
+
+        // ------------------------------------------------------------ first row
+        .o_st_name { font-weight: 600; }
+        .o_st_id_chip { font-weight: 600; }
+        .o_st_pick, .o_st_teambar_set { border-color: $st-ctl; font-weight: 500; }
+        // The second scan button is the first one's tint, not an empty outline.
+        .o_st_scan { font-weight: 600; }
+        .o_st_scan_many {
+            background: rgba($st-work, .1) !important;
+            border-color: rgba($st-work, .3) !important;
+            color: darken($st-work, 8%) !important;
+            &:hover { background: rgba($st-work, .17) !important; }
+        }
+
+        // ------------------------------------------------------------ the number row
+        .o_st_type { gap: .375rem; padding: .25rem .375rem; background: $st-band; }
+        .o_st_type_box {
+            position: relative;
+            display: inline-flex;
+            align-items: stretch;
+            flex: 1 1 9.5rem;
+            min-width: 8.5rem;
+            max-width: 17rem;
+            height: 34px;
+            > .fa {
+                position: absolute;
+                left: .625rem;
+                top: 50%;
+                transform: translateY(-50%);
+                color: $o-gray-500;
+                font-size: .875rem;
+                pointer-events: none;
+            }
+        }
+        .o_st_type_in {
+            flex: 1 1 auto;
+            width: auto;
+            min-width: 0;
+            padding: 0 .5rem 0 2rem;
+            border: 1px solid $st-ctl;
+            border-right: 0;
+            border-radius: .5rem 0 0 .5rem;
+            background: $body-bg;
+            font-size: .875rem;
+            &:focus { position: relative; border-color: $st-work; box-shadow: none; }
+        }
+        .o_st_type_box:focus-within > .fa { color: $st-work; z-index: 1; }
+        // Nothing typed: Go is a plain grey end to the box, not a faded button.
+        .o_st_type_go {
+            flex: 0 0 auto;
+            padding: 0 .75rem;
+            border-radius: 0 .5rem .5rem 0;
+            font-size: .8125rem;
+            font-weight: 600;
+            &:hover:not(:disabled) { background: darken($st-work, 5%); }
+            &:disabled { opacity: 1; background: #e3e7ec; color: $o-gray-600; }
+        }
+
+        // What can be done to that number: real buttons, one outline each.
+        .o_st_type_acts { gap: .3125rem; }
+        .o_st_type_acts .o_st_type_find {
+            min-height: 34px;
+            padding: 0 .625rem;
+            border: 1px solid $st-ctl;
+            border-radius: .5rem;
+            background: $body-bg;
+            color: $o-gray-800;
+            font-size: .8125rem;
+            font-weight: 500;
+            white-space: nowrap;
+            .fa { color: $st-look; }
+            &:hover:not(:disabled) { border-color: $o-gray-500; background: $body-bg; color: $o-gray-900; }
+            &:active:not(:disabled) { background: $st-chip; }
+            &:disabled { opacity: .55; }
+            &.o_st_type_fix .fa, &.o_st_type_reassign .fa { color: $st-work; }
+            &.o_st_type_amend .fa, &.o_st_type_pend .fa { color: $st-hold; }
+            &.o_st_type_cancel .fa, &.o_st_type_redo .fa { color: $st-danger; }
+        }
+
+        // ------------------------------------------------------------ the day
+        .o_st_daybar { gap: .375rem; }
+        .o_st_day_nav { display: inline-flex; align-items: stretch; height: 34px; }
+        .o_st_day_nav .o_st_done_step {
+            min-height: 0;
+            min-width: 2rem;
+            padding: 0 .5rem;
+            border-color: $st-ctl;
+            border-radius: 0;
+            background: $body-bg;
+            color: $o-gray-700;
+            &:first-child { border-radius: .5rem 0 0 .5rem; }
+            &:last-child { border-radius: 0 .5rem .5rem 0; }
+            &:hover:not(:disabled) { background: $st-chip; color: $o-gray-900; }
+            &:disabled { opacity: 1; color: $o-gray-400; }
+        }
+        .o_st_day_nav .o_st_done_date {
+            position: relative;
+            min-height: 0;
+            margin: 0 -1px;
+            padding: 0 .5rem;
+            border-color: $st-ctl;
+            border-radius: 0;
+            background: $body-bg;
+            color: $o-gray-900;
+            font-size: .8125rem;
+            font-variant-numeric: tabular-nums;
+            &:focus { z-index: 1; border-color: $st-work; outline: 0; }
+        }
+        // Another day is on screen: the way back is the one tinted thing here.
+        .o_st_done_today {
+            min-height: 34px;
+            padding: 0 .625rem;
+            border-color: rgba($st-in, .35);
+            border-radius: .5rem;
+            background: rgba($st-in, .1);
+            color: darken($st-in, 8%);
+            font-weight: 600;
+            white-space: nowrap;
+            &:hover:not(:disabled) { background: rgba($st-in, .18); }
+        }
+        .o_st_fresh {
+            min-height: 34px;
+            padding: 0 .5rem;
+            border-radius: .5rem;
+            color: $o-gray-600;
+            .fa { color: $o-gray-700; }
+            &:hover:not(:disabled) { color: $o-gray-900; .fa { color: $st-work; } }
+        }
+
+        // ------------------------------------------------------------ the bench's day
+        .o_st_bench_l { font-weight: 600; color: $o-gray-800; .fa { color: $st-work; } }
+        .o_st_bench_k { color: $o-gray-900; font-size: 1.0625em; }
+        .o_st_bench_set {
+            padding: .25rem .625rem;
+            border: 1px solid $st-ctl;
+            border-radius: .5rem;
+            background: $body-bg;
+            color: $o-gray-800;
+            font-weight: 500;
+            .fa { color: $st-work; }
+            &:hover { border-color: $o-gray-500; background: $body-bg; color: $o-gray-900; }
+        }
+    }
+}
+
+// Whose work, found by what, in which order, which kind: every screen.
+.o_st {
+    // "no target set": a remark after the count, wherever the line is one line.
+    .o_st_bench_nt {
+        font-size: .8rem;
+        color: $o-gray-600;
+        &::before { content: "\00b7\00a0"; }
+    }
+    // A target not yet met is how most of the day looks: a tinted badge like
+    // work in hand, in amber - a row of filled yellow pills shouted over the
+    // names from eight in the morning. A target MET keeps its solid green.
+    .o_st_person .o_st_person_c.o_st_person_met { font-weight: 600; }
+    .o_st_person .o_st_person_c.o_st_person_short {
+        background-color: rgba($st-in, .15);
+        color: darken($st-in, 8%);
+        font-weight: 600;
+    }
+    .o_st_people_l, .o_st_findbar_l { font-weight: 500; color: $o-gray-600; }
+    .o_st_person { font-weight: 500; }
+    .o_st_person_on, .o_st_person_all { font-weight: 600; }
+    .o_st_person_all:not(.o_st_person_on) { color: $o-gray-700; }
+    // Who leads the bench: the one star that is worth a colour.
+    .o_st_person.o_st_person_lead .o_st_person_n::after { color: #c98500; opacity: 1; }
+    // Nothing waiting to be given out is no alarm: the amber is for when there is.
+    .o_st_person.o_st_person_free.o_st_person_idle:not(.o_st_person_on) {
+        background-color: $st-chip;
+        color: $o-gray-700;
+        &:hover { background-color: $st-chip-over; }
+        .o_st_person_c { font-weight: 500; color: $o-gray-500; }
+    }
+    .o_st_find {
+        border-color: $st-ctl;
+        background: $body-bg;
+        &:focus-within { border-color: $st-work; }
+    }
+    .o_st_sort { border-color: $st-ctl; font-weight: 500; &.o_st_sort_on { font-weight: 600; } }
+    .o_st_look { font-weight: 500; &.o_st_look_on { font-weight: 600; } }
+}
+
+// A DESK FROM 1200 UP: TWO ROWS, WHATEVER THEY HOLD (it was 1340 - a 1280
+// laptop got three rows, the day alone on the middle one).
+//   row 1  station | change | scan | scan many | tray | ........ bench's day
+//   row 2  number + Go, the buttons .......................... the day, refresh
+// Row 2 is drawn as a toolbar across the foot of the panel.
+@media (min-width: 1200px) {
+    .o_st .o_st_bar {
+        display: grid;
+        grid-template-columns: auto auto auto auto auto minmax(0, 1fr) auto;
+        align-items: center;
+        gap: 0 .5rem;
+        padding: 0 .625rem;
+    }
+    // The toolbar's ground: an item of the grid lying under the second row.
+    .o_st .o_st_bar:has(> .o_st_daybar)::before {
+        content: "";
+        grid-area: 2 / 1 / auto / -1;
+        align-self: stretch;
+        margin: 0 -.625rem;
+        border-top: 1px solid $o-gray-200;
+        border-radius: 0 0 calc(.625rem - 1px) calc(.625rem - 1px);
+        background: $st-band;
+    }
+    .o_st {
+        .o_st_who, .o_st_pick, .o_st_scan, .o_st_tray_bar, .o_st_bench { margin-top: .375rem; margin-bottom: .375rem; }
+        .o_st_who { grid-area: 1 / 1; }
+        .o_st_pick { grid-area: 1 / 2; min-height: 38px; }
+        .o_st_scan { grid-area: 1 / 3; }
+        .o_st_scan_many { grid-area: 1 / 4; }
+        .o_st_tray_bar { grid-area: 1 / 5; min-height: 38px; padding: 0 .75rem; }
+
+        .o_st_type {
+            grid-area: 2 / 1 / auto / 7;
+            min-width: 0;
+            flex-wrap: nowrap;
+            margin: .3125rem 0;
+            padding: 0;
+            border: 0;
+            background: transparent;
+        }
+        .o_st_type_box { flex: 1 1 9.5rem; min-width: 8.5rem; }
+        .o_st_type_acts { flex: 0 0 auto; min-width: 0; flex-wrap: nowrap; }
+        .o_st_type_sep {
+            display: block;
+            flex: 0 0 1px;
+            width: 1px;
+            height: 1.125rem;
+            margin: 0 .1875rem;
+            background: $st-ctl;
+        }
+        .o_st_daybar { grid-area: 2 / 7; margin: .3125rem 0; flex-wrap: nowrap; }
+        // The date box draws its own calendar: the word and a second one go.
+        .o_st_daybar_l { display: none; }
+        .o_st_done_date { width: 8.5rem; }
+        .o_st_fresh_t { font-size: .78125rem; }
+
+        // The bench's day: its name and its bar over the sentence about it,
+        // both inside the height the station's name already gives the row.
+        .o_st_bench {
+            grid-area: 1 / 6 / auto / -1;
+            justify-self: end;
+            display: grid;
+            grid-template-columns: auto minmax(4rem, 8.5rem) auto minmax(0, 1fr) auto;
+            grid-template-rows: auto auto;
+            align-items: center;
+            gap: .0625rem .5rem;
+            flex: none;
+            min-width: 0;
+            max-width: 100%;
+            padding: 0 0 0 .75rem;
+            border-left: 1px solid $o-gray-200;
+            border-radius: 0;
+            line-height: 1.3;
+        }
+        .o_st_bench_l { grid-area: 1 / 1; }
+        .o_st_bench_bar { grid-area: 1 / 2; min-width: 0; height: .5rem; }
+        .o_st_bench_n { grid-area: 1 / 3; font-size: .875rem; }
+        .o_st_bench_m {
+            grid-area: 2 / 1 / auto / 5;
+            min-width: 0;
+            overflow: hidden;
+            white-space: nowrap;
+            text-overflow: ellipsis;
+        }
+        .o_st_bench_nt {
+            grid-area: 1 / 2 / auto / 5;
+            min-width: 0;
+            overflow: hidden;
+            white-space: nowrap;
+            text-overflow: ellipsis;
+            &::before { content: none; }
+        }
+        .o_st_bench_set { grid-area: 1 / 5 / 3 / 6; align-self: center; margin-left: .375rem; }
+    }
+}
+
+// 1200 to 1339: the same two rows with less to spend. The clock beside the
+// refresh arrows goes and the three groups close up; under 1280 the words of
+// "Change station" and of "Set targets" give way too (each keeps its icon and
+// its hover).
+@media (min-width: 1200px) and (max-width: 1279.98px) {
+    .o_st {
+        .o_st_pick_t, .o_st_bench_set_t, .o_st_bench_nt { display: none; }
+        .o_st_bench_set .fa { margin: 0 !important; }
+    }
+}
+@media (min-width: 1200px) and (max-width: 1339.98px) {
+    .o_st {
+        .o_st_fresh_t { display: none; }
+        .o_st_type_sep { margin: 0; }
+        .o_st_type_acts { gap: .25rem; }
+        .o_st_type_acts .o_st_type_find { padding: 0 .4375rem; }
+        .o_st_type_box { min-width: 7rem; }
+    }
+}
+// With "Back to today" beside it, the refresh button is its arrows alone.
+@media (min-width: 1200px) and (max-width: 1599.98px) {
+    .o_st .o_st_daybar:has(.o_st_done_today) .o_st_fresh_t { display: none; }
+    .o_st .o_st_daybar_note { display: none; }
 }

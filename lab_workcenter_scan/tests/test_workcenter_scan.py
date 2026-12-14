@@ -1276,6 +1276,20 @@ class TestScannedCodes(TransactionCase):
             self.assertTrue(piece['here'])
             self.assertEqual(piece['standing'], 'waiting')
 
+    def test_where_finds_a_case_by_its_job_number(self):
+        """The number on the card is the job's, and the box asks for "MO or SO
+        number": typed there, it found nothing. (client, 2026-12-14)"""
+        self._link_sale_order()
+        station = self.env['lab.station']
+        for term in (self.mo.name, self.mo.name.lower(), self.mo.name[-5:]):
+            rows = station.find_cases(term, self.wc.id)
+            self.assertTrue(rows, "%r finds something" % term)
+            self.assertIn(self.so.id, [r['order_id'] for r in rows], "%r finds the case" % term)
+        first = station.find_cases(self.mo.name, self.wc.id)[0]
+        self.assertEqual(first['order_id'], self.so.id, "the job's own order comes first")
+        self.assertTrue(first['pieces'][0]['here'])
+        self.assertFalse(station.find_cases('NO-SUCH-JOB-9X9', self.wc.id))
+
     def test_only_the_floor_may_look_cases_up(self):
         """Both look-ups read elevated. Left public, they answered any login every
         order's patient, doctor and bench. (review, 2026-09-15)"""
