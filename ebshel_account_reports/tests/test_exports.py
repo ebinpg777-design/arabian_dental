@@ -82,7 +82,40 @@ class TestFinReportExports(TransactionCase):
 
     def test_an_unknown_choice_falls_back(self):
         layout = self.Report._export_layout({'scope': 'everything; DROP', 'orientation': 'diagonal', 'notes': 0})
-        self.assertEqual(layout, {'scope': 'full', 'orientation': 'auto', 'filters': True, 'notes': False})
+        self.assertEqual(layout, {'scope': 'full', 'orientation': 'auto', 'filters': True, 'notes': False,
+                                  'search': '', 'collapsed': []})
+
+    def test_as_on_the_screen_keeps_what_the_search_box_leaves(self):
+        """A ledger searched for one account and printed "as on the screen" printed every
+        account of the ledger. (client, 2026-12-14)"""
+        mine = self.income.code
+        data = self.ledger.get_report_data(self.year)
+        account = next(l for l in data['lines'] if mine in (l.get('name') or ''))
+        options = dict(self.year, expanded=[account['id']])
+        layout = {'scope': 'screen', 'search': '  %s ' % mine.lower()}
+        rows = self.ledger.export_rows(options, layout)['rows']
+        everything = self.ledger.export_rows(options, {'scope': 'screen'})['rows']
+        self.assertGreater(len(everything), len(rows))
+        names = [str(r[0]) for r in rows[1:]]
+        self.assertIn(account['name'], names, "the account searched for")
+        self.assertGreater(len(names), 1, "with its entries, unfolded on the screen")
+        others = [l['name'] for l in data['lines'] if l.get('kind') == 'account' and mine not in l['name']]
+        self.assertFalse(set(others) & set(names), "and no other account")
+        preview = self.ledger.get_export_preview(options, layout)
+        self.assertEqual(preview['lines'], len(rows) - 1)
+        facts = dict(self.ledger._filters_in_words(dict(self.ledger._export_lines(options, layout)[1])))
+        self.assertEqual(facts.get('Lines containing'), mine.lower(), "the PDF says it was searched")
+
+    def test_as_on_the_screen_leaves_out_a_heading_folded_there(self):
+        rev = self._rev(self.year)
+        options = dict(self.year, expanded=[rev['id']])
+        open_ = self.pl.get_export_preview(options, {'scope': 'screen'})
+        folded = self.pl.get_export_preview(options, {'scope': 'screen', 'collapsed': [rev['id']]})
+        kids = len(self.pl.expand_line(self.year, rev['id'])['lines'])
+        self.assertEqual(folded['lines'], open_['lines'] - kids)
+        # folding is the screen's: everything is still everything
+        self.assertEqual(self.pl.get_export_preview(options, {'scope': 'full', 'collapsed': [rev['id']]})['lines'],
+                         self.pl.get_export_preview(options, {'scope': 'full'})['lines'])
 
     def test_paper_turns_on_its_side_when_the_columns_need_it(self):
         self.assertFalse(self.pl.get_export_preview(self.year, {'scope': 'summary'})['landscape'])

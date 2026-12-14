@@ -1168,7 +1168,13 @@ export class FinReportViewer extends Component {
 
     get exportLayout() {
         const x = this.state.exporter;
-        return { scope: x.scope, orientation: x.orientation, filters: x.filters, notes: x.notes };
+        // the search box and the folded headings are the screen's own: without them
+        // "As on the screen" printed every account of a ledger searched for one
+        // (client, 2026-12-14)
+        return {
+            scope: x.scope, orientation: x.orientation, filters: x.filters, notes: x.notes,
+            search: this.state.search.trim(), collapsed: Object.keys(this.state.collapsed),
+        };
     }
 
     async countExport() {
@@ -1225,8 +1231,19 @@ export class FinReportViewer extends Component {
     }
 
     get exportButton() {
+        const x = this.state.exporter;
+        // a hundred pages take the server a quarter of a minute: say so while it works,
+        // a spinner alone looked like nothing happening (client, 2026-12-14)
+        if (x.busy && x.format === "pdf") {
+            const pages = x.preview && x.preview.pages;
+            return pages > 20 ? _t("Making %s pages, about %s s…", pages, Math.max(5, Math.round(pages / 6)))
+                : _t("Making the PDF…");
+        }
+        if (x.busy && x.format === "xlsx") {
+            return _t("Making the workbook…");
+        }
         const names = { xlsx: _t("Download the workbook"), pdf: _t("Make the PDF"), csv: _t("Download the CSV"), copy: _t("Copy the rows") };
-        return names[this.state.exporter.format];
+        return names[x.format];
     }
 
     saveFile(name, blob) {

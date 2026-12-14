@@ -47,6 +47,10 @@ class FinReportExport(models.Model):
             'orientation': layout.get('orientation') if layout.get('orientation') in ORIENTATIONS else 'auto',
             'filters': bool(layout.get('filters', True)),
             'notes': bool(layout.get('notes', True)),
+            # what the search box above the lines leaves, and the headings folded on the
+            # screen: both are the screen's own, never sent with the report's options
+            'search': str(layout.get('search') or '').strip()[:200],
+            'collapsed': [str(i) for i in (layout.get('collapsed') or [])][:2000],
         }
 
     def _export_lines(self, options, layout=None):
@@ -71,9 +75,49 @@ class FinReportExport(models.Model):
                                                       "open the line's journal items to export every one of them."))
             lines.append(line)
         lines = self._polish(lines)
+        if layout['search']:
+            lines = self._searched_lines(lines, layout['search'])
+            options = dict(options, export_search=layout['search'])
+        if layout['scope'] == 'screen' and layout['collapsed']:
+            lines = self._without_folded(lines, set(layout['collapsed']))
         if self.env['ebshel.fin.engine'].lead_company(options).sudo().ebshel_fin_totals_last:
             lines = self._totals_last(lines)
         return engine, options, columns, lines, layout
+
+    @api.model
+    def _searched_lines(self, lines, search):
+        """The lines the search box above the report leaves - the same rule as the screen
+        (viewer.js searchedLines): a line whose name holds the words, with every line it
+        sits under, and the lines under a line whose own name holds them. An export of a
+        ledger searched for one bank account printed the whole ledger. (client, 2026-12-14)"""
+        words = search.lower()
+        by_id = {l.get('id'): l for l in lines if l.get('id') is not None}
+        named = lambda line: words in str(line.get('name') or '').lower()
+        keep = set()
+        for line in lines:
+            if named(line):
+                current = line
+                while current is not None and current.get('id') not in keep:
+                    keep.add(current.get('id'))
+                    current = by_id.get(current.get('parent_id')) if current.get('parent_id') else None
+        for line in lines:
+            parent = line.get('parent_id')
+            if parent and parent in keep and named(by_id.get(parent) or {}):
+                keep.add(line.get('id'))
+        return [l for l in lines if l.get('id') in keep]
+
+    @api.model
+    def _without_folded(self, lines, folded):
+        """Out of the lines, those under a heading folded on the screen (viewer.js withoutFolded)."""
+        hidden = set()
+        out = []
+        for line in lines:
+            parent = line.get('parent_id')
+            if parent and (str(parent) in folded or parent in hidden):
+                hidden.add(line.get('id'))
+                continue
+            out.append(line)
+        return out
 
     @api.model
     def _is_empty(self, lines):
@@ -148,6 +192,8 @@ class FinReportExport(models.Model):
                 out.append((label, named(key)))
         if options.get('accounts_query'):
             out.append((_('Accounts'), options['accounts_query']))
+        if options.get('export_search'):
+            out.append((_('Lines containing'), options['export_search']))
         if options.get('label'):
             out.append((_('Label contains'), options['label']))
         if options.get('amount_min') is not None or options.get('amount_max') is not None:
