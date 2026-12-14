@@ -1,0 +1,151 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <!--
+        FINISHED WORKS. What each technician has passed on, by product category.
+        Opens on this month, grouped by technician and then category: each
+        heading carries its count, so "how many zirconia did this technician finish" is
+        read without a click. (client, 2026-12-14)
+    -->
+    <record id="view_finished_work_list" model="ir.ui.view">
+        <field name="name">lab.finished.work.list</field>
+        <field name="model">lab.finished.work</field>
+        <field name="arch" type="xml">
+            <list string="Finished Works" create="false" edit="false" delete="false"
+                  default_order="finished_at desc">
+                <field name="finished_at" string="Finished"/>
+                <field name="technician_id" widget="many2one_avatar_user"/>
+                <field name="role" optional="hide"/>
+                <field name="categ_id" optional="show"/>
+                <field name="product_id" optional="show"/>
+                <field name="operation" optional="show"/>
+                <field name="workcenter_id" optional="show"/>
+                <field name="arch" optional="hide"/>
+                <field name="units" sum="Units" optional="show"/>
+                <field name="sale_id" optional="show"/>
+                <field name="patient" optional="show"/>
+                <field name="partner_id" optional="hide"/>
+                <field name="production_id" optional="hide"/>
+                <field name="works" sum="Works" optional="hide"/>
+            </list>
+        </field>
+    </record>
+
+    <record id="view_finished_work_form" model="ir.ui.view">
+        <field name="name">lab.finished.work.form</field>
+        <field name="model">lab.finished.work</field>
+        <field name="arch" type="xml">
+            <form string="Finished Work" create="false" edit="false" delete="false">
+                <sheet>
+                    <div class="oe_title">
+                        <h2><field name="operation"/></h2>
+                    </div>
+                    <group>
+                        <group>
+                            <field name="technician_id" widget="many2one_avatar_user"/>
+                            <field name="role"/>
+                            <field name="workcenter_id"/>
+                            <field name="finished_at"/>
+                        </group>
+                        <group>
+                            <field name="categ_id"/>
+                            <field name="product_id"/>
+                            <field name="arch" invisible="not arch"/>
+                            <field name="units"/>
+                            <field name="sale_id"/>
+                            <field name="patient"/>
+                            <field name="partner_id"/>
+                            <field name="production_id"/>
+                        </group>
+                    </group>
+                </sheet>
+            </form>
+        </field>
+    </record>
+
+    <!-- Each technician, and under them each category, with the works and
+         units as numbers. Rows only: the action's Technician > Category
+         grouping becomes the rows here too, and a category column on top of
+         it said every figure twice. `works`, not the record count: Odoo 20
+         refuses `__count` in a pivot arch. -->
+    <record id="view_finished_work_pivot" model="ir.ui.view">
+        <field name="name">lab.finished.work.pivot</field>
+        <field name="model">lab.finished.work</field>
+        <field name="arch" type="xml">
+            <pivot string="Finished Works" sample="1">
+                <field name="technician_id" type="row"/>
+                <field name="categ_id" type="row"/>
+                <field name="works" type="measure"/>
+                <field name="units" type="measure"/>
+            </pivot>
+        </field>
+    </record>
+
+    <record id="view_finished_work_search" model="ir.ui.view">
+        <field name="name">lab.finished.work.search</field>
+        <field name="model">lab.finished.work</field>
+        <field name="arch" type="xml">
+            <search string="Finished Works">
+                <field name="technician_id"/>
+                <field name="categ_id"/>
+                <field name="product_id"/>
+                <field name="workcenter_id"/>
+                <field name="sale_id"/>
+                <field name="patient"/>
+                <field name="partner_id"/>
+                <filter name="mine" string="My work" domain="[('technician_id', '=', uid)]"/>
+                <separator/>
+                <!-- One group: ticking two periods widens, never empties, the list. -->
+                <filter name="today" string="Today"
+                        domain="[('finished_on', '=', context_today().strftime('%Y-%m-%d'))]"/>
+                <filter name="yesterday" string="Yesterday"
+                        domain="[('finished_on', '=', (context_today() - relativedelta(days=1)).strftime('%Y-%m-%d'))]"/>
+                <filter name="this_week" string="This week"
+                        domain="[('finished_on', '&gt;=', (context_today() + relativedelta(weekday=0, days=-6)).strftime('%Y-%m-%d'))]"/>
+                <filter name="this_month" string="This month"
+                        domain="[('finished_on', '&gt;=', context_today().strftime('%Y-%m-01'))]"/>
+                <filter name="last_month" string="Last month"
+                        domain="[('finished_on', '&gt;=', (context_today() - relativedelta(months=1)).strftime('%Y-%m-01')),
+                                 ('finished_on', '&lt;', context_today().strftime('%Y-%m-01'))]"/>
+                <separator/>
+                <filter name="finished_on" string="Finished" date="finished_on"/>
+                <group>
+                    <filter name="by_technician" string="Technician"
+                            context="{'group_by': 'technician_id'}"/>
+                    <filter name="by_category" string="Product Category"
+                            context="{'group_by': 'categ_id'}"/>
+                    <filter name="by_product" string="Product"
+                            context="{'group_by': 'product_id'}"/>
+                    <filter name="by_workcenter" string="Work Centre"
+                            context="{'group_by': 'workcenter_id'}"/>
+                    <filter name="by_day" string="Day"
+                            context="{'group_by': 'finished_on:day'}"/>
+                </group>
+                <searchpanel>
+                    <field name="categ_id" string="Product Category" icon="fa-tags"
+                           enable_counters="1"/>
+                </searchpanel>
+            </search>
+        </field>
+    </record>
+
+    <record id="action_finished_work" model="ir.actions.act_window">
+        <field name="name">Finished Works</field>
+        <field name="res_model">lab.finished.work</field>
+        <field name="view_mode">list,pivot,form</field>
+        <field name="search_view_id" ref="view_finished_work_search"/>
+        <field name="context">{'search_default_this_month': 1,
+                               'search_default_by_technician': 1,
+                               'search_default_by_category': 1}</field>
+        <field name="help" type="html">
+            <p class="o_view_nocontent_smiling_face">Nothing finished in this period</p>
+            <p>A step appears here once it is handed on at the station board, under
+               every technician named on it.</p>
+        </field>
+    </record>
+
+    <!-- Beside the Station Board, which is all a technician's Manufacturing
+         menu holds: the two things a technician opens. -->
+    <menuitem id="menu_finished_work" name="Finished Works"
+              parent="mrp.menu_mrp_root" action="action_finished_work"
+              sequence="0" groups="mrp.group_mrp_user"/>
+</odoo>

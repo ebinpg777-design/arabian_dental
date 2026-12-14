@@ -15,3 +15,4 @@ from . import work_target
 from . import tech_day
 from . import floor_memo
 from . import reassign
+from . import finished_work
