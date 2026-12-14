@@ -73,6 +73,8 @@ export class FwCaseItems extends Component {
                 shade: d.colour_id ? d.colour_id.display_name : "",
                 teeth: d.teeth || "", teethCount: parseTeeth(d.teeth).teeth.length, cast: d.cast || false,
                 urgent: !!d.is_urgent, note: d.note || "",
+                // "3–5 units": one price for the range, so no quantity is asked
+                unitRange: d.unit_range_label || "",
                 tone: this.tone(product ? product.id : 0),
             };
         });
@@ -202,8 +204,10 @@ export class FwCaseItems extends Component {
         this.state.teeth = parsed.teeth;
         this.state.extras = parsed.extras;
         this.state.primary = parsed.teeth.some((t) => t[0] >= "5");
-        // the quantity follows the teeth while it still says what the teeth said
-        this.state.follow = line.qty === 1 || line.qty === parsed.teeth.length;
+        // the quantity follows the teeth while it still says what the teeth said -
+        // never for work sold at one price for a range of units: five teeth made
+        // five dentures of it (client, 2026-12-14)
+        this.state.follow = !line.unitRange && (line.qty === 1 || line.qty === parsed.teeth.length);
         this.state.sheet = "teeth";
     }
     hasTooth(tooth) {
@@ -254,9 +258,11 @@ export class FwCaseItems extends Component {
         this.state.teeth = [];
         this.state.extras = [];
     }
-    saveTeeth() {
+    async saveTeeth() {
         const line = this.teethLine;
-        if (line) {
+        if (line && line.unitRange && this.teethArch === "ul") {
+            await this.saveTeethPerJaw(line);
+        } else if (line) {
             const vals = { teeth: this.teethText || false };
             if (this.teethArch) {
                 vals.ul = this.teethArch;
@@ -267,6 +273,26 @@ export class FwCaseItems extends Component {
             line.record.update(vals);
         }
         this.closeSheet();
+    }
+    /**
+     * Work sold at one price for a range of units, with teeth tapped in both jaws:
+     * a denture for each jaw, each of the size its own teeth say - so the item
+     * keeps the upper teeth and the lower ones go to an item of their own. The
+     * server picks each one's product from its teeth. (client, 2026-12-14)
+     */
+    async saveTeethPerJaw(line) {
+        const upper = this.state.teeth.filter((t) => "1256".includes(t[0]));
+        const lower = this.state.teeth.filter((t) => "3478".includes(t[0]));
+        const data = line.record.data;
+        await line.record.update({ teeth: formatTeeth(upper, this.state.extras), ul: "upper" });
+        const added = await this.list.addNewRecord({
+            position: "bottom", mode: "readonly",
+            context: { default_product_id: line.productId, default_ul: "lower", default_quantity: 1,
+                       default_colour_id: data.colour_id ? data.colour_id.id : false,
+                       default_cast: line.cast || false },
+        });
+        const record = added || this.list.records[this.list.records.length - 1];
+        await record.update({ teeth: formatTeeth(lower) });
     }
 
     // ------------------------------------------------------------ the product picker

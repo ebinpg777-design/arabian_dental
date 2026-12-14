@@ -1,0 +1,86 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <!-- Products sold at one price for a range of units: which they are, and the
+         units each covers. (client, 2026-12-14) -->
+    <record id="view_unit_range_list" model="ir.ui.view">
+        <field name="name">lab.unit.range.list</field>
+        <field name="model">lab.unit.range</field>
+        <field name="arch" type="xml">
+            <list>
+                <field name="name"/>
+                <field name="line_ids" widget="many2many_tags" string="Products"/>
+            </list>
+        </field>
+    </record>
+
+    <record id="view_unit_range_form" model="ir.ui.view">
+        <field name="name">lab.unit.range.form</field>
+        <field name="model">lab.unit.range</field>
+        <field name="arch" type="xml">
+            <form>
+                <sheet>
+                    <widget name="web_ribbon" title="Archived" bg_color="text-bg-danger" invisible="active"/>
+                    <field name="active" invisible="1"/>
+                    <div class="oe_title">
+                        <label for="name"/>
+                        <h1><field name="name" placeholder="e.g. the material of the partial denture"/></h1>
+                    </div>
+                    <div class="text-muted mb-3">
+                        Each product below is sold at one price for the number of units it covers.
+                        On a case the executive picks any of them and taps the teeth: the product
+                        whose units hold that many teeth is taken, as one denture - the teeth are
+                        not counted as quantity. Teeth in both jaws are a denture for each jaw.
+                    </div>
+                    <field name="line_ids">
+                        <list editable="bottom">
+                            <field name="sequence" widget="handle"/>
+                            <field name="product_id" options="{'no_create': True}"/>
+                            <field name="units_from"/>
+                            <field name="units_to"/>
+                            <field name="list_price" readonly="1"/>
+                        </list>
+                    </field>
+                    <div class="text-muted small">"To" left at 0: any number of units from "From" up.</div>
+                </sheet>
+            </form>
+        </field>
+    </record>
+
+    <record id="view_unit_range_line_display" model="ir.ui.view">
+        <field name="name">lab.unit.range.line.list</field>
+        <field name="model">lab.unit.range.line</field>
+        <field name="arch" type="xml">
+            <list>
+                <field name="range_id"/>
+                <field name="product_id"/>
+                <field name="units_from"/>
+                <field name="units_to"/>
+                <field name="list_price"/>
+            </list>
+        </field>
+    </record>
+
+    <record id="action_unit_range" model="ir.actions.act_window">
+        <field name="name">Unit Ranges</field>
+        <field name="res_model">lab.unit.range</field>
+        <field name="view_mode">list,form</field>
+        <field name="help" type="html">
+            <p class="o_view_nocontent_smiling_face">Products sold at one price for several units</p>
+            <p>List the sizes of one work together - single unit, two units, three to five
+               units... - with the units each covers. The teeth an executive taps on a case then
+               choose the right one, and are never counted as quantity.</p>
+        </field>
+    </record>
+
+    <!-- On the product, beside "Additional Units As": where its range is said. -->
+    <record id="view_product_template_form_unit_range" model="ir.ui.view">
+        <field name="name">product.template.form.lab.unit.range</field>
+        <field name="model">product.template</field>
+        <field name="inherit_id" ref="lab_fieldwork.view_product_template_form_extra_units"/>
+        <field name="arch" type="xml">
+            <field name="lab_extra_unit_product_id" position="after">
+                <field name="lab_unit_range_info" invisible="not lab_unit_range_info"/>
+            </field>
+        </field>
+    </record>
+</odoo>

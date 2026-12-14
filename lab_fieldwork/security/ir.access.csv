@@ -86,3 +86,7 @@ rule_location_road_company,Road trail: company,lab.location.road,,crud,"[('compa
 access_route_duty_exec,Route duty: mine,lab.route.duty,lab_fieldwork.group_fieldwork_executive,cru,"['|', '|', ('user_id', '=', user.id), ('origin_user_id', '=', user.id), ('requester_id', '=', user.id)]"
 access_route_duty_mgr,Route duty: all,lab.route.duty,lab_fieldwork.group_fieldwork_manager,crud,
 rule_route_duty_company,Route duty: company,lab.route.duty,,crud,"[('company_id', 'in', company_ids)]"
+access_unit_range_all,unit range read,lab.unit.range,base.group_user,r,
+access_unit_range_mgr,unit range manage,lab.unit.range,lab_fieldwork.group_fieldwork_admin,crud,
+access_unit_range_line_all,unit range product read,lab.unit.range.line,base.group_user,r,
+access_unit_range_line_mgr,unit range product manage,lab.unit.range.line,lab_fieldwork.group_fieldwork_admin,crud,

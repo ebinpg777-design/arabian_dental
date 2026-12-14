@@ -143,6 +143,11 @@ $fwc-line: #e2e8f0;
         &.on { background: #2563eb; border-color: #2563eb; color: #fff; box-shadow: 0 2px 8px rgba(37, 99, 235, .35); } }
     &.o_fwci_lower { border-color: $fw-off-line; color: $fw-off-ink; background: $fw-off-bg;
         &.on { background: #0d9488; border-color: #0d9488; color: #fff; box-shadow: 0 2px 8px rgba(13, 148, 136, .35); } } }
+.o_fwci_range { display: flex; flex-direction: column; justify-content: center; flex: 0 0 auto; min-height: 50px; padding: .25rem .75rem;
+    background: #fffbeb; border: 1.5px solid #fde68a; border-radius: .75rem; color: #92400e; line-height: 1.2;
+    b { font-size: 1rem; font-weight: 800; }
+    em { font-style: normal; font-size: .75rem; }
+}
 .o_fwci_qty { display: flex; align-items: center; gap: .25rem; flex: 0 0 auto; background: #fffbeb; border: 1.5px solid #fde68a; border-radius: .75rem; padding: .1875rem; }
 .o_fwci_qbtn { width: 44px; height: 44px; border: 0; border-radius: .625rem; background: #f59e0b; color: #fff; font-size: 1rem;
     &:disabled { background: #fde68a; color: #fff; }

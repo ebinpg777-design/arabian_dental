@@ -223,6 +223,9 @@
                                 <field name="product_id"/>
                                 <field name="ul"/>
                                 <field name="quantity"/>
+                                <!-- "3–5 units": sold at one price for a range, so the
+                                     card asks no quantity (client, 2026-12-14) -->
+                                <field name="unit_range_label"/>
                                 <field name="colour_id"/>
                                 <field name="teeth"/>
                                 <field name="cast"/>

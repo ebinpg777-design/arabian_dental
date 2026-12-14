@@ -199,4 +199,10 @@
               parent="menu_fw_config" sequence="20"
               action="action_fieldwork_users"
               groups="lab_fieldwork.group_fieldwork_admin"/>
+
+    <!-- Products sold at one price for a range of units (client, 2026-12-14) -->
+    <menuitem id="menu_fw_config_unit_ranges" name="Unit Ranges"
+              parent="menu_fw_config" sequence="30"
+              action="action_unit_range"
+              groups="lab_fieldwork.group_fieldwork_admin"/>
 </odoo>

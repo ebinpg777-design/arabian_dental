@@ -71,7 +71,13 @@
                     </button>
                 </div>
                 <!-- quantity: two big targets, and a number pad for the rare large one -->
-                <div class="o_fwci_qty" role="group" aria-label="Quantity">
+                <!-- one price for a range of units: no quantity to enter, the teeth
+                     choose the size (client, 2026-12-14) -->
+                <div class="o_fwci_range" t-if="l.unitRange">
+                    <b><t t-out="this.qtyLabel(l.qty)"/> × <t t-out="l.unitRange"/></b>
+                    <em>One price · tap the teeth</em>
+                </div>
+                <div class="o_fwci_qty" role="group" aria-label="Quantity" t-else="">
                     <button type="button" class="o_fwci_qbtn" aria-label="One less" t-att-disabled="l.qty &lt;= 1" t-on-click="() => this.step(l, -1)"><i class="fa fa-minus" title="One less"/></button>
                     <input type="text" inputmode="decimal" class="o_fwci_qin" t-att-value="this.qtyLabel(l.qty)" aria-label="Quantity" t-on-change="(ev) => this.onQty(l, ev)"/>
                     <button type="button" class="o_fwci_qbtn" aria-label="One more" t-on-click="() => this.step(l, 1)"><i class="fa fa-plus" title="One more"/></button>
@@ -266,7 +272,10 @@
                 <div class="o_fwci_teeth_opts">
                     <button type="button" t-att-class="'o_fwci_opt' + (this.state.primary ? ' on' : '')" t-on-click="() => this.state.primary = !this.state.primary">
                         <i class="fa fa-child" title="Baby teeth"/> Baby teeth</button>
-                    <button type="button" t-att-class="'o_fwci_opt' + (this.state.follow ? ' on' : '')" t-on-click="() => this.state.follow = !this.state.follow"
+                    <!-- not for work sold at one price for a range of units: its teeth
+                         are never the quantity (client, 2026-12-14) -->
+                    <button type="button" t-if="!this.teethLine or !this.teethLine.unitRange"
+                            t-att-class="'o_fwci_opt' + (this.state.follow ? ' on' : '')" t-on-click="() => this.state.follow = !this.state.follow"
                             title="The quantity of the item is the number of teeth">
                         <i class="fa fa-hashtag" title="Quantity"/> Quantity = teeth</button>
                     <button type="button" class="o_fwci_opt o_fwci_opt_clear" t-att-disabled="!this.state.teeth.length" t-on-click="this.clearTeeth">

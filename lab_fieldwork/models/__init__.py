@@ -47,4 +47,5 @@ from . import field_live
 from . import weekly_report
 from . import ir_http
 from . import extra_units
+from . import unit_ranges
 from . import scan_cases
