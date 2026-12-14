@@ -1,6 +1,6 @@
 {
     'name': 'Collections by Sales Route',
-    'version': '20.0.2.17.1',
+    'version': '20.0.2.18.0',
     'summary': 'Route-wise payment tracking and a collection-performance dashboard',
     'description': """
 Collections by Sales Route
@@ -24,7 +24,7 @@ Money coming in, read the way the lab is organised.
     # Executive, scoped to their own route, and names that group in its menu
     # and its access rules. (client, 2026-08-24)
     'depends': ['account', 'sale_custom', 'lab_finance_ops', 'lab_fieldwork',
-               'epg_partner_statement'],
+               'epg_partner_statement', 'lab_whatsapp'],
     'data': [
         'report/collection_report.xml',
         'views/account_payment_views.xml',
@@ -37,6 +37,7 @@ Money coming in, read the way the lab is organised.
         'views/lab_visit_views.xml',
         'views/fieldwork_settings_views.xml',
         'security/ir.access.csv',
+        'data/whatsapp_overdue_template.xml',
     ],
     'assets': {
         'web.assets_backend': [
@@ -45,6 +46,8 @@ Money coming in, read the way the lab is organised.
             'lab_collections/static/src/dashboard/collection_dashboard.xml',
             'lab_collections/static/src/dashboard/my_day_collections.xml',
             'lab_collections/static/src/dashboard/my_day_collections.js',
+            'lab_collections/static/src/open_items/open_item_list.js',
+            'lab_collections/static/src/open_items/open_item_list.xml',
         ],
         'web.report_assets_common': [
             'lab_collections/static/src/scss/collection_report.scss',

@@ -16,7 +16,12 @@
                 tiebreak, so two clinics owing the same are still oldest-first.
                 (client, 2026-08-27)
             -->
+            <!-- js_class: each customer's row carries a WhatsApp reminder of what
+                 has been open too long, for whoever may send WhatsApp. On the row
+                 and not a <groupby> button: Odoo shows those only inside an
+                 opened group, and this list is read folded. (client, 2026-12-14) -->
             <list string="Open Items" create="false" edit="false" delete="false"
+                  js_class="lab_open_item_list"
                   sample="0" default_order="open_amount desc, days desc">
                 <field name="date" string="Item Date"/>
                 <field name="move_id" string="Document"/>

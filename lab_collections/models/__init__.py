@@ -8,3 +8,4 @@ from . import collection_report_render
 from . import finance_ops_countback
 from . import fieldwork_settings
 from . import lab_visit
+from . import res_partner

@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <data noupdate="1">
+        <!-- What a customer reads when the lab reminds them of an old balance:
+             courteous first, the figure once, an easy way out if it is already
+             paid. The lab's to reword (WhatsApp > Templates); never reloaded
+             over its edits. (client, 2026-12-14) -->
+        <record id="tmpl_overdue_reminder" model="epg.whatsapp.template">
+            <field name="name">Overdue Balance Reminder</field>
+            <field name="sequence">30</field>
+            <field name="model_id" ref="base.model_res_partner"/>
+            <field name="event">overdue</field>
+            <field name="phone_field">whatsapp_number</field>
+            <field name="account_id" ref="lab_whatsapp.account_default"/>
+            <field name="body">🙏 *A gentle payment reminder*
+
+Dear {{name|doctor}},
+
+Warm greetings, and thank you for your continued trust in us.
+
+This is a courteous reminder that, as per our records, *{{overdue_open_amount}}* is pending across {{overdue_open_bills}} open for more than {{overdue_after_days}} days.
+
+We would be grateful if you could arrange the payment at your earliest convenience. If it has already been made, kindly ignore this message - or let us know, so that we can update our records.
+
+Should you need a statement or any clarification, we are glad to help.
+
+With sincere thanks and regards,
+Accounts Team</field>
+        </record>
+    </data>
+</odoo>

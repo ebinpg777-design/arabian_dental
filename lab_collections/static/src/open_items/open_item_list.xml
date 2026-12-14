@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<templates xml:space="preserve">
+    <!-- A customer's row of the open-items list, with the reminder on it. On the
+         row itself and not inside the group: Odoo shows a group's own buttons
+         only once the group is opened, and the list opens with every customer
+         folded - which is how it is read. (client, 2026-12-14) -->
+    <t t-name="lab_collections.OpenItemGroupRow" t-inherit="web.ListRenderer.GroupRow" t-inherit-mode="primary">
+        <xpath expr="//div[hasclass('o_group_buttons')]" position="before">
+            <button t-if="this.remindPartner(group)" type="button"
+                    class="o_open_item_remind btn btn-sm btn-light border py-0 px-2 ms-2 fw-normal text-nowrap"
+                    title="Send this customer a polite reminder of the overdue amount on WhatsApp"
+                    t-on-click.stop="() => this.onRemind(group)">
+                <i class="fa fa-whatsapp text-success me-1" aria-hidden="true"/>Remind
+            </button>
+        </xpath>
+    </t>
+</templates>
