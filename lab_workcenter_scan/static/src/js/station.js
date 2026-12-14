@@ -25,6 +25,8 @@ import { StationPickDialog } from "@lab_workcenter_scan/js/station_pick_dialog";
 import { ActionPlugin } from "@web/webclient/actions/action_plugin";
 
 const REFRESH_MS = 60000;
+// How many names a phone shows before the rest wait behind "+N more".
+const NAMES_BEFORE_MORE = 6;
 
 /**
  * The board on the bench.
@@ -80,6 +82,8 @@ export class LabStation extends Component {
             // Columns folded away on this device: a head who never reads
             // "Passed on" gives its width to the queue. (client, 2026-12-14)
             folded: this.recallFolds(),
+            // A phone shows a long bench's first names and a "+N more".
+            allNames: false,
         });
         this.typedRef = signal.ref();
         this.findRef = signal.ref();
@@ -346,6 +350,24 @@ export class LabStation extends Component {
      *  "not given out" pile, which is a filter and not a person. */
     get benchPeople() {
         return (this.state.data?.bench_people || []).filter((p) => p.id !== "none");
+    }
+
+    /** The names a phone keeps behind "+N more": a bench of twenty wrapped is
+     *  ten rows before any work, and slid sideways it hid the buttons at its
+     *  end. The one being looked at is never among them. (client, 2026-12-14) */
+    get farNames() {
+        const people = this.benchPeople;
+        if (people.length <= NAMES_BEFORE_MORE + 2) {
+            return new Set();
+        }
+        return new Set(
+            people.slice(NAMES_BEFORE_MORE).map((p) => p.id)
+                .filter((id) => id !== this.state.person)
+        );
+    }
+
+    toggleNames() {
+        this.state.allNames = !this.state.allNames;
     }
 
     // ------------------------------------------------------- who the scans go to

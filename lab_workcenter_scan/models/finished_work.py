@@ -14,7 +14,7 @@ by. (client, 2026-12-14: "technicians can able to see the list of finished
 works of each technicians. also able to categorise it based on the category of
 product")
 """
-from odoo import fields, models, tools
+from odoo import api, fields, models, tools
 
 # The step a row stands for is `id // ROW_ID_STEP`, the person `id % ROW_ID_STEP`:
 # a stable id, so a row opened from the list is the row that was clicked.
@@ -54,10 +54,32 @@ class LabFinishedWork(models.Model):
     works = fields.Integer(
         'Works', readonly=True, aggregator='sum',
         help="Always 1: summed, it counts the finished works in any grouping.")
+    # What a bench recognises a job by, beside the patient: read on the form.
+    shade = fields.Char('Shade', readonly=True)
+    taken_at = fields.Datetime(
+        'Taken', readonly=True,
+        help="When the step was taken on at the bench.")
     finished_at = fields.Datetime('Finished', readonly=True)
     # The lab's day, not UTC's: a step handed on at 11 at night here is that
     # day's work, and the day filters and the "Day" grouping read this.
     finished_on = fields.Date('Finished On', readonly=True)
+    # The rest of the job, on the form of any one step of it: who did what
+    # before and after. Read as the person looking, so a bench user is shown
+    # the steps the list would show them and no more.
+    job_work_ids = fields.Many2many(
+        'lab.finished.work', string="This Job's Finished Steps",
+        compute='_compute_job_work_ids')
+
+    @api.depends('production_id')
+    def _compute_job_work_ids(self):
+        jobs = self.production_id
+        by_job = {}
+        if jobs:
+            for row in self.search([('production_id', 'in', jobs.ids)],
+                                   order='finished_at, id'):
+                by_job.setdefault(row.production_id.id, []).append(row.id)
+        for work in self:
+            work.job_work_ids = [(6, 0, by_job.get(work.production_id.id, []))]
 
     def init(self):
         tools.drop_view_if_exists(self.env.cr, self._table)
@@ -80,6 +102,8 @@ class LabFinishedWork(models.Model):
                     mo.company_id                              AS company_id,
                     mo.product_qty                             AS units,
                     1                                          AS works,
+                    NULLIF(TRIM(mo.color_scheme), '')          AS shade,
+                    wo.accepted_at                             AS taken_at,
                     wo.handed_over_at                          AS finished_at,
                     (wo.handed_over_at AT TIME ZONE 'UTC' AT TIME ZONE
                         COALESCE(NULLIF(cp.tz, ''), 'Asia/Kolkata'))::date

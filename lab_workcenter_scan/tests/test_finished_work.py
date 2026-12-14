@@ -123,6 +123,48 @@ class TestFinishedWork(TransactionCase):
         self._rows(helped, self.asha).web_read({'workcenter_id': {'fields': {'display_name': {}}},
                                                 'categ_id': {'fields': {'display_name': {}}}})
 
+    def test_the_form_reads_when_it_was_taken_and_the_shade(self):
+        wo = self._step(self.crown, self.ceramic, bench_user_id=self.asha.id,
+                        accepted_at=datetime(2026, 12, 10, 4, 30),
+                        handed_over_at=datetime(2026, 12, 10, 6, 0))
+        wo.production_id.color_scheme = ' A2 '
+        self.env.flush_all()
+        row = self._rows(wo)
+        self.assertEqual(row.taken_at, datetime(2026, 12, 10, 4, 30))
+        self.assertEqual(row.shade, 'A2')
+        # No shade on the job is no shade, not a blank one.
+        bare = self._step(self.crown, self.ceramic, bench_user_id=self.asha.id,
+                          handed_over_at=datetime(2026, 12, 10, 6, 0))
+        self.assertFalse(self._rows(bare).shade)
+        self.assertFalse(self._rows(bare).taken_at)
+
+    def test_the_form_lists_the_jobs_other_steps_in_the_order_they_were_done(self):
+        first = self._step(self.crown, self.ceramic, bench_user_id=self.asha.id,
+                           handed_over_at=datetime(2026, 12, 10, 6, 0))
+        job = first.production_id
+        second = self.env['mrp.workorder'].create({
+            'name': 'Fin Step 2', 'production_id': job.id, 'workcenter_id': self.ortho.id,
+            'bench_user_id': self.dev.id, 'handed_over_at': datetime(2026, 12, 10, 8, 0)})
+        still_open = self.env['mrp.workorder'].create({
+            'name': 'Fin Step 3', 'production_id': job.id, 'workcenter_id': self.ortho.id})
+        elsewhere = self._step(self.crown, self.ceramic, bench_user_id=self.ben.id,
+                               handed_over_at=datetime(2026, 12, 10, 7, 0))
+        self.env.flush_all()
+        row = self._rows(first)
+        self.assertEqual(row.job_work_ids.mapped('workorder_id').ids, [first.id, second.id],
+                         "the job's finished steps, oldest first: not the open one, "
+                         "not another job's")
+        self.assertNotIn(still_open, row.job_work_ids.mapped('workorder_id'))
+        self.assertNotIn(elsewhere, row.job_work_ids.mapped('workorder_id'))
+        # A bench user is shown what the list shows them: Ortho is not Asha's bench.
+        mine = self._rows(first, self.asha)
+        self.assertEqual(mine.job_work_ids.mapped('workorder_id'), first)
+        # ...and the form itself opens for her, as the browser reads it.
+        view = self.env.ref('lab_workcenter_scan.view_finished_work_form')
+        self.Work.with_user(self.asha).get_view(view.id, 'form')
+        mine.web_read({'job_work_ids': {'fields': {
+            'operation': {}, 'technician_id': {'fields': {'display_name': {}}}}}})
+
     def test_the_menu_is_a_technicians(self):
         menus = self.env['ir.ui.menu'].with_user(self.asha).load_menus(False)
         names = {m['name'] for m in menus.values() if isinstance(m, dict) and 'name' in m}

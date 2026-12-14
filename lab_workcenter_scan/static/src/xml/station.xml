@@ -61,6 +61,15 @@
                     <i class="fa fa-clone" title="Scan many"/>
                     <span>Scan many</span>
                 </button>
+                <!-- Who the scans go to, chosen beside the scan buttons it is
+                     about. From a tablet up: a phone keeps its copy at the end
+                     of the names, where its two scan buttons leave no room.
+                     (client, 2026-12-14) -->
+                <button t-if="this.state.data.can_assign and !this.state.team.length and this.benchPeople.length"
+                        class="o_st_teambar_set o_st_tray_bar" t-on-click="() => this.chooseTeam()"
+                        title="Choose who is working on the tray once - one person or several together - and the scans stop asking">
+                    <i class="fa fa-users me-1" title="Team"/>Scanning a tray?
+                </button>
                 <!-- Typed instead of scanned: a torn label, a card left behind, a
                      laptop with no camera. Same server rule as a scan. (client, 2026-08-29) -->
                 <div class="o_st_type" role="search">
@@ -343,8 +352,12 @@
                  dressed as filter chips instead (funnel icon, tinted not filled,
                  an explicit All to clear) so the two controls stop looking like one.
                  (client, 2026-08-29) -->
+            <!-- WHAT IS SHOWN OF THE BENCH - whose work, found by what, in which
+                 order, which kind - is one panel under the one for what is done
+                 to a job. (client, 2026-12-14) -->
+            <div class="o_st_filters">
             <div t-if="this.state.data.can_assign and this.state.data.bench_people.length"
-                 class="o_st_people">
+                 class="o_st_people" t-att-class="{ o_st_people_all: this.state.allNames }">
                 <span class="o_st_people_l">
                     <i class="fa fa-filter me-1"/>Show
                 </span>
@@ -358,6 +371,7 @@
                         t-att-class="{
                             'o_st_person_on': this.state.person === p.id,
                             'o_st_person_free': p.id === 'none',
+                            'o_st_person_far': this.farNames.has(p.id),
                             'o_st_person_lead': p.is_lead }"
                         t-on-click="() => this.showPerson(p)">
                     <i class="fa fa-check o_st_person_check"/>
@@ -407,6 +421,17 @@
                           t-att-class="{ o_st_person_bar_met: p.target_met }"
                           t-attf-style="width: {{ Math.min(100, Math.round(p.day_count * 100 / p.target)) }}%"/>
                 </button>
+                <!-- ON A PHONE the names wrap onto the next row - sliding the row
+                     sideways hid the buttons at its end - and a long bench keeps
+                     its later names behind this. A desk shows them all, and never
+                     this button. (client, 2026-12-14) -->
+                <button t-if="this.farNames.size" class="o_st_people_more"
+                        t-on-click="() => this.toggleNames()">
+                    <t t-if="this.state.allNames">
+                        <i class="fa fa-angle-up me-1" aria-hidden="true"/>Fewer names
+                    </t>
+                    <t t-else="">+<t t-out="this.farNames.size"/> more</t>
+                </button>
                 <!-- Quiet while no team is chosen: one button among the people it
                      chooses from, where it used to be a row of its own saying the
                      same sentence all day. (client, 2026-12-14) -->
@@ -446,6 +471,7 @@
                     </button>
                 </span>
                 <span class="o_st_sorts" role="group" aria-label="Order the queue">
+                    <span class="o_st_findbar_l">Order</span>
                     <button t-foreach="this.state.data.sorts" t-as="s" t-key="s.key"
                             class="o_st_sort"
                             t-att-class="{ o_st_sort_on: this.state.data.sort === s.key }"
@@ -458,6 +484,7 @@
                      cards on screen, and a tap leaves only those in the two
                      working columns. (client, 2026-12-14) -->
                 <span t-if="this.looks.length" class="o_st_looks" role="group" aria-label="Show only">
+                    <span class="o_st_findbar_l">Show only</span>
                     <button t-foreach="this.looks" t-as="l" t-key="l.key"
                             class="o_st_look" t-attf-class="o_st_look_{{ l.key }}"
                             t-att-class="{ o_st_look_on: this.state.look === l.key }"
@@ -472,6 +499,7 @@
                     <t t-out="this.matchTotal"/> job(s) match “<t t-out="this.state.data.query"/>”
                     across the whole bench
                 </span>
+            </div>
             </div>
 
             <!-- A PHONE SHOWS ONE COLUMN AT A TIME, and the board is four of them

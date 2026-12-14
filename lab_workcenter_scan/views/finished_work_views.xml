@@ -13,6 +13,7 @@
             <list string="Finished Works" create="false" edit="false" delete="false"
                   default_order="finished_at desc">
                 <field name="finished_at" string="Finished"/>
+                <field name="taken_at" optional="hide"/>
                 <field name="technician_id" widget="many2one_avatar_user"/>
                 <field name="role" optional="hide"/>
                 <field name="categ_id" optional="show"/>
@@ -20,6 +21,7 @@
                 <field name="operation" optional="show"/>
                 <field name="workcenter_id" optional="show"/>
                 <field name="arch" optional="hide"/>
+                <field name="shade" optional="hide"/>
                 <field name="units" sum="Units" optional="show"/>
                 <field name="sale_id" optional="show"/>
                 <field name="patient" optional="show"/>
@@ -30,33 +32,64 @@
         </field>
     </record>
 
+    <!-- ONE FINISHED WORK, read at a glance: what and how it was done on the
+         title line, then who and when, the product, and the case, side by
+         side on a desk and one under another on a phone. Under them the
+         job's other finished steps - who had it before and after - with this
+         one in bold. Nothing here is typed into. (client, 2026-12-14) -->
     <record id="view_finished_work_form" model="ir.ui.view">
         <field name="name">lab.finished.work.form</field>
         <field name="model">lab.finished.work</field>
         <field name="arch" type="xml">
             <form string="Finished Work" create="false" edit="false" delete="false">
                 <sheet>
-                    <div class="oe_title">
-                        <h2><field name="operation"/></h2>
+                    <field name="workorder_id" invisible="1"/>
+                    <div class="oe_title mb-3">
+                        <div class="d-flex flex-wrap align-items-center gap-2">
+                            <h1 class="mb-0"><field name="operation"/></h1>
+                            <field name="role" widget="badge"
+                                   decoration-success="role == 'technician'"
+                                   decoration-info="role == 'together'"
+                                   decoration-warning="role == 'finisher'"/>
+                            <field name="arch" widget="badge" decoration-muted="1"
+                                   invisible="not arch"/>
+                        </div>
                     </div>
-                    <group>
-                        <group>
+                    <!-- The product has the middle and twice the room: its names
+                         run to eighty characters and a third of a laptop cut
+                         them short. -->
+                    <group col="4">
+                        <group string="Who and when">
                             <field name="technician_id" widget="many2one_avatar_user"/>
-                            <field name="role"/>
                             <field name="workcenter_id"/>
+                            <field name="taken_at" invisible="not taken_at"/>
                             <field name="finished_at"/>
                         </group>
-                        <group>
+                        <group string="Product" colspan="2">
                             <field name="categ_id"/>
                             <field name="product_id"/>
-                            <field name="arch" invisible="not arch"/>
                             <field name="units"/>
+                            <field name="shade" invisible="not shade"/>
+                        </group>
+                        <group string="Case">
                             <field name="sale_id"/>
                             <field name="patient"/>
                             <field name="partner_id"/>
                             <field name="production_id"/>
                         </group>
                     </group>
+                    <separator string="This job's finished steps"/>
+                    <field name="job_work_ids" nolabel="1">
+                        <list default_order="finished_at"
+                              decoration-bf="workorder_id == parent.workorder_id and technician_id == parent.technician_id">
+                            <field name="workorder_id" column_invisible="1"/>
+                            <field name="finished_at" string="Finished"/>
+                            <field name="operation" string="Step"/>
+                            <field name="workcenter_id"/>
+                            <field name="technician_id" widget="many2one_avatar_user"/>
+                            <field name="role"/>
+                        </list>
+                    </field>
                 </sheet>
             </form>
         </field>

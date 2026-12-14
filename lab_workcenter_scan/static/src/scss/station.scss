@@ -2102,6 +2102,20 @@ $st-hold: #9a6700;
     }
 
     .o_st_people { gap: .3125rem; margin-bottom: .5rem; }
+    // "+N more" is a phone's button: a desk has the room for every name.
+    .o_st_people_more {
+        display: none;
+        align-items: center;
+        min-height: 40px;
+        padding: 0 .75rem;
+        border: 1px solid $border-color;
+        border-radius: 999px;
+        background: $o-gray-100;
+        color: $o-gray-800;
+        font-size: .8125rem;
+        font-weight: 600;
+        white-space: nowrap;
+    }
 
     // ---------------------------------------------------------------- find, order, show only
     .o_st_findbar { gap: .3125rem .375rem; margin-bottom: .5rem; }
@@ -2471,18 +2485,21 @@ $st-hold: #9a6700;
         .o_st_who, .o_st_pick, .o_st_bench, .o_st_daybar, .o_st_type { flex: 0 0 100%; width: 100%; }
         .o_st_scan { order: 3; flex: 3 1 0; width: auto; min-width: 0; padding-left: .5rem; padding-right: .5rem; }
         .o_st_scan_many { flex: 2 1 0; }
-        // THE NAMES ARE ONE ROW THAT SLIDES. Wrapped, six names were five rows
-        // and a bench of twenty-two was a screen and a half before any work.
-        .o_st_people, .o_st_looks {
-            flex-wrap: nowrap;
-            overflow-x: auto;
-            scrollbar-width: none;
-            margin-right: -.5rem;
-            padding-right: .5rem;
-            &::-webkit-scrollbar { display: none; }
-            > * { flex: 0 0 auto; }
-        }
-        .o_st_teambar_set { margin-left: 0; }
+        // THE NAMES WRAP ONTO THE NEXT ROW. As one row that slid sideways, the
+        // buttons at its end - "Not given out", "Scanning a tray?" - were out
+        // of sight until somebody thought to drag it. A long bench shows its
+        // first names and a "+N more", so twenty-two names are not ten rows
+        // before any work. (client, 2026-12-14)
+        .o_st_people { gap: .3125rem; }
+        .o_st_people_l { flex: 0 0 auto; }
+        .o_st_person { min-height: 40px; padding: .125rem .5rem; gap: .25rem; font-size: .8125rem; }
+        .o_st_person_c { min-width: 0; padding: 0 .3125rem; font-size: .75rem; }
+        .o_st_person_c + .o_st_person_c { margin-left: 0; }
+        .o_st_people:not(.o_st_people_all) > .o_st_person_far { display: none; }
+        // After the names and before the two that are not names.
+        .o_st_people_more { display: inline-flex; order: 1; }
+        .o_st_person_free { order: 2; }
+        .o_st_teambar_set { order: 3; margin-left: 0; }
         .o_st_looks { margin-left: 0; width: 100%; }
         .o_st_find { flex: 1 1 100%; max-width: none; }
         // HOW MUCH IS IN EACH COLUMN, and the way to it: on a phone the four
@@ -2534,5 +2551,226 @@ $st-hold: #9a6700;
         .o_st_go_dest { display: inline; }
         .o_st_alt { flex: 1 1 0; width: auto; }
         .o_st_alt:first-of-type { border-left: 0; }
+    }
+}
+
+// ═══════════════════════════════════════════════════════════════════════════
+// THE HEADER, CALMER. (client, 2026-12-14: "Unwanted spaces removed but it is
+// not attractive and user friendly. Please improve the UI")
+//
+// Tight was not enough: some thirty outlined pills in six colours sat straight
+// on the grey page, and every one of them asked to be read first. The same
+// controls in the same places, drawn as two white panels - what is DONE to a
+// job above, what is SHOWN of the bench below - with:
+//   * one filled button, Scan; every other button quiet, its icon alone
+//     carrying the colour that says what it does;
+//   * the box for a number looking like a box to type in, in one grey well
+//     with the things that can be done to that number;
+//   * names and "show only" as grey chips, their counts read beside the name
+//     and not as a pill inside a pill; the order as one joined control;
+//   * two words - "Order", "Show only" - saying what a row of chips is for.
+// From a tablet up. The phone keeps its own boxes: they are sized for a thumb.
+// ═══════════════════════════════════════════════════════════════════════════
+.o_st .o_st_findbar_l, .o_st .o_st_tray_bar { display: none; }
+// A chip's grey: the theme's lightest grey is the page's own colour, and a
+// chip of it on a white panel is no chip at all.
+$st-chip: #eef0f3;
+$st-chip-over: #e2e5ea;
+
+@media (min-width: 600px) {
+    .o_st {
+        // ------------------------------------------------------------ two panels
+        .o_st_bar {
+            margin-bottom: .375rem;
+            padding: .375rem .5rem;
+            border: 1px solid $border-color;
+            border-radius: .5rem;
+            background: $body-bg;
+        }
+
+        // ------------------------------------------------------------ the station
+        .o_st_id_code { border-color: transparent; background: $st-chip; color: $o-gray-700; }
+        .o_st_pick {
+            border: 1px solid $border-color;
+            border-radius: .5rem;
+            background: $body-bg;
+            color: $o-gray-800;
+            .fa { color: $o-gray-600; }
+            &:hover { background: $st-chip; border-color: $o-gray-400; color: $o-gray-900; }
+        }
+        .o_st_pick_n { background: $st-chip-over; color: $o-gray-700; }
+        .o_st_bench_set {
+            border-color: transparent;
+            border-radius: .375rem;
+            background: transparent;
+            color: darken($st-work, 6%);
+            &:hover { background: rgba($st-work, .08); border-color: transparent; }
+        }
+
+        // ------------------------------------------------------------ a number, and what to do with it
+        .o_st_type {
+            border-color: transparent;
+            background: $st-chip;
+            &:focus-within { border-color: transparent; box-shadow: none; }
+        }
+        .o_st_type_in {
+            padding: .25rem .5rem;
+            border: 1px solid $border-color;
+            border-radius: .375rem;
+            background: $body-bg;
+            &:focus { border-color: $st-work; box-shadow: 0 0 0 .125rem rgba($st-work, .15); }
+        }
+        .o_st_type_acts .o_st_type_find {
+            border-color: transparent;
+            background: transparent;
+            color: $o-gray-800;
+            .fa { color: $o-gray-600; }
+            &:hover:not(:disabled) {
+                border-color: $border-color;
+                background: $body-bg;
+                color: $o-gray-900;
+            }
+            // What the button does, said by its icon alone.
+            &.o_st_type_redo .fa, &.o_st_type_amend .fa, &.o_st_type_cancel .fa { color: $st-danger; }
+            &.o_st_type_pend .fa { color: $st-hold; }
+            &.o_st_type_reassign .fa, &.o_st_type_fix .fa { color: $st-work; }
+        }
+        .o_st_fresh {
+            border-color: transparent;
+            background: transparent;
+            &:hover:not(:disabled) { border-color: transparent; background: $st-chip; }
+        }
+
+        // Beside the scan buttons it is about: at the end of the names it
+        // fell onto a row of its own whenever the names filled theirs.
+        .o_st_people > .o_st_teambar_set { display: none; }
+        .o_st_tray_bar { display: inline-flex; order: 3; margin-left: 0; }
+        .o_st_findbar_l { display: inline-block; }
+        .o_st_sorts { margin-left: .375rem; }
+    }
+}
+
+// What is shown of the bench is the same panel on every screen, the phone's
+// too: grey chips on white, where they were outlines on the grey page.
+.o_st {
+    .o_st_filters {
+        margin-bottom: .375rem;
+        padding: 0 .5rem;
+        border: 1px solid $border-color;
+        border-radius: .5rem;
+        background: $body-bg;
+        > .o_st_people, > .o_st_findbar { margin: 0; padding: .3125rem 0; }
+        > .o_st_people + .o_st_findbar { border-top: 1px solid $o-gray-200; }
+        > .o_st_nudge { margin: .3125rem 0; }
+    }
+
+    // ------------------------------------------------------------ whose work
+    .o_st_person {
+        border-color: transparent;
+        background-color: $st-chip;
+        &:hover { border-color: transparent; background-color: $st-chip-over; }
+        &.o_st_person_on,
+        &.o_st_person_on:hover {
+            border-color: $st-work;
+            background-color: rgba($st-work, .12);
+            color: darken($st-work, 10%);
+        }
+        &.o_st_person_free { border-style: solid; }
+        &.o_st_person_free:not(.o_st_person_on) {
+            border-color: transparent;
+            background-color: rgba($st-in, .1);
+            color: darken($st-in, 8%);
+            &:hover { background-color: rgba($st-in, .16); }
+        }
+    }
+    // A target met or missed keeps its filled number: that one is a signal.
+    .o_st_person_c:not(.o_st_person_met):not(.o_st_person_short) {
+        min-width: 0;
+        padding: 0;
+        background-color: transparent;
+        color: $o-gray-600;
+    }
+    .o_st_person_on .o_st_person_c:not(.o_st_person_met):not(.o_st_person_short),
+    .o_st_person_free .o_st_person_c { color: inherit; }
+    .o_st_person_free .o_st_person_c { font-weight: 700; }
+    .o_st_person_c + .o_st_person_c { margin-left: .125rem; }
+    .o_st_people_more { border-color: transparent; background: $st-chip-over; }
+    .o_st_teambar_set {
+        border: 1px solid $border-color;
+        border-radius: .5rem;
+        background: $body-bg;
+        color: $o-gray-800;
+        .fa-users { color: $st-work; }
+        &:hover { background: $st-chip; }
+    }
+
+    // ------------------------------------------------------------ find, order, show only
+    .o_st_findbar_l {
+        font-size: .8125rem;
+        font-weight: 600;
+        color: $o-gray-700;
+        white-space: nowrap;
+    }
+    .o_st_find {
+        border-color: transparent;
+        border-radius: .5rem;
+        background: $st-chip;
+        &:focus-within { border-color: $st-work; background: $body-bg; }
+    }
+    .o_st_sorts {
+        display: inline-flex;
+        align-items: center;
+        gap: 0;
+        .o_st_findbar_l { margin-right: .375rem; }
+    }
+    .o_st_sort {
+        border-color: $border-color;
+        border-radius: 0;
+        background: $body-bg;
+        color: $o-gray-700;
+        + .o_st_sort { margin-left: -1px; }
+        &:first-of-type { border-radius: .5rem 0 0 .5rem; }
+        &:last-of-type { border-radius: 0 .5rem .5rem 0; }
+        &:hover { border-color: $border-color; background: $st-chip; color: $o-gray-900; }
+        &.o_st_sort_on,
+        &.o_st_sort_on:hover {
+            position: relative;
+            z-index: 1;
+            border-color: $st-work;
+            background: rgba($st-work, .12);
+            color: darken($st-work, 10%);
+        }
+    }
+    .o_st_looks {
+        align-items: center;
+        .o_st_findbar_l { margin-right: .125rem; }
+    }
+    .o_st_look {
+        border-color: transparent;
+        background: $st-chip;
+        color: $o-gray-800;
+        &:hover { border-color: transparent; background: $st-chip-over; }
+    }
+    // The colour says which kind; the words stay readable.
+    @each $key, $tone in (late: darken($st-late, 4%), today: darken($st-in, 6%), urgent: $danger,
+                          pending: $st-hold, call: $st-hold, amend: $st-danger, again: $st-danger) {
+        .o_st_look_#{$key} { color: $o-gray-800; .fa { color: $tone; } }
+    }
+    .o_st_look.o_st_look_on,
+    .o_st_look.o_st_look_on:hover {
+        border-color: $st-work;
+        background: rgba($st-work, .12);
+        color: darken($st-work, 10%);
+    }
+}
+
+// The wide desk's two rows, with the tray button a column of the first.
+@media (min-width: 1340px) {
+    .o_st .o_st_bar { grid-template-columns: auto auto auto auto auto minmax(0, 1fr) auto; }
+    .o_st {
+        .o_st_tray_bar { grid-area: 1 / 5; }
+        .o_st_bench { grid-area: 1 / 6 / auto / -1; }
+        .o_st_type { grid-area: 2 / 1 / auto / 7; }
+        .o_st_daybar { grid-area: 2 / 7; }
     }
 }
