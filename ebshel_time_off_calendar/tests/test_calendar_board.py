@@ -91,3 +91,11 @@ class TestCalendarBoard(TransactionCase):
             self.assertGreaterEqual(holiday['in_days'], 0)
             self.assertEqual(fields.Date.to_date(holiday['date']) - fields.Date.to_date(board['today']),
                              timedelta(days=holiday['in_days']))
+
+    def test_overview_comes_before_my_time_until_uninstalled(self):
+        overview = self.env.ref('hr_holidays.menu_hr_holidays_dashboard')
+        mine = self.env.ref('hr_holidays.menu_hr_holidays_my_leaves')
+        self.assertLess(overview.sequence, mine.sequence)
+        from odoo.addons.ebshel_time_off_calendar import uninstall_hook
+        uninstall_hook(self.env)
+        self.assertGreater(overview.sequence, mine.sequence, "Odoo's own order is put back")

@@ -71,6 +71,20 @@ $tocal-line: #e5e7eb;
         color: $tocal-ink;
         font-weight: 500;
     }
+    // A leave that has passed is still read - who was off last week is half of
+    // what this calendar is asked. Odoo lays a white sheet over a past event,
+    // name and all: the sheet stays, thinner, and the name is lifted above it.
+    .fc-event.o_past_event {
+        --o-overlay-opacity: .35;
+        .fc-event-main { position: relative; z-index: 4; }
+    }
+    // A bar tall enough for its words, in the month and the week alike.
+    .fc-daygrid-event {
+        border-radius: .25rem;
+        .fc-event-main { padding: .0625rem .375rem; font-size: .75rem; line-height: 1.45; }
+    }
+    .fc-daygrid-more-link { font-size: .75rem; font-weight: 600; }
+    .fc-col-header-cell-cushion { font-weight: 600; }
 
     // today: the date itself, unmistakable
     .fc-day-today:not(.o_calendar_disabled):not(.o_tocal_holiday) {
@@ -87,17 +101,18 @@ $tocal-line: #e5e7eb;
 }
 
 // ----------------------------------------------------------------- the panel
-.o_calendar_sidepanel_content {
+.o_calendar_sidepanel {
     .o_tocal_board {
         display: flex;
         flex-direction: column;
-        gap: .625rem;
-        margin: .75rem 0 1rem;
+        gap: .5rem;
+        margin: 0;
+        padding: .625rem .75rem .25rem;
     }
     .o_tocal_card {
         display: block;
         width: 100%;
-        padding: .625rem .75rem;
+        padding: .5rem .625rem;
         border: 1px solid $tocal-line;
         border-radius: .5rem;
         background: #fff;
@@ -166,11 +181,17 @@ $tocal-line: #e5e7eb;
         .o_tocal_wait_go { color: $tocal-wait; font-weight: 700; }
         &:hover { background: #fff1e0; }
     }
+    // Nothing waiting is one quiet line, not a card asking to be pressed.
     .o_tocal_wait_none {
-        border-color: $tocal-line;
-        border-left-color: #16a34a;
-        background: #fff;
-        > .fa, .o_tocal_wait_go { color: #16a34a; }
+        padding: .125rem .25rem;
+        border-color: transparent;
+        border-left: 0;
+        background: none;
+        color: $tocal-muted;
+        font-size: .8rem;
+        > .fa { color: #16a34a; }
+        .o_tocal_wait_go { display: none; }
+        &:hover { background: none; color: $tocal-ink; }
     }
 
     .o_tocal_hol {
@@ -198,6 +219,8 @@ $tocal-line: #e5e7eb;
         b { font-size: 1rem; }
         small { font-size: .66rem; text-transform: uppercase; }
     }
+    // The next four: a year of holidays pushed the small calendar off the screen.
+    .o_tocal_hol:nth-of-type(n + 5) { display: none; }
     .o_tocal_hol_soon .o_tocal_hol_date { background: $tocal-holiday-bg; color: $tocal-holiday-ink; }
     .o_tocal_hol_body { display: flex; flex-direction: column; min-width: 0; }
 

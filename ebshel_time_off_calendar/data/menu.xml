@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Part of ebshel_time_off_calendar. See LICENSE file for full copyright and licensing details. -->
+<odoo>
+    <!-- The team's calendar first. Overview - who is off, on which days - is
+         what the app is opened for by anyone planning a week, and as the
+         first menu it is also where the app opens. My Time follows it. The
+         uninstall hook puts Odoo's own order back. -->
+    <record id="hr_holidays.menu_hr_holidays_dashboard" model="ir.ui.menu">
+        <field name="sequence">0</field>
+    </record>
+</odoo>

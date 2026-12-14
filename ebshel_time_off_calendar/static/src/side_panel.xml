@@ -2,15 +2,18 @@
 <!-- Part of ebshel_time_off_calendar. See LICENSE file for full copyright and licensing details. -->
 <templates xml:space="preserve">
     <t t-inherit="hr_holidays.TimeOffCalendarSidePanel" t-inherit-mode="extension">
-        <!-- Above the list of people: what a planner looks for first. -->
-        <xpath expr="//t[@t-foreach='this.sortedFilterSections']" position="before">
+        <!-- At the top of the panel, above the small calendar: what a planner
+             looks for first. Under the calendar it was half off a laptop's
+             screen. -->
+        <xpath expr="//DatePicker" position="before">
             <div t-if="this.board.data" class="o_tocal_board">
                 <t t-set="board" t-value="this.board.data"/>
 
                 <button t-if="board.pending !== false" type="button" class="o_tocal_card o_tocal_wait"
                         t-att-class="{ o_tocal_wait_none: !board.pending }" t-on-click="() => this.openPending()">
                     <i class="fa fa-hourglass-half" title="Waiting"/>
-                    <span class="o_tocal_wait_text">
+                    <span t-if="!board.pending" class="o_tocal_wait_text">No requests waiting for your approval</span>
+                    <span t-else="" class="o_tocal_wait_text">
                         <b t-out="board.pending"/>
                         <t t-if="board.pending === 1"> request waits</t>
                         <t t-else=""> requests wait</t>

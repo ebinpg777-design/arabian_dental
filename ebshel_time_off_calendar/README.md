@@ -12,12 +12,20 @@ is stored and no data is changed.
   Two holidays on one day show both names.
 * **"N off" on each day** of the month view: how many people are off,
   their names in the tooltip. Five or more turns the chip amber.
-* Leave text is darker and today's cell is lightly marked.
+* Leave text is darker - on past leaves too, which Odoo washes out - and
+  today's cell is lightly marked.
 * **A viewer without an employee record** (an administrator, an
   accountant) used to see every day shaded as a non-working day. They now
   see the company's working week.
 
+## In the menu
+
+* **Overview comes before My Time**, so the app opens on the team's
+  calendar. Uninstalling the module puts Odoo's own order back.
+
 ## In the side panel
+
+At the top of the panel, above the small calendar:
 
 * **Waiting for your approval** - the number of requests waiting for the
   person, using the same rules as Odoo's "Waiting For Me" filter. One click
@@ -26,7 +34,7 @@ is stored and no data is changed.
   marked. Officers also see the kind of leave. Eight names are shown, the
   rest behind "Show N more". Each person sees only the colleagues the
   calendar shows them.
-* **Public holidays ahead** - the next six, with how many days away;
+* **Public holidays ahead** - the next four, with how many days away;
   those within a week are highlighted. A click opens that month.
 
 ## Technical
