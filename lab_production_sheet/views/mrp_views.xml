@@ -52,7 +52,7 @@
                     <div class="o_lps_answers">
                         <div class="o_lps_answer o_lps_wide">
                             <div class="o_lps_label">Impression</div>
-                            <field name="lab_impression_type" widget="badges_selection" nolabel="1"/>
+                            <field name="lab_impression_material_ids" widget="many2many_checkboxes" nolabel="1"/>
                         </div>
                         <div class="o_lps_answer o_lps_wide">
                             <div class="o_lps_label">Impression Tray</div>

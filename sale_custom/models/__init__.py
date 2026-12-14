@@ -12,6 +12,7 @@ from . import ir_actions_report
 from . import change_customer
 from . import district
 from . import material
+from . import impression_material
 from . import technician
 from . import sales_route_labels
 from . import route_place_of_supply

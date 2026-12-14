@@ -60,7 +60,7 @@ class WizardPrintJobCard(models.TransientModel):
                 worksheet.merge_range(9, 0, 9, 2, 'Special Instructions if any', f['head'])
                 worksheet.merge_range(9, 3, 9, 8, order.instruction or '', f['common'])
                 worksheet.merge_range(10, 0, 10, 2, 'Impression Type', f['head'])
-                worksheet.merge_range(10, 3, 10, 8, order.impression_type or '', f['common'])
+                worksheet.merge_range(10, 3, 10, 8, ', '.join(order.impression_material_ids.sorted().mapped('name')), f['common'])
                 worksheet.merge_range(11, 0, 11, 2, 'Scanned Impression', f['head'])
                 worksheet.merge_range(11, 3, 11, 8, order.scanned_impression or '', f['common'])
                 worksheet.merge_range(12, 0, 12, 2, 'Impression Tray', f['head'])

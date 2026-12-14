@@ -23,3 +23,5 @@ access_lab_material_sale,lab.material.sale,lab.material,sales_team.group_sale_ma
 access_lab_auth_card_wizard,lab.auth.card.wizard,lab.auth.card.wizard,base.group_user,crud,
 access_lab_auth_card_wizard_line,lab.auth.card.wizard.line,lab.auth.card.wizard.line,base.group_user,crud,
 access_team_place_of_supply_apply,team.place.of.supply.apply,team.place.of.supply.apply,sales_team.group_sale_manager,crud,
+access_lab_impression_material_user,lab.impression.material.user,lab.impression.material,base.group_user,r,
+access_lab_impression_material_manager,lab.impression.material.manager,lab.impression.material,sales_team.group_sale_manager,crud,

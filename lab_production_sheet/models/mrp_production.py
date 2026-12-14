@@ -51,6 +51,10 @@ class MrpProduction(models.Model):
         string='Impression Tray', compute='_compute_lab_order_answers',
         inverse=lambda self: self._lab_write_order_answer('lab_impression_tray'))
     lab_teeth = fields.Char(related='sale_line_id.teeth', string='Teeth (FDI)')
+    # every material that came, as the order holds them (client, 2026-12-14)
+    lab_impression_material_ids = fields.Many2many(
+        'lab.impression.material', string='Impression',
+        compute='_compute_lab_impression_materials', inverse='_inverse_lab_impression_materials')
 
     @api.depends('sale_id.impression_type', 'sale_id.wax_bite', 'sale_id.opposing_model',
                  'sale_id.pre_cutting_model', 'sale_id.impression_tray')
@@ -59,6 +63,18 @@ class MrpProduction(models.Model):
             order = production.sale_id.sudo()
             for name, source in ORDER_ANSWERS.items():
                 production[name] = order[source] if order else False
+
+    @api.depends('sale_id.impression_material_ids')
+    def _compute_lab_impression_materials(self):
+        for production in self:
+            production.lab_impression_material_ids = production.sale_id.sudo().impression_material_ids
+
+    def _inverse_lab_impression_materials(self):
+        """Written to the order, as the other answers (sudo: see below)."""
+        for production in self:
+            order = production.sale_id.sudo()
+            if order and order.impression_material_ids != production.lab_impression_material_ids:
+                order.impression_material_ids = production.lab_impression_material_ids
 
     def _lab_write_order_answer(self, name):
         """Written to the order, where the fact lives.
@@ -303,7 +319,7 @@ class MrpProduction(models.Model):
             'age': order.age or '',
             'gender': order and order.gender and dict(
                 order._fields['gender']._description_selection(self.env)).get(order.gender) or '',
-            'impression_type': self.lab_impression_type or '',
+            'impression_type': ', '.join(self.lab_impression_material_ids.sorted().mapped('name')),
             'impression_types': choices('lab_impression_type'),
             'wax_bite': self.lab_wax_bite or '',
             'opposing_model': self.lab_opposing_model or '',

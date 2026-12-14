@@ -52,6 +52,12 @@ class TestProductionSheet(TransactionCase):
                           sheet['pre_cutting_model'], sheet['impression_tray']),
                          ('Cast', 'Yes', 'No', 'Yes', 'Both'))
         self.assertIn(('Cast', 'Cast'), sheet['impression_types'])
+        # several materials: the sheet names every one, and the floor can change them
+        alginate = self.env.ref('sale_custom.impression_material_alginate')
+        order.impression_material_ids |= alginate
+        self.assertEqual(production._lab_sheet()['impression_type'], 'Alginate, Cast')
+        production.lab_impression_material_ids = alginate
+        self.assertEqual(order.impression_material_ids, alginate, "written to the order")
         self.assertEqual(sheet['shade'], 'ZZ-SHEET-A2')
         self.assertEqual(sheet['quantity'], '2')
         self.assertEqual(sheet['officer'], 'Sheet Officer', "the route's executive")

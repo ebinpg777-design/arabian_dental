@@ -322,8 +322,8 @@
                             </div>
                         </div>
                         <div class="o_fw_sec_l">Material</div>
-                        <field name="impression_type" widget="fw_choice" readonly="state != 'draft'"
-                               options="{'colors': {'Alginate': 'teal', 'Rubber Base': 'indigo', 'Cast': 'amber'}}"/>
+                        <!-- several at once: tap each that came (client, 2026-12-14) -->
+                        <field name="impression_material_ids" widget="fw_choice_multi" readonly="state != 'draft'"/>
                         <div class="o_fw_sec_l">Tray</div>
                         <field name="impression_tray" widget="fw_choice" readonly="state != 'draft'"
                                options="{'colors': {'Upper': 'blue', 'Lower': 'teal', 'Both': 'violet'}}"/>

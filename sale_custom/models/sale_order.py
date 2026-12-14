@@ -142,9 +142,16 @@ class SaleOrder(models.Model):
         return [('date_due', flip[operator], limit)]
 
     # --- Impression details ------------------------------------------------------
+    # Several materials can come with one case (client, 2026-12-14): the set is the
+    # answer. Impression Type stays as the first of them, for the reports, filters and
+    # exports that read one value; writing it still sets the set to that one material.
+    impression_material_ids = fields.Many2many(
+        'lab.impression.material', 'sale_order_impression_material_rel', 'order_id', 'material_id',
+        string='Impression')
     impression_type = fields.Selection(
         [('Alginate', 'Alginate'), ('Rubber Base', 'Rubber Base')],
-        string='Impression Type')
+        string='Impression Type', compute='_compute_impression_type',
+        inverse='_inverse_impression_type', store=True, readonly=False)
     scanned_impression = fields.Selection(
         [('Yes', 'Yes'), ('No', 'No')], string='Scanned Impression')
     impression_tray = fields.Selection(
@@ -155,6 +162,22 @@ class SaleOrder(models.Model):
 
     # Text of the green "Invoiced" banner on the form: which invoices, paid or not.
     invoice_banner = fields.Char(compute='_compute_invoice_banner')
+
+    @api.depends('impression_material_ids')
+    def _compute_impression_type(self):
+        keys = {key for key, _label in self._fields['impression_type']._description_selection(self.env)}
+        Material = self.env['lab.impression.material']
+        for order in self:
+            order.impression_type = Material._first_code(order.impression_material_ids, keys)
+
+    def _inverse_impression_type(self):
+        """One material written the old way: the set becomes that one - unless it
+        already reads as it, so writing the same answer back loses nothing."""
+        keys = {key for key, _label in self._fields['impression_type']._description_selection(self.env)}
+        Material = self.env['lab.impression.material'].sudo()
+        for order in self:
+            if Material._first_code(order.impression_material_ids, keys) != order.impression_type:
+                order.impression_material_ids = Material._for_code(order.impression_type)
 
     @api.depends('invoice_status', 'invoice_ids.name', 'invoice_ids.state', 'invoice_ids.payment_state')
     def _compute_invoice_banner(self):

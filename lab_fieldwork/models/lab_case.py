@@ -143,9 +143,15 @@ class LabCase(models.Model):
     # poured cast), the tray, the wax bite and the two models. Taken here, at the
     # counter, so the sheet prints the answers instead of boxes the floor ticks by
     # hand. (client, 2026-11-26)
+    # Several materials at once (client, 2026-12-14: "Able to add multiple materials by
+    # executives"); Impression Type stays as the first of them, as on the order.
+    impression_material_ids = fields.Many2many(
+        'lab.impression.material', 'lab_case_impression_material_rel', 'case_id', 'material_id',
+        string='Material')
     impression_type = fields.Selection(
         [('Alginate', 'Alginate'), ('Rubber Base', 'Rubber Base'), ('Cast', 'Cast')],
-        string='Impression')
+        string='Impression', compute='_compute_impression_type',
+        inverse='_inverse_impression_type', store=True, readonly=False)
     impression_tray = fields.Selection(
         [('Upper', 'Upper'), ('Lower', 'Lower'), ('Both', 'Both')], string='Tray')
     # The four Yes/No answers start at No: the executive taps only what did come.
@@ -318,6 +324,21 @@ class LabCase(models.Model):
             case.is_urgent_open = bool(
                 case.priority in ('urgent', 'emergency')
                 and case.state in ('draft', 'submitted'))
+
+    @api.depends('impression_material_ids')
+    def _compute_impression_type(self):
+        keys = {key for key, _label in self._fields['impression_type']._description_selection(self.env)}
+        Material = self.env['lab.impression.material']
+        for case in self:
+            case.impression_type = Material._first_code(case.impression_material_ids, keys)
+
+    def _inverse_impression_type(self):
+        """As on the order: one material written the old way becomes the set."""
+        keys = {key for key, _label in self._fields['impression_type']._description_selection(self.env)}
+        Material = self.env['lab.impression.material'].sudo()
+        for case in self:
+            if Material._first_code(case.impression_material_ids, keys) != case.impression_type:
+                case.impression_material_ids = Material._for_code(case.impression_type)
 
     def _compute_duplicates(self):
         """Two queries for the whole page, not two per slip.
@@ -820,7 +841,7 @@ class LabCase(models.Model):
             'call_doctor_required': self.needs_doctor_call,
             'call_doctor_reason': 'unclear_prescription' if self.needs_doctor_call else False,
             'call_doctor_note': self.doctor_call_note or False,
-            'impression_type': self._order_choice('impression_type', self.impression_type),
+            'impression_material_ids': [(6, 0, self.impression_material_ids.ids)],
             'impression_tray': self.impression_tray,
             'scanned_impression': self.scanned_impression,
             'wax_bite': self.wax_bite,
@@ -970,6 +991,11 @@ class LabCase(models.Model):
             out = {}
             for name, value in vals.items():
                 old = record[name]
+                if record._fields[name].type == 'many2many':
+                    # [(6, 0, ids)]: the same set in any order is no change
+                    if set(old.ids) != set(value[0][2] if value else []):
+                        out[name] = value
+                    continue
                 old = old.id if hasattr(old, '_name') else old
                 if (old or False) != (value or False):
                     out[name] = value

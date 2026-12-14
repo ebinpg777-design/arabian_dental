@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 {
     'name': 'Sales Custom',
-    'version': '20.0.1.68.0',
+    'version': '20.0.1.69.0',
     'category': 'Sales',
     'summary': 'Dental lab customization: per-patient orders, MRP job cards, GST invoicing, daily sales',
     'description': """
@@ -34,6 +34,7 @@ Re-implemented for Odoo 19. Provides:
     ],
     'data': [
         'data/ir_sequence_data.xml',
+        'data/impression_material_data.xml',
         'report/paperformat.xml',
         'report/report_layout.xml',
         'report/tax_invoice_report.xml',

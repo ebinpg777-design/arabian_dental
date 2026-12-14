@@ -167,7 +167,8 @@
             <xpath expr="//group[@name='sale_header']" position="after">
                 <group name="lab_impression">
                     <group string="Impression">
-                        <field name="impression_type"/>
+                        <!-- several can be ticked (client, 2026-12-14) -->
+                        <field name="impression_material_ids" widget="many2many_checkboxes"/>
                         <field name="impression_tray"/>
                         <field name="scanned_impression"/>
                     </group>

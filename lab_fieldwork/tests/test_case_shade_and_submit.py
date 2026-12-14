@@ -195,6 +195,28 @@ class TestCaseShadeAndSubmit(TransactionCase):
         if 'opposing_model' in order._fields:
             self.assertEqual(order.opposing_model, 'No')
 
+    def test_several_materials_go_to_the_order(self):
+        """(client, 2026-12-14: "Able to add multiple materials by executives")"""
+        alginate = self.env.ref('sale_custom.impression_material_alginate')
+        rubber = self.env.ref('sale_custom.impression_material_rubber_base')
+        cast = self.env.ref('sale_custom.impression_material_cast')
+        case = self._case(impression_material_ids=[(6, 0, [cast.id, alginate.id])])
+        self.assertEqual(case.impression_type, 'Alginate', "the single answer is the first in the list")
+        case.action_submit()
+        order = case.sudo().sale_order_id
+        self.assertEqual(order.impression_material_ids, alginate | cast)
+        self.assertEqual(order.impression_type, 'Alginate')
+        # corrected from the field: the order takes the new set, not the old plus the new
+        case.action_reset_to_draft()
+        case.write({'impression_material_ids': [(6, 0, [rubber.id])]})
+        case.action_submit()
+        self.assertEqual(order.impression_material_ids, rubber)
+        self.assertEqual(order.impression_type, 'Rubber Base')
+        # the old single answer written back unchanged keeps the whole set
+        order.write({'impression_material_ids': [(6, 0, [alginate.id, cast.id])]})
+        order.write({'impression_type': 'Alginate'})
+        self.assertEqual(order.impression_material_ids, alginate | cast)
+
     # ------------------------------------------------- Clinic, and the clinic picker
     def test_a_case_without_a_visit_is_collected_at_the_clinic_by_default(self):
         """(client, 2026-11-27: "Add 'Clinic' option in How it came and set it by default")"""
