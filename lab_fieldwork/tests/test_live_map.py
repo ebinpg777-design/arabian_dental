@@ -792,7 +792,7 @@ class TestLiveLayer(LiveTrackCase):
         self.assertEqual(self.env['lab.location.ping'].sudo()._day_summary(user, day)['halt_minutes'], 15)
 
     def test_a_halt_ends_with_the_day_and_a_stop_at_the_lab_is_no_halt(self):
-        """Abdul Latheef ended his day at 13:30 at the lab and at 19:15 the board said
+        """An executive ended his day at 13:30 at the lab and at 19:15 the board said
         "stopped 345 min away from any clinic": the stop stayed open after the day, and
         the lab had no pin. Open only while the day runs; gone once the lab is pinned."""
         user = self.exec_user

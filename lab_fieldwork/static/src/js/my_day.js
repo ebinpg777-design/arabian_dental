@@ -203,10 +203,19 @@ export class LabMyDay extends Component {
                         "A visit cannot be started without it.");
                     return;
                 }
-                await this.orm.call("lab.visit", "do_check_in", [[v.id]], {
+                const started = await this.orm.call("lab.visit", "do_check_in", [[v.id]], {
                     latitude: coords ? coords.latitude : false,
                     longitude: coords ? coords.longitude : false,
                 });
+                // Started all the same - but far from where this clinic was visited
+                // before, and the person is told while they can still put it right.
+                // (client, 2026-12-15: "notify... Do not block them")
+                if (started && started.fw_warning) {
+                    this.notification.add(started.fw_warning, {
+                        title: _t("Check the clinic"), type: "warning", sticky: true,
+                        className: "o_fw_note_full",
+                    });
+                }
                 await this.load();
             } else {
                 // Finishing needs an outcome and possibly a reason, so it opens the

@@ -869,6 +869,13 @@
                         <i class="fa fa-map-marker me-1" title="No location"/>
                         No location was recorded for this check-in
                     </div>
+                    <!-- Far from where this same clinic was visited before: said, and
+                         left on the card - the visit is recorded all the same.
+                         (client, 2026-12-15) -->
+                    <div t-if="v.place_note" class="o_fw_warn o_fw_warn_place">
+                        <i class="fa fa-exclamation-triangle me-1" title="Far from this clinic's usual place"/>
+                        <t t-out="v.place_note"/>
+                    </div>
                     <!-- After the check-in the executive is the only person who can
                          still say where they were, so the fact that nothing could be
                          verified has to reach them too - not only the manager's sheet.

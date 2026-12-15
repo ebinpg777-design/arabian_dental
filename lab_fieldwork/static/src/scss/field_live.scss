@@ -388,6 +388,9 @@ $fl-info: #2563eb;
     }
     .o_fw_fl_band_duty { top: 9px; bottom: 9px; background: #cbd5e1; border-radius: 6px; }
     .o_fw_fl_band_visit { top: 4px; bottom: 4px; line-height: 22px; background: $fl-clinic; }
+    // standing where a visit was started or finished, with none open: the clinic's
+    // colour, lighter and thinner - it is the clinic, it is not a visit
+    .o_fw_fl_band_stay { top: 8px; bottom: 8px; background: #93b4f5; }
     .o_fw_fl_band_halt { top: 4px; bottom: 4px; background: $fl-halt; }
     .o_fw_fl_band_gap { top: 6px; bottom: 6px; background: repeating-linear-gradient(45deg, #9ca3af 0 3px, #e5e7eb 3px 6px); }
     .o_fw_fl_band_locoff { top: 6px; bottom: 6px; background: repeating-linear-gradient(45deg, $fl-danger 0 3px, #fecaca 3px 6px); }

@@ -36,3 +36,4 @@ from . import test_unit_ranges
 from . import test_new_clinic
 from . import test_scan_cases
 from . import test_payment_qr
+from . import test_clinic_place

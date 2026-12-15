@@ -187,6 +187,8 @@ class LabMyDay(models.AbstractModel):
                 'collected': v.collected,
                 'gps': v.gps_state or '',
                 'pinned': clinic.is_geolocated,
+                # started or finished far from where this clinic was visited before
+                'place_note': v.place_note or '',
                 'unbanked': bool(v.state == 'done' and v.collected_cash > 0
                                  and not v.cash_banked),
                 # "Cash ₹5,000 + Cheque ₹10,000" under a split payment's total

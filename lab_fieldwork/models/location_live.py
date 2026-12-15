@@ -982,6 +982,50 @@ def downsample(points, limit=MAX_TRAIL_POINTS):
     return kept
 
 
+def find_stops(points, minimum):
+    """([(started, ended, lat, lon)], tail): every stretch of the trail where the
+    phone sat still - under HALT_SPEED_KMH, within HALT_RADIUS_M of where it stopped -
+    for `minimum` (a timedelta) or longer, wherever that was. `tail` is the stop the
+    trail ENDS in, however short - (started, lat, lon, last fix) or None - because
+    whether that one is over is not the trail's to say: the day may still be running.
+    A recording gap ends a stop; nobody knows what happened in it. Remembered per
+    trail: Field Live asks on every refresh."""
+    def scan():
+        found = []
+        anchor = None       # (ts, lat, lon)
+        last_ts = points[0][0]
+        for ts, lat, lon, speed, *_rest in points:
+            still = speed < HALT_SPEED_KMH and (
+                anchor is None or (metres_between(anchor[1], anchor[2], lat, lon) or 0.0) <= HALT_RADIUS_M)
+            if anchor is not None and (ts - last_ts).total_seconds() > TRAIL_GAP_SECONDS:
+                still = False
+            if still:
+                if anchor is None:
+                    anchor = (ts, lat, lon)
+            else:
+                if anchor is not None and last_ts - anchor[0] >= minimum:
+                    found.append((anchor[0], last_ts, anchor[1], anchor[2]))
+                anchor = (ts, lat, lon) if speed < HALT_SPEED_KMH else None
+            last_ts = ts
+        return found, (anchor + (last_ts,) if anchor is not None else None)
+    if len(points) < 2:
+        return [], None
+    try:
+        key = ('stops', minimum, _fingerprint(points))
+    except TypeError:
+        return scan()
+    found, tail = _memo(key, scan)
+    return list(found), tail
+
+
+def inside(lat, lon, zones):
+    """The first of `zones` - (lat, lon, radius, ...) - the position lies in, or None."""
+    for zone in zones:
+        if (metres_between(lat, lon, zone[0], zone[1]) or 0.0) <= zone[2]:
+            return zone
+    return None
+
+
 def epoch(when):
     return int(when.replace(tzinfo=None).timestamp() - datetime.utcfromtimestamp(0).timestamp()) \
         if when else None
@@ -1227,19 +1271,71 @@ class LabLocationPingLive(models.Model):
                         visit.auto_left_at = False     # came back: it was a walk, not a leave
 
     @api.model
-    def _clinic_zones(self, user, day):
-        """[(lat, lon, radius, name)] of the day's clinics and the lab itself - the
-        places a long stop is NOT a halt."""
-        zones = []
-        visits = self.env['lab.visit'].sudo().search(
-            [('user_id', '=', user.id), ('date', '=', day), ('state', '!=', 'cancel')])
-        for clinic in visits.mapped('partner_id').filtered('is_geolocated'):
-            zones.append((clinic.partner_latitude, clinic.partner_longitude,
-                          self._visit_radius(clinic), clinic.display_name))
-        lab = self.env.company.partner_id
-        if has_fix(lab.partner_latitude, lab.partner_longitude):
-            zones.append((lab.partner_latitude, lab.partner_longitude, 300.0, self.env.company.name))
+    def _visit_places(self, visit):
+        """[(lat, lon, radius)]: where this visit's clinic is, as far as anybody knows -
+        its pin when it has one, and where the executive stood to start the visit and
+        to finish it. Hardly a clinic is pinned, and a place somebody checked in at is
+        a clinic whether the map knows it or not. (client, 2026-12-15)"""
+        clinic = visit.partner_id
+        radius = self._visit_radius(clinic)
+        places = []
+        if clinic.is_geolocated:
+            places.append((clinic.partner_latitude, clinic.partner_longitude, radius))
+        if visit.check_in and has_fix(visit.gps_lat, visit.gps_lon):
+            places.append((visit.gps_lat, visit.gps_lon, radius))
+        if visit.check_out and has_fix(visit.out_gps_lat, visit.out_gps_lon):
+            places.append((visit.out_gps_lat, visit.out_gps_lon, radius))
+        return places
+
+    @api.model
+    def _clinic_zones(self, user, day, visits=None, lab=True):
+        """[(lat, lon, radius, name)] of the day's clinics - pinned, or simply where
+        the visit was started and finished - and (`lab`) the lab itself: the places a
+        long stop is NOT a halt."""
+        zones, seen = [], set()
+        if visits is None:
+            visits = self.env['lab.visit'].sudo().search(
+                [('user_id', '=', user.id), ('date', '=', day), ('state', '!=', 'cancel')])
+        for visit in visits:
+            name = visit.partner_id.display_name
+            for lat, lon, radius in self._visit_places(visit):
+                key = (round(lat, 5), round(lon, 5), radius)
+                if key not in seen:
+                    seen.add(key)
+                    zones.append((lat, lon, radius, name))
+        company = self.env.company
+        if lab and has_fix(company.partner_id.partner_latitude, company.partner_id.partner_longitude):
+            zones.append((company.partner_id.partner_latitude, company.partner_id.partner_longitude,
+                          300.0, company.name))
         return zones
+
+    @api.model
+    def _day_stops(self, points, on_duty, now):
+        """[(started, ended or None, lat, lon)]: the day's stops, the last one open -
+        still there, counting - only while the day runs (`on_duty`)."""
+        minimum = timedelta(minutes=self._halt_minutes())
+        found, tail = find_stops(points, minimum)
+        if tail is not None:
+            started, lat, lon, last_ts = tail
+            if on_duty and now - started >= minimum:
+                found.append((started, None, lat, lon))            # still there
+            elif last_ts - started >= minimum:
+                found.append((started, last_ts, lat, lon))         # the day ended there
+        return found
+
+    @api.model
+    def _clinic_stays(self, stops, zones):
+        """The stops that were AT a clinic, as the live map sends them: standing where
+        a visit was started or finished (or at the pin) is time at the clinic - before
+        the check-in, after the check-out, between two visits in the same building -
+        and never a halt. (client, 2026-12-15: "consider it as in clinic")"""
+        stays = []
+        for started, ended, lat, lon in stops:
+            zone = inside(lat, lon, zones)
+            if zone:
+                stays.append({'started_epoch': epoch(started), 'ended_epoch': epoch(ended),
+                              'name': zone[3], 'lat': lat, 'lon': lon})
+        return stays
 
     @api.model
     def _detect_halts(self, user, day, points=None):
@@ -1249,46 +1345,30 @@ class LabLocationPingLive(models.Model):
 
         A halt is open - still there, counting - only while the day runs; once the
         executive has ended it, the stop ends with the last fix (2026-10-31: Abdul
-        Latheef ended his day at 13:30 at the lab and was "stopped 345 min away from
+        An executive ended his day at 13:30 at the lab and was "stopped 345 min away from
         any clinic" at 19:15). And a halt the day no longer shows - inside a clinic or
         the lab once that is pinned, or begun at a fix the trail has since left out -
-        is removed."""
+        is removed.
+
+        "A clinic" is every place the day's visits name (_visit_places): with one
+        clinic in a thousand pinned, an hour inside a clinic the executive had
+        checked in at read as "stopped away from any clinic", and counted twice -
+        once as the visit, once as the halt (client, 2026-12-15). A stop that begins
+        before the check-in is a halt until the check-in says where it was."""
         points = self._day_points(user, day) if points is None else points
         if len(points) < 2:
             return self.env['lab.location.halt']
-        minimum = timedelta(minutes=self._halt_minutes())
         zones = self._clinic_zones(user, day)
-        found = []          # (started, ended or None, lat, lon)
-        anchor = None       # (ts, lat, lon)
-        last_ts = points[0][0]
-        for ts, lat, lon, speed, *_rest in points:
-            still = speed < HALT_SPEED_KMH and (
-                anchor is None or (metres_between(anchor[1], anchor[2], lat, lon) or 0.0) <= HALT_RADIUS_M)
-            if anchor is not None and (ts - last_ts).total_seconds() > TRAIL_GAP_SECONDS:
-                still = False                  # a recording gap ends the stop; we cannot know
-            if still:
-                if anchor is None:
-                    anchor = (ts, lat, lon)
-            else:
-                if anchor is not None and last_ts - anchor[0] >= minimum:
-                    found.append((anchor[0], last_ts, anchor[1], anchor[2]))
-                anchor = (ts, lat, lon) if speed < HALT_SPEED_KMH else None
-            last_ts = ts
-        now = fields.Datetime.now()
         employee = user.sudo()._fw_employee() if day == self._today_for(user) else None
         on_duty = bool(employee) and employee.attendance_state == 'checked_in'
-        if anchor is not None:
-            if on_duty and now - anchor[0] >= minimum:
-                found.append((anchor[0], None, anchor[1], anchor[2]))   # still there
-            elif last_ts - anchor[0] >= minimum:
-                found.append((anchor[0], last_ts, anchor[1], anchor[2]))   # the day ended there
+        found = self._day_stops(points, on_duty, fields.Datetime.now())
 
         Halt = self.env['lab.location.halt'].sudo()
         existing = {h.started_at: h for h in Halt.search(
             [('user_id', '=', user.id), ('date', '=', day)])}
         touched = Halt
         for started, ended, lat, lon in found:
-            if any((metres_between(lat, lon, z[0], z[1]) or 0.0) <= z[2] for z in zones):
+            if inside(lat, lon, zones):
                 continue                        # a clinic or the lab: a visit, not a halt
             place = ''
             near = [(metres_between(lat, lon, z[0], z[1]) or 1e9, z[3]) for z in zones]
@@ -1346,20 +1426,22 @@ class LabLocationPingLive(models.Model):
         return users.sorted('name')
 
     @api.model
-    def _status_of(self, user, last, open_visit, on_duty, is_today, now):
+    def _status_of(self, user, last, open_visit, on_duty, is_today, now, zones=()):
         """One word for the board: what the last fix, the open visit and the duty
-        say together. Returns (status, label, since)."""
+        say together. Returns (status, label, since). Standing inside one of `zones`
+        - the day's clinics, see _clinic_zones - is "at a clinic" with no visit open
+        too: waiting to be let in, or still at the counter after the check-out."""
         if not is_today:
             return 'off', _('day over'), last[0] if last else None
         if open_visit:
             return 'at_clinic', _('at a clinic'), open_visit.check_in
         if last:
             age = (now - last[0]).total_seconds() / 60.0
-            if age <= self._stale_minutes():
-                if last[3] >= MOVING_KMH:
-                    return 'moving', _('on the road'), last[0]
-                return 'stopped', _('stopped'), last[0]
-            if age <= self._offline_minutes():
+            if age <= self._stale_minutes() and last[3] >= MOVING_KMH:
+                return 'moving', _('on the road'), last[0]
+            if age <= max(self._stale_minutes(), self._offline_minutes()):
+                if zones and inside(last[1], last[2], zones):
+                    return 'at_clinic', _('at a clinic'), last[0]
                 return 'stopped', _('stopped'), last[0]
             if on_duty:
                 return 'offline', self._silent_word(user, now), last[0]
@@ -1512,7 +1594,12 @@ class LabLocationPingLive(models.Model):
                 duty_since = epoch(att.check_in) if att else None
             # the latest fix whatever its accuracy: where the phone is, not a road
             last = fixes[-1] if fixes else None
-            status, label, since = self._status_of(user, last, open_visit, on_duty, is_today, now)
+            # the clinics as the day's visits know them (not the lab: it is no clinic)
+            zones = self._clinic_zones(user, day, visits=visits, lab=False)
+            stays = self._clinic_stays(self._day_stops(points, on_duty, now), zones) \
+                if zones and len(points) > 1 else []
+            status, label, since = self._status_of(user, last, open_visit, on_duty, is_today, now,
+                                                   zones=zones)
             # One linked trail: a silence is drawn as the journey it was, along its road
             # once known (drawn_leg), never as a break (client, 2026-10-24).
             legs, gaps = ([points] if points else []), []
@@ -1568,7 +1655,7 @@ class LabLocationPingLive(models.Model):
                 'legs': [drawn_leg(leg, index_of, points, roads.get(user.id)) for leg in legs],
                 'gaps': [{'from_epoch': epoch(a), 'to_epoch': epoch(b),
                           'minutes': int((b - a).total_seconds() // 60)} for a, b in gaps],
-                'doors': doors, 'halts': halts, 'overspeed_points': overspeed,
+                'doors': doors, 'halts': halts, 'stays': stays, 'overspeed_points': overspeed,
             })
         icp = self.env['ir.config_parameter'].sudo()
         return {

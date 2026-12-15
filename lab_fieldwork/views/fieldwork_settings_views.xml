@@ -25,6 +25,9 @@
                     <group string="Proof of Visit"
                            name="proof">
                         <field name="fw_visit_radius_m"/>
+                        <field name="fw_usual_place_warn_m"/>
+                        <field name="fw_pin_after_visits"/>
+                        <field name="fw_pin_within_m" invisible="not fw_pin_after_visits"/>
                         <field name="fw_require_odo_photo"/>
                         <field name="fw_require_visit_photo"/>
                         <field name="fw_require_attendance"/>

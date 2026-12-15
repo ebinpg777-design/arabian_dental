@@ -41,6 +41,7 @@ from datetime import timedelta
 from odoo import _, api, fields, models
 from odoo.exceptions import AccessError
 
+from .clinic_place import distance_word
 from .lab_visit import OUTCOMES
 from .local_day import local_midnight_utc, tz_name
 from .location_event import SPANS
@@ -66,6 +67,33 @@ DOOR_LABELS = {
     'ok': 'at the door', 'far': 'away from the clinic',
     'nofix': 'no fix', 'nopin': 'clinic not pinned',
 }
+
+
+def merged(spans):
+    """[(from, to)] with the overlaps joined, in order."""
+    out = []
+    for since, until in sorted(s for s in spans if s[1] > s[0]):
+        if out and since <= out[-1][1]:
+            out[-1] = (out[-1][0], max(out[-1][1], until))
+        else:
+            out.append((since, until))
+    return out
+
+
+def without(spans, holes):
+    """`spans` with every stretch of `holes` cut out of them (both merged)."""
+    out = []
+    for since, until in spans:
+        at = since
+        for hole_from, hole_to in holes:
+            if hole_to <= at or hole_from >= until:
+                continue
+            if hole_from > at:
+                out.append((at, hole_from))
+            at = max(at, hole_to)
+        if at < until:
+            out.append((at, until))
+    return out
 
 
 class LabFieldLive(models.AbstractModel):
@@ -296,7 +324,13 @@ class LabFieldLive(models.AbstractModel):
                 duty_minutes += (until - since) // 60
         outcomes = dict(OUTCOMES)
         visits = records['visits'].get(user.id, [])
-        clinic_minutes = 0
+        # Time at the clinics, as spans on the clock: every visit from check-in to
+        # check-out, and every stop made where a visit was started or finished with
+        # no visit open (waiting to be let in, still at the counter after closing).
+        # Joined, so two visits in one building are not the same hour twice; a halt
+        # away from every clinic is cut out further down, so an hour is never both
+        # "at a clinic" and "stopped". (client, 2026-12-15)
+        clinic_spans = []
         for visit in visits:
             clinic = visit.partner_id.display_name
             if visit.check_in:
@@ -305,12 +339,14 @@ class LabFieldLive(models.AbstractModel):
                 events.append({
                     'kind': 'visit_in', 'epoch': since, 'visit_id': visit.id,
                     'title': clinic, 'state': visit.gps_state or 'nofix',
-                    'detail': _(DOOR_LABELS.get(visit.gps_state or 'nofix', 'no fix')),
+                    'detail': _(DOOR_LABELS.get(visit.gps_state or 'nofix', 'no fix')) + (
+                        ' · ' + _('%s from where it was visited before') % distance_word(self.env, visit.usual_m)
+                        if visit.usual_far else ''),
                 })
                 bands.append({'kind': 'visit', 'from_epoch': since, 'to_epoch': max(since, until),
                               'label': clinic, 'visit_id': visit.id,
                               'state': visit.gps_state or 'nofix', 'open': not visit.check_out})
-                clinic_minutes += max(0, until - since) // 60
+                clinic_spans.append((since, max(since, until)))
             if visit.check_out:
                 bits = []
                 if visit.minutes:
@@ -321,12 +357,26 @@ class LabFieldLive(models.AbstractModel):
                     bits.append(outcomes.get(visit.outcome, visit.outcome))
                 if visit.pay_mode == 'mixed':
                     bits.append(visit.pay_split_text)
+                if visit.out_usual_far:
+                    bits.append(_('finished %s from where it was visited before')
+                                % distance_word(self.env, visit.out_usual_m))
                 events.append({
                     'kind': 'visit_out', 'epoch': epoch(visit.check_out), 'visit_id': visit.id,
                     'title': _('Left %s') % clinic, 'detail': ' · '.join(bits),
                     'amount': visit.collected or 0.0,
                 })
+        visit_spans = merged(clinic_spans)
+        for stay in ex.get('stays') or []:
+            span = (stay['started_epoch'], max(stay['started_epoch'], stay['ended_epoch'] or open_until))
+            clinic_spans.append(span)
+            # drawn only where no visit was open: inside one it says nothing new
+            for since, until in without([span], visit_spans):
+                if until - since >= 60:
+                    bands.append({'kind': 'stay', 'from_epoch': since, 'to_epoch': until,
+                                  'label': _('At %s, no visit open') % stay['name'],
+                                  'open': not stay['ended_epoch'] and until == span[1]})
         halt_minutes = 0
+        halt_spans = []
         for halt in ex.get('halts') or []:
             until = halt['ended_epoch'] or open_until
             events.append({
@@ -341,6 +391,9 @@ class LabFieldLive(models.AbstractModel):
                           'label': halt['place'] or _('stopped'), 'halt_id': halt['id'],
                           'open': not halt['ended_epoch']})
             halt_minutes += max(0, until - halt['started_epoch']) // 60
+            halt_spans.append((halt['started_epoch'], max(halt['started_epoch'], until)))
+        clinic_minutes = sum(until - since for since, until in
+                             without(merged(clinic_spans), merged(halt_spans))) // 60
         last_speed_epoch = None
         for point in ex.get('overspeed_points') or []:
             # one event per burst, not one per fix: a run on the highway is one fact

@@ -45,6 +45,10 @@
                 <field name="visit_radius_m" 
                        groups="lab_fieldwork.group_fieldwork_admin"/>
                 <field name="is_geolocated" invisible="1"/>
+                <!-- Said only when it is so: the map pin came from where the visits
+                     were made, and follows them. (client, 2026-12-15) -->
+                <field name="fw_pin_auto" invisible="not fw_pin_auto"
+                       groups="lab_fieldwork.group_fieldwork_manager"/>
                 <field name="case_count" invisible="1"/>
                 <field name="last_visit" readonly="1" 
                        groups="lab_fieldwork.group_fieldwork_executive,lab_fieldwork.group_fieldwork_manager"/>

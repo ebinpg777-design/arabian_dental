@@ -1,6 +1,7 @@
 /** @odoo-module **/
 
 import { Component, proxy, t, usePlugin, useProps } from "@odoo/owl";
+import { _t } from "@web/core/l10n/translation";
 import { NotificationPlugin } from "@web/core/notifications/notification_plugin";
 import { registry } from "@web/core/registry";
 import { useService } from "@web/core/utils/hooks";
@@ -84,10 +85,18 @@ export class FwGeoButton extends Component {
                 clearPositionWarning();
                 coords = found.coords;
             }
-            await this.orm.call(record.resModel, this.props.method, [[record.resId]], {
+            const done = await this.orm.call(record.resModel, this.props.method, [[record.resId]], {
                 latitude: coords ? coords.latitude : false,
                 longitude: coords ? coords.longitude : false,
             });
+            // Done all the same; a visit started or finished far from where its clinic
+            // was visited before says so here. (client, 2026-12-15)
+            if (done && done.fw_warning) {
+                this.notification.add(done.fw_warning, {
+                    title: _t("Check the clinic"), type: "warning", sticky: true,
+                    className: "o_fw_note_full",
+                });
+            }
             await record.model.root.load();
         } finally {
             this.state.busy = false;

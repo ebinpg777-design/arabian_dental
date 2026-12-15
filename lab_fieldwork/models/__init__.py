@@ -25,6 +25,8 @@ from . import clinic_favourite
 from . import my_day
 from . import desk
 from . import attendance
+# After lab_visit and attendance: the place check wraps the check-in they guard.
+from . import clinic_place
 from . import day_close
 from . import visit_tags
 from . import crm_team

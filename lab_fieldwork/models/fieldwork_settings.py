@@ -30,6 +30,10 @@ PARAMS = (
     # Cash in the field (2026-09-18): held cash past these is chased.
     ('fw_cash_max_days',         'cash_max_days',         2,       'int'),
     ('fw_cash_ceiling',          'cash_ceiling',          10000.0, 'float'),
+    # Where a clinic is, learnt from its visits (2026-12-15, models/clinic_place.py).
+    ('fw_usual_place_warn_m',    'usual_place_warn_m',    1000.0,  'float'),
+    ('fw_pin_after_visits',      'pin_after_visits',      5,       'int'),
+    ('fw_pin_within_m',          'pin_within_m',          100.0,   'float'),
 )
 BANDS = ('fw_due_days', 'fw_overdue_days', 'fw_at_risk_days')
 
@@ -58,6 +62,19 @@ class LabFieldworkSettings(models.TransientModel):
         help="How close an executive must be for a check-in to count as being at the "
              "clinic. A check-in outside it is recorded and must be explained, never "
              "blocked — a blocked visit is simply an unrecorded one.")
+    fw_usual_place_warn_m = fields.Float(
+        'Warn beyond (m)',
+        help="A visit started or finished farther than this from where the same clinic "
+             "was visited before warns the executive on the phone. The visit is recorded "
+             "all the same. 0 never warns.")
+    fw_pin_after_visits = fields.Integer(
+        'Pin a clinic after (visits)',
+        help="When this many visits in a row to a clinic all started and finished at the "
+             "same spot, the clinic is pinned there on the map. A pin set by hand is "
+             "never moved. 0 never pins.")
+    fw_pin_within_m = fields.Float(
+        'The same spot is within (m)',
+        help="How close together those visits must be to count as the same spot.")
     fw_require_odo_photo = fields.Boolean('Require Odometer Photos')
     fw_require_visit_photo = fields.Boolean('Require Visit Photo')
 

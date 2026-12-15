@@ -2026,3 +2026,9 @@ html .o_web_client > .o_action_manager > .o_action {
     font-family: var(--font-monospace, SFMono-Regular, Menlo, monospace);
     font-size: 1.5rem; letter-spacing: .2em; text-transform: uppercase;
 }
+
+// A warning that has to be read to its end. Odoo cuts a notification at two
+// lines, and on a phone that dropped what to do about it.
+.o_notification.o_fw_note_full .o_notification_content {
+    --lines-clamp: 8;
+}

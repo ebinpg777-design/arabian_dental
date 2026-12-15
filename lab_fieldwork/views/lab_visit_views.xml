@@ -243,8 +243,22 @@
                                    decoration-info="out_gps_state == 'exempt'"/>
                             <field name="out_distance_m" readonly="1"
                                    invisible="out_gps_state not in ('ok', 'far')"/>
+                            <!-- Against where the same clinic was visited BEFORE - which
+                                 works for a clinic nobody has pinned: the distance as it
+                                 was when the button was pressed. (client, 2026-12-15) -->
+                            <field name="usual_far" invisible="1"/>
+                            <field name="out_usual_far" invisible="1"/>
+                            <field name="usual_m" readonly="1" invisible="not usual_m"
+                                   decoration-danger="usual_far"/>
+                            <field name="out_usual_m" readonly="1" invisible="not out_usual_m"
+                                   decoration-danger="out_usual_far"/>
                         </group>
                     </group>
+                    <div class="alert alert-warning py-2" role="alert"
+                         invisible="not usual_far and not out_usual_far">
+                        <i class="fa fa-exclamation-triangle me-1" title="Far from this clinic's usual place"/>
+                        <field name="place_note" readonly="1" nolabel="1" class="oe_inline"/>
+                    </div>
 
                     <!-- The two fixes themselves, openable on a map. An executive
                          asked "where were you" needs to be able to answer, and a
@@ -463,6 +477,8 @@
                 <separator/>
                 <filter name="far" string="Checked in Away from Clinic"
                         domain="[('gps_state', '=', 'far')]"/>
+                <filter name="far_from_usual" string="Far from Where the Clinic Was Visited Before"
+                        domain="['|', ('usual_far', '=', True), ('out_usual_far', '=', True)]"/>
                 <filter name="with_cases" string="Brought Cases"
                         domain="[('order_count', '&gt;', 0)]"/>
                 <separator/>
