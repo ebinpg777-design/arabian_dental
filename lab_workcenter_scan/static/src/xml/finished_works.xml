@@ -1,0 +1,301 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<templates xml:space="preserve">
+
+<!--
+    FINISHED WORKS, FOR A PHONE AND FOR EVERY DAY. (client, 2026-12-15: "the
+    technicians need to see it in mobile. also they need to check daily.
+    Provide advanced widgets and UIs")
+
+    Top to bottom on a phone, in the order it is asked: whose and which day;
+    the day's number against the target; the days beside it; what kind of work
+    it was; the works. A desk puts the figures down the left and the works on
+    the right. Drawn in finished_works.scss.
+-->
+<t t-name="lab_workcenter_scan.FinishedWorks">
+    <div class="o_fw o_action" t-att-class="{ o_fw_busy: this.state.busy }">
+        <div t-if="this.state.loading" class="o_fw_loading">
+            <i class="fa fa-circle-o-notch fa-spin fa-2x" title="Loading"/>
+        </div>
+        <t t-else="">
+            <t t-set="d" t-value="this.state.data"/>
+
+            <!-- WHOSE, AND WHEN. -->
+            <div class="o_fw_head">
+                <div class="o_fw_title">
+                    <span class="o_fw_h">Finished works</span>
+                    <!-- the day being read, where a greeting would have been -->
+                    <span class="o_fw_date" t-out="d.label"/>
+                </div>
+                <button class="o_fw_list_b" t-on-click="() => this.openList()"
+                        title="The same works as a list, to group and export">
+                    <i class="fa fa-list-ul" aria-hidden="true"/><span>List</span>
+                </button>
+            </div>
+
+            <div class="o_fw_period">
+                <div class="o_fw_who" role="group" aria-label="Whose work">
+                    <button class="o_fw_seg_b" t-att-class="{ o_fw_seg_on: d.who === 'me' }"
+                            t-on-click="() => this.setWho('me')">
+                        <i class="fa fa-user" aria-hidden="true"/>Me
+                    </button>
+                    <button class="o_fw_seg_b" t-att-class="{ o_fw_seg_on: d.who === 'all' }"
+                            t-on-click="() => this.setWho('all')">
+                        <i class="fa fa-users" aria-hidden="true"/><t t-out="this.allLabel"/>
+                    </button>
+                    <!-- somebody picked from the ranking: said, with the way back -->
+                    <button t-if="d.who !== 'me' and d.who !== 'all'" class="o_fw_seg_b o_fw_seg_on o_fw_seg_person"
+                            t-on-click="() => this.setWho('all')" title="Back to everybody">
+                        <span class="o_fw_av o_fw_av_s" t-attf-style="--av-hue: {{ this.hueOf(d.person.id) }}"
+                              t-out="this.initials(d.person.name)"/>
+                        <span class="o_fw_seg_name" t-out="d.person.name"/>
+                        <i class="fa fa-times" aria-hidden="true"/>
+                    </button>
+                </div>
+                <span class="o_fw_seg" role="group" aria-label="Period">
+                    <button t-foreach="this.spans" t-as="s" t-key="s.key" class="o_fw_seg_b"
+                            t-att-class="{ o_fw_seg_on: d.span === s.key }"
+                            t-on-click="() => this.setSpan(s.key)" t-out="s.label"/>
+                </span>
+                <span class="o_fw_nav">
+                    <button class="o_fw_nav_b" t-on-click="() => this.step(-1)" title="Earlier">
+                        <i class="fa fa-chevron-left" aria-hidden="true"/>
+                    </button>
+                    <input t-if="d.span === 'day'" type="date" class="o_fw_nav_date"
+                           t-att-value="d.day" t-att-max="d.today"
+                           t-on-change="(ev) => this.pickDay(ev.target.value)"/>
+                    <span t-else="" class="o_fw_nav_label" t-out="d.label"/>
+                    <button class="o_fw_nav_b" t-att-disabled="d.end >= d.today"
+                            t-on-click="() => this.step(1)" title="Later">
+                        <i class="fa fa-chevron-right" aria-hidden="true"/>
+                    </button>
+                </span>
+                <button t-if="!this.atToday" class="o_fw_today" t-on-click="() => this.goToday()">
+                    Back to today
+                </button>
+            </div>
+
+            <div class="o_fw_grid">
+                <div class="o_fw_side">
+                    <!-- THE NUMBER. Units first - it is what the lab counts work
+                         by - with the works beside it, the same period before
+                         under it, and the day's target as a ring where
+                         somebody set one. -->
+                    <section class="o_fw_hero">
+                        <div class="o_fw_hero_l">
+                            <div class="o_fw_hero_n">
+                                <span class="o_fw_hero_v" t-out="d.kpi.units"/>
+                                <span class="o_fw_hero_u">units</span>
+                            </div>
+                            <div class="o_fw_hero_s">
+                                <b t-out="d.kpi.works"/> works finished
+                                <t t-if="d.person"> · <t t-out="d.person.id === d.me.id ? 'by you' : d.person.name"/></t>
+                            </div>
+                            <t t-set="dl" t-value="this.delta"/>
+                            <div t-if="dl" class="o_fw_delta" t-attf-class="o_fw_delta_{{ dl.way }}">
+                                <i t-if="dl.way === 'up'" class="fa fa-arrow-up" aria-hidden="true"/>
+                                <i t-elif="dl.way === 'down'" class="fa fa-arrow-down" aria-hidden="true"/>
+                                <i t-else="" class="fa fa-minus" aria-hidden="true"/>
+                                <t t-out="dl.text"/>
+                            </div>
+                        </div>
+                        <!-- Counted the way the station board counts a target:
+                             jobs taken or finished. The ring and the chip on
+                             the bench say the same number. -->
+                        <t t-set="rg" t-value="this.ring"/>
+                        <div t-if="rg" class="o_fw_ring" t-att-class="{ o_fw_ring_met: d.day_target.met }"
+                             t-attf-title="{{ d.day_target.done }} of {{ d.day_target.target }} taken or finished: the day's target">
+                            <svg viewBox="0 0 80 80" aria-hidden="true">
+                                <circle class="o_fw_ring_track" cx="40" cy="40" t-att-r="rg.r"/>
+                                <circle class="o_fw_ring_fill" cx="40" cy="40" t-att-r="rg.r"
+                                        t-att-stroke-dasharray="rg.len" t-att-stroke-dashoffset="rg.gap"/>
+                            </svg>
+                            <div class="o_fw_ring_t">
+                                <span class="o_fw_ring_v"><t t-out="d.day_target.done"/><small>/<t t-out="d.day_target.target"/></small></span>
+                                <span class="o_fw_ring_l">
+                                    <t t-if="d.day_target.met">target met</t>
+                                    <t t-else="">job target</t>
+                                </span>
+                            </div>
+                        </div>
+                    </section>
+
+                    <!-- THE DAYS BESIDE IT. A tap on a bar reads that day. -->
+                    <section class="o_fw_card o_fw_strip_card">
+                        <header class="o_fw_card_h">
+                            <span t-out="this.stripTitle"/>
+                            <span class="o_fw_card_hint">units · tap a day</span>
+                        </header>
+                        <div class="o_fw_strip" t-att-class="{ o_fw_strip_many: d.strip.length > 16 }">
+                            <button t-foreach="d.strip" t-as="day" t-key="day.day" class="o_fw_bar"
+                                    t-att-class="{ o_fw_bar_picked: day.picked and d.span === 'day',
+                                                   o_fw_bar_today: day.today, o_fw_bar_off: day.off,
+                                                   o_fw_bar_none: !day.units }"
+                                    t-att-disabled="day.future"
+                                    t-attf-title="{{ day.dom }}: {{ day.units }} units, {{ day.works }} works"
+                                    t-on-click="() => this.pickDay(day.day)">
+                                <span class="o_fw_bar_v" t-out="day.units or ''"/>
+                                <span class="o_fw_bar_col">
+                                    <span class="o_fw_bar_fill" t-attf-style="height: {{ this.barHeight(day) }}%"/>
+                                </span>
+                                <span class="o_fw_bar_d" t-out="day.dow"/>
+                                <span class="o_fw_bar_n" t-att-class="{ o_fw_bar_n_quiet: this.quietDay(day) }"
+                                      t-out="day.dom"/>
+                            </button>
+                        </div>
+                    </section>
+
+                    <!-- ONE PERSON'S MONTH: the total, the usual day, the best. -->
+                    <section t-if="d.month" class="o_fw_card o_fw_month">
+                        <header class="o_fw_card_h">
+                            <span><t t-out="d.month.label"/> so far</span>
+                            <span class="o_fw_card_hint">
+                                <t t-if="d.month.days === 1">1 day worked</t>
+                                <t t-else=""><t t-out="d.month.days"/> days worked</t>
+                            </span>
+                        </header>
+                        <div class="o_fw_stats">
+                            <div class="o_fw_stat">
+                                <span class="o_fw_stat_v" t-out="d.month.units"/>
+                                <span class="o_fw_stat_l">units · <t t-out="d.month.works"/> works</span>
+                            </div>
+                            <div class="o_fw_stat">
+                                <span class="o_fw_stat_v" t-out="d.month.avg_units"/>
+                                <span class="o_fw_stat_l">units a day</span>
+                            </div>
+                            <button class="o_fw_stat o_fw_stat_b" t-on-click="() => this.pickDay(d.month.best.day)"
+                                    title="Read that day">
+                                <span class="o_fw_stat_v"><i class="fa fa-trophy" aria-hidden="true"/><t t-out="d.month.best.units"/></span>
+                                <span class="o_fw_stat_l">best · <t t-out="d.month.best.label"/></span>
+                            </button>
+                        </div>
+                    </section>
+
+                    <!-- WHO, where more than one person is being read: ranked by
+                         units, and a tap reads that person alone. -->
+                    <section t-if="d.people.length" class="o_fw_card o_fw_people">
+                        <header class="o_fw_card_h">
+                            <span>By technician</span>
+                            <span class="o_fw_card_hint"><t t-out="d.people.length"/> · tap a name</span>
+                        </header>
+                        <button t-foreach="this.people" t-as="p" t-key="p.id" class="o_fw_row o_fw_row_person"
+                                t-att-class="{ o_fw_row_me: p.id === d.me.id }"
+                                t-attf-style="--row-hue: {{ this.hueOf(p.id) }}"
+                                t-on-click="() => this.setWho(p.id)">
+                            <span class="o_fw_row_rank" t-out="p.rank"/>
+                            <span class="o_fw_av" t-attf-style="--av-hue: {{ this.hueOf(p.id) }}"
+                                  t-out="this.initials(p.name)"/>
+                            <span class="o_fw_row_n" t-out="p.name"/>
+                            <span class="o_fw_row_v"><b t-out="p.units"/> units · <t t-out="p.works"/></span>
+                            <span class="o_fw_row_bar"><span t-attf-style="width: {{ this.peopleShare(p) }}%"/></span>
+                        </button>
+                        <button t-if="d.people.length > this.people.length or this.state.allPeople"
+                                class="o_fw_more" t-on-click="() => this.togglePeople()">
+                            <t t-if="this.state.allPeople">Show fewer</t>
+                            <t t-else="">Show all <t t-out="d.people.length"/></t>
+                        </button>
+                    </section>
+
+                    <!-- WHAT KIND OF WORK. A tap leaves only that kind below. -->
+                    <section t-if="d.categories.length" class="o_fw_card o_fw_cats">
+                        <header class="o_fw_card_h">
+                            <span>By product category</span>
+                            <span t-if="d.categ_id" class="o_fw_card_hint">tap again to show all</span>
+                            <span t-else="" class="o_fw_card_hint">tap one to filter</span>
+                        </header>
+                        <button t-foreach="this.categories" t-as="c" t-key="c.id" class="o_fw_row"
+                                t-att-class="{ o_fw_row_on: d.categ_id === c.id, o_fw_row_dim: d.categ_id and d.categ_id !== c.id }"
+                                t-attf-style="--row-hue: {{ this.hueOf(c.id) }}"
+                                t-on-click="() => this.pickCateg(c.id)">
+                            <span class="o_fw_row_dot"/>
+                            <span class="o_fw_row_n" t-out="c.name"/>
+                            <span class="o_fw_row_v"><b t-out="c.units"/> units · <t t-out="c.works"/></span>
+                            <span class="o_fw_row_bar"><span t-attf-style="width: {{ this.share(c) }}%"/></span>
+                        </button>
+                        <button t-if="d.categories.length > this.categories.length or this.state.allCategs"
+                                class="o_fw_more" t-on-click="() => this.toggleCategs()">
+                            <t t-if="this.state.allCategs">Show fewer</t>
+                            <t t-else="">Show all <t t-out="d.categories.length"/></t>
+                        </button>
+                    </section>
+
+                    <!-- WHERE, when it was more than one bench. -->
+                    <section t-if="d.benches.length > 1" class="o_fw_card o_fw_benches">
+                        <header class="o_fw_card_h"><span>By bench</span></header>
+                        <div t-foreach="d.benches" t-as="b" t-key="b.id" class="o_fw_row o_fw_row_plain"
+                             t-attf-style="--row-hue: {{ this.hueOf(b.id) }}">
+                            <span class="o_fw_row_dot"/>
+                            <span class="o_fw_row_n" t-out="b.name"/>
+                            <span class="o_fw_row_v"><b t-out="b.units"/> units · <t t-out="b.works"/></span>
+                            <span class="o_fw_row_bar"><span t-attf-style="width: {{ this.share(b) }}%"/></span>
+                        </div>
+                    </section>
+                </div>
+
+                <!-- THE WORKS THEMSELVES. A tap opens the one finished step. -->
+                <section class="o_fw_main">
+                    <header class="o_fw_main_h">
+                        <span class="o_fw_main_t">
+                            Works<span class="o_fw_main_n" t-out="d.row_total"/>
+                        </span>
+                        <span class="o_fw_find">
+                            <i class="fa fa-search" aria-hidden="true"/>
+                            <input type="text" class="o_fw_find_in" placeholder="Patient, order or product"
+                                   t-att-value="this.state.query" autocomplete="off" spellcheck="false"
+                                   t-on-input="(ev) => (this.state.query = ev.target.value)"/>
+                        </span>
+                    </header>
+                    <div t-if="!d.rows.length" class="o_fw_none">
+                        <i class="fa fa-inbox fa-2x" aria-hidden="true"/>
+                        <div class="o_fw_none_t">
+                            <t t-if="d.span === 'day' and d.day === d.today">Nothing finished yet today.</t>
+                            <t t-else="">Nothing finished in this period.</t>
+                        </div>
+                        <div class="o_fw_none_s">A step shows here once it is handed on at the Station Board.</div>
+                    </div>
+                    <div t-elif="!this.rows.length" class="o_fw_none">
+                        <div class="o_fw_none_t">None of these works match “<t t-out="this.state.query"/>”.</div>
+                    </div>
+                    <t t-foreach="this.groups" t-as="g" t-key="g.day">
+                        <div t-if="d.span !== 'day'" class="o_fw_dayhead">
+                            <span t-out="g.label"/>
+                            <span class="o_fw_dayhead_v"><t t-out="g.units"/> units · <t t-out="g.rows.length"/> works</span>
+                        </div>
+                        <button t-foreach="g.rows" t-as="r" t-key="r.id" class="o_fw_work"
+                                t-attf-style="--row-hue: {{ this.hueOf(r.categ_id) }}"
+                                t-on-click="() => this.openRow(r)">
+                            <span class="o_fw_work_time" t-out="r.time"/>
+                            <span class="o_fw_work_body">
+                                <span class="o_fw_work_l1">
+                                    <span class="o_fw_work_patient" t-out="r.patient or r.job"/>
+                                    <span t-if="r.units > 1" class="o_fw_chip">×<t t-out="r.units"/></span>
+                                    <span t-if="r.arch" class="o_fw_chip" t-out="r.arch"/>
+                                    <span t-if="r.shade" class="o_fw_chip o_fw_chip_shade" t-out="r.shade"/>
+                                </span>
+                                <span class="o_fw_work_product" t-out="r.product"/>
+                                <span class="o_fw_work_meta">
+                                    <span t-if="r.order" class="o_fw_work_order" t-out="r.order"/>
+                                    <span t-if="r.bench"><i class="fa fa-wrench" aria-hidden="true"/><t t-out="r.bench"/></span>
+                                    <span t-if="r.categ" class="o_fw_work_categ"><span class="o_fw_row_dot"/><t t-out="r.categ"/></span>
+                                    <span t-if="this.roleLabel(r.role)" class="o_fw_work_role" t-out="this.roleLabel(r.role)"/>
+                                    <span t-if="this.showsPeople" class="o_fw_work_who">
+                                        <span class="o_fw_av o_fw_av_s" t-attf-style="--av-hue: {{ this.hueOf(r.technician_id) }}"
+                                              t-out="this.initials(r.technician)"/>
+                                        <t t-out="r.technician"/>
+                                    </span>
+                                </span>
+                            </span>
+                            <i class="fa fa-angle-right o_fw_work_go" aria-hidden="true"/>
+                        </button>
+                    </t>
+                    <div t-if="d.row_total > d.rows.length" class="o_fw_rest">
+                        Showing the latest <t t-out="d.rows.length"/> of <t t-out="d.row_total"/>.
+                        Pick a day or a category for the rest, or open the
+                        <a href="#" t-on-click.prevent="() => this.openList()">list</a>.
+                    </div>
+                </section>
+            </div>
+        </t>
+    </div>
+</t>
+
+</templates>

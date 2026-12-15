@@ -1,0 +1,582 @@
+// FINISHED WORKS, FOR A PHONE AND FOR EVERY DAY.  (client, 2026-12-15)
+//
+// Drawn in the station board's hand - the same teal, the same corners, the
+// same sizes - because a technician opens the two one after the other. Flat:
+// solid fills and hairlines, no gradients. Nothing under 13px; 600 is the
+// boldest thing here.
+//
+// SCSS variables only: the backend defines no --bs-* custom properties.
+
+$fw-ink:    #1c2530;
+$fw-ink-2:  #4b5766;
+$fw-ink-3:  #76818f;
+$fw-line:   #dfe4ec;
+$fw-ctl:    #c7cfda;
+$fw-page:   #f2f4f8;
+$fw-soft:   #f7f8fb;
+$fw-teal:   #0d7c8a;
+$fw-teal-d: #0a5f6b;
+$fw-teal-t: #e0f2f4;
+$fw-amber:  #b45309;
+$fw-amber-d:#8a4306;
+$fw-amber-t:#fdf0d5;
+$fw-green:  #1b7f4d;
+$fw-green-t:#e2f4ea;
+$fw-red:    #b3261e;
+$fw-r:      12px;
+$fw-r-lg:   14px;
+
+// The root carries `o_action`, which the web client locks; said with its own
+// four compound selectors or the wheel does nothing below the fold.
+html .o_web_client > .o_action_manager > .o_action.o_fw {
+    overflow-y: auto;
+    overflow-x: hidden;
+    min-height: 0;
+    -webkit-overflow-scrolling: touch;
+}
+
+.o_fw {
+    padding: 12px;
+    background-color: $fw-page;
+    color: $fw-ink;
+    font-size: 15px;
+    line-height: 1.35;
+
+    > * { flex-shrink: 0; }
+    button { font-family: inherit; }
+    .fa { line-height: 1; }
+    &.o_fw_busy .o_fw_grid { opacity: .6; }
+
+    .o_fw_loading { padding: 64px 0; text-align: center; color: $fw-ink-3; }
+
+    // a person, as a circle with their initials - the board's own colours
+    .o_fw_av {
+        flex: 0 0 auto;
+        display: inline-grid;
+        place-items: center;
+        width: 30px;
+        height: 30px;
+        border-radius: 50%;
+        background-color: hsl(var(--av-hue, 190), 42%, 42%);
+        color: #fff;
+        font-size: 12px;
+        font-weight: 600;
+        line-height: 1;
+    }
+    .o_fw_av_s { width: 26px; height: 26px; }
+
+    // ------------------------------------------------------- whose, and when
+    .o_fw_head {
+        display: flex;
+        align-items: center;
+        flex-wrap: wrap;
+        gap: 10px 14px;
+    }
+    .o_fw_title { display: flex; align-items: center; gap: 10px; margin-right: auto; min-width: 0; }
+    .o_fw_h { font-size: 20px; font-weight: 600; white-space: nowrap; }
+    // the day being read, where a greeting would have been
+    .o_fw_date {
+        padding: 4px 12px;
+        border-radius: 999px;
+        background-color: $fw-teal;
+        color: #fff;
+        font-size: 14px;
+        font-weight: 600;
+        white-space: nowrap;
+    }
+    .o_fw_who, .o_fw_seg {
+        display: inline-flex;
+        height: 40px;
+        border: 1.5px solid $fw-ctl;
+        border-radius: $fw-r;
+        background-color: #fff;
+        overflow: hidden;
+    }
+    .o_fw_seg_b {
+        display: inline-flex;
+        align-items: center;
+        gap: 8px;
+        padding: 0 14px;
+        border: 0;
+        background: none;
+        color: $fw-ink-2;
+        font-size: 14.5px;
+        font-weight: 500;
+        white-space: nowrap;
+        & + & { border-left: 1px solid $fw-line; }
+        .fa { font-size: 13px; }
+        &:hover { background-color: $fw-page; }
+    }
+    .o_fw_seg_on, .o_fw_seg_on:hover { background-color: $fw-teal; color: #fff; font-weight: 600; }
+    .o_fw_seg_person { padding-left: 8px; }
+    .o_fw_seg_name { max-width: 9rem; overflow: hidden; text-overflow: ellipsis; }
+    .o_fw_list_b {
+        display: inline-flex;
+        align-items: center;
+        gap: 8px;
+        height: 40px;
+        padding: 0 14px;
+        border: 1.5px solid $fw-ctl;
+        border-radius: $fw-r;
+        background-color: #fff;
+        color: $fw-ink;
+        font-size: 14.5px;
+        font-weight: 500;
+        .fa { color: $fw-teal; }
+        &:hover { background-color: $fw-soft; }
+    }
+
+    .o_fw_period {
+        display: flex;
+        align-items: center;
+        flex-wrap: wrap;
+        gap: 8px 12px;
+        margin-top: 10px;
+    }
+    .o_fw_nav {
+        display: inline-flex;
+        align-items: stretch;
+        height: 40px;
+        border: 1.5px solid $fw-ctl;
+        border-radius: $fw-r;
+        background-color: #fff;
+        overflow: hidden;
+    }
+    .o_fw_nav_b {
+        width: 42px;
+        border: 0;
+        background: none;
+        color: $fw-ink-2;
+        font-size: 13px;
+        &:hover:not(:disabled) { background-color: $fw-page; }
+        &:disabled { color: $fw-ctl; }
+    }
+    .o_fw_nav_date, .o_fw_nav_label {
+        display: inline-flex;
+        align-items: center;
+        padding: 0 12px;
+        border: 0;
+        border-left: 1px solid $fw-line;
+        border-right: 1px solid $fw-line;
+        background: none;
+        color: $fw-ink;
+        font-size: 14.5px;
+        font-weight: 500;
+        outline: 0;
+        white-space: nowrap;
+    }
+    .o_fw_today {
+        height: 40px;
+        padding: 0 14px;
+        border: 0;
+        border-radius: $fw-r;
+        background-color: $fw-amber-t;
+        color: $fw-amber-d;
+        font-size: 14.5px;
+        font-weight: 600;
+        &:hover { background-color: darken($fw-amber-t, 5%); }
+    }
+
+    // ------------------------------------------------------------ the layout
+    // One under another, in the order it is asked on a phone: the number, the
+    // days, the kinds, the works, and after them the month and the people.
+    .o_fw_grid { display: flex; flex-direction: column; gap: 12px; margin-top: 12px; }
+    .o_fw_side { display: contents; }
+    .o_fw_hero { order: 1; }
+    .o_fw_strip_card { order: 2; }
+    .o_fw_month { order: 3; }
+    .o_fw_people { order: 4; }
+    .o_fw_cats { order: 5; }
+    .o_fw_main { order: 6; }
+    .o_fw_benches { order: 7; }
+
+    // ------------------------------------------------------------- the number
+    .o_fw_hero {
+        display: flex;
+        align-items: center;
+        gap: 16px;
+        padding: 18px 20px;
+        border-radius: $fw-r-lg;
+        background-color: $fw-teal;
+        color: #fff;
+    }
+    .o_fw_hero_l { flex: 1 1 auto; min-width: 0; }
+    .o_fw_hero_n { display: flex; align-items: baseline; gap: 10px; }
+    .o_fw_hero_v { font-size: 52px; font-weight: 600; line-height: 1; }
+    .o_fw_hero_u { font-size: 18px; font-weight: 500; opacity: .9; }
+    .o_fw_hero_s { margin-top: 6px; font-size: 15px; opacity: .95; b { font-weight: 600; } }
+    .o_fw_delta {
+        display: inline-flex;
+        align-items: center;
+        gap: 7px;
+        margin-top: 10px;
+        padding: 4px 11px;
+        // not a full pill: a line that wraps would be a lozenge
+        border-radius: 13px;
+        background-color: rgba(#fff, .16);
+        font-size: 13.5px;
+        font-weight: 500;
+        .fa { font-size: 11px; }
+    }
+    .o_fw_delta_up { background-color: #fff; color: $fw-green; }
+    .o_fw_delta_down { background-color: #fff; color: $fw-amber; }
+
+    .o_fw_ring {
+        position: relative;
+        flex: 0 0 auto;
+        width: 104px;
+        height: 104px;
+        svg { width: 100%; height: 100%; transform: rotate(-90deg); }
+        circle { fill: none; stroke-width: 8; }
+    }
+    .o_fw_ring_track { stroke: rgba(#fff, .25); }
+    .o_fw_ring_fill { stroke: #fff; stroke-linecap: round; }
+    .o_fw_ring_met .o_fw_ring_fill { stroke: #8ff0b8; }
+    .o_fw_ring_t {
+        position: absolute;
+        inset: 0;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        line-height: 1.1;
+    }
+    .o_fw_ring_v { font-size: 22px; font-weight: 600; small { font-size: 13px; font-weight: 500; opacity: .85; } }
+    .o_fw_ring_l { font-size: 12px; opacity: .9; }
+
+    // -------------------------------------------------------------- the cards
+    .o_fw_card {
+        padding: 12px 14px 10px;
+        border: 1px solid $fw-line;
+        border-radius: $fw-r-lg;
+        background-color: #fff;
+    }
+    .o_fw_card_h {
+        display: flex;
+        align-items: baseline;
+        justify-content: space-between;
+        gap: 10px;
+        margin-bottom: 8px;
+        font-size: 15px;
+        font-weight: 600;
+    }
+    .o_fw_card_hint { font-size: 13px; font-weight: 400; color: $fw-ink-3; white-space: nowrap; }
+
+    // ---- the strip of days
+    .o_fw_strip { display: flex; align-items: flex-end; gap: 4px; }
+    .o_fw_bar {
+        flex: 1 1 0;
+        min-width: 0;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: 2px;
+        padding: 2px 0 4px;
+        border: 0;
+        border-radius: 8px;
+        background: none;
+        color: $fw-ink-2;
+        &:hover:not(:disabled) { background-color: $fw-page; }
+        &:disabled { opacity: .35; }
+    }
+    .o_fw_bar_v { height: 16px; font-size: 12px; font-weight: 600; color: $fw-ink; }
+    .o_fw_bar_col {
+        display: flex;
+        align-items: flex-end;
+        width: 100%;
+        max-width: 26px;
+        height: 84px;
+        border-radius: 6px;
+        background-color: $fw-page;
+    }
+    .o_fw_bar_fill { width: 100%; border-radius: 6px; background-color: mix($fw-teal, #fff, 45%); }
+    .o_fw_bar_d { font-size: 12px; color: $fw-ink-3; }
+    // every day's number has the pill's box, so today's bar stands level with the rest
+    .o_fw_bar_n { padding: 1px 0; font-size: 13px; font-weight: 500; line-height: 1.1; }
+    .o_fw_bar_off .o_fw_bar_d { color: $fw-red; }
+    .o_fw_bar_today .o_fw_bar_n {
+        min-width: 22px;
+        padding: 1px 5px;
+        border-radius: 999px;
+        background-color: $fw-ink;
+        color: #fff;
+    }
+    .o_fw_bar_picked {
+        background-color: $fw-teal-t;
+        .o_fw_bar_fill { background-color: $fw-teal; }
+        .o_fw_bar_v { color: $fw-teal-d; }
+    }
+    // a month of bars: no room for a figure over each, or a letter under it
+    .o_fw_strip_many {
+        gap: 2px;
+        .o_fw_bar { overflow: visible; }
+        .o_fw_bar_v, .o_fw_bar_d { display: none; }
+        .o_fw_bar_n { font-size: 12px; white-space: nowrap; }
+        .o_fw_bar_n_quiet { visibility: hidden; }
+        .o_fw_bar_today .o_fw_bar_n { min-width: 0; padding: 1px 4px; }
+    }
+
+    // ---- the month
+    .o_fw_stats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+    .o_fw_stat {
+        display: flex;
+        flex-direction: column;
+        gap: 2px;
+        padding: 10px 10px 8px;
+        border: 0;
+        border-radius: 10px;
+        background-color: $fw-soft;
+        color: inherit;
+        text-align: left;
+    }
+    .o_fw_stat_b:hover { background-color: $fw-amber-t; }
+    .o_fw_stat_v { font-size: 22px; font-weight: 600; line-height: 1.1; .fa { margin-right: 6px; font-size: 16px; color: #c98a04; } }
+    .o_fw_stat_l { font-size: 13px; color: $fw-ink-2; }
+
+    // ---- a row with a bar under it: a category, a person, a bench
+    .o_fw_row {
+        display: grid;
+        grid-template-columns: auto minmax(0, 1fr) auto;
+        align-items: center;
+        gap: 4px 10px;
+        width: 100%;
+        padding: 7px 8px;
+        border: 0;
+        border-radius: 10px;
+        background: none;
+        color: $fw-ink;
+        text-align: left;
+        font-size: 14.5px;
+    }
+    button.o_fw_row:hover { background-color: $fw-page; }
+    .o_fw_row_person { grid-template-columns: auto auto minmax(0, 1fr) auto; }
+    .o_fw_row_dot {
+        display: inline-block;
+        width: 10px;
+        height: 10px;
+        border-radius: 3px;
+        background-color: hsl(var(--row-hue, 190), 50%, 45%);
+    }
+    .o_fw_row_rank { min-width: 18px; font-size: 13px; font-weight: 600; color: $fw-ink-3; text-align: right; }
+    .o_fw_row_n { min-width: 0; font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .o_fw_row_v { font-size: 13.5px; color: $fw-ink-2; white-space: nowrap; b { font-weight: 600; color: $fw-ink; } }
+    .o_fw_row_bar {
+        grid-column: 1 / -1;
+        height: 6px;
+        border-radius: 3px;
+        background-color: $fw-page;
+        > span {
+            display: block;
+            height: 100%;
+            border-radius: 3px;
+            background-color: hsl(var(--row-hue, 190), 50%, 45%);
+        }
+    }
+    // the rest of a long card, on asking
+    .o_fw_more {
+        display: block;
+        width: 100%;
+        margin-top: 4px;
+        padding: 8px;
+        border: 0;
+        border-radius: 10px;
+        background-color: $fw-soft;
+        color: $fw-teal-d;
+        font-size: 14px;
+        font-weight: 600;
+        &:hover { background-color: $fw-teal-t; }
+    }
+    .o_fw_row_on { background-color: $fw-teal-t; .o_fw_row_n { font-weight: 600; } }
+    .o_fw_row_dim { opacity: .5; }
+    .o_fw_row_me { background-color: $fw-soft; .o_fw_row_n { font-weight: 600; } }
+
+    // -------------------------------------------------------------- the works
+    .o_fw_main {
+        min-width: 0;
+        border: 1px solid $fw-line;
+        border-radius: $fw-r-lg;
+        background-color: #fff;
+        overflow: hidden;
+    }
+    .o_fw_main_h {
+        display: flex;
+        align-items: center;
+        flex-wrap: wrap;
+        gap: 8px 14px;
+        padding: 12px 14px;
+        border-bottom: 1px solid $fw-line;
+    }
+    .o_fw_main_t { font-size: 16px; font-weight: 600; margin-right: auto; }
+    .o_fw_main_n {
+        display: inline-grid;
+        place-items: center;
+        min-width: 26px;
+        height: 24px;
+        margin-left: 8px;
+        padding: 0 8px;
+        border-radius: 12px;
+        background-color: $fw-teal-t;
+        color: $fw-teal-d;
+        font-size: 13px;
+        font-weight: 600;
+    }
+    .o_fw_find {
+        flex: 1 1 12rem;
+        max-width: 22rem;
+        display: inline-flex;
+        align-items: center;
+        gap: 10px;
+        height: 38px;
+        padding: 0 12px;
+        border: 1.5px solid $fw-ctl;
+        border-radius: 10px;
+        background-color: #fff;
+        > .fa { color: $fw-ink-3; }
+        &:focus-within { border-color: $fw-teal; box-shadow: 0 0 0 3px rgba($fw-teal, .16); }
+    }
+    .o_fw_find_in {
+        flex: 1 1 auto;
+        min-width: 0;
+        height: 100%;
+        border: 0;
+        outline: 0;
+        background: none;
+        color: $fw-ink;
+        font-size: 14.5px;
+        &::placeholder { color: $fw-ink-3; }
+    }
+    .o_fw_dayhead {
+        display: flex;
+        justify-content: space-between;
+        gap: 10px;
+        padding: 8px 14px;
+        background-color: $fw-soft;
+        border-bottom: 1px solid $fw-line;
+        font-size: 14px;
+        font-weight: 600;
+    }
+    .o_fw_dayhead_v { font-weight: 400; color: $fw-ink-2; }
+    .o_fw_work {
+        display: flex;
+        align-items: flex-start;
+        gap: 12px;
+        width: 100%;
+        padding: 11px 14px;
+        border: 0;
+        border-bottom: 1px solid $fw-line;
+        background: none;
+        color: $fw-ink;
+        text-align: left;
+        &:last-child { border-bottom: 0; }
+        &:hover { background-color: $fw-soft; }
+    }
+    .o_fw_work_time {
+        flex: 0 0 auto;
+        min-width: 44px;
+        padding-top: 2px;
+        font-size: 14px;
+        font-weight: 600;
+        color: $fw-teal-d;
+        font-variant-numeric: tabular-nums;
+    }
+    .o_fw_work_body { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
+    .o_fw_work_l1 { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 8px; }
+    .o_fw_work_patient { font-size: 16px; font-weight: 600; overflow-wrap: break-word; min-width: 0; }
+    .o_fw_chip {
+        display: inline-flex;
+        align-items: center;
+        height: 22px;
+        padding: 0 7px;
+        border-radius: 6px;
+        background-color: #edf0f4;
+        color: $fw-ink;
+        font-size: 13px;
+        font-weight: 600;
+    }
+    .o_fw_chip_shade { background-color: $fw-amber-t; color: $fw-amber-d; }
+    .o_fw_work_product { font-size: 14.5px; font-weight: 500; color: $fw-teal-d; overflow-wrap: break-word; }
+    .o_fw_work_meta {
+        display: flex;
+        align-items: center;
+        flex-wrap: wrap;
+        gap: 3px 12px;
+        font-size: 13px;
+        color: $fw-ink-2;
+        .fa { margin-right: 5px; font-size: 11px; color: $fw-ink-3; }
+    }
+    .o_fw_work_order { font-weight: 600; color: $fw-ink; }
+    .o_fw_work_categ { display: inline-flex; align-items: center; gap: 6px; }
+    .o_fw_work_role {
+        padding: 1px 8px;
+        border-radius: 999px;
+        background-color: $fw-amber-t;
+        color: $fw-amber-d;
+        font-weight: 500;
+    }
+    .o_fw_work_who { display: inline-flex; align-items: center; gap: 6px; color: $fw-ink; font-weight: 500; }
+    .o_fw_work_go { flex: 0 0 auto; align-self: center; color: $fw-ctl; font-size: 20px; }
+    .o_fw_none {
+        padding: 36px 16px;
+        text-align: center;
+        color: $fw-ink-3;
+        .fa { color: $fw-ctl; margin-bottom: 8px; }
+    }
+    .o_fw_none_t { font-size: 15.5px; font-weight: 500; color: $fw-ink-2; }
+    .o_fw_none_s { font-size: 13.5px; margin-top: 2px; }
+    .o_fw_rest { padding: 10px 14px; font-size: 13.5px; color: $fw-ink-2; background-color: $fw-soft; }
+}
+
+// A PHONE: tighter at the edges, the list button an icon, the period a full row.
+@media (max-width: 599.98px) {
+    .o_fw {
+        padding: 8px;
+        .o_fw_h { font-size: 18px; }
+        .o_fw_list_b span { display: none; }
+        // whose and how long, on one row: the number is what the screen is for,
+        // and it should not start halfway down it
+        .o_fw_who, .o_fw_period .o_fw_seg {
+            flex: 1 1 auto;
+            .o_fw_seg_b { flex: 1 1 auto; justify-content: center; padding: 0 10px; }
+        }
+        .o_fw_who .o_fw_seg_b > .fa-user, .o_fw_who .o_fw_seg_b > .fa-users { display: none; }
+        // ...unless somebody is picked: three names want the row to themselves
+        .o_fw_who:has(.o_fw_seg_person) { flex-basis: 100%; }
+        .o_fw_nav { flex: 1 1 auto; }
+        .o_fw_nav_date, .o_fw_nav_label { flex: 1 1 auto; justify-content: center; min-width: 0; }
+        .o_fw_hero { padding: 16px; }
+        .o_fw_hero_v { font-size: 48px; }
+        .o_fw_ring { width: 96px; height: 96px; }
+        .o_fw_bar_col { height: 72px; }
+        .o_fw_find { max-width: none; flex-basis: 100%; height: 42px; }
+        .o_fw_find_in { font-size: 16px; }
+    }
+}
+
+// A DESK: the figures down the left, the works on the right, each scrolling on
+// its own where the window is tall enough to hold them.
+@media (min-width: 992px) {
+    .o_fw {
+        .o_fw_grid {
+            display: grid;
+            grid-template-columns: minmax(340px, 400px) minmax(0, 1fr);
+            align-items: start;
+            gap: 12px;
+        }
+        .o_fw_side { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+        .o_fw_side > *, .o_fw_main { order: 0 !important; }
+    }
+}
+@media (min-width: 992px) and (min-height: 540px) {
+    html .o_web_client > .o_action_manager > .o_action.o_fw:has(> .o_fw_grid) {
+        display: flex;
+        flex-direction: column;
+        > .o_fw_grid {
+            flex: 1 1 0;
+            min-height: 20rem;
+            align-items: stretch;
+        }
+        .o_fw_side { overflow-y: auto; padding-right: 2px; }
+        .o_fw_main { display: flex; flex-direction: column; overflow-y: auto; }
+        .o_fw_main_h { position: sticky; top: 0; z-index: 1; background-color: #fff; }
+    }
+}

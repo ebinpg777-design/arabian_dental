@@ -4,9 +4,15 @@
 (client, 2026-12-14: "technicians can able to see the list of finished works of
 each technicians. also able to categorise it based on the category of product")
 """
-from datetime import datetime
+from datetime import datetime, timedelta
 
+from freezegun import freeze_time
+
+from odoo import fields
 from odoo.tests import TransactionCase, tagged
+
+# The day screen's clock: a Thursday, 14:30 in the lab.
+NOW = '2026-12-10 09:00:00'
 
 
 @tagged('post_install', '-at_install')
@@ -170,3 +176,209 @@ class TestFinishedWork(TransactionCase):
         names = {m['name'] for m in menus.values() if isinstance(m, dict) and 'name' in m}
         self.assertIn('Finished Works', names)
         self.assertIn('Station Board', names)
+
+    # ------------------------------------------------------------------
+    # THE DAY SCREEN. (client, 2026-12-15: "the technicians need to see it in
+    # mobile. also they need to check daily")
+    # ------------------------------------------------------------------
+    def _today(self):
+        self.env.company.partner_id.tz = 'Asia/Kolkata'
+        return self.env['lab.station'].with_user(self.asha)._lab_today()
+
+    def _at(self, day, hour=6):
+        """Mid-morning in the lab on that day, as the database keeps it (UTC)."""
+        return datetime(day.year, day.month, day.day, hour, 0)
+
+    def _board(self, user, **asked):
+        return self.Work.with_user(user).board(**asked)
+
+    @freeze_time(NOW)
+    def test_the_day_screen_opens_on_my_own_today(self):
+        today = self._today()
+        mine = self._step(self.crown, self.ceramic, qty=3.0, bench_user_id=self.asha.id,
+                          handed_over_at=self._at(today))
+        self._step(self.hawley, self.ceramic, bench_user_id=self.ben.id,
+                   handed_over_at=self._at(today))
+        self._step(self.crown, self.ceramic, qty=2.0, bench_user_id=self.asha.id,
+                   handed_over_at=self._at(today - timedelta(days=1)))
+        data = self._board(self.asha)
+        self.assertEqual(data['who'], 'me', "somebody with work of their own lands on it")
+        self.assertEqual(data['span'], 'day')
+        self.assertEqual(data['day'], fields.Date.to_string(today))
+        self.assertEqual(data['label'], 'Today')
+        self.assertEqual((data['kpi']['works'], data['kpi']['units']), (1, 3))
+        self.assertEqual((data['kpi']['before']['works'], data['kpi']['before']['units']), (1, 2),
+                         "yesterday, to say more or fewer against")
+        self.assertEqual(data['kpi']['before']['label'], 'this time yesterday')
+        self.assertEqual([r['id'] for r in data['rows']], self._rows(mine).ids)
+        row = data['rows'][0]
+        self.assertEqual((row['product'], row['categ'], row['bench'], row['units']),
+                         ('Fin Crown', 'Fin Zirconia', 'Fin Ceramic', 3))
+        self.assertEqual(row['time'], '11:30', "the lab's clock, not UTC")
+        self.assertFalse(data['people'], "one person's day ranks nobody")
+        # The strip: a fortnight ending today, today marked and picked.
+        strip = data['strip']
+        self.assertEqual(len(strip), 14)
+        self.assertEqual(strip[-1]['day'], fields.Date.to_string(today))
+        self.assertTrue(strip[-1]['today'] and strip[-1]['picked'])
+        self.assertEqual((strip[-1]['units'], strip[-2]['units']), (3, 2))
+        # The month so far: both days, and the better of them.
+        self.assertEqual(data['month']['best']['units'], 3)
+
+    @freeze_time(NOW)
+    def test_somebody_with_no_work_of_their_own_lands_on_everybody(self):
+        today = self._today()
+        # Enough units to head the ranking whatever else the day holds.
+        self._step(self.crown, self.ceramic, qty=5000.0, bench_user_id=self.asha.id,
+                   handed_over_at=self._at(today))
+        office = self.env['res.users'].create({
+            'name': 'Fin Office', 'login': 'fin_office', 'tz': 'Asia/Kolkata',
+            'group_ids': [(6, 0, [self.env.ref('base.group_user').id,
+                                  self.env.ref('mrp.group_mrp_user').id])]})
+        data = self._board(office)
+        self.assertEqual(data['who'], 'all')
+        self.assertFalse(data['bound'])
+        self.assertEqual(data['people'][0]['id'], self.asha.id, "ranked by units")
+        self.assertFalse(data['month'], "a month is one person's")
+
+    @freeze_time(NOW)
+    def test_the_day_screen_shows_a_bench_user_what_the_list_shows_them(self):
+        today = self._today()
+        self._step(self.crown, self.ceramic, bench_user_id=self.asha.id,
+                   handed_over_at=self._at(today))
+        self._step(self.crown, self.ceramic, bench_user_id=self.ben.id,
+                   handed_over_at=self._at(today))
+        self._step(self.hawley, self.ortho, qty=5.0, bench_user_id=self.dev.id,
+                   handed_over_at=self._at(today))
+        bench = self._board(self.asha, who='all')
+        self.assertTrue(bench['bound'])
+        self.assertEqual({p['id'] for p in bench['people']}, {self.asha.id, self.ben.id},
+                         "her bench, not the bench she is not posted to")
+        self.assertEqual(bench['kpi']['works'], 2)
+        # Asking for somebody at another bench by number shows nothing of theirs.
+        other = self._board(self.asha, who=self.dev.id)
+        self.assertEqual(other['who'], self.dev.id)
+        self.assertEqual((other['kpi']['works'], other['kpi']['units']), (0, 0))
+        self.assertFalse(other['rows'])
+        # ...while that person reads their own.
+        self.assertEqual(self._board(self.dev)['kpi']['units'], 5)
+
+    @freeze_time(NOW)
+    def test_a_week_and_a_month_add_their_days_up(self):
+        today = self._today()
+        monday = today - timedelta(days=today.weekday())
+        self._step(self.crown, self.ceramic, qty=2.0, bench_user_id=self.asha.id,
+                   handed_over_at=self._at(monday))
+        self._step(self.hawley, self.ceramic, qty=4.0, bench_user_id=self.asha.id,
+                   handed_over_at=self._at(monday, hour=7))
+        # The week before. This one is still running (Monday to Thursday), so
+        # it is held up against the same four days of last week: its Monday
+        # counts, its Friday does not.
+        self._step(self.crown, self.ceramic, qty=1.0, bench_user_id=self.asha.id,
+                   handed_over_at=self._at(monday - timedelta(days=7)))
+        self._step(self.crown, self.ceramic, qty=9.0, bench_user_id=self.asha.id,
+                   handed_over_at=self._at(monday - timedelta(days=3)))
+        week = self._board(self.asha, span='week', day=fields.Date.to_string(monday))
+        self.assertEqual(week['start'], fields.Date.to_string(monday))
+        self.assertEqual(week['end'], fields.Date.to_string(monday + timedelta(days=6)))
+        self.assertEqual((week['kpi']['works'], week['kpi']['units']), (2, 6))
+        self.assertEqual(week['kpi']['before']['units'], 1)
+        self.assertEqual(week['kpi']['before']['label'], 'the same days last week')
+        # A week that is over is held up against the whole of the one before.
+        last_week = self._board(self.asha, span='week',
+                                day=fields.Date.to_string(monday - timedelta(days=7)))
+        self.assertEqual(last_week['kpi']['units'], 10)
+        self.assertEqual(last_week['kpi']['before']['label'], 'the week before')
+        self.assertEqual(len(week['strip']), 7)
+        self.assertEqual(week['strip'][0]['units'], 6)
+        self.assertFalse(week['day_target'], "a target is a day's")
+        self.assertEqual([(c['name'], c['units']) for c in week['categories']],
+                         [('Fin Ortho Wire', 4), ('Fin Zirconia', 2)], "most units first")
+        month = self._board(self.asha, span='month', day=fields.Date.to_string(monday))
+        self.assertEqual(month['start'][-2:], '01')
+        self.assertGreaterEqual(month['kpi']['units'], 6)
+        self.assertGreaterEqual(len(month['strip']), 28)
+
+    @freeze_time(NOW)
+    def test_a_category_narrows_the_works_and_leaves_the_figures(self):
+        today = self._today()
+        self._step(self.crown, self.ceramic, qty=2.0, bench_user_id=self.asha.id,
+                   handed_over_at=self._at(today))
+        self._step(self.hawley, self.ceramic, qty=4.0, bench_user_id=self.asha.id,
+                   handed_over_at=self._at(today))
+        data = self._board(self.asha, categ_id=self.wire.id)
+        self.assertEqual([r['categ'] for r in data['rows']], ['Fin Ortho Wire'])
+        self.assertEqual(data['row_total'], 1)
+        self.assertEqual(data['kpi']['units'], 6, "the day's number is still the day's")
+        self.assertEqual(len(data['categories']), 2, "and the other category is still offered")
+
+    @freeze_time(NOW)
+    def test_a_day_that_has_not_come_is_read_as_today(self):
+        today = self._today()
+        data = self._board(self.asha, day=fields.Date.to_string(today + timedelta(days=3)),
+                           span='nonsense')
+        self.assertEqual((data['day'], data['span']), (fields.Date.to_string(today), 'day'))
+        self.assertEqual((data['kpi']['works'], data['kpi']['units']), (0, 0))
+        self.assertEqual((data['kpi']['before']['works'], data['kpi']['before']['units']), (0, 0))
+        # What the browser sent is read, never trusted.
+        odd = self._board(self.asha, day='not a day', who='x; drop', categ_id='nine')
+        self.assertEqual((odd['day'], odd['who'], odd['categ_id']),
+                         (fields.Date.to_string(today), 'all', False))
+        # A day long past ends its own strip, so it is never off the edge.
+        old = today - timedelta(days=40)
+        strip = self._board(self.asha, day=fields.Date.to_string(old))['strip']
+        self.assertEqual(strip[-1]['day'], fields.Date.to_string(old))
+        self.assertTrue(strip[-1]['picked'])
+
+    @freeze_time(NOW)
+    def test_a_day_is_held_up_against_the_last_day_worked_by_this_time(self):
+        today = self._today()                       # Thursday, 14:30 in the lab
+        self._step(self.crown, self.ceramic, qty=5.0, bench_user_id=self.asha.id,
+                   handed_over_at=self._at(today))
+        # Nothing on Wednesday. Tuesday: two before 14:30, six after it.
+        tuesday = today - timedelta(days=2)
+        self._step(self.crown, self.ceramic, qty=2.0, bench_user_id=self.asha.id,
+                   handed_over_at=self._at(tuesday, hour=5))
+        self._step(self.crown, self.ceramic, qty=6.0, bench_user_id=self.asha.id,
+                   handed_over_at=self._at(tuesday, hour=11))
+        now = self._board(self.asha)['kpi']
+        self.assertEqual(now['units'], 5)
+        self.assertEqual(now['before']['units'], 2, "Tuesday as far as 14:30, not all of it")
+        self.assertEqual(now['before']['label'], 'this time on Tue 08 Dec')
+        # A day that is over is held up against the whole of the one before it.
+        self._step(self.crown, self.ceramic, qty=1.0, bench_user_id=self.asha.id,
+                   handed_over_at=self._at(tuesday - timedelta(days=1)))
+        past = self._board(self.asha, day=fields.Date.to_string(tuesday))['kpi']
+        self.assertEqual((past['units'], past['before']['units']), (8, 1))
+        self.assertEqual(past['before']['label'], 'Mon 07 Dec')
+
+    @freeze_time(NOW)
+    def test_the_target_ring_is_the_persons_their_leads_and_the_offices(self):
+        today = self._today()
+        self._step(self.crown, self.ceramic, bench_user_id=self.asha.id,
+                   accepted_at=self._at(today, hour=5), handed_over_at=self._at(today))
+        Target = self.env['lab.work.target']
+        Target.create({'date': today, 'user_id': self.asha.id, 'target': 4})
+        mine = self._board(self.asha)['day_target']
+        self.assertEqual(mine['target'], 4)
+        self.assertEqual(mine['done'], Target._done_for(today, [self.asha.id]).get(self.asha.id, 0),
+                         "the board's own count: the ring and the chip say one number")
+        self.assertGreaterEqual(mine['done'], 1)
+        self.assertFalse(mine['met'])
+        # A colleague picks her from the ranking: her works, not her target.
+        asked = self._board(self.ben, who=self.asha.id)
+        self.assertEqual(asked['kpi']['works'], 1)
+        self.assertFalse(asked['day_target'])
+        # The bench's lead is shown it.
+        self.ceramic.head_user_ids = [(4, self.cara.id)]
+        self.assertEqual(self._board(self.cara, who=self.asha.id)['day_target']['target'], 4)
+        # Nobody set one for Ben: no ring, rather than a ring around nothing.
+        self.assertFalse(self._board(self.ben, who='me')['day_target'])
+
+    @freeze_time(NOW)
+    def test_the_menu_opens_the_day_screen_and_the_list_stays(self):
+        menu = self.env.ref('lab_workcenter_scan.menu_finished_work')
+        self.assertEqual(menu.action, self.env.ref('lab_workcenter_scan.action_finished_works_day'))
+        self.assertEqual(menu.action.tag, 'lab_finished_works')
+        self.assertTrue(self.env.ref('lab_workcenter_scan.action_finished_work'),
+                        "the screen's own List button opens it")

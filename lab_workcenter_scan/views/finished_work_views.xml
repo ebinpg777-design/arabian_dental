@@ -176,9 +176,18 @@
         </field>
     </record>
 
+    <!-- THE DAY SCREEN. What the menu opens: one person's day on a phone - the
+         number, the target, the days beside it, the kinds of work, the works.
+         The list above stays one tap away on it, for grouping and exporting.
+         (client, 2026-12-15) -->
+    <record id="action_finished_works_day" model="ir.actions.client">
+        <field name="name">Finished Works</field>
+        <field name="tag">lab_finished_works</field>
+    </record>
+
     <!-- Beside the Station Board, which is all a technician's Manufacturing
          menu holds: the two things a technician opens. -->
     <menuitem id="menu_finished_work" name="Finished Works"
-              parent="mrp.menu_mrp_root" action="action_finished_work"
+              parent="mrp.menu_mrp_root" action="action_finished_works_day"
               sequence="0" groups="mrp.group_mrp_user"/>
 </odoo>
