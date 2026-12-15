@@ -1,21 +1,31 @@
 <?xml version="1.0" encoding="utf-8"?>
 <odoo>
-    <!-- A 70 x 40 mm label: the machine's number large, a QR and a barcode of it for
-         the Start Print dialog's scanner, the name and make underneath. One per page,
-         so a roll label printer takes a run of them. -->
+    <!-- A 60 x 40 mm label - the roll the lab's label printer is loaded with, the
+         same one its order stickers are cut from (client, 2026-12-15; it was drawn
+         for a 70 mm roll the lab does not have). The machine's number large, a QR
+         and a barcode of it for the Start Print dialog's scanner, the name and make
+         underneath. One per page, so the roll printer takes a run of them.
+
+         The page is the label and has no margins of its own - the drawing keeps
+         1.5 mm clear of each edge by itself - and shrinking is off at 96 dpi, so a
+         millimetre in the template below is a millimetre on the label: left on,
+         wkhtmltopdf scales the page down by about a sixth and the sticker sits
+         small in a corner. The lab's order stickers print on this roll with
+         exactly these settings. -->
     <record id="paperformat_printer_sticker" model="report.paperformat">
-        <field name="name">3D Printer Sticker (70 × 40 mm)</field>
+        <field name="name">3D Printer Sticker (Roll 60 × 40 mm)</field>
         <field name="format">custom</field>
-        <field name="page_width">70</field>
+        <field name="page_width">60</field>
         <field name="page_height">40</field>
         <field name="orientation">Portrait</field>
-        <field name="margin_top">2</field>
-        <field name="margin_bottom">2</field>
-        <field name="margin_left">2</field>
-        <field name="margin_right">2</field>
+        <field name="margin_top">0</field>
+        <field name="margin_bottom">0</field>
+        <field name="margin_left">0</field>
+        <field name="margin_right">0</field>
         <field name="header_line" eval="False"/>
         <field name="header_spacing">0</field>
         <field name="dpi">96</field>
+        <field name="disable_shrinking" eval="True"/>
     </record>
 
     <record id="action_report_printer_sticker" model="ir.actions.report">
@@ -30,31 +40,47 @@
     </record>
 
     <template id="report_printer_sticker">
-        <!-- Floats and inline-blocks, never a layout table: wkhtmltopdf draws a hairline
-             box around any table. The images are base64 drawn on the server, so the
-             sticker prints the same wherever it is printed. -->
-        <t t-call="web.basic_layout">
+        <!-- Every part is a box at a stated place on the label, in millimetres. It
+             was floats, and the real print showed what a preview on screen did not:
+             a block that hides its overflow, beside a float, is given only what is
+             left of the line AFTER its own margin - the number and the name were
+             cut to a third of their width - and the layout's body padding pushed
+             the whole sticker 4 mm to the right, off the label's edge. So: no
+             layout but the bare container, its margins and padding put to nothing,
+             and nothing placed by anything but its own left and top.
+             Never a table: wkhtmltopdf draws a hairline box around one. The images
+             are base64 drawn on the server, so the sticker prints the same
+             wherever it is printed. -->
+        <t t-call="web.html_container">
+            <style>
+                html, body, #wrapwrap, main { margin: 0 !important; padding: 0 !important; }
+            </style>
             <t t-foreach="docs" t-as="p">
-                <div class="page" t-attf-style="width:66mm; height:36mm; overflow:hidden; font-family:Arial,Helvetica,sans-serif; color:#111; position:relative; {{ 'page-break-after:always;' if not p_last else '' }}">
-                    <div style="float:left; width:22mm; height:22mm; text-align:center;">
-                        <img t-if="p.sticker_qr" t-att-src="image_data_uri(p.sticker_qr)"
-                             style="width:22mm; height:22mm;"/>
-                        <div t-else="" style="width:22mm; height:22mm; border:1px solid #999; font-size:7pt; color:#777; line-height:22mm;">no QR</div>
+                <!-- the codes in vectors, each module a whole number of printer dots:
+                     see lab.scan.printer._sticker_codes -->
+                <t t-set="codes" t-value="p._sticker_codes()"/>
+                <!-- (a hair under 40 mm, so a rounding never pushes a blank label out) -->
+                <div class="page" t-attf-style="position:relative; width:60mm; height:39.6mm; margin:0; padding:0; overflow:hidden; font-family:Arial,Helvetica,sans-serif; color:#111; {{ 'page-break-after:always;' if not p_last else '' }}">
+                    <div style="position:absolute; left:1.5mm; top:1.5mm; width:21mm; height:21mm; text-align:center;">
+                        <img t-if="codes['qr']" t-att-src="codes['qr']"
+                             t-attf-style="width:{{ codes['qr_mm'] }}mm; height:{{ codes['qr_mm'] }}mm;"/>
+                        <div t-else="" style="width:21mm; height:21mm; border:1px solid #999; font-size:7pt; color:#777; line-height:21mm;">no QR</div>
                     </div>
-                    <div style="margin-left:24mm; height:22mm;">
-                        <div style="font-size:6.5pt; color:#666; text-transform:uppercase; letter-spacing:.12em; white-space:nowrap; overflow:hidden;"
+                    <div style="position:absolute; left:24.5mm; top:1.5mm; width:34mm; height:24mm; overflow:hidden;">
+                        <div style="font-size:6pt; line-height:1.2; color:#666; text-transform:uppercase; letter-spacing:.08em; white-space:nowrap; overflow:hidden;"
                              t-out="p.company_id.name"/>
-                        <div style="font-size:21pt; font-weight:bold; line-height:1.05; letter-spacing:.04em; white-space:nowrap;"
+                        <div style="font-size:22pt; font-weight:bold; line-height:1.05; letter-spacing:.03em; white-space:nowrap;"
                              t-out="p.code"/>
-                        <div style="font-size:9.5pt; font-weight:bold; margin-top:1mm; line-height:1.15; max-height:8mm; overflow:hidden;"
+                        <div style="font-size:9pt; font-weight:bold; margin-top:.8mm; line-height:1.15; max-height:7.4mm; overflow:hidden;"
                              t-out="p.name"/>
-                        <div t-if="p.brand" style="font-size:6.5pt; color:#555; white-space:nowrap; overflow:hidden;"
+                        <!-- a long make takes a second line rather than losing its end -->
+                        <div t-if="p.brand" style="font-size:6pt; line-height:1.2; color:#555; max-height:5.2mm; overflow:hidden;"
                              t-out="p.brand"/>
                     </div>
-                    <div style="clear:both; text-align:center; padding-top:1.5mm;">
-                        <img t-if="p.sticker_barcode" t-att-src="image_data_uri(p.sticker_barcode)"
-                             style="width:60mm; height:9mm;"/>
-                        <div style="font-size:6pt; color:#666; letter-spacing:.2em; margin-top:.5mm;" t-out="p.code"/>
+                    <div style="position:absolute; left:1.5mm; top:26mm; width:57mm; text-align:center;">
+                        <img t-if="codes['bar']" t-att-src="codes['bar']"
+                             t-attf-style="display:block; margin:0 auto; width:{{ codes['bar_mm'] }}mm; height:9mm;"/>
+                        <div style="font-size:6pt; line-height:1.2; color:#666; letter-spacing:.2em; margin-top:.7mm;" t-out="p.code"/>
                     </div>
                 </div>
             </t>

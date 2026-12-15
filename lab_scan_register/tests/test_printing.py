@@ -40,10 +40,33 @@ class TestPrinting(ScanCase):
         for printer in (self.p1, self.p2):
             self.assertIn(printer.code, html)
             self.assertIn(printer.name, html)
-        self.assertEqual(html.count('data:image/png;base64,'), 4, "a QR and a barcode per machine")
+        self.assertEqual(html.count('data:image/svg+xml;base64,'), 4, "a QR and a barcode per machine")
+        self.assertNotIn('data:image/png', html, "drawn in vectors: a picture is re-sampled on the way to paper")
         self.assertEqual(html.count('page-break-after:always'), 1, "one sticker per page, no blank last page")
         action = self.p1.action_print_sticker()
         self.assertEqual(action['report_name'], 'lab_scan_register.report_printer_sticker')
+
+    def test_the_sticker_is_cut_for_the_60_by_40_roll(self):
+        """The roll in the lab's label printer, and a millimetre drawn is a
+        millimetre printed. (client, 2026-12-15)"""
+        paper = self.env.ref('lab_scan_register.action_report_printer_sticker').paperformat_id
+        self.assertEqual((paper.page_width, paper.page_height), (60, 40))
+        self.assertTrue(paper.disable_shrinking)
+        self.assertEqual(paper.dpi, 96)
+        html = self.env['ir.actions.report']._render_qweb_html(
+            'lab_scan_register.action_report_printer_sticker', self.p1.ids)[0].decode()
+        self.assertEqual((paper.margin_top, paper.margin_left), (0, 0), "the page is the label")
+        codes = self.p1._sticker_codes()
+        self.assertTrue(codes['qr'].startswith('data:image/svg+xml;base64,'))
+        self.assertTrue(codes['bar'].startswith('data:image/svg+xml;base64,'))
+        self.assertLessEqual(codes['qr_mm'], 21.0, "inside its corner of the label")
+        self.assertLessEqual(codes['bar_mm'], 57.0, "inside the label, with its quiet ends")
+        dots = codes['bar_mm'] / (25.4 / 203.0)
+        self.assertAlmostEqual(dots, round(dots), delta=0.1, msg="a whole number of printer dots")
+        self.assertEqual(self.Printer.new({'name': 'No number yet'})._sticker_codes()['bar'], False)
+        # the drawing is the label, and nothing in it is wider than the label
+        self.assertIn('width:60mm; height:39.6mm', html)
+        self.assertNotIn('66mm', html)
 
     def test_a_scanned_sticker_names_its_machine(self):
         self.assertEqual(self.Printer._by_code(self.p2.code), self.p2)

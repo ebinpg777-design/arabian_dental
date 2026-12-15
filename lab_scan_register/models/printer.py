@@ -273,6 +273,77 @@ class Printer(models.Model):
             buf, options={'write_text': False, 'module_height': 7.0, 'quiet_zone': 1.0, 'dpi': 300})
         return base64.b64encode(buf.getvalue()).decode()
 
+    # The codes AS THE STICKER PRINTS THEM: drawn in vectors, sized in printer dots.
+    #
+    # The PNGs above are right on a screen and wrong on paper. wkhtmltopdf re-samples
+    # an <img> to the size it has on the page at 96 dpi, so the barcode's 262 pixels
+    # became 200 and its bars - a little over two pixels each - came out with soft,
+    # uneven edges: the QR beside it still read, the barcode on the real print did
+    # not (found by reading the printed page back, 2026-12-15). An SVG has no pixels
+    # to re-sample. Each module is then given a whole number of a 203 dpi label
+    # printer's dots, so a bar is 3 dots or 6, never three and a half.
+    _STICKER_DOT_MM = 25.4 / 203.0
+
+    def _sticker_codes(self, qr_box_mm=21.0, bar_box_mm=57.0):
+        """{'qr': data URI, 'qr_mm': side, 'bar': data URI, 'bar_mm': width} for the
+        machine's sticker; a key is False where its library is missing or the
+        machine has no number yet."""
+        self.ensure_one()
+        out = {'qr': False, 'qr_mm': 0.0, 'bar': False, 'bar_mm': 0.0}
+        code = self.code if self.code and self.code != 'New' else False
+        if not code:
+            return out
+        dot = self._STICKER_DOT_MM
+        if qrcode:
+            qr = qrcode.QRCode(box_size=1, border=1)
+            qr.add_data(code)
+            qr.make(fit=True)
+            rows = qr.get_matrix()
+            side = len(rows)
+            rects = []
+            for y, row in enumerate(rows):
+                x = 0
+                while x < side:
+                    if row[x]:
+                        run = x
+                        while run < side and row[run]:
+                            run += 1
+                        rects.append('<rect x="%d" y="%d" width="%d" height="1"/>' % (x, y, run - x))
+                        x = run
+                    else:
+                        x += 1
+            out['qr'] = self._svg_uri(side, side, rects)
+            out['qr_mm'] = round(max(1, int(qr_box_mm / (side * dot))) * side * dot, 2)
+        if pybarcode:
+            try:
+                modules = pybarcode.get('code128', code).build()[0]
+            except Exception:  # noqa: BLE001 - a number it cannot encode prints without a barcode
+                modules = ''
+            if modules:
+                quiet = 10          # Code 128 asks for ten modules of white at each end
+                total = len(modules) + 2 * quiet
+                rects, x = [], 0
+                while x < len(modules):
+                    if modules[x] == '1':
+                        run = x
+                        while run < len(modules) and modules[run] == '1':
+                            run += 1
+                        rects.append('<rect x="%d" y="0" width="%d" height="100"/>' % (quiet + x, run - x))
+                        x = run
+                    else:
+                        x += 1
+                out['bar'] = self._svg_uri(total, 100, rects)
+                out['bar_mm'] = round(max(1, min(3, int(bar_box_mm / (total * dot)))) * total * dot, 2)
+        return out
+
+    @staticmethod
+    def _svg_uri(width, height, rects):
+        svg = ('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 %(w)d %(h)d" width="%(w)d" '
+               'height="%(h)d" preserveAspectRatio="none" shape-rendering="crispEdges">'
+               '<rect width="%(w)d" height="%(h)d" fill="#fff"/><g fill="#000">%(r)s</g></svg>'
+               % {'w': width, 'h': height, 'r': ''.join(rects)})
+        return 'data:image/svg+xml;base64,' + base64.b64encode(svg.encode()).decode()
+
     @api.depends('name', 'code')
     def _compute_display_name(self):
         for printer in self:
