@@ -36,6 +36,11 @@ class ResCompany(models.Model):
         'Absence Without Leave Is Loss of Pay', default=True,
         help="For employees paid from their attendance: a working day with no attendance "
              "and no approved time off is not paid.")
+    payroll_pay_days_off_before_joining = fields.Boolean(
+        'Pay the Days Off Before the Joining Day', default=True,
+        help="Someone who joins on the first working day of a month is paid the weekly days "
+             "off and holidays before it: joining on Monday the 2nd after a Sunday the 1st is "
+             "the whole month.")
     wps_employer_id = fields.Char(
         'WPS Employer ID', help="The establishment's number with the labour authority.")
     wps_bank_routing_code = fields.Char(

@@ -256,9 +256,18 @@ class HrPayslip(models.Model):
         first, last = self.date_from, self.date_to
         dates = [first + timedelta(days=i) for i in range((last - first).days + 1)]
         start, end = self._service_span(version)
-        in_service = [d for d in dates if (not start or d >= start) and (not end or d <= end)]
         calendar = version.sudo().resource_calendar_id or self.company_id.resource_calendar_id
         scheduled, holidays = self._calendar_days(calendar, tz, first, last)
+        if start and first < start <= last and self.company_id.payroll_pay_days_off_before_joining:
+            # Joining on the first working day: the weekly days off and holidays before
+            # it are paid too (joined Monday the 2nd after a Sunday the 1st = the whole month).
+            day = start
+            while day > first and (day - timedelta(days=1) not in scheduled
+                                   or day - timedelta(days=1) in holidays):
+                day -= timedelta(days=1)
+            if day == first:
+                start = first
+        in_service = [d for d in dates if (not start or d >= start) and (not end or d <= end)]
         by_date, by_type = self._leave_days(scheduled, holidays, calendar.hours_per_day or 8.0)
         from_attendance = bool(version.sudo().attendance_based and self.company_id.payroll_absence_is_lop)
         present = self._present_dates(tz, first, last) if from_attendance else set()

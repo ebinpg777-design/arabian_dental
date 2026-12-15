@@ -85,6 +85,20 @@ class TestPayslip(PayrollCommon):
         self.assertEqual(slip.days_paid, 15.0)
         self.assertEqual(self._amounts(slip)['BASIC'], 7500.0)
 
+    def test_joined_on_the_first_working_day(self):
+        # 1 November 2026 is a Sunday
+        monday = self._employee('Dinesh Test', 15000.0, 3000.0, start=date(2026, 11, 2))
+        slip = self._slip(monday)
+        self.assertEqual(slip.days_out, 0.0, "the Sunday before the joining day is paid")
+        self.assertEqual(slip.days_paid, 30.0)
+        self.assertEqual(self._amounts(slip)['BASIC'], 15000.0)
+        self.assertEqual(self._slip(self._employee('Mid Test', 15000.0, 3000.0, start=date(2026, 11, 16))).days_out,
+                         15.0, "joining on a Monday mid-month does not pay the Sunday before")
+        tuesday = self._employee('Ebin Test', 15000.0, 3000.0, start=date(2026, 11, 3))
+        self.assertEqual(self._slip(tuesday).days_out, 2.0, "a working day missed is not paid")
+        self.company.payroll_pay_days_off_before_joining = False
+        self.assertEqual(self._slip(monday).days_out, 1.0, "switched off: paid from the joining day")
+
     def test_other_earnings_and_deductions(self):
         bonus = self.env.ref('ebshel_hr_payroll.input_type_bonus')
         fine = self.env.ref('ebshel_hr_payroll.input_type_fine')

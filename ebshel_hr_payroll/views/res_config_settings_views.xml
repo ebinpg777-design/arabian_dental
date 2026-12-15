@@ -11,6 +11,9 @@
                         <setting string="Employee Self-Service" help="Every employee sees their own payslips and asks for a salary advance or a loan from the Payroll app.">
                             <field name="group_payroll_self"/>
                         </setting>
+                        <setting string="Days Off Before the Joining Day" company_dependent="1" help="Someone who joins on the first working day of a month is paid the weekly days off and holidays before it: joining on Monday the 2nd after a Sunday the 1st is the whole month.">
+                            <field name="payroll_pay_days_off_before_joining"/>
+                        </setting>
                         <setting string="Absence Without Leave" company_dependent="1" help="For employees paid from their attendance: a working day with no attendance and no approved time off is a loss of pay day.">
                             <field name="payroll_absence_is_lop"/>
                         </setting>

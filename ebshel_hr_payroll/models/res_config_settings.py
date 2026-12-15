@@ -14,6 +14,8 @@ class ResConfigSettings(models.TransientModel):
     payroll_advance_limit_percent = fields.Float(related='company_id.payroll_advance_limit_percent', readonly=False)
     payroll_single_advance = fields.Boolean(related='company_id.payroll_single_advance', readonly=False)
     payroll_absence_is_lop = fields.Boolean(related='company_id.payroll_absence_is_lop', readonly=False)
+    payroll_pay_days_off_before_joining = fields.Boolean(
+        related='company_id.payroll_pay_days_off_before_joining', readonly=False)
     wps_employer_id = fields.Char(related='company_id.wps_employer_id', readonly=False)
     wps_bank_routing_code = fields.Char(related='company_id.wps_bank_routing_code', readonly=False)
     wps_employer_reference = fields.Char(related='company_id.wps_employer_reference', readonly=False)
