@@ -23,6 +23,9 @@ class IrHttp(models.AbstractModel):
         flags = self.env.user._fw_phone_exceptions()
         info['fw_location_exception'] = flags['location']
         info['fw_camera_exception'] = flags['camera']
+        # "ADL Pro only", for the one person it is switched on for: My Day reads
+        # it before it draws anything. (client, 2026-12-15)
+        info['fw_app_only'] = self.env.user._fw_app_only()
         # Straight to My Day, not Odoo's app screen and a tap on Field Work: every
         # opening of ADL Pro paid for a screen the executive only walked through.
         # A home action set on the user still wins. (client, 2026-10-22: "check the

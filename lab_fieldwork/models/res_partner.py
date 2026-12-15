@@ -8,6 +8,13 @@ from odoo.exceptions import AccessError, UserError
 _logger = logging.getLogger(__name__)
 
 
+# What `action_fw_set_exception` switches, by the name its buttons send.
+FW_SWITCHES = {
+    'location': 'fw_location_exception',
+    'camera': 'fw_camera_exception',
+    'app_only': 'fw_app_only',
+}
+
 class ResPartner(models.Model):
     """A clinic is just a partner with a flag, a pin and a radius.
 
@@ -322,6 +329,22 @@ class ResUsers(models.Model):
         help="This person's phone cannot scan. On dispatched deliveries they "
              "type the order number from the case's sticker instead of scanning it.")
 
+    # Not an exception but a rule, and for one person at a time: somebody whose
+    # days keep being run from the phone's browser. A browser records the road
+    # only while its page is in front with the screen on, so those days' trails
+    # came out well short of the vehicle's own reading, where the same person's
+    # days in the app agreed with it. A red strip on My Day said so and was
+    # read past every morning. With this on, their My Day does not
+    # run in a phone's browser at all and a day cannot be started from one.
+    # Off for everybody until it is switched on for somebody. (client,
+    # 2026-12-15: "has KM differences ... do not affect others")
+    fw_app_only = fields.Boolean(
+        string='ADL Pro Only',
+        help="For this person, My Day does not run in a phone's browser and a "
+             "day cannot be started from one: they are sent to the ADL Pro app, "
+             "which records the road with the screen off. A desk computer is "
+             "not affected, and nobody else is.")
+
     def action_fw_set_exception(self):
         """Switch one phone exception on or off, from the executive's profile.
 
@@ -331,12 +354,12 @@ class ResUsers(models.Model):
         written elevated, and the change is written on the person's record."""
         which = self.env.context.get('fw_exception')
         value = bool(self.env.context.get('fw_value'))
-        if which not in ('location', 'camera'):
+        if which not in FW_SWITCHES:
             raise UserError(_("That is not a phone exception."))
         if not (self.env.su or self.env.user.has_group('lab_fieldwork.group_fieldwork_admin')
                 or self.env.user.has_group('base.group_system')):
             raise AccessError(_("Only a Field Work administrator sets a phone exception."))
-        field = 'fw_%s_exception' % which
+        field = FW_SWITCHES[which]
         label = self._fields[field].string
         for user in self.sudo():
             if user[field] == value:
@@ -346,6 +369,11 @@ class ResUsers(models.Model):
                 "%(label)s switched %(state)s by %(who)s.", label=label,
                 state=_("on") if value else _("off"), who=self.env.user.name))
         return True
+
+    def _fw_app_only(self):
+        """Is this person on "ADL Pro only"? Read elevated, as the exceptions are."""
+        self.ensure_one()
+        return bool(self.sudo().fw_app_only)
 
     def _fw_phone_exceptions(self):
         """{'location': bool, 'camera': bool} for one user, read elevated: a

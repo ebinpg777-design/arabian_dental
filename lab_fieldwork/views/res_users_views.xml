@@ -15,6 +15,9 @@
                         <field name="fw_location_exception"/>
                         <field name="fw_camera_exception"/>
                     </group>
+                    <group string="ADL Pro">
+                        <field name="fw_app_only"/>
+                    </group>
                     <group string="Tracking app (screen off)">
                         <field name="fw_gps_app"/>
                         <field name="fw_gps_device_id" invisible="not fw_gps_app" class="font-monospace"/>
@@ -75,6 +78,18 @@
                             <span invisible="not fw_native_device"> · <field name="fw_native_device" readonly="1" nolabel="1" class="d-inline"/></span>
                         </span>
                     </div>
+                    <!-- "ADL Pro only" (2026-12-15): for one person whose days keep being
+                         run from the phone's browser. Off unless switched on. -->
+                    <label for="fw_app_only"/>
+                    <div class="d-flex align-items-center gap-2" name="fw_app_only_switch">
+                        <field name="fw_app_only" readonly="1" nolabel="1" widget="boolean"/>
+                        <span invisible="not fw_app_only" class="badge text-bg-warning">On: My Day only in the app, not in the phone's browser</span>
+                        <button name="action_fw_set_exception" type="object" string="Switch on" class="btn btn-sm btn-warning"
+                                context="{'fw_exception': 'app_only', 'fw_value': True}" invisible="fw_app_only"
+                                confirm="This person will not be able to start their day, or use My Day, in their phone's browser - only in the ADL Pro app. Nobody else is affected. Switch it on?"/>
+                        <button name="action_fw_set_exception" type="object" string="Switch off" class="btn btn-sm btn-secondary"
+                                context="{'fw_exception': 'app_only', 'fw_value': False}" invisible="not fw_app_only"/>
+                    </div>
                     <!-- the free Traccar Client app (2026-10-19): switched by button like
                          the exceptions above, for the same reason -->
                     <label for="fw_gps_app"/>
@@ -129,6 +144,8 @@
                 <field name="fw_camera_exception" string="No camera" widget="boolean"
                        groups="lab_fieldwork.group_fieldwork_admin,base.group_system"/>
                 <field name="fw_gps_app" string="Tracking app" widget="boolean"
+                       groups="lab_fieldwork.group_fieldwork_admin,base.group_system"/>
+                <field name="fw_app_only" string="App only" widget="boolean" optional="show"
                        groups="lab_fieldwork.group_fieldwork_admin,base.group_system"/>
                 <field name="login_date" optional="show"/>
             </list>

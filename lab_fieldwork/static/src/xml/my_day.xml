@@ -2,7 +2,21 @@
 <templates xml:space="preserve">
 
 <t t-name="lab_fieldwork.MyDay">
-    <div class="o_fw_day o_action">
+    <div class="o_fw_day o_action" t-att-class="{ o_fw_app_walled: this.appOnlyWall }">
+
+        <!-- "ADL Pro only" is on for this person, and this is the phone's browser:
+             nothing of My Day but where to go instead. The stylesheet puts away
+             everything else on the page while this is up. (client, 2026-12-15) -->
+        <div t-if="this.appOnlyWall" class="o_fw_app_wall" role="alert">
+            <span class="o_fw_app_wall_icon"><i class="fa fa-mobile" aria-hidden="true"/></span>
+            <h2 class="o_fw_app_wall_title">Open the ADL Pro app</h2>
+            <p>My Day is not used in the phone's browser. Here your route is recorded only while this page is on the screen, so your kilometres come out short.</p>
+            <p>Close this page and open <b>ADL Pro</b> from your phone's home screen. Start your day there and keep using it all day.</p>
+            <a t-if="this.appOffer" class="o_fw_app_wall_btn" href="/lab_fieldwork/app">
+                <i class="fa fa-download me-1" aria-hidden="true"/>Get ADL Pro
+            </a>
+            <p class="o_fw_app_wall_small">If ADL Pro does not open on your phone, tell the office.</p>
+        </div>
 
         <!-- A newer ADL Pro on the server (client, 2026-10-31): to every version of the
              app, on duty or not; the button downloads it. -->

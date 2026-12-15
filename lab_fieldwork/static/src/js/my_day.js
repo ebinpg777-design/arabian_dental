@@ -605,6 +605,19 @@ export class LabMyDay extends Component {
             && !/ADLField\//.test(agent) && /Android|iPhone|iPad|iPod/i.test(agent));
     }
 
+    /**
+     * "ADL Pro only" is switched on for this person and this is a phone's
+     * browser: My Day is not drawn, only where to go instead. The office
+     * switches it on for somebody whose days kept being run from the browser
+     * with the strip above read past every morning; the server refuses to
+     * start such a day whatever this page does. (client, 2026-12-15)
+     */
+    get appOnlyWall() {
+        const agent = navigator.userAgent || "";
+        return Boolean(session.fw_app_only && !/ADLField\//.test(agent)
+            && /Android|iPhone|iPad|iPod/i.test(agent));
+    }
+
     /** The app, offered on a phone that is not running it: the APK on Android, the
      *  iPhone build (or its TestFlight link) on an iPhone, once there is one. */
     get appOffer() {

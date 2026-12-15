@@ -1,6 +1,13 @@
 # -*- coding: utf-8 -*-
+import re
+
 from odoo import _, api, fields, models
 from odoo.exceptions import UserError
+from odoo.http import request
+
+# A phone's own browser, as its user agent says it. ADL Pro is a phone too, and
+# says so with "ADLField/<version>" after this.
+PHONE_AGENT = re.compile(r'Android|iPhone|iPad|iPod', re.I)
 
 
 class ResUsers(models.Model):
@@ -38,6 +45,20 @@ class ResUsers(models.Model):
         return self.employee_id or self.env['hr.employee'].sudo().search(
             [('user_id', '=', self.id), ('company_id', 'in', self.env.companies.ids)],
             limit=1)
+
+    @api.model
+    def _fw_in_phone_browser(self):
+        """Is this request from a phone's browser, and not from ADL Pro?
+
+        False wherever it cannot be told: no request at all (a scheduled job, a
+        shell, a test), a desk computer, anything that does not call itself a
+        phone. The rule this feeds refuses work, so it only speaks when sure."""
+        try:
+            agent = request.httprequest.user_agent.string if request else ''
+        except RuntimeError:  # outside a request
+            agent = ''
+        agent = agent or ''
+        return bool('ADLField/' not in agent and PHONE_AGENT.search(agent))
 
     @api.model
     def _fw_attendance_required(self):
@@ -149,6 +170,32 @@ class LabMyDay(models.AbstractModel):
         employee.sudo()._attendance_action_change(geo_information=geo)
         employee.invalidate_recordset()
         return self._attendance_payload()
+
+
+class HrEmployee(models.Model):
+    _inherit = 'hr.employee'
+
+    def _attendance_action_change(self, geo_information=None, check_in_image_data=None):
+        """Somebody on "ADL Pro only" does not START their day from a phone's browser.
+
+        Here and not in My Day's own call, because the top bar's check-in is the
+        other way a day starts and it ends in this same method. Only the person
+        themselves, only starting (a day can always be ended, from anywhere),
+        and only when the request says it is a phone's browser. Whoever does
+        not have the switch on never reaches the question.
+        (client, 2026-12-15)
+        """
+        self.ensure_one()
+        if self.attendance_state != 'checked_in':
+            user = self.sudo().user_id
+            if (user and user.id == self.env.uid and user.fw_app_only
+                    and self.env['res.users']._fw_in_phone_browser()):
+                raise UserError(_(
+                    "Open the ADL Pro app and start your day there. In the phone's "
+                    "browser your route is recorded only while this page is on the "
+                    "screen, so your kilometres come out short."))
+        return super()._attendance_action_change(
+            geo_information=geo_information, check_in_image_data=check_in_image_data)
 
 
 class LabVisit(models.Model):

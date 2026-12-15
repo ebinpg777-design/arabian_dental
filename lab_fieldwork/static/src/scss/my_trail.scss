@@ -234,3 +234,45 @@
     background-color: rgba($danger, .08);
     .o_fw_app_update_icon { color: $danger; }
 }
+
+// "ADL Pro only" (2026-12-15): for the one person it is switched on for, in a
+// phone's browser, My Day is this panel and nothing else. Everything else the
+// page drew is put away, so there is no button left to press by habit.
+.o_fw_day.o_fw_app_walled > *:not(.o_fw_app_wall) { display: none !important; }
+.o_fw_app_wall {
+    max-width: 26rem;
+    margin: 2rem auto;
+    padding: 1.5rem 1.25rem;
+    border: 1px solid rgba($danger, .4);
+    border-radius: .75rem;
+    background-color: #fff;
+    text-align: center;
+    font-size: .9375rem;
+    color: $o-gray-800;
+    p { margin: 0 0 .75rem; }
+    .o_fw_app_wall_icon {
+        display: inline-grid;
+        place-items: center;
+        width: 4rem;
+        height: 4rem;
+        margin-bottom: .75rem;
+        border-radius: 50%;
+        background-color: rgba($danger, .1);
+        color: $danger;
+        font-size: 2.25rem;
+    }
+    .o_fw_app_wall_title { margin: 0 0 .75rem; font-size: 1.25rem; font-weight: 600; color: $o-gray-900; }
+    .o_fw_app_wall_btn {
+        min-height: 44px;
+        display: inline-flex;
+        align-items: center;
+        margin: .25rem 0 .75rem;
+        padding: .5rem 1.25rem;
+        border-radius: 999px;
+        background-color: $primary;
+        color: #fff;
+        font-weight: 600;
+        &:hover, &:focus-visible { color: #fff; filter: brightness(.95); }
+    }
+    .o_fw_app_wall_small { margin: 0; font-size: .8125rem; color: $o-gray-600; }
+}
