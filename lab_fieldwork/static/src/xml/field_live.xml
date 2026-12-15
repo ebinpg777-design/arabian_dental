@@ -231,6 +231,10 @@
                                 <i class="fa fa-check-square-o" aria-hidden="true"/>
                                 <t t-out="ex.visits_done"/>/<t t-out="ex.visits_planned"/>
                             </span>
+                            <!-- how big the round is (client, 2026-12-15) -->
+                            <span t-if="ex.route_clinics" t-att-title="this.routeClinicsTitle(ex)">
+                                <i class="fa fa-hospital-o" aria-hidden="true"/> <t t-out="ex.route_clinics"/>
+                            </span>
                             <span title="Travelled, in a vehicle"><i class="fa fa-road" aria-hidden="true"/> <t t-out="this.km(ex.km)"/> km</span>
                             <span t-if="ex.foot_km" title="On foot"><i class="fa fa-male" aria-hidden="true"/> <t t-out="this.km(ex.foot_km)"/> km</span>
                             <span t-if="ex.blind_km" class="text-muted" title="Crossed with no clear signal: a straight line under the road, counted in the km travelled">~<t t-out="this.km(ex.blind_km)"/> km blind</span>
@@ -639,6 +643,15 @@
                 </div>
                 <div t-if="ex.facts" class="o_fw_fl_facts">
                     <div class="o_fw_fl_fact"><b><t t-out="ex.visits_done"/>/<t t-out="ex.visits_planned"/></b><span>visits</span></div>
+                    <!-- Beside the visits, the size of the round they were made on:
+                         every clinic on the routes this person works today. A tile
+                         of its own - written into the visits tile it wrapped to
+                         three lines on a laptop - which makes nine, so the tiles
+                         stand three to a row. (client, 2026-12-15) -->
+                    <div class="o_fw_fl_fact" t-att-title="ex.route_clinics ? this.routeClinicsTitle(ex) : 'On no route today'">
+                        <b><t t-if="ex.route_clinics" t-out="ex.route_clinics"/><t t-else="">—</t></b>
+                        <span>clinics in route</span>
+                    </div>
                     <div class="o_fw_fl_fact"><b t-out="ex.facts.cases"/><span>cases · <t t-out="this.money(ex.facts.value)"/></span></div>
                     <div class="o_fw_fl_fact"><b t-out="this.money(ex.facts.collected)"/><span>collected</span></div>
                     <div class="o_fw_fl_fact" t-att-class="{ 'o_fw_fl_fact_warn': ex.facts.cash_with > 0 }"><b t-out="this.money(ex.facts.cash_with)"/><span>cash with them</span></div>

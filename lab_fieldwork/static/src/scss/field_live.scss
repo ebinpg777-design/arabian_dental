@@ -476,8 +476,10 @@ $fl-info: #2563eb;
     }
     .o_fw_fl_story_close { margin-left: auto; align-self: flex-start; }
     .o_fw_fl_story_actions { display: flex; flex-wrap: wrap; gap: .3rem; padding: .2rem .8rem .6rem; }
+    // nine tiles, three to a row at every width: no tile is left on a row by
+    // itself, and each is wide enough for its label on a laptop
     .o_fw_fl_facts {
-        display: grid; grid-template-columns: repeat(4, 1fr); gap: .35rem; padding: 0 .8rem .6rem;
+        display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .35rem; padding: 0 .8rem .6rem;
     }
     .o_fw_fl_fact {
         display: flex; flex-direction: column; padding: .4rem .45rem; border-radius: 10px; background: $fl-bg;
@@ -552,7 +554,6 @@ $fl-info: #2563eb;
             &.o_fw_fl_rail_closed { display: none; }
         }
         .o_fw_fl_story { width: 100%; z-index: 1101; }
-        .o_fw_fl_facts { grid-template-columns: repeat(2, 1fr); }
         .o_fw_fl_legend { display: none; }
         .o_fw_fl_report { padding: .6rem .6rem 1rem; }
         .o_fw_fl_tl_row { grid-template-columns: 110px 1fr; gap: .3rem; }

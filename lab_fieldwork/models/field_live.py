@@ -101,12 +101,23 @@ class LabFieldLive(models.AbstractModel):
         day_start = epoch(local_midnight_utc(self.env, day, self.env.user))
         day_end = epoch(local_midnight_utc(self.env, day + timedelta(days=1), self.env.user))
         alerts, phones = [], []
+        # Who works which routes today, and how many clinics each of those routes
+        # has: read once for everybody, not once a person.
+        routes_of = {user.id: self._route_teams(user, day) for user in users}
+        on_route = self._clinics_on(
+            self.env['crm.team'].browse({team.id for teams in routes_of.values() for team in teams}))
         for ex in board['executives']:
             user = by_id[ex['user_id']]
             row = rows.get(user.id, {})
             trip = trips.get(user.id)
             sheet = sheets.get(user.id)
-            ex['route'] = self._route_of(user, day)
+            routes = routes_of[user.id]
+            ex['route'] = ' · '.join(routes.sorted('name').mapped('name'))
+            # The size of the round, beside what was done on it: nine visits read
+            # one way on a route of thirty clinics and another on one of a
+            # hundred. (client, 2026-12-15: "total clinics in route shown near
+            # to the Visits")
+            ex['route_clinics'] = sum(on_route.get(team.id, 0) for team in routes)
             ex['avatar'] = '/web/image/res.users/%d/avatar_128' % user.id
             ex['facts'] = {
                 'planned': row.get('planned', 0), 'done': row.get('done', 0),
@@ -153,15 +164,38 @@ class LabFieldLive(models.AbstractModel):
 
     # ------------------------------------------------------------------ per person
     @api.model
-    def _route_of(self, user, day=None):
+    def _route_teams(self, user, day=None):
         """The routes this person works on `day`: standing membership and the
-        day's duties (lab.route.duty), joined; the default sales team when they
-        have neither."""
+        day's duties (lab.route.duty); the default sales team when they have
+        neither."""
         teams = self.env['lab.route.duty']._routes_on(user, day)
-        if teams:
-            return ' · '.join(teams.sorted('name').mapped('name'))
-        team = user.sale_team_id if 'sale_team_id' in user._fields else None
-        return team.name if team else ''
+        if not teams and 'sale_team_id' in user._fields:
+            teams = user.sale_team_id
+        return teams.sudo()
+
+    @api.model
+    def _route_of(self, user, day=None):
+        """Those routes by name, joined."""
+        return ' · '.join(self._route_teams(user, day).sorted('name').mapped('name'))
+
+    @api.model
+    def _clinics_on(self, teams):
+        """{route id: the clinics on it}, by the rule the clinic pickers go by
+        (lab.route.duty._route_clinic_domain): a clinic is on its own route, or
+        on its head office's when it has none of its own. Clinics only - a
+        doctor filed under one is not another place to call at - and only those
+        still in use. One grouped read however many routes are asked about."""
+        counts = defaultdict(int)
+        if not teams:
+            return counts
+        Partner = self.env['res.partner'].sudo()
+        for team, number in Partner._read_group(
+                [('is_clinic', '=', True), ('team_id', 'in', teams.ids)], ['team_id'], ['__count']):
+            counts[team.id] += number
+        for clinic in Partner.search([('is_clinic', '=', True), ('team_id', '=', False),
+                                      ('commercial_partner_id.team_id', 'in', teams.ids)]):
+            counts[clinic.commercial_partner_id.team_id.id] += 1
+        return counts
 
     @api.model
     def _phone_of(self, user, ex, offline_s):

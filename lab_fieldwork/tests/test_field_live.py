@@ -218,6 +218,45 @@ class TestFieldLive(TransactionCase):
         else:
             self.assertEqual(on_pulse, 0)
 
+    def test_the_size_of_the_round_is_beside_the_visits(self):
+        """Every clinic on the routes the person works today, whatever they have
+        visited of it. (client, 2026-12-15: "total clinics in route shown near to
+        the Visits")"""
+        env = self.env(su=True)
+        today = fields.Date.context_today(self.exec_user)
+        Team, Partner = env['crm.team'], env['res.partner']
+        own = Team.create({'name': 'FL Route A', 'user_id': self.exec_user.id})
+        lent = Team.create({'name': 'FL Route B'})
+        elsewhere = Team.create({'name': 'FL Route C'})
+
+        def clinics(team, number, **more):
+            return Partner.create([dict({'name': '%s clinic %d' % (team.name, n), 'is_company': True,
+                                         'is_clinic': True, 'team_id': team.id}, **more)
+                                   for n in range(number)])
+
+        head = clinics(own, 3)[0]
+        clinics(lent, 2)
+        clinics(elsewhere, 4)
+        Partner.create({'name': 'A doctor, not a place', 'team_id': own.id})
+        clinics(own, 1, active=False)                 # closed: not part of the round
+        # a branch filed under a clinic with no route of its own is on its head's
+        Partner.create({'name': 'FL branch', 'is_clinic': True, 'parent_id': head.id, 'team_id': False})
+        self._on_duty()
+        self._ping(5)
+        me = self._me(self._board())
+        self.assertEqual(me['route'], 'FL Route A')
+        self.assertEqual(me['route_clinics'], 4, "three clinics and the branch; no doctor, nothing closed")
+        self.assertEqual((me['visits_done'], me['visits_planned']), (0, 0), "the round is there before a visit is")
+        # a day's duty on a second route adds that route's clinics to the round
+        env['lab.route.duty'].create({'user_id': self.exec_user.id, 'team_id': lent.id,
+                                      'date_from': today, 'date_to': today})
+        me = self._me(self._board())
+        self.assertEqual(me['route'], 'FL Route A · FL Route B')
+        self.assertEqual(me['route_clinics'], 6)
+        counts = self.Live._clinics_on(own | lent | elsewhere)
+        self.assertEqual((counts[own.id], counts[lent.id], counts[elsewhere.id]), (4, 2, 4))
+        self.assertEqual(self.Live._clinics_on(Team), {}, "nobody on a route: nothing read")
+
     def test_the_phone_on_the_app_is_told_apart(self):
         self._on_duty()
         self.env['lab.my.day'].with_user(self.exec_user).tracking_state(client='app', app_version='1.0.0')

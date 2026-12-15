@@ -787,6 +787,12 @@ export class FieldLive extends LiveMap {
         return ex.status_label || STATUS_WORDS[ex.status] || ex.status;
     }
 
+    /** "95 clinics in route: WAYANAD" - the size of the round, said in full. */
+    routeClinicsTitle(ex) {
+        const routes = ex.route ? `: ${ex.route}` : "";
+        return `${ex.route_clinics} clinic${ex.route_clinics === 1 ? "" : "s"} in route${routes}`;
+    }
+
     /** "since 09:40" for a state that started, or the last fix's age. */
     sinceLabel(ex) {
         if (ex.status === "at_clinic" && ex.at_clinic) {
