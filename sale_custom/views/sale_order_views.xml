@@ -123,6 +123,11 @@
             <!-- Salesperson and Sales Route come from the selected clinic and the counter
                  needs to see them at a glance, so they are MOVED out of Other Info into
                  the main header group — salesperson first, route under it. -->
+            <!-- The day it was billed, under the day it was ordered - shown once an
+                 invoice is posted. (client, 2026-12-15) -->
+            <xpath expr="//group[@name='order_details']/field[@name='date_order'][last()]" position="after">
+                <field name="invoiced_date" invisible="not invoiced_date"/>
+            </xpath>
             <field name="payment_term_id" position="after">
                 <xpath expr="//page[@name='other_information']//field[@name='user_id']" position="move"/>
                 <xpath expr="//page[@name='other_information']//field[@name='team_id']" position="move"/>
@@ -243,6 +248,7 @@
                  (client, 2026-09-02) -->
             <field name="amount_total" position="after">
                 <field name="amount_invoiced" string="Invoiced" optional="show"/>
+                <field name="invoiced_date" optional="show"/>
             </field>
             <!-- Activities are not part of how this lab works; the column only took
                  width from the case data. (client, 2026-08-19) -->
@@ -278,6 +284,7 @@
                  (client, 2026-09-02) -->
             <field name="amount_total" position="after">
                 <field name="amount_invoiced" string="Invoiced" optional="show"/>
+                <field name="invoiced_date" optional="show"/>
             </field>
             <field name="activity_ids" position="replace"/>
             <!-- core hides it on the quotation list; the Register screen is where this lab
@@ -308,7 +315,12 @@
                 <field name="technician_ids" string="Technician"/>
                 <field name="material_id"/>
             </field>
+            <filter name="my_sale_orders_filter" position="after">
+                <separator/>
+                <filter name="filter_invoiced_date" string="Invoiced Date" date="invoiced_date"/>
+            </filter>
             <filter name="salesperson" position="after">
+                <filter name="group_invoiced_date" string="Invoiced Date" context="{'group_by': 'invoiced_date:day'}"/>
                 <filter name="group_create_uid" string="Created by" context="{'group_by': 'create_uid'}"/>
                 <filter name="group_team" string="Sales Route" context="{'group_by': 'team_id'}"/>
                 <filter name="group_technician" string="Technician" context="{'group_by': 'technician_ids'}"/>

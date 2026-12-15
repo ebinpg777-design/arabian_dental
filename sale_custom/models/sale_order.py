@@ -192,6 +192,26 @@ class SaleOrder(models.Model):
                 parts.append('%s (%s)' % (inv.name, labels.get(inv.payment_state, inv.payment_state or '')))
             order.invoice_banner = ' · '.join(parts) or _('all lines invoiced')
 
+    # -- The day the order was billed (client, 2026-12-15: "Show Invoiced Date in SO
+    # form and list view"). The date ON the invoice - the latest posted one when an
+    # order was billed again after a correction - and empty while its invoice is
+    # still a draft or was cancelled: an order nobody has billed has no such day.
+    # Stored, so the lists sort, filter and group by it. A credit note is not a bill.
+    invoiced_date = fields.Date(
+        string='Invoiced Date', compute='_compute_invoiced_date', store=True, copy=False,
+        help="The date of this order's invoice - the latest one when it was billed more "
+             "than once. Empty until an invoice is posted.")
+
+    @api.depends('order_line.invoice_lines.move_id.state',
+                 'order_line.invoice_lines.move_id.move_type',
+                 'order_line.invoice_lines.move_id.invoice_date')
+    def _compute_invoiced_date(self):
+        for order in self:
+            days = [move.invoice_date for move in order.order_line.invoice_lines.move_id
+                    if move.state == 'posted' and move.move_type == 'out_invoice'
+                    and move.invoice_date]
+            order.invoiced_date = max(days) if days else False
+
     # -- Deliver to the patient, not the clinic (client, 2026-08-21) ----------------
     # Most work goes back to the clinic that ordered it; occasionally an appliance is
     # couriered straight to the patient's home. When that is the case the address is
