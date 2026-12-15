@@ -1,0 +1,1337 @@
+// THE STATION BOARD.  (client, 2026-12-15)
+//
+// Redrawn whole, after four passes of adjusting the old drawing were each
+// answered with "still not satisfied": every part of it was too crowded, too
+// plain, too small to read and not modern. So this file is the board's one
+// stylesheet, written from an empty page; nothing here leans on a rule from
+// before. The dialogs the board opens keep theirs, in station.scss.
+//
+// What the drawing is made of:
+//   - sizes a bench reads from a step away: 15px for text, 17px for the name
+//     on a card, nothing under 13px, and a button never under 38px tall;
+//   - one colour per column, worn solid by its header, so where a job is can
+//     be told from across the room;
+//   - flat: solid fills and hairlines, one soft shadow under the one thing
+//     that floats (the "More actions" list), and no gradients;
+//   - sentence case and ordinary weights - 600 is the boldest thing here.
+//
+// SCSS variables only: the backend defines no --bs-* custom properties.
+
+$sb-ink:    #1c2530;   // what is read
+$sb-ink-2:  #4b5766;   // what is read second
+$sb-ink-3:  #76818f;   // labels and hints
+$sb-line:   #dfe4ec;   // hairlines
+$sb-ctl:    #c7cfda;   // the outline of something that can be pressed
+$sb-page:   #f2f4f8;   // the page the board sits on
+$sb-soft:   #f7f8fb;   // a quiet band inside a white panel
+
+$sb-teal:   #0d7c8a;   // the bench's own: scan, take, hand on
+$sb-teal-d: #0a5f6b;
+$sb-teal-t: #e0f2f4;
+$sb-blue:   #2466a8;   // asks, changes nothing
+$sb-blue-t: #e6eff9;
+$sb-amber:  #b45309;   // needs a decision
+$sb-amber-d:#8a4306;
+$sb-amber-t:#fdf0d5;
+$sb-red:    #b3261e;   // late, urgent, undoes work
+$sb-red-t:  #fde9e7;
+$sb-green:  #1b7f4d;   // done
+$sb-green-t:#e2f4ea;
+$sb-violet: #5b3fa0;   // held
+$sb-violet-t:#efeaf8;
+
+// the four columns
+$sb-arr:  $sb-amber;
+$sb-work: $sb-teal;
+$sb-wait: #b23a32;
+$sb-done: $sb-green;
+
+$sb-r:    12px;        // a control's corner
+$sb-r-lg: 14px;        // a panel's corner
+
+// ---------------------------------------------------------------------------
+// The page. Its root carries `o_action`, which the web client locks
+// (`height: 100%; overflow: hidden`, four compound selectors) - so the board
+// says it scrolls with the same four, or the wheel does nothing below the fold.
+// (client, 2026-08-27)
+html .o_web_client > .o_action_manager > .o_action.o_sb {
+    overflow-y: auto;
+    overflow-x: hidden;
+    min-height: 0;
+    -webkit-overflow-scrolling: touch;
+}
+
+.o_sb {
+    padding: 12px;
+    background-color: $sb-page;
+    color: $sb-ink;
+    font-size: 15px;
+    line-height: 1.35;
+
+    // the root is the web client's flex column: nothing in it gives up height
+    > * { flex-shrink: 0; }
+
+    button { font-family: inherit; }
+    button:disabled { cursor: default; }
+    .fa { line-height: 1; }
+
+    // ------------------------------------------------------------ small parts
+    // One outline button, used wherever something is pressed that is not the
+    // scan: Where?, More actions, and the named buttons inside an open card.
+    .o_sb_btn {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 8px;
+        height: 46px;
+        padding: 0 16px;
+        border: 1.5px solid $sb-ctl;
+        border-radius: $sb-r;
+        background-color: #fff;
+        color: $sb-ink;
+        font-size: 15px;
+        font-weight: 500;
+        white-space: nowrap;
+        .fa { font-size: 15px; color: $sb-blue; }
+        &:hover:not(:disabled) { background-color: $sb-soft; border-color: darken($sb-ctl, 12%); }
+        &:disabled { opacity: .55; }
+    }
+
+    // A label in front of a row of choices.
+    .o_sb_lbl {
+        font-size: 13.5px;
+        font-weight: 600;
+        color: $sb-ink-3;
+        white-space: nowrap;
+    }
+
+    // A person, as a circle with their initials - the same colour every day,
+    // so a name is found on a card by its colour before it is read.
+    .o_sb_av {
+        flex: 0 0 auto;
+        display: inline-grid;
+        place-items: center;
+        width: 30px;
+        height: 30px;
+        border-radius: 50%;
+        background-color: hsl(var(--av-hue, 190), 42%, 42%);
+        color: #fff;
+        font-size: 12px;
+        font-weight: 600;
+        line-height: 1;
+    }
+    .o_sb_av_s { width: 22px; height: 22px; font-size: 10px; }
+
+    // ================================================================ the top
+    .o_sb_top {
+        background-color: #fff;
+        border: 1px solid $sb-line;
+        border-radius: $sb-r-lg;
+    }
+
+    .o_sb_bar {
+        display: flex;
+        align-items: center;
+        flex-wrap: wrap;
+        gap: 8px 12px;
+        padding: 10px 12px;
+    }
+
+    // ---- which bench this is
+    .o_sb_id {
+        flex: 0 1 auto;
+        min-width: 0;
+        display: inline-flex;
+        align-items: center;
+        gap: 12px;
+        padding: 0 10px 0 0;
+        border: 0;
+        border-radius: $sb-r;
+        background: none;
+        color: inherit;
+        text-align: left;
+        &:hover:not(:disabled) { background-color: $sb-soft; }
+    }
+    .o_sb_id_chip {
+        flex: 0 0 auto;
+        display: grid;
+        place-items: center;
+        width: 46px;
+        height: 46px;
+        border-radius: $sb-r;
+        background-color: hsl(var(--bench-hue, 190), 48%, 40%);
+        color: #fff;
+        font-size: 17px;
+        font-weight: 600;
+    }
+    .o_sb_id_chip_none { background-color: $sb-ink-3; }
+    .o_sb_id_body { min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+    .o_sb_id_name {
+        font-size: 20px;
+        font-weight: 600;
+        line-height: 1.2;
+        color: $sb-ink;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+        // a long bench name gives way before the row of buttons breaks
+        max-width: 15rem;
+        @media (min-width: 1300px) { max-width: 20rem; }
+        @media (min-width: 1500px) { max-width: 26rem; }
+        @media (max-width: 599.98px) { max-width: none; white-space: normal; }
+    }
+    .o_sb_id_sub {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        font-size: 13px;
+        color: $sb-ink-3;
+        white-space: nowrap;
+    }
+    .o_sb_id_code { font-family: $font-family-monospace; font-size: 12.5px; }
+    .o_sb_id_swap { color: $sb-teal-d; font-weight: 500; .fa { margin-right: 4px; font-size: 12px; } }
+
+    // ---- the scan: the one big button
+    .o_sb_scans { display: contents; }
+    .o_sb_scan {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 10px;
+        height: 48px;
+        padding: 0 22px;
+        border: 0;
+        border-radius: $sb-r;
+        background-color: $sb-teal;
+        color: #fff;
+        font-size: 16px;
+        font-weight: 600;
+        white-space: nowrap;
+        .fa { font-size: 19px; }
+        &:hover { background-color: darken($sb-teal, 5%); }
+    }
+    .o_sb_scan_many {
+        background-color: $sb-teal-t;
+        color: $sb-teal-d;
+        &:hover { background-color: darken($sb-teal-t, 5%); }
+    }
+
+    // ---- a number typed instead, and what is asked of it. Beside the scan,
+    // on the left: the web client puts its notices ("accepted", "scan
+    // cancelled") at the top right, and there they sat on this box and its
+    // buttons for four seconds after every job typed.
+    .o_sb_type {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        min-width: 0;
+    }
+    .o_sb_typebox {
+        display: inline-flex;
+        align-items: center;
+        height: 46px;
+        padding-left: 14px;
+        border: 1.5px solid $sb-ctl;
+        border-radius: $sb-r;
+        background-color: #fff;
+        overflow: hidden;
+        > .fa { color: $sb-ink-3; font-size: 15px; margin-right: 8px; }
+        &:focus-within { border-color: $sb-teal; box-shadow: 0 0 0 3px rgba($sb-teal, .16); }
+    }
+    .o_sb_type_in {
+        width: 11rem;
+        min-width: 0;
+        height: 100%;
+        border: 0;
+        outline: 0;
+        background: none;
+        color: $sb-ink;
+        font-size: 15px;
+        &::placeholder { color: $sb-ink-3; }
+    }
+    .o_sb_type_go {
+        align-self: stretch;
+        padding: 0 18px;
+        border: 0;
+        background-color: $sb-teal;
+        color: #fff;
+        font-size: 15px;
+        font-weight: 600;
+        &:hover:not(:disabled) { background-color: darken($sb-teal, 5%); }
+        &:disabled { background-color: #edf0f4; color: $sb-ink-3; }
+    }
+
+    // ---- more actions
+    .o_sb_more { position: relative; }
+    .o_sb_more_b {
+        .fa { color: $sb-ink-2; }
+        .o_sb_more_caret { font-size: 16px; margin-left: -2px; }
+    }
+    .o_sb_more_on { background-color: $sb-teal-t; border-color: $sb-teal; }
+    .o_sb_menu {
+        position: absolute;
+        top: calc(100% + 6px);
+        right: 0;
+        z-index: 20;
+        width: 23rem;
+        max-width: calc(100vw - 24px);
+        padding: 6px;
+        border: 1px solid $sb-line;
+        border-radius: $sb-r-lg;
+        background-color: #fff;
+        box-shadow: 0 10px 28px rgba(16, 24, 40, .16);
+    }
+    .o_sb_act {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        width: 100%;
+        padding: 8px 10px;
+        border: 0;
+        border-radius: 10px;
+        background: none;
+        color: $sb-ink;
+        text-align: left;
+        &:hover:not(:disabled) { background-color: $sb-page; }
+        &:disabled { opacity: .5; }
+    }
+    .o_sb_act_i {
+        flex: 0 0 auto;
+        display: grid;
+        place-items: center;
+        width: 38px;
+        height: 38px;
+        border-radius: 10px;
+        background-color: $sb-blue-t;
+        color: $sb-blue;
+        font-size: 16px;
+    }
+    // the colour says what kind of act it is: teal puts right, red undoes
+    // work, amber marks
+    .o_sb_act_fix .o_sb_act_i,
+    .o_sb_act_reassign .o_sb_act_i { background-color: $sb-teal-t; color: $sb-teal-d; }
+    .o_sb_act_cancel .o_sb_act_i,
+    .o_sb_act_redo .o_sb_act_i { background-color: $sb-red-t; color: $sb-red; }
+    .o_sb_act_amend .o_sb_act_i { background-color: $sb-amber-t; color: $sb-amber-d; }
+    .o_sb_act_pend .o_sb_act_i { background-color: $sb-violet-t; color: $sb-violet; }
+    .o_sb_act_t { min-width: 0; display: flex; flex-direction: column; gap: 1px; }
+    .o_sb_act_n { font-size: 15px; font-weight: 600; }
+    .o_sb_act_h { font-size: 13px; color: $sb-ink-3; white-space: normal; }
+    .o_sb_menu_note {
+        margin-top: 4px;
+        padding: 8px 10px 4px;
+        border-top: 1px solid $sb-line;
+        font-size: 13px;
+        color: $sb-ink-3;
+    }
+
+    // ---- the day, and what the bench did on it
+    .o_sb_day {
+        display: flex;
+        align-items: center;
+        flex-wrap: wrap;
+        gap: 6px 14px;
+        padding: 6px 12px;
+        border-top: 1px solid $sb-line;
+        border-radius: 0 0 ($sb-r-lg - 1px) ($sb-r-lg - 1px);
+        background-color: $sb-soft;
+        font-size: 14px;
+    }
+    .o_sb_day_nav {
+        display: inline-flex;
+        align-items: stretch;
+        height: 34px;
+        border: 1.5px solid $sb-ctl;
+        border-radius: 9px;
+        background-color: #fff;
+        overflow: hidden;
+    }
+    .o_sb_day_step {
+        width: 34px;
+        border: 0;
+        background: none;
+        color: $sb-ink-2;
+        font-size: 13px;
+        &:hover:not(:disabled) { background-color: $sb-page; }
+        &:disabled { color: $sb-ctl; }
+    }
+    .o_sb_day_date {
+        border: 0;
+        border-left: 1px solid $sb-line;
+        border-right: 1px solid $sb-line;
+        padding: 0 10px;
+        background: none;
+        color: $sb-ink;
+        font-size: 14.5px;
+        font-weight: 500;
+        outline: 0;
+    }
+    .o_sb_day_today {
+        height: 34px;
+        padding: 0 14px;
+        border: 0;
+        border-radius: 10px;
+        background-color: $sb-amber-t;
+        color: $sb-amber-d;
+        font-size: 14px;
+        font-weight: 600;
+        &:hover:not(:disabled) { background-color: darken($sb-amber-t, 5%); }
+    }
+    .o_sb_day_note { font-size: 13.5px; color: $sb-ink-3; }
+
+    .o_sb_bench {
+        flex: 1 1 auto;
+        min-width: 0;
+        display: flex;
+        align-items: center;
+        flex-wrap: wrap;
+        gap: 4px 10px;
+    }
+    .o_sb_bench_l {
+        font-weight: 600;
+        white-space: nowrap;
+        .fa { margin-right: 6px; color: $sb-teal; }
+    }
+    .o_sb_bench_bar {
+        position: relative;
+        flex: 0 1 150px;
+        min-width: 70px;
+        height: 8px;
+        border-radius: 4px;
+        background-color: #e1e6ee;
+    }
+    .o_sb_bench_fill {
+        position: absolute;
+        left: 0; top: 0; bottom: 0;
+        max-width: 100%;
+        border-radius: 4px;
+        background-color: $sb-teal;
+    }
+    .o_sb_bench_fill_met { background-color: $sb-green; }
+    .o_sb_bench_fill_behind { background-color: $sb-amber; }
+    .o_sb_bench_now {
+        position: absolute;
+        top: -3px; bottom: -3px;
+        width: 2px;
+        background-color: $sb-ink;
+    }
+    .o_sb_bench_n { font-size: 15px; white-space: nowrap; b { font-weight: 600; } }
+    .o_sb_bench_m { font-size: 13.5px; color: $sb-ink-2; }
+    .o_sb_bench_quiet { color: $sb-ink-3; }
+    .o_sb_bench_ahead { color: $sb-green; font-weight: 600; }
+    .o_sb_bench_behind { color: $sb-amber; font-weight: 600; }
+    .o_sb_bench_set {
+        height: 30px;
+        padding: 0 12px;
+        border: 1.5px solid $sb-ctl;
+        border-radius: 8px;
+        background-color: #fff;
+        color: $sb-teal-d;
+        font-size: 13.5px;
+        font-weight: 500;
+        white-space: nowrap;
+        .fa { margin-right: 6px; font-size: 12px; }
+        &:hover { background-color: $sb-teal-t; border-color: $sb-teal; }
+    }
+    .o_sb_fresh {
+        margin-left: auto;
+        display: inline-flex;
+        align-items: center;
+        gap: 8px;
+        height: 34px;
+        padding: 0 12px;
+        border: 1.5px solid $sb-ctl;
+        border-radius: 9px;
+        background-color: #fff;
+        color: $sb-ink-2;
+        font-size: 13.5px;
+        white-space: nowrap;
+        .fa { color: $sb-teal; font-size: 14px; }
+        &:hover:not(:disabled) { background-color: $sb-soft; }
+    }
+
+    // ---- who the scans go to, while a team is chosen
+    .o_sb_team {
+        display: flex;
+        align-items: center;
+        flex-wrap: wrap;
+        gap: 8px 10px;
+        margin-top: 10px;
+        padding: 8px 14px;
+        border: 1.5px solid rgba($sb-teal, .45);
+        border-radius: $sb-r-lg;
+        background-color: $sb-teal-t;
+    }
+    .o_sb_team_l { font-weight: 600; color: $sb-teal-d; .fa { margin-right: 8px; } }
+    .o_sb_team_who { display: flex; flex-wrap: wrap; gap: 6px; flex: 1 1 auto; min-width: 0; }
+    .o_sb_mate {
+        display: inline-flex;
+        align-items: center;
+        gap: 8px;
+        height: 36px;
+        padding: 0 12px 0 3px;
+        border-radius: 18px;
+        background-color: #fff;
+        font-size: 14.5px;
+        font-weight: 500;
+    }
+    .o_sb_team_b {
+        height: 36px;
+        padding: 0 14px;
+        border: 1.5px solid rgba($sb-teal, .45);
+        border-radius: 10px;
+        background-color: #fff;
+        color: $sb-teal-d;
+        font-size: 14px;
+        font-weight: 500;
+        .fa { margin-right: 6px; }
+        &:hover { border-color: $sb-teal; }
+    }
+    .o_sb_team_x { color: $sb-red; border-color: rgba($sb-red, .35); &:hover { border-color: $sb-red; } }
+
+    // ============================================== what is shown of the bench
+    .o_sb_filters { margin-top: 10px; display: flex; flex-direction: column; gap: 8px; }
+
+    .o_sb_people {
+        display: flex;
+        align-items: center;
+        flex-wrap: wrap;
+        gap: 8px;
+    }
+    .o_sb_person {
+        position: relative;
+        display: inline-flex;
+        align-items: center;
+        gap: 8px;
+        height: 40px;
+        padding: 0 12px 0 4px;
+        border: 1.5px solid $sb-line;
+        border-radius: 20px;
+        background-color: #fff;
+        color: $sb-ink;
+        font-size: 14.5px;
+        font-weight: 500;
+        white-space: nowrap;
+        overflow: hidden;
+        &:hover { border-color: $sb-ctl; }
+    }
+    .o_sb_person_all { padding: 0 18px; }
+    .o_sb_person_free { padding-left: 14px; }
+    .o_sb_person_i { color: $sb-ink-3; font-size: 14px; }
+    .o_sb_person_idle { color: $sb-ink-3; }
+    .o_sb_person_on {
+        border-color: $sb-teal;
+        background-color: $sb-teal-t;
+        color: $sb-teal-d;
+        font-weight: 600;
+    }
+    .o_sb_person_star { font-size: 11px; color: #c98a04; margin-left: -3px; }
+    // in hand now: the number a lead spreads the work by
+    .o_sb_person_hand {
+        display: inline-grid;
+        place-items: center;
+        min-width: 24px;
+        height: 24px;
+        padding: 0 7px;
+        border-radius: 12px;
+        background-color: $sb-teal;
+        color: #fff;
+        font-size: 13px;
+        font-weight: 600;
+    }
+    .o_sb_person_free .o_sb_person_hand { background-color: $sb-amber; }
+    // finished on the day shown, against the target where there is one
+    .o_sb_person_did {
+        display: inline-flex;
+        align-items: center;
+        gap: 4px;
+        height: 24px;
+        color: $sb-green;
+        font-size: 13px;
+        font-weight: 600;
+        .fa { font-size: 11px; }
+    }
+    .o_sb_person_short {
+        padding: 0 8px;
+        border-radius: 12px;
+        background-color: $sb-amber-t;
+        color: $sb-amber-d;
+    }
+    .o_sb_person_met {
+        padding: 0 8px;
+        border-radius: 12px;
+        background-color: $sb-green;
+        color: #fff;
+    }
+    .o_sb_person_bar {
+        position: absolute;
+        left: 0;
+        bottom: 0;
+        height: 3px;
+        background-color: $sb-amber;
+    }
+    .o_sb_person_bar_met { background-color: $sb-green; }
+    .o_sb_people_more {
+        height: 40px;
+        padding: 0 10px;
+        border: 0;
+        background: none;
+        color: $sb-teal-d;
+        font-size: 14.5px;
+        font-weight: 600;
+        .fa { margin-right: 4px; }
+        &:hover { text-decoration: underline; }
+    }
+    .o_sb_tray {
+        display: inline-flex;
+        align-items: center;
+        gap: 8px;
+        height: 40px;
+        padding: 0 16px;
+        border: 1.5px dashed $sb-ctl;
+        border-radius: 20px;
+        background: none;
+        color: $sb-ink-2;
+        font-size: 14.5px;
+        font-weight: 500;
+        white-space: nowrap;
+        .fa { color: $sb-teal; }
+        &:hover { border-color: $sb-teal; color: $sb-teal-d; background-color: #fff; }
+    }
+    // at the end of the day's line, before "read again": chosen once a tray,
+    // not once a job
+    .o_sb_tray_top {
+        height: 34px;
+        margin-left: auto;
+        padding: 0 12px;
+        border-radius: 9px;
+        font-size: 13.5px;
+        + .o_sb_fresh { margin-left: 0; }
+    }
+    .o_sb_tray_names { display: none; }
+
+    .o_sb_nudge {
+        display: flex;
+        gap: 12px;
+        padding: 12px 14px;
+        border-radius: $sb-r;
+        background-color: $sb-amber-t;
+        color: $sb-amber-d;
+        font-size: 14.5px;
+        .fa { margin-top: 3px; }
+    }
+
+    // ---- find, order, show only
+    .o_sb_findbar {
+        display: flex;
+        align-items: center;
+        flex-wrap: wrap;
+        gap: 8px 18px;
+    }
+    // (it asks for its least and grows: asked for its most, it pushed the
+    // "show only" row onto a line of its own on a busy bench)
+    .o_sb_find {
+        flex: 1 1 15rem;
+        max-width: 25rem;
+        min-width: 0;
+        display: inline-flex;
+        align-items: center;
+        gap: 10px;
+        height: 40px;
+        padding: 0 6px 0 14px;
+        border: 1.5px solid $sb-ctl;
+        border-radius: $sb-r;
+        background-color: #fff;
+        > .fa { color: $sb-ink-3; }
+        &:focus-within { border-color: $sb-teal; box-shadow: 0 0 0 3px rgba($sb-teal, .16); }
+    }
+    .o_sb_find_in {
+        flex: 1 1 auto;
+        min-width: 0;
+        height: 100%;
+        border: 0;
+        outline: 0;
+        background: none;
+        color: $sb-ink;
+        font-size: 14.5px;
+        &::placeholder { color: $sb-ink-3; }
+    }
+    .o_sb_find_clear {
+        width: 30px;
+        height: 30px;
+        border: 0;
+        border-radius: 50%;
+        background: none;
+        color: $sb-ink-2;
+        &:hover { background-color: $sb-page; }
+    }
+    .o_sb_group { display: inline-flex; align-items: center; flex-wrap: wrap; gap: 8px; }
+    .o_sb_seg {
+        display: inline-flex;
+        height: 40px;
+        border: 1.5px solid $sb-ctl;
+        border-radius: $sb-r;
+        background-color: #fff;
+        overflow: hidden;
+    }
+    .o_sb_seg_b {
+        padding: 0 14px;
+        border: 0;
+        background: none;
+        color: $sb-ink-2;
+        font-size: 14.5px;
+        font-weight: 500;
+        white-space: nowrap;
+        & + & { border-left: 1px solid $sb-line; }
+        &:hover { background-color: $sb-page; }
+    }
+    .o_sb_seg_on, .o_sb_seg_on:hover { background-color: $sb-teal; color: #fff; font-weight: 600; }
+
+    // what needs looking at: one tap each, in the colour of what it is
+    .o_sb_look {
+        --look: #{$sb-ink-2};
+        --look-t: #{$sb-page};
+        display: inline-flex;
+        align-items: center;
+        gap: 7px;
+        height: 40px;
+        padding: 0 8px 0 14px;
+        border: 1.5px solid $sb-line;
+        border-radius: 20px;
+        background-color: #fff;
+        color: $sb-ink;
+        font-size: 14.5px;
+        font-weight: 500;
+        white-space: nowrap;
+        .fa { color: var(--look); font-size: 13px; }
+        &:hover { border-color: var(--look); }
+    }
+    .o_sb_look_n {
+        display: inline-grid;
+        place-items: center;
+        min-width: 24px;
+        height: 24px;
+        padding: 0 7px;
+        border-radius: 12px;
+        background-color: var(--look-t);
+        color: var(--look);
+        font-size: 13px;
+        font-weight: 600;
+    }
+    .o_sb_look_late, .o_sb_look_urgent { --look: #{$sb-red}; --look-t: #{$sb-red-t}; }
+    .o_sb_look_today, .o_sb_look_amend { --look: #{$sb-amber-d}; --look-t: #{$sb-amber-t}; }
+    .o_sb_look_pending { --look: #{$sb-violet}; --look-t: #{$sb-violet-t}; }
+    .o_sb_look_call { --look: #{$sb-blue}; --look-t: #{$sb-blue-t}; }
+    .o_sb_look_again { --look: #{$sb-teal-d}; --look-t: #{$sb-teal-t}; }
+    .o_sb_look_on {
+        border-color: var(--look);
+        background-color: var(--look);
+        color: #fff;
+        font-weight: 600;
+        .fa { color: #fff; }
+        .o_sb_look_n { background-color: #fff; }
+    }
+    .o_sb_find_note { font-size: 13.5px; color: $sb-ink-2; }
+
+    // ============================================================ the columns
+    // On a phone and a narrow tablet the four are end to end, and these jump
+    // to each; side by side from 992px, where this row is not drawn.
+    .o_sb_jump {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(0, 1fr));
+        gap: 8px;
+        margin-top: 10px;
+    }
+    .o_sb_jump_b {
+        --col: #{$sb-ink-2};
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: 1px;
+        padding: 8px 4px;
+        border: 0;
+        border-radius: $sb-r;
+        background-color: var(--col);
+        color: #fff;
+    }
+    .o_sb_jump_n { font-size: 20px; font-weight: 600; line-height: 1.15; }
+    .o_sb_jump_l { font-size: 13px; }
+    .o_sb_jump_arr { --col: #{$sb-arr}; }
+    .o_sb_jump_work { --col: #{$sb-work}; }
+    .o_sb_jump_wait { --col: #{$sb-wait}; }
+    .o_sb_jump_done { --col: #{$sb-done}; }
+
+    .o_sb_cols {
+        display: flex;
+        flex-direction: column;
+        gap: 10px;
+        margin-top: 10px;
+    }
+    .o_sb_col {
+        --col: #{$sb-ink-2};
+        --col-t: #{$sb-page};
+        min-width: 0;
+        display: flex;
+        flex-direction: column;
+        border-radius: $sb-r-lg;
+        background-color: var(--col-t);
+        scroll-margin-top: 8px;
+    }
+    .o_sb_col_arr  { --col: #{$sb-arr};  --col-t: #{mix($sb-arr, #fff, 9%)}; }
+    .o_sb_col_work { --col: #{$sb-work}; --col-t: #{mix($sb-work, #fff, 9%)}; }
+    .o_sb_col_wait { --col: #{$sb-wait}; --col-t: #{mix($sb-wait, #fff, 8%)}; }
+    .o_sb_col_done { --col: #{$sb-done}; --col-t: #{mix($sb-done, #fff, 9%)}; }
+
+    // the column's name, worn solid in its colour
+    .o_sb_col_h {
+        flex: 0 0 auto;
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        min-height: 44px;
+        padding: 7px 12px 7px 16px;
+        border-radius: $sb-r-lg $sb-r-lg 0 0;
+        background-color: var(--col);
+        color: #fff;
+        cursor: pointer;
+        user-select: none;
+    }
+    .o_sb_col_t {
+        flex: 1 1 auto;
+        min-width: 0;
+        font-size: 16px;
+        font-weight: 600;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+        .fa { margin-right: 9px; font-size: 15px; }
+    }
+    .o_sb_col_n {
+        flex: 0 0 auto;
+        display: inline-grid;
+        place-items: center;
+        min-width: 32px;
+        height: 28px;
+        padding: 0 10px;
+        border-radius: 14px;
+        background-color: #fff;
+        color: var(--col);
+        font-size: 15px;
+        font-weight: 600;
+        white-space: nowrap;
+    }
+    .o_sb_col_fold { flex: 0 0 auto; font-size: 12px; opacity: .85; }
+    // Folded by hand: its name and its count, no more.
+    .o_sb_col_folded {
+        .o_sb_col_h { border-radius: $sb-r-lg; }
+        .o_sb_col_list { display: none; }
+    }
+    // Holding nothing: nothing in it to fold away, so no arrow.
+    .o_sb_col_empty:not(.o_sb_col_folded) {
+        .o_sb_col_h { cursor: default; }
+        .o_sb_col_fold { display: none; }
+    }
+
+    .o_sb_col_list {
+        display: grid;
+        // min() written through interpolation: Sass cannot compare rem with %
+        grid-template-columns: repeat(auto-fill, minmax(#{"min(17.5rem, 100%)"}, 1fr));
+        // each row as tall as its cards: left to `auto`, a full column squeezed
+        // every row to fit and cut the buttons off the cards
+        grid-auto-rows: max-content;
+        gap: 10px;
+        align-content: start;
+        // two cards on a row stand as tall as each other, their buttons level
+        align-items: stretch;
+        padding: 10px;
+    }
+    .o_sb_none, .o_sb_col_note, .o_sb_rest { grid-column: 1 / -1; }
+    .o_sb_none { padding: 14px 6px; color: $sb-ink-2; font-size: 14.5px; }
+    .o_sb_col_note { padding: 0 4px; color: $sb-ink-2; font-size: 13.5px; }
+    .o_sb_rest { padding: 4px 4px 2px; color: $sb-ink-2; font-size: 13.5px; }
+    .o_sb_rest_hint { color: $sb-ink-3; }
+
+    &.o_sb_refreshing .o_sb_cols { opacity: .6; }
+
+    // =============================================================== a job
+    .o_sb_card {
+        --edge: transparent;
+        min-width: 0;
+        display: flex;
+        flex-direction: column;
+        border: 1px solid $sb-line;
+        border-radius: $sb-r;
+        background-color: #fff;
+        position: relative;
+        overflow: hidden;
+        // how it stands, down its left edge - read before the card is. Drawn
+        // over the card rather than as its own shadow, so the opened part of
+        // a card does not paint it out.
+        &::before {
+            content: "";
+            position: absolute;
+            left: 0; top: 0; bottom: 0;
+            width: 4px;
+            background-color: var(--edge);
+            pointer-events: none;
+        }
+    }
+    .o_sb_card_today   { --edge: #{$sb-amber}; }
+    .o_sb_card_late    { --edge: #{$sb-red}; }
+    .o_sb_card_urgent  { --edge: #{$sb-red}; }
+    .o_sb_card_pending { --edge: #{$sb-violet}; }
+    .o_sb_card_picked  { border-color: $sb-teal; background-color: mix($sb-teal, #fff, 5%); }
+    // Opened, a card takes the whole row: what it has to say needs the width,
+    // and the card beside it is not stretched to match.
+    .o_sb_card_open    { grid-column: 1 / -1; border-color: darken($sb-ctl, 8%); }
+
+    .o_sb_card_main {
+        flex: 1 1 auto;
+        display: flex;
+        flex-direction: column;
+        gap: 5px;
+        padding: 11px 14px 11px 18px;
+        cursor: pointer;
+    }
+    .o_sb_card_l1 { display: flex; align-items: flex-start; gap: 8px; }
+    .o_sb_patient {
+        flex: 1 1 auto;
+        min-width: 0;
+        font-size: 17px;
+        font-weight: 600;
+        line-height: 1.25;
+        color: $sb-ink;
+        overflow-wrap: break-word;
+    }
+    // the one flag: late, due, or how long it has stood
+    .o_sb_flag {
+        flex: 0 0 auto;
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        height: 24px;
+        padding: 0 9px;
+        border-radius: 12px;
+        background-color: #edf0f4;
+        color: $sb-ink-2;
+        font-size: 13px;
+        font-weight: 600;
+        white-space: nowrap;
+        .fa { font-size: 11px; }
+    }
+    .o_sb_flag_overdue { background-color: $sb-red-t; color: $sb-red; }
+    .o_sb_flag_today, .o_sb_flag_stale { background-color: $sb-amber-t; color: $sb-amber-d; }
+    .o_sb_flag_soon { background-color: mix($sb-amber-t, #fff, 55%); color: $sb-amber-d; }
+    .o_sb_tick {
+        flex: 0 0 auto;
+        display: grid;
+        place-items: center;
+        width: 28px;
+        height: 24px;
+        margin-right: -4px;
+        border: 0;
+        background: none;
+        color: $sb-ink-3;
+        font-size: 19px;
+        &:hover { color: $sb-teal; }
+    }
+    .o_sb_tick_on { color: $sb-teal; }
+
+    // what is being made, and what the tray is read by
+    .o_sb_l2 {
+        display: flex;
+        align-items: center;
+        flex-wrap: wrap;
+        gap: 4px 10px;
+    }
+    .o_sb_product {
+        flex: 1 1 auto;
+        min-width: 0;
+        font-size: 15px;
+        font-weight: 600;
+        color: $sb-teal-d;
+        overflow-wrap: anywhere;
+    }
+    .o_sb_pills {
+        display: inline-flex;
+        align-items: center;
+        flex-wrap: wrap;
+        justify-content: flex-end;
+        gap: 5px;
+        margin-left: auto;
+        &:empty { display: none; }
+    }
+    // arch, shade, units
+    .o_sb_chip {
+        display: inline-flex;
+        align-items: center;
+        height: 24px;
+        padding: 0 8px;
+        border-radius: 6px;
+        background-color: #edf0f4;
+        color: $sb-ink;
+        font-size: 13px;
+        font-weight: 600;
+    }
+    .o_sb_chip_shade { background-color: $sb-amber-t; color: $sb-amber-d; }
+    // what changes how the job is handled
+    .o_sb_tag {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        height: 24px;
+        padding: 0 10px;
+        border: 0;
+        border-radius: 12px;
+        font-size: 13px;
+        font-weight: 600;
+        white-space: nowrap;
+        .fa { font-size: 11px; }
+    }
+    .o_sb_tag_urgent { background-color: $sb-red; color: #fff; }
+    .o_sb_tag_redo   { background-color: $sb-teal-t; color: $sb-teal-d; }
+    .o_sb_tag_call   { background-color: $sb-blue-t; color: $sb-blue; }
+    .o_sb_tag_pend   { background-color: $sb-violet-t; color: $sb-violet; }
+    .o_sb_tag_amend  { background-color: $sb-amber-t; color: $sb-amber-d; }
+    button.o_sb_tag:hover { text-decoration: underline; }
+
+    // the number on the card, the doctor - and who has it
+    .o_sb_l3 { display: flex; align-items: center; gap: 10px; min-height: 22px; }
+    .o_sb_ref {
+        flex: 1 1 0;
+        display: flex;
+        align-items: baseline;
+        gap: 6px;
+        min-width: 0;
+        font-size: 13.5px;
+        color: $sb-ink-2;
+    }
+    .o_sb_mo { flex: 0 0 auto; font-weight: 600; color: $sb-ink; }
+    .o_sb_dot { flex: 0 0 auto; color: $sb-ink-3; }
+    .o_sb_clinic { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    // the name is short and is what the lead looks for: the doctor's line
+    // gives way to it, not the other way round
+    .o_sb_tech {
+        flex: 0 0 auto;
+        min-width: 0;
+        max-width: 60%;
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        font-size: 13.5px;
+        font-weight: 500;
+        color: $sb-ink;
+    }
+    .o_sb_tech_n { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .o_sb_card_hint { flex: 0 0 auto; color: $sb-ink-3; font-size: 18px; }
+
+    .o_sb_pend_line {
+        padding: 6px 10px;
+        border-radius: 8px;
+        background-color: $sb-violet-t;
+        color: $sb-violet;
+        font-size: 13.5px;
+        overflow-wrap: anywhere;
+        .fa { margin-right: 6px; }
+    }
+
+    // ---- the one button pressed all day, and the way to the rest
+    .o_sb_card_foot { display: flex; gap: 8px; padding: 0 14px 11px 18px; }
+    .o_sb_go {
+        flex: 1 1 auto;
+        min-width: 0;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 9px;
+        height: 42px;
+        padding: 0 14px;
+        border: 0;
+        border-radius: 10px;
+        background-color: $sb-teal-t;
+        color: $sb-teal-d;
+        font-size: 15px;
+        font-weight: 600;
+        .fa { font-size: 14px; }
+        &:hover:not(:disabled) { background-color: $sb-teal; color: #fff; }
+        &:disabled { opacity: .55; }
+    }
+    .o_sb_go_t { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    // nobody named on it yet: the tap will ask who did it
+    .o_sb_go_dot {
+        flex: 0 0 auto;
+        width: 9px;
+        height: 9px;
+        border-radius: 50%;
+        background-color: #e08a00;
+    }
+    .o_sb_card_more {
+        flex: 0 0 auto;
+        display: grid;
+        place-items: center;
+        width: 44px;
+        height: 42px;
+        border: 1.5px solid $sb-ctl;
+        border-radius: 10px;
+        background-color: #fff;
+        color: $sb-ink-2;
+        font-size: 16px;
+        &:hover { background-color: $sb-soft; border-color: darken($sb-ctl, 12%); }
+    }
+
+    // ---- the rest of the job, opened
+    .o_sb_card_x {
+        padding: 12px 14px 12px 18px;
+        border-top: 1px solid $sb-line;
+        background-color: $sb-soft;
+    }
+    .o_sb_facts {
+        display: grid;
+        // side by side where the opened card is wide enough for two
+        grid-template-columns: repeat(auto-fill, minmax(#{"min(17rem, 100%)"}, 1fr));
+        gap: 4px 24px;
+        font-size: 13.5px;
+    }
+    .o_sb_fact { display: grid; grid-template-columns: 7.25rem minmax(0, 1fr); gap: 10px; }
+    .o_sb_fact_k { color: $sb-ink-3; }
+    .o_sb_fact_v { color: $sb-ink; font-weight: 500; overflow-wrap: anywhere; }
+    .o_sb_card_acts {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px;
+        margin-top: 12px;
+        .o_sb_btn { height: 38px; padding: 0 12px; border-radius: 10px; font-size: 14px; .fa { font-size: 13px; } }
+        .o_sb_btn_reassign .fa { color: $sb-teal; }
+        .o_sb_btn_pend .fa { color: $sb-violet; }
+        .o_sb_btn_undo .fa { color: $sb-red; }
+    }
+
+    // ---- sent on and not taken; passed on
+    .o_sb_card_wait, .o_sb_card_done {
+        gap: 5px;
+        padding: 11px 14px 11px 18px;
+        cursor: pointer;
+        // these two have no second line of marks: the appliance stands alone
+        > .o_sb_product { flex: 0 0 auto; }
+        > .o_sb_ref { flex: 0 0 auto; }
+    }
+    .o_sb_card_flat { cursor: default; }
+    .o_sb_to {
+        display: flex;
+        align-items: center;
+        flex-wrap: wrap;
+        gap: 4px 10px;
+        font-size: 13.5px;
+        font-weight: 600;
+        color: $sb-wait;
+        .fa { margin-right: 6px; }
+    }
+    .o_sb_to_done { color: $sb-ink-2; font-weight: 500; }
+    .o_sb_undo {
+        flex: 0 0 auto;
+        height: 30px;
+        padding: 0 10px;
+        border: 1.5px solid $sb-ctl;
+        border-radius: 8px;
+        background-color: #fff;
+        color: $sb-ink-2;
+        font-size: 13px;
+        font-weight: 500;
+        .fa { margin-right: 6px; color: $sb-red; }
+        &:hover:not(:disabled) { border-color: $sb-red; color: $sb-red; }
+    }
+
+    // ---- several ticked, to be given out together
+    .o_sb_bulk {
+        position: sticky;
+        bottom: 0;
+        z-index: 5;
+        display: flex;
+        align-items: center;
+        flex-wrap: wrap;
+        gap: 12px;
+        margin-top: 12px;
+        padding: 10px 14px 10px 18px;
+        border-radius: $sb-r-lg;
+        background-color: $sb-ink;
+        color: #fff;
+    }
+    .o_sb_bulk_n { font-size: 15px; font-weight: 600; margin-right: auto; }
+    .o_sb_bulk_go {
+        height: 42px;
+        padding: 0 18px;
+        border: 0;
+        border-radius: 10px;
+        background-color: #fff;
+        color: $sb-ink;
+        font-size: 15px;
+        font-weight: 600;
+        .fa { margin-right: 8px; color: $sb-teal; }
+        &:hover { background-color: $sb-teal-t; }
+    }
+    .o_sb_bulk_x {
+        height: 42px;
+        padding: 0 12px;
+        border: 0;
+        background: none;
+        color: rgba(#fff, .8);
+        font-size: 14.5px;
+        &:hover { color: #fff; text-decoration: underline; }
+    }
+
+    // ---- nothing to show yet
+    .o_sb_loading { padding: 64px 0; text-align: center; color: $sb-ink-3; }
+    .o_sb_empty {
+        margin-top: 12px;
+        padding: 40px 16px;
+        border: 1px solid $sb-line;
+        border-radius: $sb-r-lg;
+        background-color: #fff;
+        color: $sb-ink-2;
+        text-align: center;
+    }
+    .o_sb_empty_h { font-size: 20px; font-weight: 600; color: $sb-ink; margin-bottom: 4px; }
+}
+
+// ---------------------------------------------------------------------------
+// A PHONE. One thing per row and every target a thumb's: the scan first and
+// biggest, then the number, then the two ways to ask about it.
+@media (max-width: 599.98px) {
+    .o_sb {
+        padding: 8px;
+
+        .o_sb_bar { padding: 10px; gap: 10px; }
+        .o_sb_id { flex: 1 1 100%; }
+
+        .o_sb_scans { display: flex; gap: 8px; flex: 1 1 100%; }
+        .o_sb_scan { flex: 1.35 1 0; height: 56px; padding: 0 10px; font-size: 17px; }
+        .o_sb_scan_many { flex: 1 1 0; }
+
+        .o_sb_type { flex: 1 1 100%; flex-wrap: wrap; margin-left: 0; }
+        .o_sb_typebox { flex: 1 1 100%; height: 50px; }
+        .o_sb_type_in { flex: 1 1 auto; width: auto; font-size: 16px; }
+        .o_sb_btn { height: 48px; }
+        .o_sb_where { flex: 1 1 0; }
+        // the list opens in the page, under the button, rather than over it
+        .o_sb_more { display: contents; }
+        .o_sb_more_b { flex: 1.4 1 0; }
+        .o_sb_menu {
+            position: static;
+            flex: 1 1 100%;
+            width: auto;
+            max-width: none;
+            box-shadow: none;
+        }
+
+        .o_sb_day { padding: 10px; gap: 8px; }
+        .o_sb_day_nav { flex: 1 1 auto; height: 42px; }
+        .o_sb_day_date { flex: 1 1 auto; min-width: 0; }
+        .o_sb_fresh { height: 42px; }
+        .o_sb_bench { flex: 1 1 100%; order: 5; gap: 2px 8px; }
+        .o_sb_bench_nt { display: none; }
+
+        .o_sb_person { height: 42px; }
+        .o_sb_tray_top { display: none; }
+        .o_sb_tray_names { display: inline-flex; height: 42px; }
+
+        .o_sb_find { flex: 1 1 100%; max-width: none; height: 46px; }
+        .o_sb_find_in { font-size: 16px; }
+        .o_sb_group { flex: 1 1 100%; }
+        .o_sb_seg { flex: 1 1 auto; height: 44px; }
+        .o_sb_seg_b { flex: 1 1 0; padding: 0 6px; }
+
+        .o_sb_col_list { padding: 8px; }
+        .o_sb_go { height: 46px; }
+        .o_sb_card_more { height: 46px; width: 48px; }
+        .o_sb_card_acts .o_sb_btn { height: 44px; flex: 1 1 auto; }
+        .o_sb_bulk { bottom: 8px; }
+    }
+}
+
+// THE COLUMNS END TO END (a phone, a tablet upright): how much is in each comes
+// first, straight under the scan, and the filters after it - the counts are
+// what is looked at, the filters what is sometimes used.
+@media (max-width: 991.98px) {
+    .o_sb {
+        .o_sb_filters { order: 1; }
+        .o_sb_cols { order: 2; }
+        .o_sb_bulk { order: 3; }
+        // a column holding nothing is its name and its 0: "Nothing waiting"
+        // under it said the same thing twice, a screen's height further down
+        .o_sb_col_empty {
+            .o_sb_col_h { border-radius: $sb-r-lg; }
+            .o_sb_col_list { display: none; }
+        }
+    }
+}
+
+// ---------------------------------------------------------------------------
+// A DESK, OR A TABLET ON ITS SIDE: the columns side by side.
+@media (min-width: 992px) {
+    .o_sb {
+        .o_sb_jump { display: none; }
+        .o_sb_cols { flex-direction: row; align-items: flex-start; }
+        .o_sb_col { flex: 1 1 0; }
+        // Folded by hand: a strip with its name down the side and the count
+        // on top. A column holding nothing is drawn the same way while any
+        // other holds work, so the columns with work get the width - two
+        // cards abreast on a laptop where there was one - and a job arriving
+        // opens it. With nothing anywhere the four stand open and say so.
+        .o_sb_col_folded,
+        .o_sb_cols:has(> .o_sb_col:not(.o_sb_col_empty):not(.o_sb_col_folded)) > .o_sb_col_empty {
+            flex: 0 0 48px;
+            align-self: stretch;
+            .o_sb_col_h {
+                flex: 1 1 auto;
+                flex-direction: column;
+                justify-content: flex-start;
+                gap: 10px;
+                padding: 10px 4px;
+                border-radius: $sb-r-lg;
+            }
+            .o_sb_col_t {
+                order: 2;
+                flex: 0 1 auto;
+                writing-mode: vertical-rl;
+                .fa { display: none; }
+            }
+            .o_sb_col_n { order: 1; min-width: 0; padding: 0 7px; }
+            .o_sb_col_fold { order: 3; transform: rotate(-90deg); }
+            .o_sb_col_list { display: none; }
+        }
+    }
+}
+
+// THE COLUMNS FILL THE WINDOW AND SCROLL ONE BY ONE. Only where they sit side
+// by side and there is height to give them, and only once there are columns -
+// the station chooser is a page and scrolls like one. If the top ever needs
+// more than the window leaves (a long bench on a short screen), the columns
+// keep a floor and the page scrolls again. (client, 2026-12-14)
+@media (min-width: 992px) and (min-height: 540px) {
+    html .o_web_client > .o_action_manager > .o_action.o_sb:has(> .o_sb_cols) {
+        display: flex;
+        flex-direction: column;
+
+        > * { flex: 0 0 auto; }
+        > .o_sb_cols {
+            flex: 1 1 0;
+            min-height: 20rem;
+            align-items: stretch;
+        }
+        .o_sb_col { min-height: 0; }
+        .o_sb_col_list { flex: 1 1 auto; min-height: 0; overflow-y: auto; }
+        .o_sb_bulk { position: static; }
+    }
+}
+
+// A mouse is not a gloved thumb: where the pointer is fine the top controls
+// come down a little, and give the height to the cards.
+@media (min-width: 992px) and (pointer: fine) {
+    .o_sb {
+        .o_sb_bar { padding: 8px 12px; }
+        .o_sb_scan { height: 44px; }
+        .o_sb_typebox, .o_sb_bar .o_sb_btn { height: 44px; }
+        .o_sb_id_chip { width: 44px; height: 44px; }
+        .o_sb_go, .o_sb_card_foot .o_sb_card_more { height: 40px; }
+    }
+}

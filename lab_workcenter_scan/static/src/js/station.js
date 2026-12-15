@@ -25,8 +25,10 @@ import { StationPickDialog } from "@lab_workcenter_scan/js/station_pick_dialog";
 import { ActionPlugin } from "@web/webclient/actions/action_plugin";
 
 const REFRESH_MS = 60000;
-// How many names a phone shows before the rest wait behind "+N more".
-const NAMES_BEFORE_MORE = 6;
+// A bench longer than this keeps the names with nothing in hand behind
+// "+N more": a phone has room for few, a desk for one row of them.
+const SHORT_BENCH_ON_A_PHONE = 4;
+const SHORT_BENCH_ON_A_DESK = 8;
 
 /**
  * The board on the bench.
@@ -82,11 +84,19 @@ export class LabStation extends Component {
             // Columns folded away on this device: a head who never reads
             // "Passed on" gives its width to the queue. (client, 2026-12-14)
             folded: this.recallFolds(),
-            // A phone shows a long bench's first names and a "+N more".
-            allNames: false,
+            // A long bench shows its first names and a "+N more" - opened once,
+            // it stays open on this device.
+            allNames: this.recallNames(),
+            // "More actions" is open: the things done to a job that are not a
+            // scan, kept behind one button. (client, 2026-12-15)
+            more: false,
+            // The one card opened to show the rest of what it knows.
+            open: null,
         });
         this.typedRef = signal.ref();
         this.findRef = signal.ref();
+        this.moreRef = signal.ref();
+        this.rootRef = signal.ref();
         this.colRefs = {
             arr: signal.ref(), work: signal.ref(), wait: signal.ref(), done: signal.ref(),
         };
@@ -98,6 +108,10 @@ export class LabStation extends Component {
         // at the board, with nothing else in focus, is a job number.
         // (client, 2026-12-14)
         this.onKey = (ev) => {
+            if (ev.key === "Escape" && this.state.more) {
+                this.state.more = false;
+                return;
+            }
             if (ev.defaultPrevented || ev.ctrlKey || ev.metaKey || ev.altKey
                     || !ev.key || ev.key.length !== 1 || !/[a-z0-9]/i.test(ev.key)) {
                 return;
@@ -117,6 +131,14 @@ export class LabStation extends Component {
             }
         };
         document.addEventListener("keydown", this.onKey);
+        // "More actions" closes when anything else is touched.
+        this.onAway = (ev) => {
+            const menu = this.moreRef();
+            if (this.state.more && menu && !menu.contains(ev.target)) {
+                this.state.more = false;
+            }
+        };
+        document.addEventListener("pointerdown", this.onAway, true);
         // Polling only while the screen is actually being looked at. This board lives on
         // a phone in an apron pocket; refreshing every few seconds behind a locked
         // screen spends battery and mobile data on a page nobody can see. Coming back
@@ -137,6 +159,7 @@ export class LabStation extends Component {
             clearInterval(this.timer);
             document.removeEventListener("visibilitychange", this.tick);
             document.removeEventListener("keydown", this.onKey);
+            document.removeEventListener("pointerdown", this.onAway, true);
         });
     }
 
@@ -242,9 +265,18 @@ export class LabStation extends Component {
         }
     }
 
+    /** A column's header was tapped: fold it or open it. One holding nothing
+     *  is already drawn as a strip and has nothing to fold - and folding it
+     *  by a stray tap would keep it shut when a job arrived. */
+    headTap(key, total) {
+        if (total) {
+            this.toggleFold(key);
+        }
+    }
+
     /** Folded by hand, or holding nothing - an empty column gives its width away. */
     colClass(key, total) {
-        return { o_st_col_folded: this.isFolded(key), o_st_col_empty: !total };
+        return { o_sb_col_folded: this.isFolded(key), o_sb_col_empty: !total };
     }
 
     /** A phone shows one column at a time: go to this one, open. */
@@ -327,12 +359,67 @@ export class LabStation extends Component {
     /** How a card looks before it is read: late, due today, urgent, on hold. */
     cardClass(card) {
         return {
-            o_st_card_picked: this.isPicked(card),
-            o_st_card_late: card.due_state === "overdue",
-            o_st_card_today: card.due_state === "today",
-            o_st_card_urgent: Boolean(card.urgent),
-            o_st_card_pending: Boolean(card.pending),
+            o_sb_card_picked: this.isPicked(card),
+            o_sb_card_late: card.due_state === "overdue",
+            o_sb_card_today: card.due_state === "today",
+            o_sb_card_urgent: Boolean(card.urgent),
+            o_sb_card_pending: Boolean(card.pending),
+            o_sb_card_open: this.state.open === card.id,
         };
+    }
+
+    /**
+     * The one thing a card says about time before it is opened: late or due
+     * where the lab has promised a day, how long it has stood otherwise. The
+     * rest is a tap away. (client, 2026-12-15: "simpler, bigger text")
+     */
+    flagOf(card) {
+        if (card.due_label) {
+            return {
+                kind: card.due_state || "ok",
+                icon: "fa-flag-checkered",
+                label: card.due_label,
+                title: _t("Due out %s", this.dayText(card.due)),
+            };
+        }
+        const here = card.here_days ?? null;
+        const lab = card.case_days ?? null;
+        if (here === null && lab === null) {
+            return null;
+        }
+        return {
+            kind: card.stale ? "stale" : "age",
+            icon: "fa-clock-o",
+            label: here !== null ? _t("%sd here", here) : _t("%sd in lab", lab),
+            title: here !== null
+                ? _t("At this bench %s day(s)", here)
+                : _t("In the lab %s day(s)", lab),
+        };
+    }
+
+    /** A server day ("2026-12-08") the way the lab writes one. */
+    dayText(iso) {
+        const [y, m, d] = (iso || "").split("-");
+        return d ? `${d}/${m}/${y}` : "";
+    }
+
+    /** Open a card to the rest of what it knows, or close it again. */
+    toggleCard(card) {
+        this.state.open = this.state.open === card.id ? null : card.id;
+    }
+
+    // ---------------------------------------------------------- "more actions"
+    toggleMore() {
+        this.state.more = !this.state.more;
+    }
+
+    closeMore() {
+        this.state.more = false;
+    }
+
+    /** A colour of their own for each person, the same one every day. */
+    hueOf(id) {
+        return ((Number(id) || 0) * 47) % 360;
     }
 
     /** The step's name says something only where it is not the bench's own. */
@@ -352,22 +439,45 @@ export class LabStation extends Component {
         return (this.state.data?.bench_people || []).filter((p) => p.id !== "none");
     }
 
-    /** The names a phone keeps behind "+N more": a bench of twenty wrapped is
-     *  ten rows before any work, and slid sideways it hid the buttons at its
-     *  end. The one being looked at is never among them. (client, 2026-12-14) */
+    /** The names kept behind "+N more": on a long bench, whoever has nothing
+     *  in hand and finished nothing on the day shown. A bench of twenty was
+     *  three rows of names on a desk and ten on a phone before any work, most
+     *  of them a name and two zeroes; slid sideways instead, the row hid the
+     *  buttons at its end. Kept by what they carry and not by where they
+     *  fall in the list, so nobody with work is ever behind the button - and
+     *  the one being looked at never is. Opened, it stays open on this
+     *  device. (client, 2026-12-14; redrawn 2026-12-15) */
     get farNames() {
         const people = this.benchPeople;
-        if (people.length <= NAMES_BEFORE_MORE + 2) {
+        const phone = browser.matchMedia("(max-width: 599.98px)").matches;
+        if (people.length <= (phone ? SHORT_BENCH_ON_A_PHONE : SHORT_BENCH_ON_A_DESK)) {
             return new Set();
         }
         return new Set(
-            people.slice(NAMES_BEFORE_MORE).map((p) => p.id)
-                .filter((id) => id !== this.state.person)
+            people.filter((p) => !p.load && !p.done_count && p.id !== this.state.person)
+                .map((p) => p.id)
         );
+    }
+
+    get namesKey() {
+        return `lab_station_names_${user.userId}`;
+    }
+
+    recallNames() {
+        try {
+            return browser.localStorage.getItem(this.namesKey) === "1";
+        } catch {
+            return false;
+        }
     }
 
     toggleNames() {
         this.state.allNames = !this.state.allNames;
+        try {
+            browser.localStorage.setItem(this.namesKey, this.state.allNames ? "1" : "0");
+        } catch {
+            // storage refused (a private window): it lasts until the page closes
+        }
     }
 
     // ------------------------------------------------------- who the scans go to
@@ -1317,7 +1427,14 @@ export class LabStation extends Component {
     async goToStation(stationId) {
         this.state.person = false;
         this.state.picked = [];
+        this.state.open = null;
         await this.load(false, stationId || false);
+        // A bench picked from far down the list of them opened its board
+        // scrolled that far down too: the page is the same element.
+        const page = this.rootRef();
+        if (page) {
+            page.scrollTop = 0;
+        }
     }
 
     /** Ask which bench this is, in the floor's own language. (client, 2026-09-10) */

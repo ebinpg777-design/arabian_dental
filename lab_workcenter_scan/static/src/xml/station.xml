@@ -1,271 +1,315 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <templates xml:space="preserve">
 
+<!--
+    THE STATION BOARD, REDRAWN. (client, 2026-12-15: every part of it was "too
+    crowded, too plain, too small to read, not modern"; asked for a big Scan
+    with the other actions behind one menu, and simpler cards in bigger text.)
+
+    Everything the board did it still does. What changed is how much of it is
+    on the screen at once: the seven things done to a job that are not a scan
+    sit behind "More actions"; a name shows a count only where there is one;
+    a card says who, what and when, and the rest on a tap.
+
+    The classes are o_sb_*, drawn in board.scss. Three o_st_* names are kept as
+    hooks and carry no drawing here: `o_st_type_acts` / `o_st_type_find` (the
+    Track module adds its row to the menu through them) and `o_st_go_hand` (the
+    hand-over tour presses it).
+-->
 <t t-name="lab_workcenter_scan.Station">
-    <div class="o_st o_action" t-att-class="{ o_st_refreshing: this.state.refreshing }">
-        <div class="o_st_bar">
-            <!-- WHICH BENCH THIS IS, said the way the floor says it: the bench's
-                 own colour and initials, its name, and the code printed on it.
-                 The whole block is the control that changes station - a name in
-                 a dropdown was not enough to pick between four Wire Bending
-                 benches on a shared terminal. (client, 2026-09-10) -->
-            <div class="o_st_who" t-attf-style="--bench-hue: {{ this.stationHue }}">
-                <button class="o_st_id" t-att-disabled="!this.state.data"
+    <div class="o_sb o_action" t-ref="this.rootRef"
+         t-att-class="{ o_sb_refreshing: this.state.refreshing }">
+        <div class="o_sb_top">
+            <div class="o_sb_bar">
+                <!-- WHICH BENCH THIS IS, said the way the floor says it: the
+                     bench's own colour and initials, its name, and the code
+                     printed on it. The whole block is the control that changes
+                     station - a name in a dropdown was not enough to pick
+                     between four Wire Bending benches on a shared terminal.
+                     (client, 2026-09-10) -->
+                <button class="o_sb_id" t-att-disabled="!this.state.data"
+                        t-attf-style="--bench-hue: {{ this.stationHue }}"
                         t-on-click="() => this.openStationPicker()"
-                        title="Change station">
-                    <span t-if="this.state.data and this.state.data.workcenter" class="o_st_id_chip"
+                        t-att-title="this.state.data and this.state.data.workcenter ? this.state.data.workcenter.name + ' — change station' : 'Choose your station'">
+                    <span t-if="this.state.data and this.state.data.workcenter" class="o_sb_id_chip"
                           t-out="this.stationInitials(this.state.data.workcenter.name)"/>
-                    <span t-else="" class="o_st_id_chip o_st_id_chip_none">
+                    <span t-else="" class="o_sb_id_chip o_sb_id_chip_none">
                         <i class="fa fa-question" title="No station"/>
                     </span>
-                    <span class="o_st_id_body">
-                        <span class="o_st_eyebrow">Station</span>
-                        <span class="o_st_name">
+                    <span class="o_sb_id_body">
+                        <span class="o_sb_id_name">
                             <t t-if="this.state.data and this.state.data.workcenter">
                                 <t t-out="this.state.data.workcenter.name"/>
                             </t>
                             <t t-else="">Choose your station</t>
                         </span>
-                        <span t-if="this.state.data and this.state.data.workcenter and this.state.data.workcenter.code"
-                              class="o_st_id_code" t-out="this.state.data.workcenter.code"/>
+                        <span class="o_sb_id_sub">
+                            <span t-if="this.state.data and this.state.data.workcenter and this.state.data.workcenter.code"
+                                  class="o_sb_id_code" t-out="this.state.data.workcenter.code"/>
+                            <!-- Only where there is another bench to go to: the
+                                 picker exists for shared terminals and for a
+                                 head who runs two benches. -->
+                            <span t-if="this.state.data and this.state.data.stations.length > 1"
+                                  class="o_sb_id_swap">
+                                <i class="fa fa-exchange" aria-hidden="true"/>
+                                <t t-if="this.state.data.workcenter">Change</t>
+                                <t t-else="">Choose</t>
+                                · <t t-out="this.state.data.stations.length"/>
+                            </span>
+                        </span>
                     </span>
-                    <i class="fa fa-exchange o_st_id_swap" title="Change station"/>
                 </button>
-            </div>
-            <!-- Wears the bench's own colour, so the control that changes station
-                 is visibly the same thing as the chip on the left that names it -
-                 and is not one more grey outline among the scan controls.
-                 (client, 2026-09-10) Beside the name, not on a row of its own:
-                 on a desktop it cost a whole row above the work. (client, 2026-12-14) -->
-            <button t-if="this.state.data and this.state.data.stations.length > 1"
-                    class="o_st_pick" t-attf-style="--bench-hue: {{ this.stationHue }}"
-                    t-on-click="() => this.openStationPicker()">
-                <i class="fa fa-exchange me-1" title="Change station"/>
-                <span class="o_st_pick_t">
-                    <t t-if="this.state.data.workcenter">Change station</t>
-                    <t t-else="">Choose a station</t>
-                </span>
-                <span class="o_st_pick_n"><t t-out="this.state.data.stations.length"/></span>
-            </button>
-            <!-- The picker exists for shared terminals and for a head who runs two
-                 benches. Somebody who runs one lands on it without touching this. -->
-            <div t-if="this.state.data and this.state.data.workcenter" class="o_st_scanwrap">
-                <button class="o_st_scan" t-on-click="() => this.scanJob()">
-                    <i t-att-class="this.canScan ? 'fa fa-qrcode' : 'fa fa-keyboard-o'"
-                       title="Scan a job card"/>
-                    <span>Scan a job</span>
-                </button>
-                <!-- Clearing a tray is twenty scans in a row; re-opening the camera
-                     between each one is most of the time it takes. -->
-                <button t-if="this.canScan" class="o_st_scan o_st_scan_many"
-                        t-on-click="() => this.scanJob(true)"
-                        title="Keep the camera open and scan one after another">
-                    <i class="fa fa-clone" title="Scan many"/>
-                    <span>Scan many</span>
-                </button>
-                <!-- Who the scans go to, chosen beside the scan buttons it is
-                     about. From a tablet up: a phone keeps its copy at the end
-                     of the names, where its two scan buttons leave no room.
-                     (client, 2026-12-14) -->
-                <button t-if="this.state.data.can_assign and !this.state.team.length and this.benchPeople.length"
-                        class="o_st_teambar_set o_st_tray_bar" t-on-click="() => this.chooseTeam()"
-                        title="Choose who is working on the tray once - one person or several together - and the scans stop asking">
-                    <i class="fa fa-users me-1" title="Team"/>Scanning a tray?
-                </button>
-                <!-- Typed instead of scanned: a torn label, a card left behind, a
-                     laptop with no camera. Same server rule as a scan. (client, 2026-08-29) -->
-                <div class="o_st_type" role="search">
-                    <!-- The number and its Go are one box on a desk: drawn apart,
-                         Go read as the first of the row of buttons after it.
-                         Dissolved (display: contents) wherever the old layout
-                         stands. (client, 2026-12-14) -->
-                    <span class="o_st_type_box">
-                    <i class="fa fa-keyboard-o" title="Type a job number"/>
-                    <input type="text" class="o_st_type_in" t-ref="this.typedRef"
-                           t-model.proxy="this.state.typed"
-                           t-on-keydown="this.onTypedKeydown"
-                           placeholder="MO or SO number"
-                           autocomplete="off" autocapitalize="characters"
-                           spellcheck="false" enterkeyhint="go"
-                           t-att-disabled="this.state.busy ? 'disabled' : undefined"/>
-                    <button class="o_st_type_go" t-on-click="() => this.typeJob()"
-                            t-att-disabled="!this.state.typed.trim() or this.state.busy">
-                        Go
-                    </button>
-                    </span>
-                    <!-- The three things done to a TYPED or scanned number, grouped
-                         so they can be a row of proper targets on a phone instead of
-                         three 25px pills crammed beside the field. (client, 2026-09-12) -->
-                    <div class="o_st_type_acts">
-                    <!-- The same number, asked about rather than acted on: which
-                         bench has it right now. Reads, never moves.
-                         (client, 2026-09-09) -->
-                    <button class="o_st_type_find" t-on-click="() => this.findJob()"
-                            t-att-disabled="this.state.busy"
-                            title="Where is this job right now?">
-                        <i class="fa fa-search me-1" title="Find"/>Where?
-                    </button>
-                    <!-- Asking / putting right / marking: three short groups read
-                         faster than eight buttons in a line. (client, 2026-12-14) -->
-                    <span class="o_st_type_sep" aria-hidden="true"/>
-                    <!-- The wrong name tapped at a hand-over, or a card scanned
-                         twice. Correcting it used to mean doing something else
-                         over again. (client, 2026-09-12) -->
-                    <button class="o_st_type_find o_st_type_fix"
-                            t-on-click="() => this.changeByScan()"
-                            t-att-disabled="this.state.busy"
-                            title="Type or scan a job to correct its technician, finisher or status">
-                        <i class="fa fa-pencil me-1" title="Correction"/>Correction
-                    </button>
-                    <!-- A job that does not belong at this bench: cancel its step
-                         here and the case carries on to its next bench. Only
-                         finds the job; the dialog asks why. (client, 2026-09-14) -->
-                    <button class="o_st_type_find o_st_type_cancel"
-                            t-on-click="() => this.cancelByScan()"
-                            t-att-disabled="this.state.busy"
-                            title="Scan a job card to cancel its step at this bench">
-                        <i class="fa fa-ban me-1" title="Cancel step"/>Cancel
-                    </button>
-                    <!-- Scanned rather than found in a column: the case being
-                         started again is the one in the operator's hand, and it
-                         may be sitting nine hundredth in the queue. The scan only
-                         finds it - the dialog still asks why. (client, 2026-09-12) -->
-                    <button class="o_st_type_find o_st_type_redo"
-                            t-on-click="() => this.restartByScan()"
-                            t-att-disabled="this.state.busy"
-                            title="Scan a job card to start that case again">
-                        <i class="fa fa-refresh me-1" title="Start again"/>Start again
-                    </button>
-                    <span class="o_st_type_sep" aria-hidden="true"/>
-                    <!-- The case is waiting on a change - or the change is made.
-                         Marks the ORDER, so it cannot be invoiced in between. Any
-                         job of the lab: the call often comes after the job has
-                         moved on. (client, 2026-11-26) -->
-                    <button t-if="this.state.data.amendments"
-                            class="o_st_type_find o_st_type_amend"
-                            t-on-click="() => this.amendByScan()"
-                            t-att-disabled="this.state.busy"
-                            title="Scan a job card to mark an amendment on its order, or to mark it done">
-                        <i class="fa fa-pencil-square-o me-1" title="Amendment"/>Amendment
-                    </button>
-                    <!-- The job cannot go on for now - or it can again. Any open
-                         job of the lab. (client, 2026-11-26) -->
-                    <button class="o_st_type_find o_st_type_pend"
-                            t-on-click="() => this.pendByScan()"
-                            t-att-disabled="this.state.busy"
-                            title="Type or scan a job to mark it pending with the reason, or to resume it">
-                        <i class="fa fa-pause me-1" title="Pending"/>Pending
-                    </button>
-                    <!-- The lead's: a job somebody has, passed to somebody else,
-                         with both names kept. (client, 2026-11-26) -->
-                    <button t-if="this.state.data.can_assign"
-                            class="o_st_type_find o_st_type_reassign"
-                            t-on-click="() => this.reassignByScan()"
-                            t-att-disabled="this.state.busy"
-                            title="Type or scan a job to give it to another technician, keeping who worked on it first">
-                        <i class="fa fa-random me-1" title="Reassign"/>Reassign
-                    </button>
+
+                <t t-if="this.state.data and this.state.data.workcenter">
+                    <!-- THE SCAN IS THE BOARD'S ONE BIG BUTTON: it is what a bench
+                         does a hundred times a day, and everything else on this
+                         row is smaller than it. (client, 2026-12-15) -->
+                    <div class="o_sb_scans">
+                        <button class="o_sb_scan" t-on-click="() => this.scanJob()">
+                            <i t-att-class="this.canScan ? 'fa fa-qrcode' : 'fa fa-keyboard-o'"
+                               title="Scan a job card"/>
+                            <span>Scan a job</span>
+                        </button>
+                        <!-- Clearing a tray is twenty scans in a row; re-opening the
+                             camera between each one is most of the time it takes. -->
+                        <button t-if="this.canScan" class="o_sb_scan o_sb_scan_many"
+                                t-on-click="() => this.scanJob(true)"
+                                title="Keep the camera open and scan one after another">
+                            <i class="fa fa-clone" title="Scan many"/>
+                            <span>Scan many</span>
+                        </button>
                     </div>
-                </div>
+
+                    <!-- Typed instead of scanned: a torn label, a card left behind,
+                         a laptop with no camera. Same server rule as a scan.
+                         (client, 2026-08-29) -->
+                    <div class="o_sb_type" role="search">
+                        <span class="o_sb_typebox">
+                            <i class="fa fa-keyboard-o" title="Type a job number"/>
+                            <input type="text" class="o_sb_type_in" t-ref="this.typedRef"
+                                   t-model.proxy="this.state.typed"
+                                   t-on-keydown="this.onTypedKeydown"
+                                   placeholder="MO or SO number"
+                                   autocomplete="off" autocapitalize="characters"
+                                   spellcheck="false" enterkeyhint="go"
+                                   t-att-disabled="this.state.busy ? 'disabled' : undefined"/>
+                            <button class="o_sb_type_go" t-on-click="() => this.typeJob()"
+                                    t-att-disabled="!this.state.typed.trim() or this.state.busy">
+                                Go
+                            </button>
+                        </span>
+                        <!-- The same number, asked about rather than acted on:
+                             which bench has it right now. Reads, never moves.
+                             The one question asked all day, so it stays out of
+                             the menu. (client, 2026-09-09) -->
+                        <button class="o_sb_btn o_sb_where" t-on-click="() => this.findJob()"
+                                t-att-disabled="this.state.busy"
+                                title="Where is this job right now?">
+                            <i class="fa fa-search" title="Find"/>Where?
+                        </button>
+                        <!-- EVERYTHING ELSE DONE TO A JOB, behind one button. Seven
+                             buttons in a row were read by nobody; a list with a
+                             line under each name says what it is for.
+                             (client, 2026-12-15) -->
+                        <div class="o_sb_more" t-ref="this.moreRef">
+                            <button class="o_sb_btn o_sb_more_b"
+                                    t-att-class="{ o_sb_more_on: this.state.more }"
+                                    t-on-click="() => this.toggleMore()"
+                                    aria-haspopup="menu"
+                                    t-att-aria-expanded="this.state.more ? 'true' : 'false'">
+                                <i class="fa fa-th-large" aria-hidden="true"/>More actions
+                                <i class="fa o_sb_more_caret"
+                                   t-att-class="this.state.more ? 'fa-angle-up' : 'fa-angle-down'"
+                                   aria-hidden="true"/>
+                            </button>
+                            <div t-if="this.state.more" class="o_st_type_acts o_sb_menu" role="menu"
+                                 t-on-click="() => this.closeMore()">
+                                <!-- The wrong name tapped at a hand-over, or a card
+                                     scanned twice. (client, 2026-09-12) -->
+                                <button class="o_st_type_find o_sb_act o_sb_act_fix" role="menuitem"
+                                        t-on-click="() => this.changeByScan()"
+                                        t-att-disabled="this.state.busy">
+                                    <i class="fa fa-pencil o_sb_act_i" aria-hidden="true"/>
+                                    <span class="o_sb_act_t">
+                                        <span class="o_sb_act_n">Correction</span>
+                                        <span class="o_sb_act_h">Change the technician, finisher or status of a job</span>
+                                    </span>
+                                </button>
+                                <!-- A job that does not belong at this bench: cancel
+                                     its step here and the case carries on to its
+                                     next bench. The dialog asks why.
+                                     (client, 2026-09-14) -->
+                                <button class="o_st_type_find o_sb_act o_sb_act_cancel" role="menuitem"
+                                        t-on-click="() => this.cancelByScan()"
+                                        t-att-disabled="this.state.busy">
+                                    <i class="fa fa-ban o_sb_act_i" aria-hidden="true"/>
+                                    <span class="o_sb_act_t">
+                                        <span class="o_sb_act_n">Cancel step</span>
+                                        <span class="o_sb_act_h">This job does not belong at this bench</span>
+                                    </span>
+                                </button>
+                                <!-- The case being started again is the one in the
+                                     operator's hand, and it may be nine hundredth
+                                     in the queue. The scan only finds it - the
+                                     dialog still asks why. (client, 2026-09-12) -->
+                                <button class="o_st_type_find o_sb_act o_sb_act_redo" role="menuitem"
+                                        t-on-click="() => this.restartByScan()"
+                                        t-att-disabled="this.state.busy">
+                                    <i class="fa fa-refresh o_sb_act_i" aria-hidden="true"/>
+                                    <span class="o_sb_act_t">
+                                        <span class="o_sb_act_n">Start again</span>
+                                        <span class="o_sb_act_h">The case has to be made again</span>
+                                    </span>
+                                </button>
+                                <!-- The case is waiting on a change - or the change
+                                     is made. Marks the ORDER, so it cannot be
+                                     invoiced in between. (client, 2026-11-26) -->
+                                <button t-if="this.state.data.amendments"
+                                        class="o_st_type_find o_sb_act o_sb_act_amend" role="menuitem"
+                                        t-on-click="() => this.amendByScan()"
+                                        t-att-disabled="this.state.busy">
+                                    <i class="fa fa-pencil-square-o o_sb_act_i" aria-hidden="true"/>
+                                    <span class="o_sb_act_t">
+                                        <span class="o_sb_act_n">Amendment</span>
+                                        <span class="o_sb_act_h">The order is waiting on a change, or the change is done</span>
+                                    </span>
+                                </button>
+                                <!-- The job cannot go on for now - or it can again.
+                                     Any open job of the lab. (client, 2026-11-26) -->
+                                <button class="o_st_type_find o_sb_act o_sb_act_pend" role="menuitem"
+                                        t-on-click="() => this.pendByScan()"
+                                        t-att-disabled="this.state.busy">
+                                    <i class="fa fa-pause o_sb_act_i" aria-hidden="true"/>
+                                    <span class="o_sb_act_t">
+                                        <span class="o_sb_act_n">Pending</span>
+                                        <span class="o_sb_act_h">The job cannot go on for now, or can go on again</span>
+                                    </span>
+                                </button>
+                                <!-- The lead's: a job somebody has, passed to
+                                     somebody else, with both names kept.
+                                     (client, 2026-11-26) -->
+                                <button t-if="this.state.data.can_assign"
+                                        class="o_st_type_find o_sb_act o_sb_act_reassign" role="menuitem"
+                                        t-on-click="() => this.reassignByScan()"
+                                        t-att-disabled="this.state.busy">
+                                    <i class="fa fa-random o_sb_act_i" aria-hidden="true"/>
+                                    <span class="o_sb_act_t">
+                                        <span class="o_sb_act_n">Reassign</span>
+                                        <span class="o_sb_act_h">Give a job to another technician</span>
+                                    </span>
+                                </button>
+                                <div class="o_sb_menu_note">
+                                    Each one asks for the job. Type its number first, or scan when asked.
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </t>
             </div>
-            <!-- The day and the bench's line sit in the bar on a desktop, beside
-                 the station they are about: as rows of their own they pushed the
-                 work two rows down the screen. (client, 2026-12-14) -->
-            <t t-if="this.state.data and this.state.data.workcenter">
-            <!-- The day the board is being read for. It governs the chip counts
-                 and the finished column together, so it sits at the top rather
-                 than inside one of them - a control that changes two things
-                 must not live in one of them. Today unless stepped back;
-                 forward stops at today. (client, 2026-09-09) -->
-            <div class="o_st_daybar">
-                <span class="o_st_daybar_l">
-                    <i class="fa fa-calendar me-1"/>Day
+
+            <!-- THE DAY THE BOARD IS READ FOR, and what the bench did on it. The
+                 day governs the counts beside the names and the passed-on column
+                 together, so it sits above both rather than inside one of them.
+                 Today unless stepped back; forward stops at today.
+                 (client, 2026-09-09) -->
+            <div t-if="this.state.data and this.state.data.workcenter" class="o_sb_day">
+                <span class="o_sb_day_nav">
+                    <button class="o_sb_day_step" t-att-disabled="this.state.doneBusy"
+                            t-on-click="() => this.stepDone(-1)" title="The day before">
+                        <i class="fa fa-chevron-left" title="Earlier"/>
+                    </button>
+                    <input type="date" class="o_sb_day_date"
+                           t-att-value="this.state.data.done_day"
+                           t-att-max="this.state.data.today"
+                           t-att-disabled="this.state.doneBusy"
+                           t-on-change="(ev) => this.showDone(ev.target.value)"/>
+                    <button class="o_sb_day_step"
+                            t-att-disabled="this.state.doneBusy or this.state.data.done_is_today"
+                            t-on-click="() => this.stepDone(1)" title="The day after">
+                        <i class="fa fa-chevron-right" title="Later"/>
+                    </button>
                 </span>
-                <span class="o_st_day_nav">
-                <button class="o_st_done_step" t-att-disabled="this.state.doneBusy"
-                        t-on-click="() => this.stepDone(-1)" title="The day before">
-                    <i class="fa fa-chevron-left" title="Earlier"/>
-                </button>
-                <input type="date" class="o_st_done_date"
-                       t-att-value="this.state.data.done_day"
-                       t-att-max="this.state.data.today"
-                       t-att-disabled="this.state.doneBusy"
-                       t-on-change="(ev) => this.showDone(ev.target.value)"/>
-                <button class="o_st_done_step"
-                        t-att-disabled="this.state.doneBusy or this.state.data.done_is_today"
-                        t-on-click="() => this.stepDone(1)" title="The day after">
-                    <i class="fa fa-chevron-right" title="Later"/>
-                </button>
-                </span>
-                <button t-if="!this.state.data.done_is_today" class="o_st_done_today"
+                <button t-if="!this.state.data.done_is_today" class="o_sb_day_today"
                         t-att-disabled="this.state.doneBusy"
                         t-on-click="() => this.showDone(this.state.data.today)">
                     Back to today
                 </button>
-                <span t-if="!this.state.data.done_is_today" class="o_st_daybar_note">
+
+                <!-- The bench's day as one line: done against the targets set, and
+                     a tick where the shift is. A head reads at ten whether forty
+                     by five is still on without adding up the names.
+                     (client, 2026-09-09) -->
+                <t t-set="bd" t-value="this.state.data.bench_day"/>
+                <div t-if="bd and bd.people" class="o_sb_bench">
+                    <span class="o_sb_bench_l">
+                        <i class="fa fa-bullseye" aria-hidden="true"/>Bench <t t-out="this.doneLabel"/>
+                    </span>
+                    <t t-if="bd.target">
+                        <span class="o_sb_bench_bar"
+                              t-att-title="bd.shift === null ? 'No working hours on this day' : bd.shift + '% of the working day gone'">
+                            <span class="o_sb_bench_fill"
+                                  t-att-class="{ o_sb_bench_fill_met: bd.pct >= 100,
+                                                 o_sb_bench_fill_behind: bd.ahead !== null and bd.ahead &lt; 0 }"
+                                  t-attf-style="width: {{ bd.pct }}%"/>
+                            <span t-if="bd.shift !== null and bd.shift &lt; 100" class="o_sb_bench_now"
+                                  t-attf-style="left: {{ bd.shift }}%"/>
+                        </span>
+                        <span class="o_sb_bench_n"><b t-out="bd.done_against"/> / <t t-out="bd.target"/></span>
+                        <span class="o_sb_bench_m">
+                            <t t-out="bd.met"/> of <t t-out="bd.with_target"/> on target
+                            <t t-if="bd.shift === 0">
+                                · <span class="o_sb_bench_quiet">the bench's day has not started</span>
+                            </t>
+                            <t t-elif="bd.ahead !== null and bd.shift !== null and bd.shift &lt; 100 and bd.pct &lt; 100">
+                                · <span t-if="bd.ahead > 0" class="o_sb_bench_ahead">ahead by <t t-out="bd.ahead"/> for the hour</span>
+                                <span t-elif="bd.ahead &lt; 0" class="o_sb_bench_behind">behind by <t t-out="-bd.ahead"/> for the hour</span>
+                                <span t-else="" class="o_sb_bench_ahead">on pace</span>
+                            </t>
+                            <t t-if="bd.done > bd.done_against">
+                                · <t t-out="bd.done - bd.done_against"/> more by people with no target
+                            </t>
+                        </span>
+                    </t>
+                    <t t-else="">
+                        <span class="o_sb_bench_n"><b t-out="bd.done"/></span>
+                        <span class="o_sb_bench_m">
+                            taken or finished<span class="o_sb_bench_quiet o_sb_bench_nt"> · no target set for this day</span>
+                        </span>
+                    </t>
+                    <!-- Set where the day is read. Only for whoever may write targets. -->
+                    <button t-if="this.state.data.can_set_targets" class="o_sb_bench_set"
+                            t-on-click="() => this.setTargets()"
+                            title="Set this bench's targets for the day">
+                        <i class="fa fa-pencil" aria-hidden="true"/>Set targets
+                    </button>
+                </div>
+                <span t-elif="!this.state.data.done_is_today" class="o_sb_day_note">
                     showing what the bench did on this day
                 </span>
+
+                <!-- Who the scans go to, chosen once for a tray. From a tablet
+                     up it sits here, at the end of the day's line: beside the
+                     scan buttons a long bench name pushed it onto a row of
+                     its own. A phone keeps its copy at the end of the names.
+                     (client, 2026-12-15) -->
+                <button t-if="this.state.data.can_assign and !this.state.team.length and this.benchPeople.length"
+                        class="o_sb_tray o_sb_tray_top" t-on-click="() => this.chooseTeam()"
+                        title="Choose who is working on the tray once - one person or several together - and the scans stop asking">
+                    <i class="fa fa-users" title="Team"/>Scanning a tray?
+                </button>
+
                 <!-- When the board was last read, and the way to read it again
                      now. It re-reads itself every minute; a head who has just
                      been told "I sent it" should not have to wait for that.
                      (client, 2026-12-14) -->
-                <button class="o_st_fresh" t-on-click="() => this.refresh()"
+                <button class="o_sb_fresh" t-on-click="() => this.refresh()"
                         t-att-disabled="this.state.refreshing"
                         title="Read the board again now">
                     <i class="fa fa-refresh" t-att-class="{ 'fa-spin': this.state.refreshing }"
                        title="Refresh"/>
-                    <span t-if="this.state.seen" class="o_st_fresh_t" t-out="this.state.seen"/>
+                    <span t-if="this.state.seen" class="o_sb_fresh_t" t-out="this.state.seen"/>
                 </button>
             </div>
-
-            <!-- The bench's day as one line: done against the targets set, and a
-                 tick where the shift is. A head reads at ten whether forty by five
-                 is still on without adding up the chips. (client, 2026-09-09) -->
-            <t t-set="bd" t-value="this.state.data.bench_day"/>
-            <div t-if="bd and bd.people" class="o_st_bench">
-                <span class="o_st_bench_l"><i class="fa fa-bullseye me-1"/>Bench <t t-out="this.doneLabel"/></span>
-                <t t-if="bd.target">
-                    <span class="o_st_bench_bar"
-                          t-att-title="bd.shift === null ? 'No working hours on this day' : bd.shift + '% of the working day gone'">
-                        <span class="o_st_bench_fill"
-                              t-att-class="{ o_st_bench_fill_met: bd.pct >= 100,
-                                             o_st_bench_fill_behind: bd.ahead !== null and bd.ahead &lt; 0 }"
-                              t-attf-style="width: {{ bd.pct }}%"/>
-                        <span t-if="bd.shift !== null and bd.shift &lt; 100" class="o_st_bench_now"
-                              t-attf-style="left: {{ bd.shift }}%"/>
-                    </span>
-                    <span class="o_st_bench_n"><b t-out="bd.done_against"/> / <t t-out="bd.target"/></span>
-                    <span class="o_st_bench_m">
-                        <t t-out="bd.met"/> of <t t-out="bd.with_target"/> on target
-                        <t t-if="bd.shift === 0">
-                            · <span class="text-muted">the bench's day has not started</span>
-                        </t>
-                        <t t-elif="bd.ahead !== null and bd.shift !== null and bd.shift &lt; 100 and bd.pct &lt; 100">
-                            · <span t-if="bd.ahead > 0" class="o_st_bench_ahead">ahead by <t t-out="bd.ahead"/> for the hour</span>
-                            <span t-elif="bd.ahead &lt; 0" class="o_st_bench_behind">behind by <t t-out="-bd.ahead"/> for the hour</span>
-                            <span t-else="" class="o_st_bench_ahead">on pace</span>
-                        </t>
-                        <t t-if="bd.done > bd.done_against">
-                            · <t t-out="bd.done - bd.done_against"/> more by people with no target
-                        </t>
-                    </span>
-                </t>
-                <t t-else="">
-                    <span class="o_st_bench_m o_st_bench_plain">
-                        <b class="o_st_bench_k" t-out="bd.done"/> taken or finished
-                    </span>
-                    <!-- Beside the bench's name on a desk, where it is the one
-                         thing cut short when the row runs out - never the count. -->
-                    <span class="o_st_bench_nt">no target set for this day</span>
-                </t>
-                <!-- Set where the day is read. Only for whoever may write targets. -->
-                <button t-if="this.state.data.can_set_targets" class="o_st_bench_set"
-                        t-on-click="() => this.setTargets()"
-                        title="Set this bench's targets for the day">
-                    <i class="fa fa-pencil me-1"/><span class="o_st_bench_set_t">Set targets</span>
-                </button>
-            </div>
-            </t>
         </div>
 
         <!-- WHO THE SCANS GO TO. A tray is worked by a few people together, and a
@@ -274,35 +318,34 @@
              to them - and the strip says so the whole time it is on, so a job
              never goes to a team nobody remembers choosing. (client, 2026-11-25) -->
         <div t-if="this.state.data and this.state.data.workcenter and this.state.data.can_assign and this.benchPeople.length and this.state.team.length"
-             class="o_st_teambar o_st_teambar_on">
-            <t>
-                <span class="o_st_teambar_l">
-                    <i class="fa fa-qrcode me-1" title="Scans"/>Scanning for
+             class="o_sb_team">
+            <span class="o_sb_team_l">
+                <i class="fa fa-qrcode" title="Scans"/>Scanning for
+            </span>
+            <span class="o_sb_team_who">
+                <span t-foreach="this.teamPeople" t-as="p" t-key="p.id" class="o_sb_mate"
+                      t-att-title="p.name">
+                    <span class="o_sb_av" t-attf-style="--av-hue: {{ this.hueOf(p.id) }}"
+                          t-out="this.initials(p.name)"/>
+                    <span class="o_sb_mate_n" t-out="p.name"/>
                 </span>
-                <span class="o_st_teambar_who">
-                    <span t-foreach="this.teamPeople" t-as="p" t-key="p.id" class="o_st_mate"
-                          t-att-title="p.name">
-                        <span class="o_st_mate_a" t-out="this.initials(p.name)"/>
-                        <span class="o_st_mate_n" t-out="p.name"/>
-                    </span>
-                </span>
-                <button class="o_st_teambar_b" t-on-click="() => this.chooseTeam()"
-                        title="Choose different people for the next scans">
-                    <i class="fa fa-pencil me-1" title="Change"/>Change
-                </button>
-                <button class="o_st_teambar_b o_st_teambar_x" t-on-click="() => this.stopTeam()"
-                        title="Ask who is doing each job again">
-                    <i class="fa fa-times me-1" title="Stop"/>Stop
-                </button>
-            </t>
+            </span>
+            <button class="o_sb_team_b" t-on-click="() => this.chooseTeam()"
+                    title="Choose different people for the next scans">
+                <i class="fa fa-pencil" title="Change"/>Change
+            </button>
+            <button class="o_sb_team_b o_sb_team_x" t-on-click="() => this.stopTeam()"
+                    title="Ask who is doing each job again">
+                <i class="fa fa-times" title="Stop"/>Stop
+            </button>
         </div>
 
-        <div t-if="this.state.loading" class="text-center text-muted py-5">
+        <div t-if="this.state.loading" class="o_sb_loading">
             <i class="fa fa-circle-o-notch fa-spin fa-2x" title="Loading"/>
         </div>
 
         <t t-elif="!this.state.data.workcenter">
-            <div class="o_st_empty">
+            <div class="o_sb_empty">
                 <t t-if="this.state.data.unassigned">
                     <i class="fa fa-lock fa-2x mb-2" title="Not assigned"/>
                     <div>You are not assigned to a work centre.</div>
@@ -313,7 +356,7 @@
                      at a bench opens here every morning, and the first thing it
                      asks is the one thing it cannot guess. (client, 2026-09-10) -->
                 <t t-else="">
-                    <div class="o_st_empty_h">Which station are you at?</div>
+                    <div class="o_sb_empty_h">Which station are you at?</div>
                     <div class="small mb-3">You are posted to more than one, so the
                         board cannot choose for you. It remembers nothing - pick the
                         bench you are standing at.</div>
@@ -322,24 +365,23 @@
                                 class="o_st_pick_card"
                                 t-attf-style="--bench-hue: {{ (s.id * 47) % 360 }}"
                                 t-on-click="() => this.goToStation(s.id)">
-                            <!-- HEADER: the bench's colour, its initials and its NAME, which is
-                                 what somebody standing at it recognises. Everything else -
-                                 the code printed on the frame, and where the work is - sits on
-                                 the row beneath, so a long name never has to fight a number for
-                                 the same line. (client, 2026-09-10) -->
+                            <!-- HEADER: the bench's colour, its initials and its
+                                 NAME, which is what somebody standing at it
+                                 recognises. The code printed on the frame, and
+                                 where the work is, sit on the row beneath.
+                                 (client, 2026-09-10) -->
                             <span class="o_st_pick_head">
                                 <span class="o_st_pick_chip" t-out="this.stationInitials(s.name)"/>
                                 <span class="o_st_pick_name" t-out="s.name"/>
-                                <i t-if="false" class="fa fa-check o_st_pick_tick"
-                                   title="You are here"/>
                             </span>
                             <span class="o_st_pick_foot">
                                 <span t-if="s.code" class="o_st_pick_code" t-out="s.code"/>
                                 <span t-if="s.is_lead" class="o_st_pick_lead">
                                     <i class="fa fa-star" title="You lead this bench"/>
                                 </span>
-                                <!-- Where the work at this bench actually is, for the day being
-                                     read: waiting to be taken, on the bench, passed on. -->
+                                <!-- Where the work at this bench actually is, for
+                                     the day being read: waiting to be taken, on
+                                     the bench, passed on. -->
                                 <span class="o_st_pick_counts">
                                     <span class="o_st_pick_c o_st_pick_c_wait" title="Waiting to be taken">
                                         <span class="o_st_pick_qn" t-out="s.waiting"/>
@@ -362,449 +404,365 @@
         </t>
 
         <t t-else="">
-            <!-- Who is at this bench and what each of them is already carrying. The
-                 lead's whole job is spreading work evenly, which is guesswork without
-                 the load beside each name. Tapping a name narrows the board to
-                 theirs — a FILTER, not a hand-over: the actual assignment happens on
-                 each card's own Technician picker below. Solid, button-like chips
-                 here read as "assign to this person" and got tapped expecting that;
-                 dressed as filter chips instead (funnel icon, tinted not filled,
-                 an explicit All to clear) so the two controls stop looking like one.
-                 (client, 2026-08-29) -->
             <!-- WHAT IS SHOWN OF THE BENCH - whose work, found by what, in which
-                 order, which kind - is one panel under the one for what is done
-                 to a job. (client, 2026-12-14) -->
-            <div class="o_st_filters">
-            <div t-if="this.state.data.can_assign and this.state.data.bench_people.length"
-                 class="o_st_people" t-att-class="{ o_st_people_all: this.state.allNames }">
-                <span class="o_st_people_l">
-                    <i class="fa fa-filter me-1"/>Show
-                </span>
-                <button class="o_st_person o_st_person_all"
-                        t-att-class="{ 'o_st_person_on': this.state.person === false }"
-                        t-on-click="() => this.showPerson({ id: false })">
-                    <span class="o_st_person_n">All</span>
-                </button>
-                <button t-foreach="this.state.data.bench_people" t-as="p" t-key="p.id"
-                        class="o_st_person"
-                        t-att-class="{
-                            'o_st_person_on': this.state.person === p.id,
-                            'o_st_person_free': p.id === 'none',
-                            'o_st_person_idle': p.id === 'none' and !p.load,
-                            'o_st_person_far': this.farNames.has(p.id),
-                            'o_st_person_lead': p.is_lead }"
-                        t-on-click="() => this.showPerson(p)">
-                    <i class="fa fa-check o_st_person_check"/>
-                    <span class="o_st_person_n" t-out="p.name"/>
-                    <!-- In hand at this bench, whatever day it was taken, beside what
-                         was finished on the day shown. A count of the day alone went
-                         to 0 at midnight with work still on the bench, and the work
-                         that had been passed on was nowhere. (client, 2026-11-25) -->
-                    <span t-if="p.id !== 'none'" class="o_st_person_c o_st_person_hand"
-                          t-att-class="{ 'o_st_person_zero': !p.load }"
-                          t-att-title="p.load + ' in hand at this bench'">
-                        <i class="fa fa-hand-paper-o me-1" aria-hidden="true"/><t t-out="p.load"/>
-                    </span>
-                    <!-- The day's work, not the pile: what this person took or
-                         finished on the day being looked at. The pile is still
-                         what the who-did-it popup spreads by. (client, 2026-09-09) -->
-                    <span class="o_st_person_c"
-                          t-att-class="{ 'o_st_person_met': p.target_met,
-                                         'o_st_person_short': p.target and !p.target_met,
-                                         'o_st_person_did': p.id !== 'none',
-                                         'o_st_person_zero': !(p.id === 'none' ? p.load : p.done_count) }"
-                          t-att-title="p.id === 'none' ? 'Waiting to be given out' : (
-                              p.all_benches
-                              ? p.day_count + ' of ' + p.target + ' taken or finished '
-                                + this.doneLabel + ' across every bench (' + p.bench_count
-                                + ' of them here). Their target is set for the whole day,'
-                                + ' not for this bench.'
-                              : (p.target
-                                 ? p.done_count + ' finished ' + this.doneLabel + '; '
-                                   + p.day_count + ' of ' + p.target + ' taken or finished'
-                                 : p.done_count + ' finished and passed on ' + this.doneLabel))">
-                        <!-- Say when the number is not this bench's alone. A count
-                             that quietly includes other benches is worse than a
-                             wrong one: nothing on the chip would say which it is.
-                             Before the number, so it is read first. (client, 2026-09-14) -->
-                        <i t-if="p.all_benches" class="fa fa-globe o_st_person_floor"
-                           title="Counted across every bench"/>
-                        <i t-if="p.id !== 'none'" class="fa fa-check me-1" aria-hidden="true"/>
-                        <t t-out="p.id === 'none' ? p.load : p.done_count"/>
-                        <!-- The target only appears where somebody set one, so a
-                             bench that does not work this way sees the count it
-                             always saw. (client, 2026-09-09) -->
-                        <t t-if="p.id !== 'none' and p.target">
-                            <span class="o_st_person_t">/<t t-out="p.target"/></span>
-                        </t>
-                    </span>
-                    <!-- The day's progress drawn along the chip's foot, so a row
-                         of chips reads as a row of bars from across the bench. -->
-                    <span t-if="p.id !== 'none' and p.target" class="o_st_person_bar"
-                          t-att-class="{ o_st_person_bar_met: p.target_met }"
-                          t-attf-style="width: {{ Math.min(100, Math.round(p.day_count * 100 / p.target)) }}%"/>
-                </button>
-                <!-- ON A PHONE the names wrap onto the next row - sliding the row
-                     sideways hid the buttons at its end - and a long bench keeps
-                     its later names behind this. A desk shows them all, and never
-                     this button. (client, 2026-12-14) -->
-                <button t-if="this.farNames.size" class="o_st_people_more"
-                        t-on-click="() => this.toggleNames()">
-                    <t t-if="this.state.allNames">
-                        <i class="fa fa-angle-up me-1" aria-hidden="true"/>Fewer names
+                 order, which kind. (client, 2026-12-14) -->
+            <div class="o_sb_filters">
+                <!-- Who is at this bench and what each of them is carrying. The
+                     lead's whole job is spreading work evenly, which is guesswork
+                     without the load beside each name. Tapping a name narrows the
+                     board to theirs - a FILTER, not a hand-over. (client, 2026-08-29)
+                     A count is drawn only where there is one: a row of names each
+                     with two zeroes was the most crowded line on the board.
+                     (client, 2026-12-15) -->
+                <div t-if="this.state.data.can_assign and this.state.data.bench_people.length"
+                     class="o_sb_people">
+                    <span class="o_sb_lbl">Show</span>
+                    <button class="o_sb_person o_sb_person_all"
+                            t-att-class="{ o_sb_person_on: this.state.person === false }"
+                            t-on-click="() => this.showPerson({ id: false })">
+                        <span class="o_sb_person_n">All</span>
+                    </button>
+                    <t t-foreach="this.state.data.bench_people" t-as="p" t-key="p.id">
+                        <button t-if="this.state.allNames or !this.farNames.has(p.id)"
+                                class="o_sb_person"
+                                t-att-class="{
+                                    o_sb_person_on: this.state.person === p.id,
+                                    o_sb_person_free: p.id === 'none',
+                                    o_sb_person_idle: p.id === 'none' and !p.load }"
+                                t-on-click="() => this.showPerson(p)">
+                            <span t-if="p.id !== 'none'" class="o_sb_av"
+                                  t-attf-style="--av-hue: {{ this.hueOf(p.id) }}"
+                                  t-out="this.initials(p.name)"/>
+                            <i t-else="" class="fa fa-inbox o_sb_person_i" aria-hidden="true"/>
+                            <span class="o_sb_person_n" t-out="p.name"/>
+                            <i t-if="p.is_lead" class="fa fa-star o_sb_person_star"
+                               title="Leads this bench"/>
+                            <!-- In hand at this bench, whatever day it was taken.
+                                 A count of the day alone went to 0 at midnight
+                                 with work still on the bench. (client, 2026-11-25) -->
+                            <span t-if="p.load" class="o_sb_person_hand"
+                                  t-att-title="p.id === 'none' ? p.load + ' waiting to be given out' : p.load + ' in hand at this bench'"
+                                  t-out="p.load"/>
+                            <!-- The day's work: what this person took or finished
+                                 on the day being looked at, against the target
+                                 where somebody set one. (client, 2026-09-09) -->
+                            <span t-if="p.id !== 'none' and (p.done_count or p.target)"
+                                  class="o_sb_person_did"
+                                  t-att-class="{ o_sb_person_met: p.target_met,
+                                                 o_sb_person_short: p.target and !p.target_met }"
+                                  t-att-title="p.all_benches
+                                      ? p.day_count + ' of ' + p.target + ' taken or finished '
+                                        + this.doneLabel + ' across every bench (' + p.bench_count
+                                        + ' of them here). Their target is set for the whole day,'
+                                        + ' not for this bench.'
+                                      : (p.target
+                                         ? p.done_count + ' finished ' + this.doneLabel + '; '
+                                           + p.day_count + ' of ' + p.target + ' taken or finished'
+                                         : p.done_count + ' finished and passed on ' + this.doneLabel)">
+                                <!-- Say when the number is not this bench's alone.
+                                     (client, 2026-09-14) -->
+                                <i t-if="p.all_benches" class="fa fa-globe"
+                                   title="Counted across every bench"/>
+                                <i class="fa fa-check" aria-hidden="true"/>
+                                <t t-out="p.done_count"/>
+                                <t t-if="p.target">/<t t-out="p.target"/></t>
+                            </span>
+                            <!-- The day's progress drawn along the chip's foot, so
+                                 a row of names reads as a row of bars. -->
+                            <span t-if="p.id !== 'none' and p.target" class="o_sb_person_bar"
+                                  t-att-class="{ o_sb_person_bar_met: p.target_met }"
+                                  t-attf-style="width: {{ Math.min(100, Math.round(p.day_count * 100 / p.target)) }}%"/>
+                        </button>
                     </t>
-                    <t t-else="">+<t t-out="this.farNames.size"/> more</t>
-                </button>
-                <!-- Quiet while no team is chosen: one button among the people it
-                     chooses from, where it used to be a row of its own saying the
-                     same sentence all day. (client, 2026-12-14) -->
-                <button t-if="!this.state.team.length and this.benchPeople.length"
-                        class="o_st_teambar_set" t-on-click="() => this.chooseTeam()"
-                        title="Choose who is working on the tray once - one person or several together - and the scans stop asking">
-                    <i class="fa fa-users me-1" title="Team"/>Scanning a tray?
-                </button>
-            </div>
+                    <!-- A long bench keeps its later names behind this, and
+                         remembers that it was opened. (client, 2026-12-14) -->
+                    <button t-if="this.farNames.size" class="o_sb_people_more"
+                            t-on-click="() => this.toggleNames()">
+                        <t t-if="this.state.allNames">
+                            <i class="fa fa-angle-up" aria-hidden="true"/>Fewer names
+                        </t>
+                        <t t-else="">+<t t-out="this.farNames.size"/> more</t>
+                    </button>
+                    <!-- Quiet while no team is chosen: one button among the people
+                         it chooses from. (client, 2026-12-14) -->
+                    <button t-if="!this.state.team.length and this.benchPeople.length"
+                            class="o_sb_tray o_sb_tray_names" t-on-click="() => this.chooseTeam()"
+                            title="Choose who is working on the tray once - one person or several together - and the scans stop asking">
+                        <i class="fa fa-users" title="Team"/>Scanning a tray?
+                    </button>
+                </div>
 
-            <!-- A station with nobody posted cannot have work given out at all, and the
-                 board would otherwise just look empty of people for no stated reason. -->
-            <div t-if="this.state.data.can_assign and !this.state.data.staffed"
-                 class="o_st_nudge">
-                <i class="fa fa-users me-2" title="Nobody posted"/>
-                Nobody is posted to this station yet, so jobs cannot be given to anyone.
-                Add technicians and a production lead on the work centre
-                (<b>Configuration → Work Centres</b>) and they will appear here.
-            </div>
+                <!-- A station with nobody posted cannot have work given out at all,
+                     and the board would otherwise just look empty of people for no
+                     stated reason. -->
+                <div t-if="this.state.data.can_assign and !this.state.data.staffed"
+                     class="o_sb_nudge">
+                    <i class="fa fa-users" title="Nobody posted"/>
+                    <span>
+                        Nobody is posted to this station yet, so jobs cannot be given to anyone.
+                        Add technicians and a production lead on the work centre
+                        (<b>Configuration → Work Centres</b>) and they will appear here.
+                    </span>
+                </div>
 
-            <!-- FIND A JOB AT THIS BENCH. Each column shows forty cards and the
-                 deepest bench here has nine hundred behind them, so a job that is
-                 not in the first forty could only be found by scanning it. Say a
-                 patient, a doctor or a number instead - the search runs over the
-                 whole queue, not over the page. (client, 2026-09-10) -->
-            <div class="o_st_findbar">
-                <span class="o_st_find">
-                    <i class="fa fa-search" title="Find"/>
-                    <input type="text" class="o_st_find_in" t-ref="this.findRef"
-                           t-att-value="this.state.query"
-                           t-on-input="(ev) => this.findJobs(ev.target.value)"
-                           placeholder="Find at this bench: patient, doctor, MO or SO"
-                           autocomplete="off" spellcheck="false"/>
-                    <button t-if="this.state.query" class="o_st_find_clear"
-                            t-on-click="() => this.findJobs('')" title="Clear">
-                        <i class="fa fa-times"/>
-                    </button>
-                </span>
-                <span class="o_st_sorts" role="group" aria-label="Order the queue">
-                    <span class="o_st_findbar_l">Order</span>
-                    <button t-foreach="this.state.data.sorts" t-as="s" t-key="s.key"
-                            class="o_st_sort"
-                            t-att-class="{ o_st_sort_on: this.state.data.sort === s.key }"
-                            t-on-click="() => this.sortQueue(s.key)">
-                        <t t-out="s.label"/>
-                    </button>
-                </span>
-                <!-- WHAT NEEDS LOOKING AT, as one tap each: the late ones, the
-                     urgent ones, the ones nobody is named on. Counted over the
-                     cards on screen, and a tap leaves only those in the two
-                     working columns. (client, 2026-12-14) -->
-                <span t-if="this.looks.length" class="o_st_looks" role="group" aria-label="Show only">
-                    <span class="o_st_findbar_l">Show only</span>
-                    <button t-foreach="this.looks" t-as="l" t-key="l.key"
-                            class="o_st_look" t-attf-class="o_st_look_{{ l.key }}"
-                            t-att-class="{ o_st_look_on: this.state.look === l.key }"
-                            t-att-title="l.title"
-                            t-on-click="() => this.toggleLook(l.key)">
-                        <i t-attf-class="fa {{ l.icon }} me-1" aria-hidden="true"/>
-                        <t t-out="l.label"/>
-                        <span class="o_st_look_n" t-out="l.count"/>
-                    </button>
-                </span>
-                <span t-if="this.state.data.query" class="o_st_find_note">
-                    <t t-out="this.matchTotal"/> job(s) match “<t t-out="this.state.data.query"/>”
-                    across the whole bench
-                </span>
-            </div>
+                <!-- FIND A JOB AT THIS BENCH. Each column shows forty cards and the
+                     deepest bench here has nine hundred behind them. Say a patient,
+                     a doctor or a number - the search runs over the whole queue,
+                     not over the page. (client, 2026-09-10) -->
+                <div class="o_sb_findbar">
+                    <span class="o_sb_find">
+                        <i class="fa fa-search" title="Find"/>
+                        <input type="text" class="o_sb_find_in" t-ref="this.findRef"
+                               t-att-value="this.state.query"
+                               t-on-input="(ev) => this.findJobs(ev.target.value)"
+                               placeholder="Find at this bench: patient, doctor, MO or SO"
+                               autocomplete="off" spellcheck="false"/>
+                        <button t-if="this.state.query" class="o_sb_find_clear"
+                                t-on-click="() => this.findJobs('')" title="Clear">
+                            <i class="fa fa-times"/>
+                        </button>
+                    </span>
+                    <span class="o_sb_group" role="group" aria-label="Order the queue">
+                        <span class="o_sb_lbl">Order</span>
+                        <span class="o_sb_seg">
+                            <button t-foreach="this.state.data.sorts" t-as="s" t-key="s.key"
+                                    class="o_sb_seg_b"
+                                    t-att-class="{ o_sb_seg_on: this.state.data.sort === s.key }"
+                                    t-on-click="() => this.sortQueue(s.key)">
+                                <t t-out="s.label"/>
+                            </button>
+                        </span>
+                    </span>
+                    <!-- WHAT NEEDS LOOKING AT, as one tap each: the late ones, the
+                         urgent ones, the ones on hold. Counted over the cards on
+                         screen, and a tap leaves only those in the two working
+                         columns. (client, 2026-12-14) -->
+                    <span t-if="this.looks.length" class="o_sb_group o_sb_looks" role="group" aria-label="Show only">
+                        <span class="o_sb_lbl">Show only</span>
+                        <button t-foreach="this.looks" t-as="l" t-key="l.key"
+                                class="o_sb_look" t-attf-class="o_sb_look_{{ l.key }}"
+                                t-att-class="{ o_sb_look_on: this.state.look === l.key }"
+                                t-att-title="l.title"
+                                t-on-click="() => this.toggleLook(l.key)">
+                            <i t-attf-class="fa {{ l.icon }}" aria-hidden="true"/>
+                            <t t-out="l.label"/>
+                            <span class="o_sb_look_n" t-out="l.count"/>
+                        </button>
+                    </span>
+                    <span t-if="this.state.data.query" class="o_sb_find_note">
+                        <t t-out="this.matchTotal"/> job(s) match “<t t-out="this.state.data.query"/>”
+                        across the whole bench
+                    </span>
+                </div>
             </div>
 
             <!-- A PHONE SHOWS ONE COLUMN AT A TIME, and the board is four of them
                  end to end: these say how much is in each and jump to it.
                  Hidden wherever the columns sit side by side. (client, 2026-12-14) -->
-            <div class="o_st_jump" role="tablist">
+            <div class="o_sb_jump" role="tablist">
                 <button t-foreach="this.columns" t-as="col" t-key="col.key"
-                        class="o_st_jump_b" t-attf-class="o_st_jump_{{ col.key }}"
+                        class="o_sb_jump_b" t-attf-class="o_sb_jump_{{ col.key }}"
                         t-on-click="() => this.jumpTo(col.key)">
-                    <span class="o_st_jump_n" t-out="col.count"/>
-                    <span class="o_st_jump_l" t-out="col.short"/>
+                    <span class="o_sb_jump_n" t-out="col.count"/>
+                    <span class="o_sb_jump_l" t-out="col.short"/>
                 </button>
             </div>
 
-            <div class="o_st_cols">
-                <!-- Incoming: sent here by somebody else and not yet taken on. This
+            <div class="o_sb_cols">
+                <!-- Arrived: sent here by somebody else and not yet taken on. This
                      column is the reason the board exists. -->
-                <section class="o_st_col o_st_col_in" t-ref="this.colRefs.arr"
+                <section class="o_sb_col o_sb_col_arr" t-ref="this.colRefs.arr"
                          t-att-class="this.colClass('arr', this.state.data.totals.incoming)">
-                    <header class="o_st_col_h" t-on-click="() => this.toggleFold('arr')"
+                    <header class="o_sb_col_h" t-on-click="() => this.headTap('arr', this.state.data.totals.incoming)"
                             title="Fold or open this column">
-                        <span class="o_st_col_t"><i class="fa fa-inbox me-1" aria-hidden="true"/>Arrived</span>
-                        <span class="o_st_count" t-out="this.countLabel('arr')"/>
-                        <i class="fa o_st_col_fold" t-att-class="this.isFolded('arr') ? 'fa-chevron-down' : 'fa-chevron-up'"
+                        <span class="o_sb_col_t"><i class="fa fa-inbox" aria-hidden="true"/>Arrived</span>
+                        <span class="o_sb_col_n" t-out="this.countLabel('arr')"/>
+                        <i class="fa o_sb_col_fold" t-att-class="this.isFolded('arr') ? 'fa-chevron-down' : 'fa-chevron-up'"
                            title="Fold"/>
                     </header>
-                    <div class="o_st_col_list">
-                    <div t-if="!this.state.data.incoming.length" class="o_st_none">
-                        Nothing waiting.
-                    </div>
-                    <div t-elif="!this.shown('arr').length" class="o_st_none">
-                        None of these among the cards on screen.
-                    </div>
-                    <div t-foreach="this.shown('arr')" t-as="c" t-key="c.id"
-                         class="o_st_card"
-                         t-att-class="this.cardClass(c)">
-                        <t t-call="lab_workcenter_scan.StationCardBody"/>
-                        <!-- Work is given out BEFORE it is accepted: that is the whole
-                             of a lead's morning, and doing it only after somebody has
-                             already started is doing it too late. -->
-                        <div class="o_st_actions">
-                            <!-- No Accept here: a job is taken by SCANNING it, which
-                                 is the act the bench performs anyway, and a button
-                                 beside the card invited taking work without ever
-                                 picking it up. (client, 2026-09-12) -->
-                            <!-- No redo here: starting a case again is reached from
-                                 the header now, where it is a deliberate act rather
-                                 than an icon beside the tick box a thumb is already
-                                 near. (client, 2026-09-12) -->
-                            <!-- Arrived here by a scan that should not have happened:
-                                 the hand-over that sent it can still be taken back,
-                                 until this bench accepts it. -->
-                            <button t-if="c.can_undo" class="o_st_alt o_st_alt_undo"
-                                    t-att-disabled="this.state.busy === c.id"
-                                    t-on-click="() => this.undoScan(c)"
-                                    title="Scanned by mistake? Take the last scan back">
-                                <i class="fa fa-undo" title="Undo the scan"/>
-                            </button>
-                            <!-- Cannot be started for now: said before it is taken.
-                                 (client, 2026-11-26) -->
-                            <button t-if="!c.pending" class="o_st_alt o_st_alt_pend"
-                                    t-on-click="() => this.openPending(c)"
-                                    title="Mark this job pending, with the reason">
-                                <i class="fa fa-pause" title="Pending"/>
-                            </button>
+                    <div class="o_sb_col_list">
+                        <div t-if="!this.state.data.incoming.length" class="o_sb_none">
+                            Nothing waiting.
                         </div>
-                    </div>
-                    <div t-if="this.state.data.totals.incoming > this.state.data.incoming.length"
-                         class="o_st_more">
-                        Showing <t t-out="this.state.data.incoming.length"/> of
-                        <t t-out="this.state.data.totals.incoming"/> — <t t-out="this.sortLabel"/>.
-                        <span class="o_st_more_hint">Use Find above to reach the rest.</span>
-                    </div>
+                        <div t-elif="!this.shown('arr').length" class="o_sb_none">
+                            None of these among the cards on screen.
+                        </div>
+                        <!-- No Accept on these: a job is taken by SCANNING it, which
+                             is the act the bench performs anyway, and a button
+                             beside the card invited taking work without ever
+                             picking it up. (client, 2026-09-12) -->
+                        <t t-foreach="this.shown('arr')" t-as="c" t-key="c.id">
+                            <t t-set="kind" t-value="'arr'"/>
+                            <t t-call="lab_workcenter_scan.StationCard"/>
+                        </t>
+                        <div t-if="this.state.data.totals.incoming > this.state.data.incoming.length"
+                             class="o_sb_rest">
+                            Showing <t t-out="this.state.data.incoming.length"/> of
+                            <t t-out="this.state.data.totals.incoming"/> — <t t-out="this.sortLabel"/>.
+                            <span class="o_sb_rest_hint">Use Find above to reach the rest.</span>
+                        </div>
                     </div>
                 </section>
 
-                <!-- Working: accepted here, clock running. -->
-                <section class="o_st_col o_st_col_work" t-ref="this.colRefs.work"
+                <!-- On the bench: accepted here, clock running. -->
+                <section class="o_sb_col o_sb_col_work" t-ref="this.colRefs.work"
                          t-att-class="this.colClass('work', this.state.data.totals.working)">
-                    <header class="o_st_col_h" t-on-click="() => this.toggleFold('work')"
+                    <header class="o_sb_col_h" t-on-click="() => this.headTap('work', this.state.data.totals.working)"
                             title="Fold or open this column">
-                        <span class="o_st_col_t"><i class="fa fa-wrench me-1" aria-hidden="true"/>On the bench</span>
-                        <span class="o_st_count" t-out="this.countLabel('work')"/>
-                        <i class="fa o_st_col_fold" t-att-class="this.isFolded('work') ? 'fa-chevron-down' : 'fa-chevron-up'"
+                        <span class="o_sb_col_t"><i class="fa fa-wrench" aria-hidden="true"/>On the bench</span>
+                        <span class="o_sb_col_n" t-out="this.countLabel('work')"/>
+                        <i class="fa o_sb_col_fold" t-att-class="this.isFolded('work') ? 'fa-chevron-down' : 'fa-chevron-up'"
                            title="Fold"/>
                     </header>
-                    <div class="o_st_col_list">
-                    <div t-if="!this.state.data.working.length" class="o_st_none">
-                        Nothing accepted yet.
-                    </div>
-                    <div t-elif="!this.shown('work').length" class="o_st_none">
-                        None of these among the cards on screen.
-                    </div>
-                    <div t-foreach="this.shown('work')" t-as="c" t-key="c.id"
-                         class="o_st_card"
-                         t-att-class="this.cardClass(c)">
-                        <t t-call="lab_workcenter_scan.StationCardBody"/>
-                        <div class="o_st_actions">
-                            <!-- A job leaves the bench with a name on it. With nobody
-                                 named the button still works: it asks "who did this?"
-                                 and one tap on a name assigns and hands on. The amber
-                                 dot says so before the tap. (client, 2026-08-29) -->
-                            <button class="o_st_go o_st_go_hand"
-                                    t-att-class="c.bench_user_id ? '' : 'o_st_go_ask'"
-                                    t-att-disabled="this.state.busy === c.id"
-                                    t-attf-title="Hand on to {{ c.next_station or 'the last step' }}{{ c.bench_user_id ? '' : ' — no technician named yet, you will be asked who did it' }}"
-                                    t-on-click="() => this.handover(c)">
-                                <i class="fa fa-share" title="Hand over"/>
-                                <!-- "Hand to Wire Bending / Labial Bow" has no room in
-                                     a narrow column: it wrapped to six lines, and cut
-                                     to one it read "Hand t...". The destination is
-                                     dropped where it does not fit, never the verb.
-                                     (client, 2026-09-12) -->
-                                <span>
-                                    Hand on<span class="o_st_go_dest">
-                                        to <t t-out="c.next_station or 'finish'"/></span>
-                                </span>
-                                <span t-if="!c.bench_user_id" class="o_st_go_dot" title="Who did it?"/>
-                            </button>
-                            <button class="o_st_alt" t-on-click="() => this.sendElsewhere(c)"
-                                    title="Send to a different station">
-                                <i t-att-class="this.canScan ? 'fa fa-qrcode' : 'fa fa-keyboard-o'"
-                                   title="Send elsewhere"/>
-                            </button>
-                            <!-- The technician who took it cannot finish it: the lead
-                                 gives it to somebody else, and both names stay on
-                                 the job. (client, 2026-11-26) -->
-                            <button t-if="this.state.data.can_assign and c.bench_user_id"
-                                    class="o_st_alt o_st_alt_reassign"
-                                    t-on-click="() => this.reassignJob(c)"
-                                    title="Reassign to another technician">
-                                <i class="fa fa-random" title="Reassign"/>
-                            </button>
-                            <button t-if="!c.pending" class="o_st_alt o_st_alt_pend"
-                                    t-on-click="() => this.openPending(c)"
-                                    title="Mark this job pending, with the reason">
-                                <i class="fa fa-pause" title="Pending"/>
-                            </button>
-                            <!-- The wrong card gets scanned with gloves on. This puts
-                                 the job back where it was and says so on the case.
-                                 (client, 2026-09-09) -->
-                            <button t-if="c.can_undo" class="o_st_alt o_st_alt_undo"
-                                    t-att-disabled="this.state.busy === c.id"
-                                    t-on-click="() => this.undoScan(c)"
-                                    title="Scanned by mistake? Take the acceptance back">
-                                <i class="fa fa-undo" title="Undo the scan"/>
-                            </button>
+                    <div class="o_sb_col_list">
+                        <div t-if="!this.state.data.working.length" class="o_sb_none">
+                            Nothing accepted yet.
                         </div>
-                    </div>
-                    <div t-if="this.state.data.totals.working > this.state.data.working.length"
-                         class="o_st_more">
-                        Showing <t t-out="this.state.data.working.length"/> of
-                        <t t-out="this.state.data.totals.working"/>.
-                        <span class="o_st_more_hint">Use Find above to reach the rest.</span>
-                    </div>
+                        <div t-elif="!this.shown('work').length" class="o_sb_none">
+                            None of these among the cards on screen.
+                        </div>
+                        <t t-foreach="this.shown('work')" t-as="c" t-key="c.id">
+                            <t t-set="kind" t-value="'work'"/>
+                            <t t-call="lab_workcenter_scan.StationCard"/>
+                        </t>
+                        <div t-if="this.state.data.totals.working > this.state.data.working.length"
+                             class="o_sb_rest">
+                            Showing <t t-out="this.state.data.working.length"/> of
+                            <t t-out="this.state.data.totals.working"/>.
+                            <span class="o_sb_rest_hint">Use Find above to reach the rest.</span>
+                        </div>
                     </div>
                 </section>
 
-                <!-- Sent from here and not yet taken on. Handing a job over does not end
-                     the sending head's responsibility — that ends when somebody at the
-                     other bench accepts it, and between those two moments the job is in
-                     nobody's hands. -->
+                <!-- Sent from here and not yet taken on. Handing a job over does not
+                     end the sending head's responsibility - that ends when somebody
+                     at the other bench accepts it, and between those two moments
+                     the job is in nobody's hands. -->
                 <section t-if="this.state.data.awaiting.length"
-                         class="o_st_col o_st_col_wait" t-ref="this.colRefs.wait"
+                         class="o_sb_col o_sb_col_wait" t-ref="this.colRefs.wait"
                          t-att-class="this.colClass('wait', this.state.data.totals.awaiting)">
-                    <header class="o_st_col_h" t-on-click="() => this.toggleFold('wait')"
+                    <header class="o_sb_col_h" t-on-click="() => this.headTap('wait', this.state.data.totals.awaiting)"
                             title="Fold or open this column">
-                        <span class="o_st_col_t"><i class="fa fa-hourglass-half me-1" aria-hidden="true"/>Waiting to be taken</span>
+                        <span class="o_sb_col_t"><i class="fa fa-hourglass-half" aria-hidden="true"/>Waiting to be taken</span>
                         <!-- The whole pile, not the page of it: the column holds
                              forty and said "40" of a hundred. (client, 2026-12-14) -->
-                        <span class="o_st_count o_st_count_warn"
-                              t-out="this.state.data.totals.awaiting"/>
-                        <i class="fa o_st_col_fold" t-att-class="this.isFolded('wait') ? 'fa-chevron-down' : 'fa-chevron-up'"
+                        <span class="o_sb_col_n" t-out="this.state.data.totals.awaiting"/>
+                        <i class="fa o_sb_col_fold" t-att-class="this.isFolded('wait') ? 'fa-chevron-down' : 'fa-chevron-up'"
                            title="Fold"/>
                     </header>
-                    <div class="o_st_col_list">
-                    <!-- Said once for the column. On every card it was forty copies
-                         of one sentence and a third of the column's height.
-                         (client, 2026-12-14) -->
-                    <div class="o_st_col_note">
-                        Sent on from here and not accepted there yet — still yours.
-                    </div>
-                    <div t-foreach="this.state.data.awaiting" t-as="c" t-key="c.id"
-                         class="o_st_card o_st_card_wait"
-                         t-att-class="{ o_st_card_flat: c.can_open === false }"
-                         t-on-click="() => this.openWorkorder(c)">
-                        <div class="o_st_title">
-                            <span class="o_st_mo" t-out="c.production or c.name"/>
-                            <span t-if="c.order" class="o_st_ref" t-out="c.order"/>
-                            <span class="o_st_to" t-att-title="'Sent to ' + c.at_station">
-                                <i class="fa fa-long-arrow-right me-1" aria-hidden="true"/><t t-out="c.at_station"/>
-                            </span>
-                            <!-- Untaken since yesterday or longer: the one to walk
-                                 over about. -->
-                            <span t-if="c.waiting_days" class="o_st_flag o_st_flag_age o_st_flag_stale"
-                                  t-attf-title="Sent on {{ c.waiting_days }} day(s) ago and still not accepted there">
-                                <t t-out="c.waiting_days"/>d
-                            </span>
+                    <div class="o_sb_col_list">
+                        <!-- Said once for the column. On every card it was forty
+                             copies of one sentence. (client, 2026-12-14) -->
+                        <div class="o_sb_col_note">
+                            Sent on from here and not accepted there yet — still yours.
                         </div>
-                        <div t-if="c.patient or c.clinic" class="o_st_case">
-                            <span t-if="c.patient" class="o_st_patient" t-out="c.patient"/>
-                            <span t-if="c.patient and c.clinic"> · </span>
-                            <span t-if="c.clinic" class="o_st_clinic" t-out="c.clinic"/>
+                        <div t-foreach="this.state.data.awaiting" t-as="c" t-key="c.id"
+                             class="o_sb_card o_sb_card_wait"
+                             t-att-class="{ o_sb_card_flat: c.can_open === false }"
+                             t-on-click="() => this.openWorkorder(c)">
+                            <div class="o_sb_card_l1">
+                                <span class="o_sb_patient" t-out="c.patient or c.production or c.name"/>
+                                <!-- Untaken since yesterday or longer: the one to
+                                     walk over about. -->
+                                <span t-if="c.waiting_days" class="o_sb_flag o_sb_flag_stale"
+                                      t-attf-title="Sent on {{ c.waiting_days }} day(s) ago and still not accepted there">
+                                    <i class="fa fa-clock-o" aria-hidden="true"/><t t-out="c.waiting_days"/>d
+                                </span>
+                            </div>
+                            <div t-if="c.product_name" class="o_sb_product" t-att-title="c.product_name"
+                                 t-out="c.product_name"/>
+                            <div class="o_sb_ref">
+                                <span t-if="c.patient" class="o_sb_mo o_st_mo" t-out="c.production or c.name"/>
+                                <span t-if="c.patient and c.clinic" class="o_sb_dot">·</span>
+                                <span t-if="c.clinic" class="o_sb_clinic" t-out="c.clinic"/>
+                            </div>
+                            <div class="o_sb_to" t-att-title="'Sent to ' + c.at_station">
+                                <i class="fa fa-long-arrow-right" aria-hidden="true"/><t t-out="c.at_station"/>
+                            </div>
                         </div>
-                        <div t-if="c.product_name" class="o_st_product" t-att-title="c.product_name"><i class="fa fa-cube me-1" title="Appliance"/><t t-out="c.product_name"/></div>
-                    </div>
-                    <div t-if="this.state.data.totals.awaiting > this.state.data.awaiting.length"
-                         class="o_st_more">
-                        Showing <t t-out="this.state.data.awaiting.length"/> of
-                        <t t-out="this.state.data.totals.awaiting"/>.
-                        <span class="o_st_more_hint">Use Find above to reach the rest.</span>
-                    </div>
+                        <div t-if="this.state.data.totals.awaiting > this.state.data.awaiting.length"
+                             class="o_sb_rest">
+                            Showing <t t-out="this.state.data.awaiting.length"/> of
+                            <t t-out="this.state.data.totals.awaiting"/>.
+                            <span class="o_sb_rest_hint">Use Find above to reach the rest.</span>
+                        </div>
                     </div>
                 </section>
 
                 <!-- Passed on: the head's own record of what left the bench, on the
                      day being looked at. Today unless they step back. -->
-                <section class="o_st_col o_st_col_done" t-ref="this.colRefs.done"
+                <section class="o_sb_col o_sb_col_done" t-ref="this.colRefs.done"
                          t-att-class="this.colClass('done', this.state.data.done_total)">
-                    <header class="o_st_col_h" t-on-click="() => this.toggleFold('done')"
+                    <header class="o_sb_col_h" t-on-click="() => this.headTap('done', this.state.data.done_total)"
                             title="Fold or open this column">
-                        <span class="o_st_col_t"><i class="fa fa-check-circle me-1" aria-hidden="true"/>Passed on <t t-out="this.doneLabel"/></span>
-                        <span class="o_st_count" t-out="this.state.data.done_total"/>
-                        <i class="fa o_st_col_fold" t-att-class="this.isFolded('done') ? 'fa-chevron-down' : 'fa-chevron-up'"
+                        <span class="o_sb_col_t"><i class="fa fa-check-circle" aria-hidden="true"/>Passed on <t t-out="this.doneLabel"/></span>
+                        <span class="o_sb_col_n" t-out="this.state.data.done_total"/>
+                        <i class="fa o_sb_col_fold" t-att-class="this.isFolded('done') ? 'fa-chevron-down' : 'fa-chevron-up'"
                            title="Fold"/>
                     </header>
-                    <div class="o_st_col_list">
-                    <div t-if="this.state.doneBusy" class="o_st_none">Reading that day…</div>
-                    <div t-elif="!this.state.data.done_today.length" class="o_st_none">
-                        <t t-if="this.state.data.done_is_today">Nothing has left the bench yet today.</t>
-                        <t t-else="">Nothing left the bench that day.</t>
-                    </div>
-                    <div t-foreach="this.state.data.done_today" t-as="c" t-key="c.id"
-                         class="o_st_card o_st_card_done"
-                         t-on-click="() => this.openWorkorder(c)">
-                        <!-- The commonest mis-scan of all: the card handed on that
-                             should not have been. Reachable while the next bench has
-                             not taken it. (client, 2026-09-09) -->
-                        <button t-if="c.can_undo" class="o_st_undo_done"
-                                t-att-disabled="this.state.busy === c.id"
-                                t-on-click.stop="() => this.undoScan(c)"
-                                title="Handed on by mistake? Bring it back to this bench">
-                            <i class="fa fa-undo" title="Undo the scan"/>
-                        </button>
-                        <div class="o_st_title">
-                            <span class="o_st_mo" t-out="c.production or c.name"/>
-                            <span t-if="c.order" class="o_st_ref" t-out="c.order"/>
+                    <div class="o_sb_col_list">
+                        <div t-if="this.state.doneBusy" class="o_sb_none">Reading that day…</div>
+                        <div t-elif="!this.state.data.done_today.length" class="o_sb_none">
+                            <t t-if="this.state.data.done_is_today">Nothing has left the bench yet today.</t>
+                            <t t-else="">Nothing left the bench that day.</t>
                         </div>
-                        <div t-if="c.patient or c.clinic" class="o_st_case">
-                            <span t-if="c.patient" class="o_st_patient" t-out="c.patient"/>
-                            <span t-if="c.patient and c.clinic"> · </span>
-                            <span t-if="c.clinic" class="o_st_clinic" t-out="c.clinic"/>
+                        <div t-foreach="this.state.data.done_today" t-as="c" t-key="c.id"
+                             class="o_sb_card o_sb_card_done"
+                             t-on-click="() => this.openWorkorder(c)">
+                            <div class="o_sb_card_l1">
+                                <span class="o_sb_patient" t-out="c.patient or c.production or c.name"/>
+                                <!-- The commonest mis-scan of all: the card handed
+                                     on that should not have been. Reachable while
+                                     the next bench has not taken it.
+                                     (client, 2026-09-09) -->
+                                <button t-if="c.can_undo" class="o_sb_undo"
+                                        t-att-disabled="this.state.busy === c.id"
+                                        t-on-click.stop="() => this.undoScan(c)"
+                                        title="Handed on by mistake? Bring it back to this bench">
+                                    <i class="fa fa-undo" aria-hidden="true"/>Undo
+                                </button>
+                            </div>
+                            <div t-if="c.product_name" class="o_sb_product" t-att-title="c.product_name"
+                                 t-out="c.product_name"/>
+                            <div class="o_sb_ref">
+                                <span t-if="c.patient" class="o_sb_mo o_st_mo" t-out="c.production or c.name"/>
+                                <span t-if="c.patient and c.clinic" class="o_sb_dot">·</span>
+                                <span t-if="c.clinic" class="o_sb_clinic" t-out="c.clinic"/>
+                            </div>
+                            <div class="o_sb_to o_sb_to_done">
+                                <span t-if="c.handed_over_at" t-out="c.handed_over_at"/>
+                                <span t-if="c.next_station">
+                                    <i class="fa fa-long-arrow-right" aria-hidden="true"/><t t-out="c.next_station"/>
+                                </span>
+                                <span t-if="c.bench_user" class="o_sb_tech" t-att-title="this.teamTitle(c)">
+                                    <span class="o_sb_av o_sb_av_s"
+                                          t-attf-style="--av-hue: {{ this.hueOf(c.bench_user_id) }}"
+                                          t-out="this.initials(c.bench_user)"/>
+                                    <span class="o_sb_tech_n" t-out="this.teamLine(c)"/>
+                                </span>
+                            </div>
                         </div>
-                        <div t-if="c.product_name" class="o_st_product" t-att-title="c.product_name"><i class="fa fa-cube me-1" title="Appliance"/><t t-out="c.product_name"/></div>
-                        <div class="o_st_meta">
-                            <t t-out="c.operation"/>
-                            <span t-if="c.handed_over_at"> · <t t-out="c.handed_over_at"/></span>
-                            <span t-if="c.next_station"> → <t t-out="c.next_station"/></span>
-                            <span t-if="c.bench_user" class="o_st_with"> · <i class="fa fa-user me-1" aria-hidden="true"/><t t-out="this.teamLine(c)"/></span>
+                        <div t-if="this.state.data.done_total > this.state.data.done_today.length"
+                             class="o_sb_rest">
+                            Showing the last <t t-out="this.state.data.done_today.length"/> of
+                            <t t-out="this.state.data.done_total"/>.
                         </div>
-                    </div>
-                    <div t-if="this.state.data.done_total > this.state.data.done_today.length"
-                         class="o_st_more">
-                        Showing the last <t t-out="this.state.data.done_today.length"/> of
-                        <t t-out="this.state.data.done_total"/>.
-                    </div>
                     </div>
                 </section>
             </div>
 
-            <!-- Sticky, because the jobs being ticked are further up the page than the
-                 control that hands them out. -->
-            <div t-if="this.state.picked.length" class="o_st_bulk">
-                <span class="o_st_bulk_n">
+            <!-- Sticky, because the jobs being ticked are further up the page than
+                 the control that hands them out. -->
+            <div t-if="this.state.picked.length" class="o_sb_bulk">
+                <span class="o_sb_bulk_n">
                     <t t-out="this.state.picked.length"/> picked
                 </span>
-                <!-- The same question a scan asks: one person, or the people working
-                     them together. (client, 2026-11-25) -->
-                <button class="o_st_bulk_go" t-on-click="() => this.assignPicked()">
-                    <i class="fa fa-users me-1" title="Give out"/>Give them to…
+                <!-- The same question a scan asks: one person, or the people
+                     working them together. (client, 2026-11-25) -->
+                <button class="o_sb_bulk_go" t-on-click="() => this.assignPicked()">
+                    <i class="fa fa-users" title="Give out"/>Give them to…
                 </button>
-                <button class="o_st_bulk_x" t-on-click="() => (this.state.picked = [])">
+                <button class="o_sb_bulk_x" t-on-click="() => (this.state.picked = [])">
                     Clear
                 </button>
             </div>
@@ -813,130 +771,226 @@
 </t>
 
 <!--
-    Who does this job. Only a production lead may change it — a technician sees the
-    name, because knowing whose job it is is the point of naming it, but cannot move
-    work onto a colleague. (client, 2026-08-26)
+    A JOB, in the lab's own words and in three lines: whose mouth it is, what
+    is being made, and the number on the card with the doctor it goes back to.
+    One flag says how it stands for time. Everything else the board knows about
+    it - the order, the days, who took it, the lesser buttons - opens on a tap.
+    (client, 2026-12-15: "simpler, bigger text")
+
+    `kind` is 'arr' for a job that has arrived and 'work' for one on the bench.
 -->
-<!-- The job, in the lab's own words. -->
-<t t-name="lab_workcenter_scan.StationCardBody">
-    <div class="o_st_body" t-on-click="() => this.openWorkorder(c)">
-        <!-- Ticking several and naming one person once is how a queue gets handed out
-             in a morning rather than a job at a time. -->
-        <button t-if="this.state.data.can_assign and this.benchPeople.length" class="o_st_tick"
-                t-att-class="this.isPicked(c) ? 'o_st_tick_on' : ''"
-                t-on-click.stop="() => this.togglePick(c)">
-            <i t-att-class="this.isPicked(c) ? 'fa fa-check-square' : 'fa fa-square-o'"
-               title="Pick for handing out"/>
-        </button>
-        <!-- The number and what is wrong with the job, on one row where the
-             card is wide enough for both: the flags were a row of their own
-             on every card. (client, 2026-12-14) -->
-        <div class="o_st_top">
-            <div class="o_st_title">
-                <span class="o_st_mo" t-out="c.production or c.name"/>
-                <span t-if="c.order" class="o_st_ref" t-out="c.order"/>
-            </div>
-            <div class="o_st_flags">
-                <span t-if="c.urgent" class="o_st_flag o_st_flag_urgent"><i class="fa fa-bolt me-1" aria-hidden="true"/>Urgent</span>
-                <!-- When it is due out, by the lab's own standard for this appliance -
-                     the same promise the Production Reports board reads.
-                     (client, 2026-09-12) -->
-                <span t-if="c.due_label" class="o_st_flag o_st_flag_due"
-                      t-attf-class="o_st_due_{{ c.due_state }}"
-                      t-attf-title="Due out {{ c.due }}">
-                    <i class="fa fa-flag-checkered me-1" title="Due"/><t t-out="c.due_label"/>
+<t t-name="lab_workcenter_scan.StationCard">
+    <t t-set="f" t-value="this.flagOf(c)"/>
+    <t t-set="isOpen" t-value="this.state.open === c.id"/>
+    <div class="o_sb_card o_st_card" t-att-class="this.cardClass(c)">
+        <div class="o_sb_card_main" t-on-click="() => this.toggleCard(c)">
+            <div class="o_sb_card_l1">
+                <span class="o_sb_patient" t-out="c.patient or c.production or c.name"/>
+                <!-- When it is due out, by the lab's own standard for this
+                     appliance (client, 2026-09-12) - or, with no day promised,
+                     how long it has stood. (client, 2026-09-10) -->
+                <span t-if="f" class="o_sb_flag" t-attf-class="o_sb_flag_{{ f.kind }}"
+                      t-att-title="f.title">
+                    <i t-attf-class="fa {{ f.icon }}" aria-hidden="true"/><t t-out="f.label"/>
                 </span>
-                <!-- How long it has stood at this bench. A queue this deep is not read
-                     by date; it is read by what is going stale. (client, 2026-09-10) -->
-                <span t-if="c.here_days !== null" class="o_st_flag o_st_flag_age"
-                      t-att-class="{ o_st_flag_stale: c.stale }"
-                      t-attf-title="Here {{ c.here_days }} day(s){{ c.case_days !== null ? '; in the lab ' + c.case_days + ' day(s)' : '' }}">
-                    <i class="fa fa-clock-o me-1" title="Standing"/><t t-out="c.here_days"/>d here
-                </span>
-                <span t-elif="c.case_days !== null" class="o_st_flag o_st_flag_age"
-                      t-att-class="{ o_st_flag_stale: c.stale }"
-                      t-attf-title="In the lab {{ c.case_days }} day(s)">
-                    <i class="fa fa-clock-o me-1" title="In the lab"/><t t-out="c.case_days"/>d in lab
-                </span>
-                <span t-if="c.redo_count" class="o_st_flag o_st_flag_redo"
-                      t-att-title="c.redo_reason">
-                    <i class="fa fa-refresh me-1" title="Done again"/>Again ×<t t-out="c.redo_count"/>
-                </span>
-                <span t-if="c.call_doctor" class="o_st_flag o_st_flag_call">
-                    <i class="fa fa-phone me-1" title="Call the doctor"/>Call doctor
-                </span>
-                <!-- Cannot go on for now, and why: read before anybody picks it up.
-                     Tapped, it says what it waits for and offers Resume.
-                     (client, 2026-11-26) -->
-                <button t-if="c.pending" type="button" class="o_st_flag o_st_flag_pend"
-                        t-att-title="'Pending: ' + (c.pending_reason or '')"
-                        t-on-click.stop="() => this.openPending(c)">
-                    <i class="fa fa-pause me-1" title="Pending"/>Pending
-                </button>
-                <!-- Waiting on a change: read before the job is made the old way.
-                     Tapped, it says what the change is and offers Done.
-                     (client, 2026-11-26) -->
-                <button t-if="c.amendment" type="button" class="o_st_flag o_st_flag_amend"
-                        t-att-title="'Amendment: ' + (c.amendment_note or '')"
-                        t-on-click.stop="() => this.openAmendment(c)">
-                    <i class="fa fa-pencil-square-o me-1" title="Amendment"/>Amendment
+                <!-- Ticking several and naming one person once is how a queue
+                     gets handed out in a morning rather than a job at a time. -->
+                <button t-if="this.state.data.can_assign and this.benchPeople.length" class="o_sb_tick"
+                        t-att-class="{ o_sb_tick_on: this.isPicked(c) }"
+                        t-on-click.stop="() => this.togglePick(c)"
+                        title="Pick for handing out">
+                    <i t-att-class="this.isPicked(c) ? 'fa fa-check-square' : 'fa fa-square-o'"
+                       aria-hidden="true"/>
                 </button>
             </div>
+            <!-- What the appliance is - a bench recognises a job by the patient
+                 and by the thing in the tray (client, 2026-09-14) - and, beside
+                 it, what the tray is read by: the arch, the shade, the units.
+                 (client, 2026-12-14) -->
+            <div class="o_sb_l2">
+                <span t-if="c.product_name" class="o_sb_product" t-att-title="c.product_name"
+                      t-out="c.product_name"/>
+                <span class="o_sb_pills">
+                    <span t-if="c.ul" class="o_sb_chip" title="Arch" t-out="c.ul"/>
+                    <span t-if="c.colour" class="o_sb_chip o_sb_chip_shade" title="Shade" t-out="c.colour"/>
+                    <span t-if="c.qty > 1" class="o_sb_chip" title="Units">×<t t-out="this.units(c.qty)"/></span>
+                    <!-- What changes how the job is handled, said before anybody
+                         picks it up. -->
+                    <span t-if="c.urgent" class="o_sb_tag o_sb_tag_urgent">
+                        <i class="fa fa-bolt" aria-hidden="true"/>Urgent
+                    </span>
+                    <span t-if="c.redo_count" class="o_sb_tag o_sb_tag_redo" t-att-title="c.redo_reason">
+                        <i class="fa fa-refresh" aria-hidden="true"/>Again ×<t t-out="c.redo_count"/>
+                    </span>
+                    <span t-if="c.call_doctor" class="o_sb_tag o_sb_tag_call">
+                        <i class="fa fa-phone" aria-hidden="true"/>Call doctor
+                    </span>
+                    <!-- Tapped, it says what the job waits for and offers Resume.
+                         (client, 2026-11-26) -->
+                    <button t-if="c.pending" type="button" class="o_sb_tag o_sb_tag_pend"
+                            t-att-title="'Pending: ' + (c.pending_reason or '')"
+                            t-on-click.stop="() => this.openPending(c)">
+                        <i class="fa fa-pause" aria-hidden="true"/>Pending
+                    </button>
+                    <!-- Tapped, it says what the change is and offers Done.
+                         (client, 2026-11-26) -->
+                    <button t-if="c.amendment" type="button" class="o_sb_tag o_sb_tag_amend"
+                            t-att-title="'Amendment: ' + (c.amendment_note or '')"
+                            t-on-click.stop="() => this.openAmendment(c)">
+                        <i class="fa fa-pencil-square-o" aria-hidden="true"/>Amendment
+                    </button>
+                </span>
+            </div>
+            <!-- The number on the card and the doctor it goes back to - and who
+                 has it. Everybody on the job, where it is worked together, by
+                 first name: three people fit where one full name did.
+                 (client, 2026-11-25) -->
+            <div class="o_sb_l3">
+                <span class="o_sb_ref">
+                    <span t-if="c.patient" class="o_sb_mo o_st_mo" t-out="c.production or c.name"/>
+                    <span t-if="c.patient and c.clinic" class="o_sb_dot">·</span>
+                    <span t-if="c.clinic" class="o_sb_clinic" t-out="c.clinic"/>
+                </span>
+                <span t-if="c.bench_user" class="o_sb_tech" t-att-title="this.teamTitle(c)">
+                    <span class="o_sb_av o_sb_av_s"
+                          t-attf-style="--av-hue: {{ this.hueOf(c.bench_user_id) }}"
+                          t-out="this.initials(c.bench_user)"/>
+                    <span class="o_sb_tech_n" t-out="this.teamLine(c)"/>
+                </span>
+                <!-- A job that has only arrived has no hand-over to sit the
+                     "more" button beside: the card itself opens, and says so. -->
+                <i t-if="kind === 'arr'" class="fa o_sb_card_hint"
+                   t-att-class="isOpen ? 'fa-angle-up' : 'fa-angle-down'"
+                   t-att-title="isOpen ? 'Show less' : 'More about this job'"/>
+            </div>
+            <div t-if="c.pending and c.pending_reason" class="o_sb_pend_line"
+                 t-att-title="c.pending_reason">
+                <i class="fa fa-pause-circle" aria-hidden="true"/><t t-out="c.pending_reason"/>
+            </div>
         </div>
-        <div t-if="c.patient or c.clinic" class="o_st_case">
-            <span t-if="c.patient" class="o_st_patient" t-out="c.patient"/>
-            <span t-if="c.patient and c.clinic"> · </span>
-            <span t-if="c.clinic" class="o_st_clinic" t-out="c.clinic"/>
+
+        <div t-if="kind === 'work'" class="o_sb_card_foot">
+            <!-- A job leaves the bench with a name on it. With nobody named the
+                 button still works: it asks "who did this?" and one tap on a
+                 name assigns and hands on. The amber dot says so before the
+                 tap. (client, 2026-08-29) -->
+            <button class="o_sb_go o_st_go_hand"
+                    t-att-class="{ o_sb_go_ask: !c.bench_user_id }"
+                    t-att-disabled="this.state.busy === c.id"
+                    t-attf-title="Hand on to {{ c.next_station or 'the last step' }}{{ c.bench_user_id ? '' : ' — no technician named yet, you will be asked who did it' }}"
+                    t-on-click="() => this.handover(c)">
+                <i class="fa fa-share" aria-hidden="true"/>
+                <!-- The destination is cut where it does not fit, never the
+                     verb. (client, 2026-09-12) -->
+                <span class="o_sb_go_t">Hand on<span class="o_sb_go_dest"> to <t t-out="c.next_station or 'finish'"/></span></span>
+                <span t-if="!c.bench_user_id" class="o_sb_go_dot" title="Who did it?"/>
+            </button>
+            <button type="button" class="o_sb_card_more"
+                    t-att-aria-expanded="isOpen ? 'true' : 'false'"
+                    t-att-title="isOpen ? 'Show less' : 'More about this job'"
+                    t-on-click="() => this.toggleCard(c)">
+                <i class="fa" t-att-class="isOpen ? 'fa-angle-up' : 'fa-ellipsis-h'" aria-hidden="true"/>
+            </button>
         </div>
-        <!-- What the appliance is. A bench recognises a job by the patient and
-             by the thing in the tray, and the tile named only the first.
-             (client, 2026-09-14) -->
-        <div t-if="c.product_name" class="o_st_product" t-att-title="c.product_name"><i class="fa fa-cube me-1" title="Appliance"/><t t-out="c.product_name"/></div>
-        <div t-if="c.pending and c.pending_reason" class="o_st_pend_line"
-             t-att-title="c.pending_reason">
-            <i class="fa fa-pause-circle me-1" title="Pending"/><t t-out="c.pending_reason"/>
-        </div>
-        <div class="o_st_foot">
-        <!-- The step is named only where it is not the bench's own name: at
-             Scooping every card said "Scooping". The arch, the shade and the
-             units are what the technician reads the tray by, so they are chips.
-             (client, 2026-12-14) -->
-        <div t-if="this.showsOperation(c) or c.ul or c.colour or c.qty > 1" class="o_st_meta">
-            <span t-if="this.showsOperation(c)" class="o_st_op" t-out="c.operation"/>
-            <span t-if="c.ul" class="o_st_chip" title="Arch" t-out="c.ul"/>
-            <span t-if="c.colour" class="o_st_chip o_st_chip_shade" title="Shade" t-out="c.colour"/>
-            <span t-if="c.qty > 1" class="o_st_chip o_st_chip_qty" title="Units">×<t t-out="this.units(c.qty)"/></span>
-        </div>
-        <div class="o_st_sub">
-            <!-- Everybody on the job, where it is worked together. First names:
-                 three people fit where one full name did. (client, 2026-11-25) -->
-            <span t-if="c.bench_user" class="o_st_with"
-                  t-att-class="{ o_st_with_team: c.bench_team and c.bench_team.length > 1 }"
-                  t-att-title="this.teamTitle(c)">
-                <i t-att-class="c.bench_team and c.bench_team.length > 1 ? 'fa fa-users me-1' : 'fa fa-user me-1'"
-                   title="Technician"/><t t-out="this.teamLine(c)"/>
-            </span>
-            <!-- Passed on from the technician who first worked on it: both names
-                 stay on the job. (client, 2026-11-26) -->
-            <span t-if="c.reassigned and c.first_team" class="o_st_with o_st_with_first"
-                  t-att-title="'Reassigned' + (c.reassign_note ? ': ' + c.reassign_note : '')">
-                <i class="fa fa-random mx-1" title="Reassigned"/>first <t t-out="c.first_team"/>
-            </span>
-            <!-- The second name, where the bench records one. It lives on the
-                 line that already carries the first rather than in a block of
-                 its own, which printed the technician twice and cost the tile
-                 a whole row. (client, 2026-09-12) -->
-            <span t-if="c.finisher" class="o_st_with o_st_with_fin">
-                <t t-if="c.bench_user"> · </t>
-                <i class="fa fa-check-square-o me-1" title="Finished by"/><t t-out="c.finisher"/>
-            </span>
-            <!-- "taken by" names somebody only when it was not the technician
-                 already named on the line. (client, 2026-12-14) -->
-            <span t-if="c.accepted_by" class="o_st_taken">
-                <t t-if="c.bench_user or c.finisher"> · </t>taken<t t-if="c.accepted_by !== c.bench_user"> by <t t-out="c.accepted_by"/></t>
-                <t t-if="c.accepted_at"> <t t-if="c.accepted_by !== c.bench_user">at </t><t t-out="c.accepted_at"/></t>
-            </span>
-        </div>
+
+        <!-- THE REST OF THE JOB, on a tap: what the card left out, and the
+             buttons that are not the one pressed all day - each with its name
+             on it, where they were four bare icons. (client, 2026-12-15) -->
+        <div t-if="isOpen" class="o_sb_card_x">
+            <div class="o_sb_facts">
+                <div t-if="c.order" class="o_sb_fact">
+                    <span class="o_sb_fact_k">Order</span>
+                    <span class="o_sb_fact_v" t-out="c.order"/>
+                </div>
+                <!-- In full: the card cuts a long clinic name short. -->
+                <div t-if="c.clinic" class="o_sb_fact">
+                    <span class="o_sb_fact_k">Doctor</span>
+                    <span class="o_sb_fact_v" t-out="c.clinic"/>
+                </div>
+                <div t-if="c.operation" class="o_sb_fact">
+                    <span class="o_sb_fact_k">Step</span>
+                    <span class="o_sb_fact_v" t-out="c.operation"/>
+                </div>
+                <div t-if="c.due" class="o_sb_fact">
+                    <span class="o_sb_fact_k">Due out</span>
+                    <span class="o_sb_fact_v">
+                        <t t-out="this.dayText(c.due)"/><t t-if="c.due_label"> · <t t-out="c.due_label"/></t>
+                    </span>
+                </div>
+                <div t-if="c.here_days !== null and c.here_days !== undefined" class="o_sb_fact">
+                    <span class="o_sb_fact_k">At this bench</span>
+                    <span class="o_sb_fact_v"><t t-out="c.here_days"/> day(s)</span>
+                </div>
+                <div t-if="c.case_days !== null and c.case_days !== undefined" class="o_sb_fact">
+                    <span class="o_sb_fact_k">In the lab</span>
+                    <span class="o_sb_fact_v"><t t-out="c.case_days"/> day(s)</span>
+                </div>
+                <div t-if="c.bench_user" class="o_sb_fact">
+                    <span class="o_sb_fact_k">Technician</span>
+                    <span class="o_sb_fact_v" t-out="this.teamTitle(c) or c.bench_user"/>
+                </div>
+                <!-- Passed on from the technician who first worked on it: both
+                     names stay on the job. (client, 2026-11-26) -->
+                <div t-if="c.reassigned and c.first_team" class="o_sb_fact">
+                    <span class="o_sb_fact_k">First worked by</span>
+                    <span class="o_sb_fact_v">
+                        <t t-out="c.first_team"/><t t-if="c.reassign_note"> — <t t-out="c.reassign_note"/></t>
+                    </span>
+                </div>
+                <div t-if="c.finisher" class="o_sb_fact">
+                    <span class="o_sb_fact_k">Finished by</span>
+                    <span class="o_sb_fact_v" t-out="c.finisher"/>
+                </div>
+                <div t-if="c.accepted_by" class="o_sb_fact">
+                    <span class="o_sb_fact_k">Taken by</span>
+                    <span class="o_sb_fact_v">
+                        <t t-out="c.accepted_by"/><t t-if="c.accepted_at"> at <t t-out="c.accepted_at"/></t>
+                    </span>
+                </div>
+                <div t-if="c.redo_count" class="o_sb_fact">
+                    <span class="o_sb_fact_k">Made again</span>
+                    <span class="o_sb_fact_v">
+                        ×<t t-out="c.redo_count"/><t t-if="c.redo_reason"> — <t t-out="c.redo_reason"/></t>
+                    </span>
+                </div>
+                <div t-if="c.amendment and c.amendment_note" class="o_sb_fact">
+                    <span class="o_sb_fact_k">Amendment</span>
+                    <span class="o_sb_fact_v" t-out="c.amendment_note"/>
+                </div>
+            </div>
+            <div class="o_sb_card_acts">
+                <button t-if="kind === 'work'" class="o_sb_btn" t-on-click="() => this.sendElsewhere(c)"
+                        title="Send to a different station">
+                    <i t-att-class="this.canScan ? 'fa fa-qrcode' : 'fa fa-keyboard-o'" aria-hidden="true"/>Send elsewhere
+                </button>
+                <!-- The technician who took it cannot finish it: the lead gives
+                     it to somebody else, and both names stay on the job.
+                     (client, 2026-11-26) -->
+                <button t-if="kind === 'work' and this.state.data.can_assign and c.bench_user_id"
+                        class="o_sb_btn o_sb_btn_reassign" t-on-click="() => this.reassignJob(c)"
+                        title="Reassign to another technician">
+                    <i class="fa fa-random" aria-hidden="true"/>Reassign
+                </button>
+                <!-- Cannot be started, or cannot go on, for now.
+                     (client, 2026-11-26) -->
+                <button t-if="!c.pending" class="o_sb_btn o_sb_btn_pend" t-on-click="() => this.openPending(c)"
+                        title="Mark this job pending, with the reason">
+                    <i class="fa fa-pause" aria-hidden="true"/>Pending
+                </button>
+                <!-- The wrong card gets scanned with gloves on. This puts the
+                     job back where it was and says so on the case.
+                     (client, 2026-09-09) -->
+                <button t-if="c.can_undo" class="o_sb_btn o_sb_btn_undo"
+                        t-att-disabled="this.state.busy === c.id"
+                        t-on-click="() => this.undoScan(c)"
+                        t-att-title="kind === 'work' ? 'Scanned by mistake? Take the acceptance back' : 'Scanned by mistake? Take the last scan back'">
+                    <i class="fa fa-undo" aria-hidden="true"/>Undo scan
+                </button>
+                <button t-if="c.can_open !== false" class="o_sb_btn" t-on-click="() => this.openWorkorder(c)"
+                        title="Open the job's own page">
+                    <i class="fa fa-external-link" aria-hidden="true"/>Open job
+                </button>
+            </div>
         </div>
     </div>
 </t>

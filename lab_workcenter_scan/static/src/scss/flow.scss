@@ -219,9 +219,10 @@ $fl-peak: #c2410c;
 }
 
 // ---------------------------------------------------------------------------
-// Both floor boards must scroll.
+// The flow board must scroll. (The station board says the same for itself, in
+// board.scss.)
 //
-// Their roots carry `o_action`, and the web client styles
+// Its root carries `o_action`, and the web client styles
 // `html .o_web_client > .o_action_manager > .o_action { height: 100%; overflow: hidden }`
 // — four compound selectors, declared after ours — so anything shorter loses and the
 // content below the fold is simply unreachable: the wheel does nothing. Measured on a
@@ -232,7 +233,7 @@ $fl-peak: #c2410c;
 // The same fix My Day and the CEO board needed. (client, 2026-08-27)
 // ---------------------------------------------------------------------------
 html .o_web_client > .o_action_manager > .o_action {
-    &.o_fl, &.o_st {
+    &.o_fl {
         overflow-y: auto;
         overflow-x: hidden;
         min-height: 0;
