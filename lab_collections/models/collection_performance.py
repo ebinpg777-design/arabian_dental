@@ -1434,7 +1434,11 @@ class CollectionPerformance(models.AbstractModel):
                     d['open'] for d in debits if d['days'] > OVERDUE_DAYS), 2),
             },
             'ageing': ageing,
-            'movement': movement,
+            # The lab's whole book - what it was owed, billed and paid - is the
+            # office's figure. It went to every field executive under the words
+            # "whole lab", beside their own round. A viewer confined to a round
+            # is not sent it at all. (client, 2026-12-15)
+            'movement': movement if scope is None else None,
             'opening_book': book,
             'by_route': by_route,
             'by_user': by_user,
@@ -1526,13 +1530,17 @@ class CollectionPerformance(models.AbstractModel):
         hidden - a movement that does not add up is exactly what somebody
         should look at.
 
-        Whole lab, whatever the viewer's scope: billed and received are read
-        from the ledger by date, not by route, and the screen says so.
+        Whole lab by construction: billed and received are read from the
+        ledger by date, not by route. So it is the office's figure alone - a
+        viewer confined to their own round (a field executive) gets None,
+        here and inside ``dashboard_data``. (client, 2026-12-15)
 
         The screen gets this inside ``dashboard_data``, cut from the countbacks
         already run there; asked on its own it runs its own.
         """
         self._check_collections_access()
+        if self._viewer_route_ids() is not None:
+            return None
         options = options or {}
         return self._movement(self._company(options), self._dates(options))
 

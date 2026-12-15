@@ -255,12 +255,13 @@
 
                     <!-- Where the receivable went over the receipts period. The two
                          bases the switch can read are the two ends of this line, so
-                         it is the picture that reconciles them. -->
+                         it is the picture that reconciles them. The whole lab's
+                         book: a viewer confined to their own round is not sent
+                         it, so this is not drawn for them. (client, 2026-12-15) -->
                     <div class="o_coll_flow mb-2" t-if="this.movement">
                         <div class="o_coll_flow_title">
                             Receivable movement ·
                             <t t-out="this.movement.from_date"/> – <t t-out="this.movement.closing_date"/>
-                            <span t-if="this.state.data.scope_label" class="text-muted"> · whole lab</span>
                         </div>
                         <div class="o_coll_flow_row">
                             <div class="o_coll_flow_cell o_coll_flow_open">

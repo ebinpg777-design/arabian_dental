@@ -58,6 +58,22 @@ class TestCollectionsAccessGate(TransactionCase):
         self.assertIsInstance(
             Perf.report_rows('team_id', {'company_id': self.env.company.id}), list)
 
+    def test_the_whole_labs_book_is_not_sent_to_an_executive(self):
+        """Open at start, invoiced, received, open at end - of the WHOLE lab -
+        stood on every field executive's phone. They get neither the strip nor
+        the method behind it; the office still does. (client, 2026-12-15)"""
+        mine = self.Perf.with_user(self.executive)
+        data = mine.dashboard_data({}, with_trend=False)
+        self.assertTrue(data['scope_label'], "the executive is confined to a round")
+        self.assertIsNone(data['movement'])
+        self.assertIsNone(mine.movement_data({}))
+        self.assertIsNone(data['dso'])
+        office = self.Perf.dashboard_data({}, with_trend=False)
+        self.assertFalse(office['scope_label'])
+        for key in ('opening', 'billed', 'received', 'closing'):
+            self.assertIn(key, office['movement'])
+        self.assertEqual(self.Perf.movement_data({}), office['movement'])
+
     def test_the_pdf_keeps_an_executive_to_their_own_round(self):
         Render = self.env['report.lab_collections.report_collection']
         everyone = Render.with_user(self.accountant)._get_report_values(
