@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+
+    <!-- Under the days of a request: what the approver left out of the count.
+         Only on a calendar-days type; the employee sees it once something is
+         left out and cannot change it. -->
+    <record id="hr_leave_view_form" model="ir.ui.view">
+        <field name="name">hr.leave.view.form.day.count</field>
+        <field name="model">hr.leave</field>
+        <field name="inherit_id" ref="hr_holidays.hr_leave_view_form"/>
+        <field name="arch" type="xml">
+            <xpath expr="//field[@name='number_of_days']/.." position="after">
+                <div name="day_count_decision" class="d-flex flex-wrap align-items-center column-gap-3 row-gap-1"
+                     invisible="work_entry_type_count_days_as != 'calendar' or (not can_decide_day_count and not skip_weekly_offs and not skip_public_holidays)">
+                    <field name="work_entry_type_count_days_as" invisible="1"/>
+                    <field name="work_entry_type_counts_public_holidays" invisible="1"/>
+                    <field name="can_decide_day_count" invisible="1"/>
+                    <span class="text-muted">Not counted:</span>
+                    <span class="d-inline-flex align-items-center gap-1">
+                        <field name="skip_weekly_offs" nolabel="1"
+                               readonly="not can_decide_day_count or state in ('refuse', 'cancel')"/>
+                        <label for="skip_weekly_offs" string="Weekly days off" class="mb-0 fw-normal"/>
+                    </span>
+                    <span class="d-inline-flex align-items-center gap-1"
+                          invisible="not work_entry_type_counts_public_holidays and not skip_public_holidays">
+                        <field name="skip_public_holidays" nolabel="1"
+                               readonly="not can_decide_day_count or state in ('refuse', 'cancel')"/>
+                        <label for="skip_public_holidays" string="Public holidays" class="mb-0 fw-normal"/>
+                    </span>
+                </div>
+            </xpath>
+        </field>
+    </record>
+
+</odoo>
