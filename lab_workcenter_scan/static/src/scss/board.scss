@@ -76,8 +76,8 @@ html .o_web_client > .o_action_manager > .o_action.o_sb {
     .fa { line-height: 1; }
 
     // ------------------------------------------------------------ small parts
-    // One outline button, used wherever something is pressed that is not the
-    // scan: Where?, More actions, and the named buttons inside an open card.
+    // One outline button, used wherever something is pressed that is neither
+    // the scan nor one of the acts under it: the named buttons of an open card.
     .o_sb_btn {
         display: inline-flex;
         align-items: center;
@@ -215,22 +215,44 @@ html .o_web_client > .o_action_manager > .o_action.o_sb {
         color: $sb-teal-d;
         &:hover { background-color: darken($sb-teal-t, 5%); }
     }
+    // the tray: one of the scan buttons, said more quietly than the two that
+    // open the camera - an outline where they are filled
+    .o_sb_scan_tray {
+        padding: 0 18px;
+        border: 1.5px solid $sb-teal;
+        background-color: #fff;
+        color: $sb-teal-d;
+        .fa { font-size: 17px; }
+        &:hover { background-color: $sb-teal-t; }
+    }
 
-    // ---- a number typed instead, and what is asked of it. Beside the scan,
-    // on the left: the web client puts its notices ("accepted", "scan
-    // cancelled") at the top right, and there they sat on this box and its
-    // buttons for four seconds after every job typed.
-    .o_sb_type {
+    // ---- the second row: a number typed instead, and everything done to it.
+    // It starts at the left: the web client puts its notices ("accepted",
+    // "scan cancelled") at the top right, and there they sat on this box and
+    // its buttons for four seconds after every job typed.
+    .o_sb_acts {
         display: flex;
         align-items: center;
+        flex-wrap: wrap;
         gap: 8px;
+        padding: 8px 12px;
+        border-top: 1px solid $sb-line;
+    }
+    // (it asks for its least and grows, so the acts stay on its line for as
+    // long as there is a line to stay on)
+    .o_sb_type {
+        flex: 1 1 13rem;
+        max-width: 24rem;
         min-width: 0;
+        display: flex;
     }
     .o_sb_typebox {
         display: inline-flex;
         align-items: center;
         height: 46px;
         padding-left: 14px;
+        flex: 1 1 auto;
+        min-width: 0;
         border: 1.5px solid $sb-ctl;
         border-radius: $sb-r;
         background-color: #fff;
@@ -239,7 +261,8 @@ html .o_web_client > .o_action_manager > .o_action.o_sb {
         &:focus-within { border-color: $sb-teal; box-shadow: 0 0 0 3px rgba($sb-teal, .16); }
     }
     .o_sb_type_in {
-        width: 11rem;
+        flex: 1 1 auto;
+        width: 6rem;
         min-width: 0;
         height: 100%;
         border: 0;
@@ -250,6 +273,7 @@ html .o_web_client > .o_action_manager > .o_action.o_sb {
         &::placeholder { color: $sb-ink-3; }
     }
     .o_sb_type_go {
+        flex: 0 0 auto;
         align-self: stretch;
         padding: 0 18px;
         border: 0;
@@ -261,69 +285,45 @@ html .o_web_client > .o_action_manager > .o_action.o_sb {
         &:disabled { background-color: #edf0f4; color: $sb-ink-3; }
     }
 
-    // ---- more actions
-    .o_sb_more { position: relative; }
-    .o_sb_more_b {
-        .fa { color: $sb-ink-2; }
-        .o_sb_more_caret { font-size: 16px; margin-left: -2px; }
-    }
-    .o_sb_more_on { background-color: $sb-teal-t; border-color: $sb-teal; }
-    .o_sb_menu {
-        position: absolute;
-        top: calc(100% + 6px);
-        right: 0;
-        z-index: 20;
-        width: 23rem;
-        max-width: calc(100vw - 24px);
-        padding: 6px;
-        border: 1px solid $sb-line;
-        border-radius: $sb-r-lg;
-        background-color: #fff;
-        box-shadow: 0 10px 28px rgba(16, 24, 40, .16);
-    }
+    // ---- the acts: every one a button of its own, in the open. Each is a
+    // small tile in its kind's colour and a name; the row wraps where the
+    // screen is narrow and nothing slides sideways.
+    .o_sb_act_row { display: contents; }
     .o_sb_act {
-        display: flex;
+        flex: 0 0 auto;
+        display: inline-flex;
         align-items: center;
-        gap: 12px;
-        width: 100%;
-        padding: 8px 10px;
-        border: 0;
-        border-radius: 10px;
-        background: none;
+        gap: 8px;
+        height: 46px;
+        padding: 0 13px 0 8px;
+        border: 1.5px solid $sb-ctl;
+        border-radius: $sb-r;
+        background-color: #fff;
         color: $sb-ink;
-        text-align: left;
-        &:hover:not(:disabled) { background-color: $sb-page; }
-        &:disabled { opacity: .5; }
+        white-space: nowrap;
+        &:hover:not(:disabled) { background-color: $sb-soft; border-color: darken($sb-ctl, 12%); }
+        &:disabled { opacity: .55; }
     }
     .o_sb_act_i {
         flex: 0 0 auto;
         display: grid;
         place-items: center;
-        width: 38px;
-        height: 38px;
-        border-radius: 10px;
+        width: 28px;
+        height: 28px;
+        border-radius: 8px;
         background-color: $sb-blue-t;
         color: $sb-blue;
-        font-size: 16px;
+        font-size: 14px;
     }
-    // the colour says what kind of act it is: teal puts right, red undoes
-    // work, amber marks
+    // the colour says what kind of act it is: blue asks, teal puts right, red
+    // undoes work, amber marks, violet holds
     .o_sb_act_fix .o_sb_act_i,
     .o_sb_act_reassign .o_sb_act_i { background-color: $sb-teal-t; color: $sb-teal-d; }
     .o_sb_act_cancel .o_sb_act_i,
     .o_sb_act_redo .o_sb_act_i { background-color: $sb-red-t; color: $sb-red; }
     .o_sb_act_amend .o_sb_act_i { background-color: $sb-amber-t; color: $sb-amber-d; }
     .o_sb_act_pend .o_sb_act_i { background-color: $sb-violet-t; color: $sb-violet; }
-    .o_sb_act_t { min-width: 0; display: flex; flex-direction: column; gap: 1px; }
-    .o_sb_act_n { font-size: 15px; font-weight: 600; }
-    .o_sb_act_h { font-size: 13px; color: $sb-ink-3; white-space: normal; }
-    .o_sb_menu_note {
-        margin-top: 4px;
-        padding: 8px 10px 4px;
-        border-top: 1px solid $sb-line;
-        font-size: 13px;
-        color: $sb-ink-3;
-    }
+    .o_sb_act_n { font-size: 14.5px; font-weight: 600; line-height: 1.15; }
 
     // ---- the day, and what the bench did on it
     .o_sb_day {
@@ -588,26 +588,17 @@ html .o_web_client > .o_action_manager > .o_action.o_sb {
         gap: 8px;
         height: 40px;
         padding: 0 16px;
-        border: 1.5px dashed $sb-ctl;
-        border-radius: 20px;
-        background: none;
-        color: $sb-ink-2;
+        border: 1.5px solid $sb-teal;
+        border-radius: $sb-r;
+        background-color: #fff;
+        color: $sb-teal-d;
         font-size: 14.5px;
-        font-weight: 500;
+        font-weight: 600;
         white-space: nowrap;
         .fa { color: $sb-teal; }
-        &:hover { border-color: $sb-teal; color: $sb-teal-d; background-color: #fff; }
+        &:hover { background-color: $sb-teal-t; }
     }
-    // at the end of the day's line, before "read again": chosen once a tray,
-    // not once a job
-    .o_sb_tray_top {
-        height: 34px;
-        margin-left: auto;
-        padding: 0 12px;
-        border-radius: 9px;
-        font-size: 13.5px;
-        + .o_sb_fresh { margin-left: 0; }
-    }
+    // (a phone's copy: from a tablet up the button sits beside "Scan many")
     .o_sb_tray_names { display: none; }
 
     .o_sb_nudge {
@@ -1194,8 +1185,34 @@ html .o_web_client > .o_action_manager > .o_action.o_sb {
 }
 
 // ---------------------------------------------------------------------------
+// THE ROW OF ACTS WHERE IT DOES NOT FIT ONE LINE. Left to wrap as it liked, it
+// put one button on a line by itself at a laptop's width. So under that width
+// the row is a grid: the number box first, the acts in columns after it, and
+// whatever goes to a second line stands under the first in the same columns.
+@media (max-width: 1179.98px) {
+    .o_sb {
+        .o_sb_acts {
+            display: grid;
+            grid-template-columns: repeat(5, minmax(0, 1fr));
+        }
+        .o_sb_type { grid-column: span 2; max-width: none; }
+        .o_sb_act {
+            min-width: 0;
+            padding: 0 8px 0 7px;
+            white-space: normal;
+            text-align: left;
+        }
+    }
+}
+@media (max-width: 899.98px) {
+    .o_sb {
+        .o_sb_acts { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+        .o_sb_type { grid-column: 1 / -1; }
+    }
+}
+// ---------------------------------------------------------------------------
 // A PHONE. One thing per row and every target a thumb's: the scan first and
-// biggest, then the number, then the two ways to ask about it.
+// biggest, then the number, then what is done to it as a grid of tiles.
 @media (max-width: 599.98px) {
     .o_sb {
         padding: 8px;
@@ -1207,21 +1224,26 @@ html .o_web_client > .o_action_manager > .o_action.o_sb {
         .o_sb_scan { flex: 1.35 1 0; height: 56px; padding: 0 10px; font-size: 17px; }
         .o_sb_scan_many { flex: 1 1 0; }
 
-        .o_sb_type { flex: 1 1 100%; flex-wrap: wrap; margin-left: 0; }
-        .o_sb_typebox { flex: 1 1 100%; height: 50px; }
-        .o_sb_type_in { flex: 1 1 auto; width: auto; font-size: 16px; }
+        // (the tray is chosen among the names here: three buttons do not fit
+        // a phone's width at a size a thumb finds)
+        .o_sb_scan_tray { display: none; }
+
+        .o_sb_acts { padding: 10px; gap: 6px; }
+        .o_sb_typebox { height: 50px; }
+        .o_sb_type_in { font-size: 16px; }
         .o_sb_btn { height: 48px; }
-        .o_sb_where { flex: 1 1 0; }
-        // the list opens in the page, under the button, rather than over it
-        .o_sb_more { display: contents; }
-        .o_sb_more_b { flex: 1.4 1 0; }
-        .o_sb_menu {
-            position: static;
-            flex: 1 1 100%;
-            width: auto;
-            max-width: none;
-            box-shadow: none;
+        // the acts as tiles, four to a row: the tile over its name
+        .o_sb_act {
+            flex-direction: column;
+            justify-content: center;
+            gap: 5px;
+            height: auto;
+            min-height: 64px;
+            padding: 8px 2px 7px;
+            text-align: center;
         }
+        .o_sb_act_i { width: 30px; height: 30px; font-size: 15px; }
+        .o_sb_act_n { font-size: 12.5px; }
 
         .o_sb_day { padding: 10px; gap: 8px; }
         .o_sb_day_nav { flex: 1 1 auto; height: 42px; }
@@ -1231,7 +1253,6 @@ html .o_web_client > .o_action_manager > .o_action.o_sb {
         .o_sb_bench_nt { display: none; }
 
         .o_sb_person { height: 42px; }
-        .o_sb_tray_top { display: none; }
         .o_sb_tray_names { display: inline-flex; height: 42px; }
 
         .o_sb_find { flex: 1 1 100%; max-width: none; height: 46px; }
@@ -1330,8 +1351,21 @@ html .o_web_client > .o_action_manager > .o_action.o_sb {
     .o_sb {
         .o_sb_bar { padding: 8px 12px; }
         .o_sb_scan { height: 44px; }
-        .o_sb_typebox, .o_sb_bar .o_sb_btn { height: 44px; }
+        .o_sb_acts { padding: 7px 12px; }
+        .o_sb_typebox, .o_sb_act { height: 40px; }
+        .o_sb_act_i { width: 26px; height: 26px; font-size: 13.5px; }
         .o_sb_id_chip { width: 44px; height: 44px; }
         .o_sb_go, .o_sb_card_foot .o_sb_card_more { height: 40px; }
+    }
+}
+
+// A laptop: one line still, with a little less air in each button.
+@media (min-width: 1180px) and (max-width: 1339.98px) {
+    .o_sb {
+        .o_sb_acts { gap: 6px; }
+        .o_sb_type { flex-basis: 11rem; }
+        .o_sb_act { gap: 6px; padding: 0 10px 0 6px; }
+        .o_sb_act_i { width: 24px; height: 24px; font-size: 13px; }
+        .o_sb_act_n { font-size: 14px; }
     }
 }

@@ -4,17 +4,19 @@
 <!--
     THE STATION BOARD, REDRAWN. (client, 2026-12-15: every part of it was "too
     crowded, too plain, too small to read, not modern"; asked for a big Scan
-    with the other actions behind one menu, and simpler cards in bigger text.)
+    and simpler cards in bigger text.)
 
-    Everything the board did it still does. What changed is how much of it is
-    on the screen at once: the seven things done to a job that are not a scan
-    sit behind "More actions"; a name shows a count only where there is one;
-    a card says who, what and when, and the rest on a tap.
+    Everything the board did it still does. The top is two rows: the bench and
+    the scan; then the number typed instead and every act done to a job, each a
+    button of its own (they sat behind a "More actions" menu for a morning - the
+    floor asked for them back in the open, the same day). A name shows a count
+    only where there is one; a card says who, what and when, and the rest on a
+    tap.
 
     The classes are o_sb_*, drawn in board.scss. Three o_st_* names are kept as
     hooks and carry no drawing here: `o_st_type_acts` / `o_st_type_find` (the
-    Track module adds its row to the menu through them) and `o_st_go_hand` (the
-    hand-over tour presses it).
+    Track module adds its button to the row through them) and `o_st_go_hand`
+    (the hand-over tour presses it).
 -->
 <t t-name="lab_workcenter_scan.Station">
     <div class="o_sb o_action" t-ref="this.rootRef"
@@ -78,133 +80,122 @@
                             <i class="fa fa-clone" title="Scan many"/>
                             <span>Scan many</span>
                         </button>
-                    </div>
-
-                    <!-- Typed instead of scanned: a torn label, a card left behind,
-                         a laptop with no camera. Same server rule as a scan.
-                         (client, 2026-08-29) -->
-                    <div class="o_sb_type" role="search">
-                        <span class="o_sb_typebox">
-                            <i class="fa fa-keyboard-o" title="Type a job number"/>
-                            <input type="text" class="o_sb_type_in" t-ref="this.typedRef"
-                                   t-model.proxy="this.state.typed"
-                                   t-on-keydown="this.onTypedKeydown"
-                                   placeholder="MO or SO number"
-                                   autocomplete="off" autocapitalize="characters"
-                                   spellcheck="false" enterkeyhint="go"
-                                   t-att-disabled="this.state.busy ? 'disabled' : undefined"/>
-                            <button class="o_sb_type_go" t-on-click="() => this.typeJob()"
-                                    t-att-disabled="!this.state.typed.trim() or this.state.busy">
-                                Go
-                            </button>
-                        </span>
-                        <!-- The same number, asked about rather than acted on:
-                             which bench has it right now. Reads, never moves.
-                             The one question asked all day, so it stays out of
-                             the menu. (client, 2026-09-09) -->
-                        <button class="o_sb_btn o_sb_where" t-on-click="() => this.findJob()"
-                                t-att-disabled="this.state.busy"
-                                title="Where is this job right now?">
-                            <i class="fa fa-search" title="Find"/>Where?
+                        <!-- Who the scans go to, chosen once for a tray: the third
+                             of the scan buttons, and drawn as one of them. It has
+                             the room now that the number and the acts took a row
+                             of their own. A phone keeps its copy at the end of the
+                             names. (client, 2026-12-15) -->
+                        <button t-if="this.state.data.can_assign and !this.state.team.length and this.benchPeople.length"
+                                class="o_sb_scan o_sb_scan_tray" t-on-click="() => this.chooseTeam()"
+                                title="Choose who is working on the tray once - one person or several together - and the scans stop asking">
+                            <i class="fa fa-users" title="Team"/>
+                            <span>Scanning a tray?</span>
                         </button>
-                        <!-- EVERYTHING ELSE DONE TO A JOB, behind one button. Seven
-                             buttons in a row were read by nobody; a list with a
-                             line under each name says what it is for.
-                             (client, 2026-12-15) -->
-                        <div class="o_sb_more" t-ref="this.moreRef">
-                            <button class="o_sb_btn o_sb_more_b"
-                                    t-att-class="{ o_sb_more_on: this.state.more }"
-                                    t-on-click="() => this.toggleMore()"
-                                    aria-haspopup="menu"
-                                    t-att-aria-expanded="this.state.more ? 'true' : 'false'">
-                                <i class="fa fa-th-large" aria-hidden="true"/>More actions
-                                <i class="fa o_sb_more_caret"
-                                   t-att-class="this.state.more ? 'fa-angle-up' : 'fa-angle-down'"
-                                   aria-hidden="true"/>
-                            </button>
-                            <div t-if="this.state.more" class="o_st_type_acts o_sb_menu" role="menu"
-                                 t-on-click="() => this.closeMore()">
-                                <!-- The wrong name tapped at a hand-over, or a card
-                                     scanned twice. (client, 2026-09-12) -->
-                                <button class="o_st_type_find o_sb_act o_sb_act_fix" role="menuitem"
-                                        t-on-click="() => this.changeByScan()"
-                                        t-att-disabled="this.state.busy">
-                                    <i class="fa fa-pencil o_sb_act_i" aria-hidden="true"/>
-                                    <span class="o_sb_act_t">
-                                        <span class="o_sb_act_n">Correction</span>
-                                        <span class="o_sb_act_h">Change the technician, finisher or status of a job</span>
-                                    </span>
-                                </button>
-                                <!-- A job that does not belong at this bench: cancel
-                                     its step here and the case carries on to its
-                                     next bench. The dialog asks why.
-                                     (client, 2026-09-14) -->
-                                <button class="o_st_type_find o_sb_act o_sb_act_cancel" role="menuitem"
-                                        t-on-click="() => this.cancelByScan()"
-                                        t-att-disabled="this.state.busy">
-                                    <i class="fa fa-ban o_sb_act_i" aria-hidden="true"/>
-                                    <span class="o_sb_act_t">
-                                        <span class="o_sb_act_n">Cancel step</span>
-                                        <span class="o_sb_act_h">This job does not belong at this bench</span>
-                                    </span>
-                                </button>
-                                <!-- The case being started again is the one in the
-                                     operator's hand, and it may be nine hundredth
-                                     in the queue. The scan only finds it - the
-                                     dialog still asks why. (client, 2026-09-12) -->
-                                <button class="o_st_type_find o_sb_act o_sb_act_redo" role="menuitem"
-                                        t-on-click="() => this.restartByScan()"
-                                        t-att-disabled="this.state.busy">
-                                    <i class="fa fa-refresh o_sb_act_i" aria-hidden="true"/>
-                                    <span class="o_sb_act_t">
-                                        <span class="o_sb_act_n">Start again</span>
-                                        <span class="o_sb_act_h">The case has to be made again</span>
-                                    </span>
-                                </button>
-                                <!-- The case is waiting on a change - or the change
-                                     is made. Marks the ORDER, so it cannot be
-                                     invoiced in between. (client, 2026-11-26) -->
-                                <button t-if="this.state.data.amendments"
-                                        class="o_st_type_find o_sb_act o_sb_act_amend" role="menuitem"
-                                        t-on-click="() => this.amendByScan()"
-                                        t-att-disabled="this.state.busy">
-                                    <i class="fa fa-pencil-square-o o_sb_act_i" aria-hidden="true"/>
-                                    <span class="o_sb_act_t">
-                                        <span class="o_sb_act_n">Amendment</span>
-                                        <span class="o_sb_act_h">The order is waiting on a change, or the change is done</span>
-                                    </span>
-                                </button>
-                                <!-- The job cannot go on for now - or it can again.
-                                     Any open job of the lab. (client, 2026-11-26) -->
-                                <button class="o_st_type_find o_sb_act o_sb_act_pend" role="menuitem"
-                                        t-on-click="() => this.pendByScan()"
-                                        t-att-disabled="this.state.busy">
-                                    <i class="fa fa-pause o_sb_act_i" aria-hidden="true"/>
-                                    <span class="o_sb_act_t">
-                                        <span class="o_sb_act_n">Pending</span>
-                                        <span class="o_sb_act_h">The job cannot go on for now, or can go on again</span>
-                                    </span>
-                                </button>
-                                <!-- The lead's: a job somebody has, passed to
-                                     somebody else, with both names kept.
-                                     (client, 2026-11-26) -->
-                                <button t-if="this.state.data.can_assign"
-                                        class="o_st_type_find o_sb_act o_sb_act_reassign" role="menuitem"
-                                        t-on-click="() => this.reassignByScan()"
-                                        t-att-disabled="this.state.busy">
-                                    <i class="fa fa-random o_sb_act_i" aria-hidden="true"/>
-                                    <span class="o_sb_act_t">
-                                        <span class="o_sb_act_n">Reassign</span>
-                                        <span class="o_sb_act_h">Give a job to another technician</span>
-                                    </span>
-                                </button>
-                                <div class="o_sb_menu_note">
-                                    Each one asks for the job. Type its number first, or scan when asked.
-                                </div>
-                            </div>
-                        </div>
                     </div>
                 </t>
+            </div>
+
+            <!-- THE NUMBER, AND EVERYTHING DONE TO IT, ON A ROW OF THEIR OWN. The
+                 scan keeps the first row to itself; under it, the box a number
+                 is typed in and every act as a button that is simply there -
+                 nothing behind a menu to open first. Each one says what it is
+                 for when pointed at. Narrow screens wrap the row; nothing slides
+                 sideways. (client, 2026-12-15)
+
+                 Still left of the screen's top-right corner, which is where the
+                 web client puts its notices for four seconds after every job. -->
+            <div t-if="this.state.data and this.state.data.workcenter" class="o_sb_acts">
+                <!-- Typed instead of scanned: a torn label, a card left behind,
+                     a laptop with no camera. Same server rule as a scan.
+                     (client, 2026-08-29) -->
+                <div class="o_sb_type" role="search">
+                    <span class="o_sb_typebox">
+                        <i class="fa fa-keyboard-o" title="Type a job number"/>
+                        <input type="text" class="o_sb_type_in" t-ref="this.typedRef"
+                               t-model.proxy="this.state.typed"
+                               t-on-keydown="this.onTypedKeydown"
+                               placeholder="MO or SO number"
+                               autocomplete="off" autocapitalize="characters"
+                               spellcheck="false" enterkeyhint="go"
+                               t-att-disabled="this.state.busy ? 'disabled' : undefined"/>
+                        <button class="o_sb_type_go" t-on-click="() => this.typeJob()"
+                                t-att-disabled="!this.state.typed.trim() or this.state.busy">
+                            Go
+                        </button>
+                    </span>
+                </div>
+                <div class="o_st_type_acts o_sb_act_row" role="toolbar"
+                     aria-label="Done to the job typed or scanned">
+                    <!-- The same number, asked about rather than acted on:
+                         which bench has it right now. Reads, never moves.
+                         (client, 2026-09-09) -->
+                    <button class="o_sb_act o_sb_where" t-on-click="() => this.findJob()"
+                            t-att-disabled="this.state.busy"
+                            title="Where is this job right now? Type its number first, or scan when asked.">
+                        <i class="fa fa-search o_sb_act_i" aria-hidden="true"/>
+                        <span class="o_sb_act_n">Where?</span>
+                    </button>
+                    <!-- The wrong name tapped at a hand-over, or a card
+                         scanned twice. (client, 2026-09-12) -->
+                    <button class="o_st_type_find o_sb_act o_sb_act_fix"
+                            t-on-click="() => this.changeByScan()"
+                            t-att-disabled="this.state.busy"
+                            title="Change the technician, finisher or status of a job. Type its number first, or scan when asked.">
+                        <i class="fa fa-pencil o_sb_act_i" aria-hidden="true"/>
+                        <span class="o_sb_act_n">Correction</span>
+                    </button>
+                    <!-- A job that does not belong at this bench: cancel its
+                         step here and the case carries on to its next bench.
+                         The dialog asks why. (client, 2026-09-14) -->
+                    <button class="o_st_type_find o_sb_act o_sb_act_cancel"
+                            t-on-click="() => this.cancelByScan()"
+                            t-att-disabled="this.state.busy"
+                            title="This job does not belong at this bench. Type its number first, or scan when asked.">
+                        <i class="fa fa-ban o_sb_act_i" aria-hidden="true"/>
+                        <span class="o_sb_act_n">Cancel step</span>
+                    </button>
+                    <!-- The case being started again is the one in the
+                         operator's hand, and it may be nine hundredth in the
+                         queue. The scan only finds it - the dialog still asks
+                         why. (client, 2026-09-12) -->
+                    <button class="o_st_type_find o_sb_act o_sb_act_redo"
+                            t-on-click="() => this.restartByScan()"
+                            t-att-disabled="this.state.busy"
+                            title="The case has to be made again. Type its number first, or scan when asked.">
+                        <i class="fa fa-refresh o_sb_act_i" aria-hidden="true"/>
+                        <span class="o_sb_act_n">Start again</span>
+                    </button>
+                    <!-- The case is waiting on a change - or the change is
+                         made. Marks the ORDER, so it cannot be invoiced in
+                         between. (client, 2026-11-26) -->
+                    <button t-if="this.state.data.amendments"
+                            class="o_st_type_find o_sb_act o_sb_act_amend"
+                            t-on-click="() => this.amendByScan()"
+                            t-att-disabled="this.state.busy"
+                            title="The order is waiting on a change, or the change is done. Type its number first, or scan when asked.">
+                        <i class="fa fa-pencil-square-o o_sb_act_i" aria-hidden="true"/>
+                        <span class="o_sb_act_n">Amendment</span>
+                    </button>
+                    <!-- The job cannot go on for now - or it can again. Any
+                         open job of the lab. (client, 2026-11-26) -->
+                    <button class="o_st_type_find o_sb_act o_sb_act_pend"
+                            t-on-click="() => this.pendByScan()"
+                            t-att-disabled="this.state.busy"
+                            title="The job cannot go on for now, or can go on again. Type its number first, or scan when asked.">
+                        <i class="fa fa-pause o_sb_act_i" aria-hidden="true"/>
+                        <span class="o_sb_act_n">Pending</span>
+                    </button>
+                    <!-- The lead's: a job somebody has, passed to somebody
+                         else, with both names kept. (client, 2026-11-26) -->
+                    <button t-if="this.state.data.can_assign"
+                            class="o_st_type_find o_sb_act o_sb_act_reassign"
+                            t-on-click="() => this.reassignByScan()"
+                            t-att-disabled="this.state.busy"
+                            title="Give a job to another technician. Type its number first, or scan when asked.">
+                        <i class="fa fa-random o_sb_act_i" aria-hidden="true"/>
+                        <span class="o_sb_act_n">Reassign</span>
+                    </button>
+                </div>
             </div>
 
             <!-- THE DAY THE BOARD IS READ FOR, and what the bench did on it. The
@@ -286,17 +277,6 @@
                 <span t-elif="!this.state.data.done_is_today" class="o_sb_day_note">
                     showing what the bench did on this day
                 </span>
-
-                <!-- Who the scans go to, chosen once for a tray. From a tablet
-                     up it sits here, at the end of the day's line: beside the
-                     scan buttons a long bench name pushed it onto a row of
-                     its own. A phone keeps its copy at the end of the names.
-                     (client, 2026-12-15) -->
-                <button t-if="this.state.data.can_assign and !this.state.team.length and this.benchPeople.length"
-                        class="o_sb_tray o_sb_tray_top" t-on-click="() => this.chooseTeam()"
-                        title="Choose who is working on the tray once - one person or several together - and the scans stop asking">
-                    <i class="fa fa-users" title="Team"/>Scanning a tray?
-                </button>
 
                 <!-- When the board was last read, and the way to read it again
                      now. It re-reads itself every minute; a head who has just

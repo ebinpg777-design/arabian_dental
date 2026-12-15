@@ -5,16 +5,14 @@
      so the number already typed is the one tracked. Read-only: the tracker it opens
      names every record and opens none. (client, 2026-09-17) -->
 <t t-inherit="lab_workcenter_scan.Station" t-inherit-mode="extension">
-    <!-- First in the board's "More actions" list, drawn as its other rows are.
-         (client, 2026-12-15) -->
+    <!-- In the board's row of acts, straight after "Where?" - the two that only
+         read - and drawn as the others are. (client, 2026-12-15) -->
     <xpath expr="//div[hasclass('o_st_type_acts')]/button[hasclass('o_st_type_find')][1]" position="before">
-        <button class="o_st_type_find o_sb_act o_sb_act_track" role="menuitem"
-                t-on-click="() => this.action.doAction('lab_track.action_track_floor', {props: {ref: this.state.typed.trim()}})">
+        <button class="o_st_type_find o_sb_act o_sb_act_track"
+                t-on-click="() => this.action.doAction('lab_track.action_track_floor', {props: {ref: this.state.typed.trim()}})"
+                title="Every step, delivery and status of the order. Type its number first.">
             <i class="fa fa-map-marker o_sb_act_i" aria-hidden="true"/>
-            <span class="o_sb_act_t">
-                <span class="o_sb_act_n">Track order</span>
-                <span class="o_sb_act_h">Every step, delivery and status of the order</span>
-            </span>
+            <span class="o_sb_act_n">Track order</span>
         </button>
     </xpath>
 </t>
