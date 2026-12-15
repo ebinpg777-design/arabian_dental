@@ -1,0 +1,168 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<templates xml:space="preserve">
+
+    <t t-name="ebshel_hr_payroll.PayslipStatement">
+        <div class="o_pay_statement" t-if="this.data.computed">
+            <div class="o_pay_statement_cols">
+                <div class="o_pay_statement_col">
+                    <div class="o_pay_head">Earnings</div>
+                    <div t-foreach="this.data.earnings" t-as="line" t-key="line.id" class="o_pay_row">
+                        <span class="o_pay_name" t-out="line.name"/>
+                        <span class="o_pay_amount" t-out="this.money(line.amount)"/>
+                    </div>
+                    <div class="o_pay_row o_pay_total">
+                        <span class="o_pay_name">Total earnings</span>
+                        <span class="o_pay_amount" t-out="this.money(this.data.gross)"/>
+                    </div>
+                </div>
+                <div class="o_pay_statement_col">
+                    <div class="o_pay_head">Deductions</div>
+                    <div t-foreach="this.data.deductions" t-as="line" t-key="line.id" class="o_pay_row">
+                        <span class="o_pay_name" t-out="line.name"/>
+                        <span class="o_pay_amount" t-out="this.money(line.amount)"/>
+                    </div>
+                    <div t-if="!this.data.deductions.length" class="o_pay_row text-muted">
+                        <span class="o_pay_name">Nothing deducted</span>
+                    </div>
+                    <div class="o_pay_row o_pay_total">
+                        <span class="o_pay_name">Total deductions</span>
+                        <span class="o_pay_amount" t-out="this.money(this.data.deduction)"/>
+                    </div>
+                </div>
+            </div>
+            <div class="o_pay_net" t-att-class="{o_pay_net_low: this.data.net &lt; 0}">
+                <div>
+                    <div class="o_pay_net_label">Net pay</div>
+                    <div class="o_pay_net_words" t-out="this.data.words"/>
+                </div>
+                <div class="o_pay_net_amount" t-out="this.money(this.data.net)"/>
+            </div>
+            <div t-if="this.data.employer.length" class="o_pay_employer">
+                <span class="text-muted">Paid by the employer on top:</span>
+                <span t-foreach="this.data.employer" t-as="line" t-key="line.id" class="o_pay_chip">
+                    <t t-out="line.name"/> <b t-out="this.money(line.amount)"/>
+                </span>
+            </div>
+        </div>
+        <div t-else="" class="o_pay_empty">Not computed yet. Press <b>Compute</b> to see what is paid.</div>
+    </t>
+
+    <t t-name="ebshel_hr_payroll.SalaryPreview">
+        <div class="o_pay_preview">
+            <div class="o_pay_head">A full month</div>
+            <div t-if="this.data.error" class="alert alert-warning py-2 mb-0" t-out="this.data.error"/>
+            <t t-else="">
+                <div t-foreach="this.data.earnings" t-as="line" t-key="'e' + line_index" class="o_pay_row">
+                    <span class="o_pay_name" t-out="line.name"/>
+                    <span class="o_pay_amount" t-out="this.money(line.amount)"/>
+                </div>
+                <div class="o_pay_row o_pay_total">
+                    <span class="o_pay_name">Earnings</span>
+                    <span class="o_pay_amount" t-out="this.money(this.data.gross)"/>
+                </div>
+                <div t-foreach="this.data.deductions" t-as="line" t-key="'d' + line_index" class="o_pay_row o_pay_minus">
+                    <span class="o_pay_name" t-out="line.name"/>
+                    <span class="o_pay_amount">- <t t-out="this.money(line.amount)"/></span>
+                </div>
+                <div class="o_pay_net o_pay_net_small">
+                    <div class="o_pay_net_label">Net pay</div>
+                    <div class="o_pay_net_amount" t-out="this.money(this.data.net)"/>
+                </div>
+                <div t-if="this.data.employer.length" class="o_pay_employer">
+                    <span t-foreach="this.data.employer" t-as="line" t-key="'c' + line_index" class="o_pay_chip">
+                        <t t-out="line.name"/> <b t-out="this.money(line.amount)"/>
+                    </span>
+                    <span class="o_pay_chip o_pay_chip_strong">Cost to the company <b t-out="this.money(this.data.cost)"/></span>
+                </div>
+            </t>
+        </div>
+    </t>
+
+    <t t-name="ebshel_hr_payroll.LoanSchedule">
+        <div class="o_pay_loan" t-if="this.data.lines and this.data.lines.length">
+            <div class="o_pay_loan_top">
+                <span>Recovered <b t-out="this.money(this.data.paid)"/> of <b t-out="this.money(this.data.total)"/></span>
+                <span>Outstanding <b t-out="this.money(this.data.balance)"/></span>
+            </div>
+            <div class="o_pay_bar"><div class="o_pay_bar_fill" t-attf-style="width: {{ this.data.progress }}%"/></div>
+            <div class="o_pay_loan_lines">
+                <span t-foreach="this.data.lines" t-as="line" t-key="line.id" class="o_pay_inst"
+                      t-att-class="{o_pay_inst_paid: line.state === 'paid', o_pay_inst_direct: line.how === 'direct'}"
+                      t-att-title="line.how === 'direct' ? 'Paid back directly' : (line.state === 'paid' ? 'Recovered from the salary' : 'Due')">
+                    <span class="o_pay_inst_month" t-out="line.label"/>
+                    <span class="o_pay_inst_amount" t-out="this.money(line.amount)"/>
+                </span>
+            </div>
+        </div>
+    </t>
+
+    <t t-name="ebshel_hr_payroll.PaySheet">
+        <div class="o_pay_sheet">
+            <div class="o_pay_sheet_bar">
+                <input type="text" class="o_pay_sheet_search form-control" placeholder="Find an employee..."
+                       t-model.proxy="this.state.search"/>
+                <label class="o_pay_sheet_toggle"><input type="checkbox" t-model.proxy="this.state.onlyIssues"/> To check only</label>
+                <button class="btn btn-sm btn-light" t-on-click="() => this.toggleAll()">
+                    <t t-if="this.state.allOpen">Hide the details</t><t t-else="">Show every detail</t>
+                </button>
+                <span class="o_pay_sheet_count"><t t-out="this.rows.length"/> of <t t-out="this.data.rows.length"/></span>
+            </div>
+            <div class="o_pay_sheet_head">
+                <span class="o_ps_emp">Employee</span>
+                <span class="o_ps_num">Paid days</span>
+                <span class="o_ps_num">Loss of pay</span>
+                <span class="o_ps_num">Earnings</span>
+                <span class="o_ps_num">Deductions</span>
+                <span class="o_ps_num o_ps_net">Net pay</span>
+            </div>
+            <div t-foreach="this.rows" t-as="row" t-key="row.id" class="o_pay_sheet_row" t-att-class="{o_ps_issue: row.issue, o_ps_open: this.isOpen(row)}">
+                <div class="o_ps_main" t-on-click="() => this.toggle(row)">
+                    <span class="o_ps_emp">
+                        <a href="#" class="o_ps_name" t-on-click.stop.prevent="() => this.openSlip(row)" t-out="row.employee"/>
+                        <span class="o_ps_sub">
+                            <t t-out="row.department"/><t t-if="row.department and row.job"> · </t><t t-out="row.job"/>
+                            <span t-if="row.issue" class="o_ps_flag" t-out="row.issue"/>
+                        </span>
+                    </span>
+                    <span class="o_ps_num"><span class="o_ps_cap">Paid days</span><t t-out="this.number(row.paid)"/></span>
+                    <span class="o_ps_num" t-on-click.stop="() => {}">
+                        <span class="o_ps_cap">Loss of pay</span>
+                        <input t-if="this.data.editable and row.state === 'draft'" type="number" min="0" step="0.5"
+                               class="o_ps_lop form-control" t-att-value="row.lop"
+                               t-on-change="(ev) => this.setLop(row, ev)" t-att-disabled="this.state.busy"/>
+                        <t t-else="" t-out="this.number(row.lop)"/>
+                    </span>
+                    <span class="o_ps_num"><span class="o_ps_cap">Earnings</span><t t-out="this.money(row.gross)"/></span>
+                    <span class="o_ps_num"><span class="o_ps_cap">Deductions</span><t t-out="this.money(row.deduction)"/></span>
+                    <span class="o_ps_num o_ps_net">
+                        <span class="o_ps_cap">Net pay</span><t t-out="this.money(row.net)"/>
+                        <span t-if="this.change(row)" class="o_ps_change" t-att-class="{o_ps_down: row.net &lt; row.previous}"
+                              t-att-title="'Last payslip: ' + this.money(row.previous)" t-out="this.change(row)"/>
+                    </span>
+                </div>
+                <div t-if="this.isOpen(row)" class="o_ps_detail">
+                    <span t-foreach="row.lines" t-as="line" t-key="line_index" class="o_pay_chip"
+                          t-att-class="{o_pay_chip_minus: line.kind === 'deduction', o_pay_chip_employer: line.kind === 'employer'}">
+                        <t t-out="line.name"/> <b t-out="this.money(line.amount)"/>
+                    </span>
+                    <span t-if="!row.lines.length" class="text-muted">Not computed yet.</span>
+                </div>
+            </div>
+            <div t-if="!this.rows.length" class="o_pay_empty">No payslip matches.</div>
+            <div class="o_pay_sheet_foot">
+                <div class="o_pay_sheet_sums">
+                    <span>Earnings <b t-out="this.money(this.data.gross)"/></span>
+                    <span>Deductions <b t-out="this.money(this.data.deduction)"/></span>
+                    <span class="o_ps_net">Net pay <b t-out="this.money(this.data.net)"/></span>
+                    <span t-if="this.data.employer">Employer contributions <b t-out="this.money(this.data.employer)"/></span>
+                </div>
+                <div class="o_ps_detail">
+                    <span t-foreach="this.data.totals" t-as="total" t-key="total_index" class="o_pay_chip"
+                          t-att-class="{o_pay_chip_minus: total.kind === 'deduction', o_pay_chip_employer: total.kind === 'employer'}">
+                        <t t-out="total.name"/> <b t-out="this.money(total.amount)"/>
+                    </span>
+                </div>
+            </div>
+        </div>
+    </t>
+</templates>

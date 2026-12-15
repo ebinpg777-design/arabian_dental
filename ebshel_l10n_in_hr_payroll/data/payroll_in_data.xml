@@ -1,0 +1,359 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<odoo>
+    <data noupdate="1">
+        <!-- Figures the law sets. A change is a new dated value, never an edit. -->
+        <record id="param_pf_ceiling" model="hr.payroll.parameter">
+            <field name="name">PF: wage ceiling (a month)</field>
+            <field name="code">PF_WAGE_CEILING</field>
+            <field name="country_id" ref="base.in"/>
+            <field name="note">EPF wages above this are not compulsory (an employee may contribute on the whole wage).</field>
+            <field name="value_ids" eval="[(0, 0, {'date_from': '2014-09-01', 'value': 15000.0})]"/>
+        </record>
+        <record id="param_pf_employee_rate" model="hr.payroll.parameter">
+            <field name="name">PF: employee contribution (%)</field>
+            <field name="code">PF_EMPLOYEE_RATE</field>
+            <field name="country_id" ref="base.in"/>
+            <field name="value_ids" eval="[(0, 0, {'date_from': '1997-09-22', 'value': 12.0})]"/>
+        </record>
+        <record id="param_pf_eps_rate" model="hr.payroll.parameter">
+            <field name="name">PF: employer share to the pension scheme (%)</field>
+            <field name="code">PF_EPS_RATE</field>
+            <field name="country_id" ref="base.in"/>
+            <field name="note">Of the employer's 12%, this part goes to the pension scheme (EPS), on wages up to the ceiling, until the employee is 58; the rest to the provident fund.</field>
+            <field name="value_ids" eval="[(0, 0, {'date_from': '1995-11-16', 'value': 8.33})]"/>
+        </record>
+        <record id="param_pf_edli_rate" model="hr.payroll.parameter">
+            <field name="name">PF: EDLI insurance (%)</field>
+            <field name="code">PF_EDLI_RATE</field>
+            <field name="country_id" ref="base.in"/>
+            <field name="value_ids" eval="[(0, 0, {'date_from': '2015-01-01', 'value': 0.5})]"/>
+        </record>
+        <record id="param_pf_admin_rate" model="hr.payroll.parameter">
+            <field name="name">PF: administration charges (%)</field>
+            <field name="code">PF_ADMIN_RATE</field>
+            <field name="country_id" ref="base.in"/>
+            <field name="value_ids" eval="[(0, 0, {'date_from': '2018-06-01', 'value': 0.5})]"/>
+        </record>
+        <record id="param_esi_ceiling" model="hr.payroll.parameter">
+            <field name="name">ESI: wage ceiling (a month)</field>
+            <field name="code">ESI_WAGE_CEILING</field>
+            <field name="country_id" ref="base.in"/>
+            <field name="value_ids" eval="[(0, 0, {'date_from': '2017-01-01', 'value': 21000.0})]"/>
+        </record>
+        <record id="param_esi_employee_rate" model="hr.payroll.parameter">
+            <field name="name">ESI: employee contribution (%)</field>
+            <field name="code">ESI_EMPLOYEE_RATE</field>
+            <field name="country_id" ref="base.in"/>
+            <field name="value_ids" eval="[(0, 0, {'date_from': '2019-07-01', 'value': 0.75})]"/>
+        </record>
+        <record id="param_esi_employer_rate" model="hr.payroll.parameter">
+            <field name="name">ESI: employer contribution (%)</field>
+            <field name="code">ESI_EMPLOYER_RATE</field>
+            <field name="country_id" ref="base.in"/>
+            <field name="value_ids" eval="[(0, 0, {'date_from': '2019-07-01', 'value': 3.25})]"/>
+        </record>
+        <record id="param_lwf_employee" model="hr.payroll.parameter">
+            <field name="name">Welfare fund: employee (a month)</field>
+            <field name="code">LWF_EMPLOYEE</field>
+            <field name="country_id" ref="base.in"/>
+            <field name="note">Kerala Shops and Commercial Establishments Workers Welfare Fund.</field>
+            <field name="value_ids" eval="[(0, 0, {'date_from': '2022-07-01', 'value': 50.0})]"/>
+        </record>
+        <record id="param_lwf_employer" model="hr.payroll.parameter">
+            <field name="name">Welfare fund: employer (a month)</field>
+            <field name="code">LWF_EMPLOYER</field>
+            <field name="country_id" ref="base.in"/>
+            <field name="value_ids" eval="[(0, 0, {'date_from': '2022-07-01', 'value': 50.0})]"/>
+        </record>
+        <record id="param_pt_month_1" model="hr.payroll.parameter">
+            <field name="name">Professional tax: month deducted for April - September</field>
+            <field name="code">PT_MONTH_1</field>
+            <field name="country_id" ref="base.in"/>
+            <field name="note">1 = January ... 12 = December.</field>
+            <field name="value_ids" eval="[(0, 0, {'date_from': '2000-01-01', 'value': 8})]"/>
+        </record>
+        <record id="param_pt_month_2" model="hr.payroll.parameter">
+            <field name="name">Professional tax: month deducted for October - March</field>
+            <field name="code">PT_MONTH_2</field>
+            <field name="country_id" ref="base.in"/>
+            <field name="note">1 = January ... 12 = December.</field>
+            <field name="value_ids" eval="[(0, 0, {'date_from': '2000-01-01', 'value': 2})]"/>
+        </record>
+        <record id="param_it_std_new" model="hr.payroll.parameter">
+            <field name="name">Income tax, new regime: standard deduction (a year)</field>
+            <field name="code">IT_STD_DEDUCTION_NEW</field>
+            <field name="country_id" ref="base.in"/>
+            <field name="value_ids" eval="[(0, 0, {'date_from': '2025-04-01', 'value': 75000.0})]"/>
+        </record>
+        <record id="param_it_rebate_limit_new" model="hr.payroll.parameter">
+            <field name="name">Income tax, new regime: no tax up to (a year)</field>
+            <field name="code">IT_REBATE_LIMIT_NEW</field>
+            <field name="country_id" ref="base.in"/>
+            <field name="note">Rebate under section 87A: taxable income up to this pays no tax.</field>
+            <field name="value_ids" eval="[(0, 0, {'date_from': '2025-04-01', 'value': 1200000.0})]"/>
+        </record>
+        <record id="param_it_std_old" model="hr.payroll.parameter">
+            <field name="name">Income tax, old regime: standard deduction (a year)</field>
+            <field name="code">IT_STD_DEDUCTION_OLD</field>
+            <field name="country_id" ref="base.in"/>
+            <field name="value_ids" eval="[(0, 0, {'date_from': '2019-04-01', 'value': 50000.0})]"/>
+        </record>
+        <record id="param_it_rebate_limit_old" model="hr.payroll.parameter">
+            <field name="name">Income tax, old regime: no tax up to (a year)</field>
+            <field name="code">IT_REBATE_LIMIT_OLD</field>
+            <field name="country_id" ref="base.in"/>
+            <field name="value_ids" eval="[(0, 0, {'date_from': '2019-04-01', 'value': 500000.0})]"/>
+        </record>
+        <record id="param_it_cess" model="hr.payroll.parameter">
+            <field name="name">Income tax: health &amp; education cess (%)</field>
+            <field name="code">IT_CESS</field>
+            <field name="country_id" ref="base.in"/>
+            <field name="value_ids" eval="[(0, 0, {'date_from': '2018-04-01', 'value': 4.0})]"/>
+        </record>
+
+        <!-- Slab tables -->
+        <record id="slab_pt_kerala" model="hr.payroll.slab">
+            <field name="name">Professional Tax - Kerala (a half year)</field>
+            <field name="code">PT</field>
+            <field name="country_id" ref="base.in"/>
+            <field name="state_id" ref="base.state_in_kl"/>
+            <field name="period">half_year</field>
+            <field name="note">Half-yearly income bands and the tax of each. Local bodies may assess differently: set the assessed amount on the employee to use it instead.</field>
+            <field name="line_ids" eval="[(0, 0, {'limit_from': lf, 'amount': amt}) for lf, amt in [
+                (0, 0), (12000, 120), (18000, 180), (30000, 300), (45000, 450), (60000, 600),
+                (75000, 750), (100000, 1000), (125000, 1250)]]"/>
+        </record>
+        <record id="slab_it_new" model="hr.payroll.slab">
+            <field name="name">Income Tax - New Regime (a year)</field>
+            <field name="code">IT_NEW</field>
+            <field name="date_from">2025-04-01</field>
+            <field name="country_id" ref="base.in"/>
+            <field name="period">year</field>
+            <field name="line_ids" eval="[(0, 0, {'limit_from': lf, 'rate': rate}) for lf, rate in [
+                (0, 0), (400000, 5), (800000, 10), (1200000, 15), (1600000, 20), (2000000, 25), (2400000, 30)]]"/>
+        </record>
+        <record id="slab_it_old" model="hr.payroll.slab">
+            <field name="name">Income Tax - Old Regime (a year, below 60)</field>
+            <field name="code">IT_OLD</field>
+            <field name="date_from">2019-04-01</field>
+            <field name="country_id" ref="base.in"/>
+            <field name="period">year</field>
+            <field name="line_ids" eval="[(0, 0, {'limit_from': lf, 'rate': rate}) for lf, rate in [
+                (0, 0), (250000, 5), (500000, 20), (1000000, 30)]]"/>
+        </record>
+
+        <!-- Indian categories -->
+        <record id="category_statutory" model="hr.salary.rule.category">
+            <field name="name">Statutory Deduction</field><field name="code">STAT</field>
+            <field name="kind">deduction</field><field name="sequence">4</field>
+        </record>
+
+        <!-- The Indian salary structure -->
+        <record id="structure_india" model="hr.payroll.structure">
+            <field name="name">India - Monthly Salary</field>
+            <field name="code">IN_MONTHLY</field>
+            <field name="country_id" ref="base.in"/>
+            <field name="day_basis">month</field>
+            <field name="lop_mode">prorate</field>
+            <field name="note">Basic, DA, HRA, City Compensatory and Special Allowance set on each employee. Provident fund on Basic + DA earned, up to the ceiling; ESI while the month's earnings are within the ceiling; professional tax in the two months of the parameters; welfare fund; income tax projected from the month, or the employee's fixed TDS.</field>
+        </record>
+        <record id="rule_in_basic" model="hr.salary.rule">
+            <field name="structure_id" ref="structure_india"/>
+            <field name="name">Basic</field><field name="code">BASIC</field><field name="sequence">10</field>
+            <field name="category_id" ref="ebshel_hr_payroll.category_basic"/>
+            <field name="l10n_in_wps_column">basic</field>
+        </record>
+        <record id="rule_in_da" model="hr.salary.rule">
+            <field name="structure_id" ref="structure_india"/>
+            <field name="name">Dearness Allowance</field><field name="code">DA</field><field name="sequence">20</field>
+            <field name="category_id" ref="ebshel_hr_payroll.category_basic"/>
+            <field name="l10n_in_wps_column">da</field>
+        </record>
+        <record id="rule_in_hra" model="hr.salary.rule">
+            <field name="structure_id" ref="structure_india"/>
+            <field name="name">House Rent Allowance</field><field name="code">HRA</field><field name="sequence">30</field>
+            <field name="category_id" ref="ebshel_hr_payroll.category_allowance"/>
+            <field name="l10n_in_wps_column">hra</field>
+        </record>
+        <record id="rule_in_cca" model="hr.salary.rule">
+            <field name="structure_id" ref="structure_india"/>
+            <field name="name">City Compensatory Allowance</field><field name="code">CCA</field><field name="sequence">40</field>
+            <field name="category_id" ref="ebshel_hr_payroll.category_allowance"/>
+            <field name="l10n_in_wps_column">cca</field>
+        </record>
+        <record id="rule_in_special" model="hr.salary.rule">
+            <field name="structure_id" ref="structure_india"/>
+            <field name="name">Special Allowance</field><field name="code">SPECIAL</field><field name="sequence">50</field>
+            <field name="category_id" ref="ebshel_hr_payroll.category_allowance"/>
+            <field name="l10n_in_wps_column">other_allowance</field>
+        </record>
+        <record id="rule_in_lop" model="hr.salary.rule">
+            <field name="structure_id" ref="structure_india"/>
+            <field name="name">Loss of Pay</field><field name="code">LOP</field><field name="sequence">290</field>
+            <field name="category_id" ref="ebshel_hr_payroll.category_deduction"/>
+            <field name="amount_type">formula</field>
+            <field name="formula">lop_base / days.basis * days.unpaid</field>
+            <field name="condition">lop_base > 0 and days.unpaid > 0 and days.basis > 0</field>
+            <field name="note">Only when the structure prints the earnings whole and takes the unpaid days off in one line.</field>
+            <field name="l10n_in_wps_column">other_deduction</field>
+        </record>
+        <record id="rule_in_epf" model="hr.salary.rule">
+            <field name="structure_id" ref="structure_india"/>
+            <field name="name">Employees Provident Fund</field><field name="code">EPF</field><field name="sequence">300</field>
+            <field name="category_id" ref="category_statutory"/>
+            <field name="amount_type">formula</field>
+            <field name="condition">employee.pf and days.paid > 0</field>
+            <field name="formula">result = (earned.BASIC + earned.DA) if employee.pf_above_ceiling else min(earned.BASIC + earned.DA, param('PF_WAGE_CEILING'))
+result = result * param('PF_EMPLOYEE_RATE') / 100</field>
+            <field name="rounding">nearest</field>
+            <field name="l10n_in_wps_column">epf</field>
+        </record>
+        <record id="rule_in_esi" model="hr.salary.rule">
+            <field name="structure_id" ref="structure_india"/>
+            <field name="name">Employees State Insurance</field><field name="code">ESI</field><field name="sequence">310</field>
+            <field name="category_id" ref="category_statutory"/>
+            <field name="amount_type">formula</field>
+            <field name="condition">employee.esi and gross_full &lt;= param('ESI_WAGE_CEILING') and gross_earned > 0</field>
+            <field name="formula">gross_earned * param('ESI_EMPLOYEE_RATE') / 100</field>
+            <field name="rounding">up</field>
+            <field name="l10n_in_wps_column">esi</field>
+        </record>
+        <record id="rule_in_pt" model="hr.salary.rule">
+            <field name="structure_id" ref="structure_india"/>
+            <field name="name">Professional Tax</field><field name="code">PT</field><field name="sequence">320</field>
+            <field name="category_id" ref="category_statutory"/>
+            <field name="amount_type">formula</field>
+            <field name="condition">month in (param('PT_MONTH_1'), param('PT_MONTH_2')) and days.paid > 0</field>
+            <field name="formula">employee.pt_amount or slab_amount('PT', gross_full * 6)</field>
+            <field name="rounding">nearest</field>
+            <field name="l10n_in_wps_column">pt</field>
+        </record>
+        <record id="rule_in_lwf" model="hr.salary.rule">
+            <field name="structure_id" ref="structure_india"/>
+            <field name="name">Welfare Fund</field><field name="code">LWF</field><field name="sequence">330</field>
+            <field name="category_id" ref="category_statutory"/>
+            <field name="amount_type">formula</field>
+            <field name="condition">employee.lwf and days.paid > 0</field>
+            <field name="formula">param('LWF_EMPLOYEE')</field>
+            <field name="l10n_in_wps_column">welfare</field>
+        </record>
+        <record id="rule_in_tds" model="hr.salary.rule">
+            <field name="structure_id" ref="structure_india"/>
+            <field name="name">Income Tax (TDS)</field><field name="code">TDS</field><field name="sequence">340</field>
+            <field name="category_id" ref="category_statutory"/>
+            <field name="amount_type">formula</field>
+            <field name="condition">employee.tds</field>
+            <field name="formula"># A fixed monthly TDS set on the employee wins; else the month projected over a year.
+if employee.tds_amount:
+    result = employee.tds_amount
+else:
+    old = employee.regime == 'old'
+    taxable = gross_full * 12 - param('IT_STD_DEDUCTION_OLD' if old else 'IT_STD_DEDUCTION_NEW')
+    if old:
+        taxable -= (full.EPF or 0) * 12
+    tax = slab_tax('IT_OLD' if old else 'IT_NEW', max(taxable, 0))
+    if taxable &lt;= param('IT_REBATE_LIMIT_OLD' if old else 'IT_REBATE_LIMIT_NEW'):
+        tax = 0
+    result = tax * (1 + param('IT_CESS') / 100) / 12</field>
+            <field name="rounding">nearest</field>
+            <field name="l10n_in_wps_column">tds</field>
+        </record>
+        <record id="rule_in_pf_employer_eps" model="hr.salary.rule">
+            <field name="structure_id" ref="structure_india"/>
+            <field name="name">Employer PF - Pension (EPS)</field><field name="code">PF_ER_EPS</field><field name="sequence">500</field>
+            <field name="category_id" ref="ebshel_hr_payroll.category_employer"/>
+            <field name="amount_type">formula</field>
+            <field name="condition">rules.EPF > 0 and employee.age &lt; 58</field>
+            <field name="formula">min(earned.BASIC + earned.DA, param('PF_WAGE_CEILING')) * param('PF_EPS_RATE') / 100</field>
+            <field name="rounding">nearest</field>
+        </record>
+        <record id="rule_in_pf_employer_epf" model="hr.salary.rule">
+            <field name="structure_id" ref="structure_india"/>
+            <field name="name">Employer PF - Provident Fund</field><field name="code">PF_ER_EPF</field><field name="sequence">510</field>
+            <field name="category_id" ref="ebshel_hr_payroll.category_employer"/>
+            <field name="amount_type">formula</field>
+            <field name="condition">rules.EPF > 0</field>
+            <field name="formula">rules.EPF - rules.PF_ER_EPS</field>
+        </record>
+        <record id="rule_in_pf_employer_charges" model="hr.salary.rule">
+            <field name="structure_id" ref="structure_india"/>
+            <field name="name">Employer PF - EDLI &amp; Admin</field><field name="code">PF_ER_ADMIN</field><field name="sequence">520</field>
+            <field name="category_id" ref="ebshel_hr_payroll.category_employer"/>
+            <field name="amount_type">formula</field>
+            <field name="condition">rules.EPF > 0</field>
+            <field name="formula">min(earned.BASIC + earned.DA, param('PF_WAGE_CEILING')) * (param('PF_EDLI_RATE') + param('PF_ADMIN_RATE')) / 100</field>
+            <field name="rounding">nearest</field>
+            <field name="appears_on_payslip" eval="False"/>
+        </record>
+        <record id="rule_in_esi_employer" model="hr.salary.rule">
+            <field name="structure_id" ref="structure_india"/>
+            <field name="name">Employer ESI</field><field name="code">ESI_ER</field><field name="sequence">530</field>
+            <field name="category_id" ref="ebshel_hr_payroll.category_employer"/>
+            <field name="amount_type">formula</field>
+            <field name="condition">rules.ESI > 0</field>
+            <field name="formula">gross_earned * param('ESI_EMPLOYER_RATE') / 100</field>
+            <field name="rounding">up</field>
+        </record>
+        <record id="rule_in_lwf_employer" model="hr.salary.rule">
+            <field name="structure_id" ref="structure_india"/>
+            <field name="name">Employer Welfare Fund</field><field name="code">LWF_ER</field><field name="sequence">540</field>
+            <field name="category_id" ref="ebshel_hr_payroll.category_employer"/>
+            <field name="amount_type">formula</field>
+            <field name="condition">rules.LWF > 0</field>
+            <field name="formula">param('LWF_EMPLOYER')</field>
+        </record>
+    </data>
+
+    <!-- where the standard entries go in the wage register (kept up to date) -->
+    <record id="ebshel_hr_payroll.input_type_overtime" model="hr.payslip.input.type">
+        <field name="l10n_in_wps_column">overtime</field>
+    </record>
+    <record id="ebshel_hr_payroll.input_type_bonus" model="hr.payslip.input.type">
+        <field name="l10n_in_wps_column">bonus</field>
+    </record>
+    <record id="ebshel_hr_payroll.input_type_arrears" model="hr.payslip.input.type">
+        <field name="l10n_in_wps_column">arrear</field>
+    </record>
+    <record id="ebshel_hr_payroll.input_type_incentive" model="hr.payslip.input.type">
+        <field name="l10n_in_wps_column">other_allowance</field>
+    </record>
+    <record id="ebshel_hr_payroll.input_type_other_earning" model="hr.payslip.input.type">
+        <field name="l10n_in_wps_column">other_allowance</field>
+    </record>
+    <record id="ebshel_hr_payroll.input_type_advance" model="hr.payslip.input.type">
+        <field name="l10n_in_wps_column">advance</field>
+    </record>
+    <record id="ebshel_hr_payroll.input_type_loan" model="hr.payslip.input.type">
+        <field name="l10n_in_wps_column">advance</field>
+    </record>
+    <record id="ebshel_hr_payroll.input_type_fine" model="hr.payslip.input.type">
+        <field name="l10n_in_wps_column">fine</field>
+    </record>
+    <record id="ebshel_hr_payroll.input_type_other_deduction" model="hr.payslip.input.type">
+        <field name="l10n_in_wps_column">other_deduction</field>
+    </record>
+    <record id="input_type_damage" model="hr.payslip.input.type">
+        <field name="name">Loss &amp; Damages</field><field name="code">DAMAGE</field>
+        <field name="category_id" ref="ebshel_hr_payroll.category_deduction"/><field name="sequence">435</field>
+        <field name="country_id" ref="base.in"/>
+        <field name="l10n_in_wps_column">damage</field>
+    </record>
+    <record id="input_type_leave_wages" model="hr.payslip.input.type">
+        <field name="name">Leave Wages</field><field name="code">LEAVE_WAGES</field>
+        <field name="category_id" ref="ebshel_hr_payroll.category_allowance"/><field name="sequence">117</field>
+        <field name="country_id" ref="base.in"/>
+        <field name="l10n_in_wps_column">leave</field>
+    </record>
+    <record id="input_type_holiday_wages" model="hr.payslip.input.type">
+        <field name="name">National &amp; Festival Holiday Wages</field><field name="code">HOLIDAY_WAGES</field>
+        <field name="category_id" ref="ebshel_hr_payroll.category_allowance"/><field name="sequence">117</field>
+        <field name="country_id" ref="base.in"/>
+        <field name="l10n_in_wps_column">holiday</field>
+    </record>
+    <record id="input_type_maternity" model="hr.payslip.input.type">
+        <field name="name">Maternity Benefit</field><field name="code">MATERNITY</field>
+        <field name="category_id" ref="ebshel_hr_payroll.category_allowance"/><field name="sequence">117</field>
+        <field name="country_id" ref="base.in"/>
+        <field name="l10n_in_wps_column">maternity</field>
+    </record>
+</odoo>

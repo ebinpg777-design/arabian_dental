@@ -1,0 +1,67 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<odoo>
+    <record id="view_employee_form" model="ir.ui.view">
+        <field name="name">hr.employee.form.payroll</field>
+        <field name="model">hr.employee</field>
+        <field name="inherit_id" ref="hr.view_employee_form"/>
+        <field name="arch" type="xml">
+            <div name="button_box" position="inside">
+                <button name="action_open_payslips" type="object" class="oe_stat_button" icon="article"
+                        groups="ebshel_hr_payroll.group_payroll_user" invisible="not id">
+                    <field name="payslip_count" widget="statinfo" string="Payslips"/>
+                </button>
+                <button name="action_open_loans" type="object" class="oe_stat_button" icon="payments"
+                        groups="ebshel_hr_payroll.group_payroll_user" invisible="not loan_balance">
+                    <field name="loan_balance" widget="statinfo" string="Advances Due"/>
+                </button>
+            </div>
+            <xpath expr="//page[@name='payroll_information']//group[@name='payroll_group']" position="after">
+                <div class="o_horizontal_separator text-uppercase fw-bolder small mt-3 mb-2">Salary</div>
+                <div class="row" name="salary_setup">
+                    <div class="col-lg-6">
+                        <group>
+                            <field name="payroll_structure_id" options="{'no_create': True}"
+                                   placeholder="No salary structure: not in the pay runs"/>
+                            <field name="pay_mode" widget="radio" options="{'horizontal': True}" invisible="not payroll_structure_id"/>
+                        </group>
+                        <field name="salary_line_ids" invisible="not payroll_structure_id" nolabel="1">
+                            <list editable="bottom" create="0" delete="0">
+                                <field name="rule_id" readonly="1" force_save="1" options="{'no_open': True}"/>
+                                <field name="kind"/>
+                                <field name="amount"/>
+                                <field name="is_rate" column_invisible="1"/>
+                                <field name="currency_id" column_invisible="1"/>
+                            </list>
+                        </field>
+                        <div class="text-muted small" invisible="not payroll_structure_id">
+                            The amounts of a full month. A salary revision is a new version of the employee (the date at the top of the form): the old amounts stay with the old payslips.
+                        </div>
+                    </div>
+                    <div class="col-lg-6" invisible="not payroll_structure_id">
+                        <field name="salary_preview" widget="salary_preview" nolabel="1"/>
+                    </div>
+                </div>
+            </xpath>
+            <xpath expr="//page[@name='hr_settings']" position="inside">
+                <group string="Wage Protection System" name="wps" groups="ebshel_hr_payroll.group_payroll_user">
+                    <group>
+                        <field name="wps_person_id"/>
+                        <field name="wps_agent_id"/>
+                    </group>
+                </group>
+            </xpath>
+        </field>
+    </record>
+
+    <record id="view_employee_filter" model="ir.ui.view">
+        <field name="name">hr.employee.search.payroll</field>
+        <field name="model">hr.employee</field>
+        <field name="inherit_id" ref="hr.view_employee_filter"/>
+        <field name="arch" type="xml">
+            <search position="inside">
+                <filter name="no_salary_structure" string="No Salary Structure"
+                        domain="[('payroll_structure_id', '=', False)]" groups="ebshel_hr_payroll.group_payroll_user"/>
+            </search>
+        </field>
+    </record>
+</odoo>

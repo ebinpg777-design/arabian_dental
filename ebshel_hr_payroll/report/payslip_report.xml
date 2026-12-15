@@ -1,0 +1,112 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<odoo>
+    <record id="action_report_payslip" model="ir.actions.report">
+        <field name="name">Payslip</field>
+        <field name="model">hr.payslip</field>
+        <field name="report_type">qweb-pdf</field>
+        <field name="report_name">ebshel_hr_payroll.report_payslip</field>
+        <field name="print_report_name">'Payslip - %s - %s' % (object.employee_id.name, object.date_from.strftime('%b %Y'))</field>
+        <field name="binding_model_id" ref="model_hr_payslip"/>
+        <field name="binding_type">report</field>
+    </record>
+
+    <template id="report_payslip_document">
+        <t t-set="st" t-value="o.statement"/>
+        <t t-set="employee" t-value="o.employee_id.sudo()"/>
+        <t t-set="bank" t-value="o.bank_account_id.sudo()"/>
+        <div class="page" style="font-size: 13px;">
+            <div class="d-flex justify-content-between align-items-end mb-2" style="border-bottom: 2px solid #1f2933; padding-bottom: 4px;">
+                <h4 class="mb-0">Payslip <span t-if="o.state == 'draft'" class="text-muted">(draft)</span></h4>
+                <div class="text-end">
+                    <strong t-out="o.date_from" t-options="{'widget': 'date', 'format': 'MMMM y'}"/>
+                    <div t-if="o.number" class="small text-muted" t-out="o.number"/>
+                </div>
+            </div>
+            <table class="table table-sm table-borderless mb-2" name="employee_block">
+                <tr>
+                    <td style="width: 18%;" class="text-muted">Employee</td>
+                    <td style="width: 32%;"><strong t-out="employee.name"/></td>
+                    <td style="width: 18%;" class="text-muted">Period</td>
+                    <td style="width: 32%;"><span t-field="o.date_from"/> - <span t-field="o.date_to"/></td>
+                </tr>
+                <tr>
+                    <td class="text-muted">Employee ID</td>
+                    <td><span t-out="employee.barcode or ''"/></td>
+                    <td class="text-muted">Paid days</td>
+                    <td><span t-out="'%g' % o.days_paid"/> of <span t-out="'%g' % o.days_basis"/>
+                        <t t-if="o.days_lop"> · loss of pay <span t-out="'%g' % o.days_lop"/></t></td>
+                </tr>
+                <tr>
+                    <td class="text-muted">Designation</td>
+                    <td><span t-out="o.job_title or ''"/></td>
+                    <td class="text-muted">Department</td>
+                    <td><span t-out="o.department_id.name or ''"/></td>
+                </tr>
+                <tr name="payment_row">
+                    <td class="text-muted">Paid by</td>
+                    <td><span t-field="o.pay_mode"/>
+                        <t t-if="o.pay_mode == 'bank' and bank"> · <span t-out="bank.bank_name or ''"/>
+                            <span t-out="'XXXX' + (bank.account_number or '')[-4:]"/></t></td>
+                    <td class="text-muted">Paid on</td>
+                    <td><span t-if="o.payment_date" t-field="o.payment_date"/></td>
+                </tr>
+                <tr t-if="o.leave_summary">
+                    <td class="text-muted">Time off</td>
+                    <td colspan="3"><span t-out="o.leave_summary"/></td>
+                </tr>
+            </table>
+            <t t-set="count" t-value="max(len(st['earnings']), len(st['deductions']), 1)"/>
+            <table class="table table-sm mb-0" style="border: 1px solid #c9d0d6;">
+                <thead>
+                    <tr style="background: #eef1f4;">
+                        <th style="width: 32%;">Earnings</th>
+                        <th style="width: 18%;" class="text-end">Amount</th>
+                        <th style="width: 32%; border-left: 1px solid #c9d0d6;">Deductions</th>
+                        <th style="width: 18%;" class="text-end">Amount</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr t-foreach="range(count)" t-as="index">
+                        <t t-set="earning" t-value="st['earnings'][index] if index &lt; len(st['earnings']) else None"/>
+                        <t t-set="deduction" t-value="st['deductions'][index] if index &lt; len(st['deductions']) else None"/>
+                        <td><span t-if="earning" t-out="earning['name']"/></td>
+                        <td class="text-end"><span t-if="earning" t-out="earning['amount']" t-options="{'widget': 'monetary', 'display_currency': o.currency_id}"/></td>
+                        <td style="border-left: 1px solid #c9d0d6;"><span t-if="deduction" t-out="deduction['name']"/></td>
+                        <td class="text-end"><span t-if="deduction" t-out="deduction['amount']" t-options="{'widget': 'monetary', 'display_currency': o.currency_id}"/></td>
+                    </tr>
+                    <tr style="background: #eef1f4; font-weight: 600;">
+                        <td>Total earnings</td>
+                        <td class="text-end"><span t-field="o.gross_amount"/></td>
+                        <td style="border-left: 1px solid #c9d0d6;">Total deductions</td>
+                        <td class="text-end"><span t-field="o.deduction_amount"/></td>
+                    </tr>
+                </tbody>
+            </table>
+            <table class="table table-sm mb-2" style="border: 1px solid #1f2933; border-top: 0;">
+                <tr>
+                    <td style="width: 50%;"><strong>Net pay</strong>
+                        <div class="small text-muted" t-out="o.net_in_words"/></td>
+                    <td class="text-end align-middle" style="font-size: 17px;"><strong t-field="o.net_amount"/></td>
+                </tr>
+            </table>
+            <div t-if="st['employer']" class="small mb-2" name="employer_block">
+                <span class="text-muted">Paid by the employer on top: </span>
+                <t t-foreach="st['employer']" t-as="line">
+                    <span t-out="line['name']"/> <span t-out="line['amount']" t-options="{'widget': 'monetary', 'display_currency': o.currency_id}"/><t t-if="not line_last">, </t>
+                </t>
+            </div>
+            <div t-if="o.note" class="small mb-2"><span class="text-muted">Note: </span><span t-field="o.note"/></div>
+            <div name="payslip_footer" class="small text-muted mt-4">This payslip is produced by the payroll system and needs no signature.</div>
+        </div>
+    </template>
+
+    <template id="report_payslip">
+        <t t-call="web.html_container">
+            <t t-foreach="docs" t-as="o">
+                <t t-call="web.external_layout" o="o">
+                    <t t-call="ebshel_hr_payroll.report_payslip_document" o="o"/>
+                </t>
+            </t>
+        </t>
+    </template>
+</odoo>

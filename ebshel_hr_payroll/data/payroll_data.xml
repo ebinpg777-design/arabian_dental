@@ -1,0 +1,123 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<odoo>
+    <data noupdate="1">
+        <record id="seq_payslip" model="ir.sequence">
+            <field name="name">Payslip</field>
+            <field name="code">hr.payslip</field>
+            <field name="prefix">SLIP/%(year)s/</field>
+            <field name="padding">5</field>
+            <field name="company_id" eval="False"/>
+        </record>
+        <record id="seq_loan_advance" model="ir.sequence">
+            <field name="name">Salary Advance</field>
+            <field name="code">hr.loan.advance</field>
+            <field name="prefix">ADV/%(year)s/</field>
+            <field name="padding">4</field>
+            <field name="company_id" eval="False"/>
+        </record>
+        <record id="seq_loan_loan" model="ir.sequence">
+            <field name="name">Employee Loan</field>
+            <field name="code">hr.loan.loan</field>
+            <field name="prefix">LOAN/%(year)s/</field>
+            <field name="padding">4</field>
+            <field name="company_id" eval="False"/>
+        </record>
+
+        <!-- categories -->
+        <record id="category_basic" model="hr.salary.rule.category">
+            <field name="name">Basic</field><field name="code">BASIC</field>
+            <field name="kind">earning</field><field name="sequence">1</field>
+        </record>
+        <record id="category_allowance" model="hr.salary.rule.category">
+            <field name="name">Allowance</field><field name="code">ALW</field>
+            <field name="kind">earning</field><field name="sequence">2</field>
+        </record>
+        <record id="category_deduction" model="hr.salary.rule.category">
+            <field name="name">Deduction</field><field name="code">DED</field>
+            <field name="kind">deduction</field><field name="sequence">5</field>
+        </record>
+        <record id="category_recovery" model="hr.salary.rule.category">
+            <field name="name">Advance &amp; Loan Recovery</field><field name="code">REC</field>
+            <field name="kind">deduction</field><field name="sequence">6</field>
+        </record>
+        <record id="category_employer" model="hr.salary.rule.category">
+            <field name="name">Employer Contribution</field><field name="code">COMP</field>
+            <field name="kind">employer</field><field name="sequence">9</field>
+        </record>
+
+        <!-- what is typed on a payslip now and then -->
+        <record id="input_type_overtime" model="hr.payslip.input.type">
+            <field name="name">Overtime</field><field name="code">OVERTIME</field>
+            <field name="category_id" ref="category_allowance"/><field name="sequence">110</field>
+        </record>
+        <record id="input_type_incentive" model="hr.payslip.input.type">
+            <field name="name">Incentive / Commission</field><field name="code">INCENTIVE</field>
+            <field name="category_id" ref="category_allowance"/><field name="sequence">112</field>
+        </record>
+        <record id="input_type_bonus" model="hr.payslip.input.type">
+            <field name="name">Bonus</field><field name="code">BONUS</field>
+            <field name="category_id" ref="category_allowance"/><field name="sequence">114</field>
+        </record>
+        <record id="input_type_arrears" model="hr.payslip.input.type">
+            <field name="name">Arrears</field><field name="code">ARREARS</field>
+            <field name="category_id" ref="category_allowance"/><field name="sequence">116</field>
+        </record>
+        <record id="input_type_other_earning" model="hr.payslip.input.type">
+            <field name="name">Other Earning</field><field name="code">OTHER_EARNING</field>
+            <field name="category_id" ref="category_allowance"/><field name="sequence">118</field>
+        </record>
+        <record id="input_type_advance" model="hr.payslip.input.type">
+            <field name="name">Salary Advance Recovery</field><field name="code">ADVANCE</field>
+            <field name="category_id" ref="category_recovery"/><field name="sequence">420</field>
+        </record>
+        <record id="input_type_loan" model="hr.payslip.input.type">
+            <field name="name">Loan Instalment</field><field name="code">LOAN</field>
+            <field name="category_id" ref="category_recovery"/><field name="sequence">422</field>
+        </record>
+        <record id="input_type_fine" model="hr.payslip.input.type">
+            <field name="name">Fine</field><field name="code">FINE</field>
+            <field name="category_id" ref="category_deduction"/><field name="sequence">430</field>
+        </record>
+        <record id="input_type_other_deduction" model="hr.payslip.input.type">
+            <field name="name">Other Deduction</field><field name="code">OTHER_DEDUCTION</field>
+            <field name="category_id" ref="category_deduction"/><field name="sequence">440</field>
+        </record>
+
+        <!-- a structure to start from -->
+        <record id="structure_monthly" model="hr.payroll.structure">
+            <field name="name">Monthly Salary</field>
+            <field name="code">MONTHLY</field>
+            <field name="note">Basic, house rent and other allowances set on each employee. Unpaid days reduce each of them.</field>
+        </record>
+        <record id="rule_monthly_basic" model="hr.salary.rule">
+            <field name="structure_id" ref="structure_monthly"/>
+            <field name="name">Basic</field><field name="code">BASIC</field><field name="sequence">10</field>
+            <field name="category_id" ref="category_basic"/>
+        </record>
+        <record id="rule_monthly_hra" model="hr.salary.rule">
+            <field name="structure_id" ref="structure_monthly"/>
+            <field name="name">House Rent Allowance</field><field name="code">HRA</field><field name="sequence">20</field>
+            <field name="category_id" ref="category_allowance"/>
+        </record>
+        <record id="rule_monthly_transport" model="hr.salary.rule">
+            <field name="structure_id" ref="structure_monthly"/>
+            <field name="name">Transport Allowance</field><field name="code">TRANSPORT</field><field name="sequence">30</field>
+            <field name="category_id" ref="category_allowance"/>
+        </record>
+        <record id="rule_monthly_other" model="hr.salary.rule">
+            <field name="structure_id" ref="structure_monthly"/>
+            <field name="name">Other Allowances</field><field name="code">OTHER</field><field name="sequence">40</field>
+            <field name="category_id" ref="category_allowance"/>
+        </record>
+        <record id="rule_monthly_lop" model="hr.salary.rule">
+            <field name="structure_id" ref="structure_monthly"/>
+            <field name="name">Loss of Pay</field><field name="code">LOP</field><field name="sequence">400</field>
+            <field name="category_id" ref="category_deduction"/>
+            <field name="amount_type">formula</field>
+            <field name="formula">lop_base / days.basis * days.unpaid</field>
+            <field name="condition">lop_base > 0 and days.unpaid > 0 and days.basis > 0</field>
+            <field name="prorate" eval="False"/>
+            <field name="note">Only used when the structure shows the earnings whole: with reduced earnings there is nothing left to deduct.</field>
+        </record>
+    </data>
+</odoo>

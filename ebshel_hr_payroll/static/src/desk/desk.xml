@@ -1,0 +1,141 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<templates xml:space="preserve">
+    <t t-name="ebshel_hr_payroll.Desk">
+        <div class="o_action o_pay_desk">
+            <t t-if="this.data">
+                <div class="o_pay_desk_bar">
+                    <div class="o_pay_desk_month">
+                        <button class="btn btn-light btn-sm" title="Previous month" t-on-click="() => this.go(this.data.previous)">‹</button>
+                        <span class="o_pay_desk_label" t-out="this.data.label"/>
+                        <button class="btn btn-light btn-sm" title="Next month" t-on-click="() => this.go(this.data.next)">›</button>
+                        <button t-if="!this.data.is_current" class="btn btn-link btn-sm" t-on-click="() => this.go(false)">This month</button>
+                    </div>
+                    <span class="o_pay_desk_today" t-out="this.data.today"/>
+                </div>
+
+                <div class="o_pay_desk_body">
+                    <div class="o_pay_desk_main">
+                        <t t-if="this.data.officer">
+                            <!-- the month's pay run in three steps -->
+                            <div class="o_pay_card">
+                                <div class="o_pay_steps">
+                                    <div class="o_pay_step" t-att-class="{o_pay_step_done: this.step > 1, o_pay_step_now: this.step === 1}">
+                                        <span class="o_pay_step_no">1</span><span>Prepare payslips</span>
+                                    </div>
+                                    <div class="o_pay_step" t-att-class="{o_pay_step_done: this.step > 2, o_pay_step_now: this.step === 2}">
+                                        <span class="o_pay_step_no">2</span><span>Check and confirm</span>
+                                    </div>
+                                    <div class="o_pay_step" t-att-class="{o_pay_step_done: this.step > 3, o_pay_step_now: this.step === 3}">
+                                        <span class="o_pay_step_no">3</span><span>Pay and send</span>
+                                    </div>
+                                </div>
+                                <t t-if="this.runs.length">
+                                    <div t-foreach="this.runs" t-as="run" t-key="run.id" class="o_pay_run">
+                                        <div class="o_pay_run_line">
+                                            <div class="o_pay_run_name">
+                                                <a href="#" t-on-click.prevent="() => this.openRun(run.id)" t-out="run.name"/>
+                                                <span class="o_pay_badge" t-att-class="'o_pay_badge_' + run.state" t-out="this.stateLabel(run.state)"/>
+                                                <span class="text-muted small" t-out="run.period"/>
+                                            </div>
+                                            <button class="btn" t-att-class="run.state === 'paid' ? 'btn-light' : 'btn-primary'" t-on-click="() => this.openRun(run.id)">
+                                                <t t-if="run.state === 'draft'">Check the pay sheet</t>
+                                                <t t-elif="run.state === 'done'">Pay and send</t>
+                                                <t t-else="">Open</t>
+                                            </button>
+                                        </div>
+                                        <div class="o_pay_tiles">
+                                            <div class="o_pay_tile"><b t-out="run.slips"/><span>payslips</span></div>
+                                            <div class="o_pay_tile"><b t-out="this.shortMoney(run.gross)"/><span>earnings</span></div>
+                                            <div class="o_pay_tile"><b t-out="this.shortMoney(run.deduction)"/><span>deductions</span></div>
+                                            <div class="o_pay_tile o_pay_tile_main"><b t-out="this.shortMoney(run.net)"/><span>net pay</span></div>
+                                            <div t-if="run.employer" class="o_pay_tile"><b t-out="this.shortMoney(run.employer)"/><span>employer share</span></div>
+                                            <div t-if="run.issues" class="o_pay_tile o_pay_tile_warn"><b t-out="run.issues"/><span>to check</span></div>
+                                        </div>
+                                    </div>
+                                    <div t-if="this.data.setup.to_pay" class="o_pay_note">
+                                        <t t-out="this.data.setup.to_pay"/> employee(s) with a salary have no payslip for this month yet:
+                                        <t t-out="this.data.setup.to_pay_names.join(', ')"/><t t-if="this.data.setup.to_pay > 6">…</t>
+                                        <button class="btn btn-link btn-sm p-0 ms-1" t-att-disabled="this.state.busy" t-on-click="() => this.start()">Add them</button>
+                                    </div>
+                                </t>
+                                <div t-if="this.data.setup.without" class="o_pay_note o_pay_note_warn">
+                                    <t t-out="this.data.setup.without"/> employee(s) have no salary structure and are left out:
+                                    <t t-out="this.data.setup.without_names.join(', ')"/><t t-if="this.data.setup.without > 6">…</t>
+                                    <button class="btn btn-link btn-sm p-0 ms-1" t-on-click="() => this.openEmployeesWithout()">Set them up</button>
+                                </div>
+                            </div>
+
+                            <!-- the months before -->
+                            <div class="o_pay_card" t-if="this.data.history.length">
+                                <div class="o_pay_card_title">Months before</div>
+                                <div t-foreach="this.data.history" t-as="month" t-key="month.id" class="o_pay_hist" t-on-click="() => this.openRun(month.id)">
+                                    <span class="o_pay_hist_label" t-out="month.label"/>
+                                    <span class="o_pay_hist_bar"><span t-attf-style="width: {{ month.share }}%"/></span>
+                                    <span class="o_pay_hist_amount" t-out="this.shortMoney(month.net)"/>
+                                    <span class="o_pay_hist_count"><t t-out="month.slips"/> slips</span>
+                                    <span class="o_pay_badge" t-att-class="'o_pay_badge_' + month.state" t-out="this.stateLabel(month.state)"/>
+                                </div>
+                            </div>
+                        </t>
+
+                        <!-- the employee's own -->
+                        <div class="o_pay_card" t-if="this.data.mine.slips">
+                            <div class="o_pay_card_title">
+                                My pay
+                                <span class="o_pay_card_actions">
+                                    <button class="btn btn-light btn-sm" t-on-click="() => this.newRequest('advance')">Ask for an advance</button>
+                                    <button class="btn btn-light btn-sm" t-on-click="() => this.newRequest('loan')">Ask for a loan</button>
+                                </span>
+                            </div>
+                            <div t-if="!this.data.mine.slips.length" class="text-muted small">No payslip yet.</div>
+                            <div class="o_pay_mine">
+                                <div t-foreach="this.data.mine.slips" t-as="slip" t-key="slip.id" class="o_pay_mine_slip" t-on-click="() => this.openSlip(slip.id)">
+                                    <span class="o_pay_mine_month" t-out="slip.label"/>
+                                    <b t-out="this.shortMoney(slip.net)"/>
+                                </div>
+                            </div>
+                            <div t-foreach="this.data.mine.loans" t-as="loan" t-key="loan.id" class="o_pay_req" t-on-click="() => this.openLoan(loan.id)">
+                                <span class="o_pay_req_kind" t-out="this.kindLabel(loan.kind)"/>
+                                <span class="o_pay_req_name" t-out="loan.name"/>
+                                <span class="o_pay_bar o_pay_bar_inline"><span class="o_pay_bar_fill" t-attf-style="width: {{ loan.progress }}%"/></span>
+                                <span class="o_pay_req_amount" t-out="this.shortMoney(loan.balance)"/>
+                                <span class="o_pay_badge" t-att-class="'o_pay_badge_' + loan.state" t-out="this.stateLabel(loan.state)"/>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="o_pay_desk_side" t-if="this.data.officer">
+                        <div class="o_pay_card">
+                            <div class="o_pay_card_title">
+                                Advances &amp; loans
+                                <a href="#" class="small ms-auto" t-on-click.prevent="() => this.openAction('ebshel_hr_payroll.loan_action')">All</a>
+                            </div>
+                            <div class="o_pay_side_figures">
+                                <div><b t-out="this.data.loans.count"/><span>being recovered</span></div>
+                                <div><b t-out="this.shortMoney(this.data.loans.balance)"/><span>outstanding</span></div>
+                                <div><b t-out="this.shortMoney(this.data.loans.due)"/><span>due this month</span></div>
+                            </div>
+                            <div t-if="!this.data.requests.length" class="text-muted small">Nothing waits for you.</div>
+                            <div t-foreach="this.data.requests" t-as="request" t-key="request.id" class="o_pay_req" t-on-click="() => this.openLoan(request.id)">
+                                <span class="o_pay_req_kind" t-out="this.kindLabel(request.kind)"/>
+                                <span class="o_pay_req_name" t-out="request.employee"/>
+                                <span class="o_pay_req_amount" t-out="this.shortMoney(request.amount)"/>
+                                <span class="o_pay_badge" t-att-class="'o_pay_badge_' + request.state" t-out="this.stateLabel(request.state)"/>
+                            </div>
+                        </div>
+                        <div class="o_pay_card">
+                            <div class="o_pay_card_title">Shortcuts</div>
+                            <div class="o_pay_links">
+                                <a href="#" t-on-click.prevent="() => this.openAction('ebshel_hr_payroll.payslip_action')">Payslips</a>
+                                <a href="#" t-on-click.prevent="() => this.openAction('ebshel_hr_payroll.payslip_run_action')">Pay runs</a>
+                                <a href="#" t-on-click.prevent="() => this.openAction('ebshel_hr_payroll.payslip_line_action')">Payroll analysis</a>
+                                <a href="#" t-if="this.data.manager" t-on-click.prevent="() => this.openAction('ebshel_hr_payroll.payroll_structure_action')">Salary structures</a>
+                                <a href="#" t-if="this.data.manager" t-on-click.prevent="() => this.openAction('ebshel_hr_payroll.payroll_parameter_action')">Parameters</a>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </t>
+        </div>
+    </t>
+</templates>

@@ -1,0 +1,124 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<odoo>
+    <record id="payslip_run_view_list" model="ir.ui.view">
+        <field name="name">hr.payslip.run.list</field>
+        <field name="model">hr.payslip.run</field>
+        <field name="arch" type="xml">
+            <list decoration-muted="state == 'cancel'">
+                <field name="name"/>
+                <field name="date_from"/>
+                <field name="date_to"/>
+                <field name="slip_count" string="Payslips"/>
+                <field name="gross_amount"/>
+                <field name="deduction_amount"/>
+                <field name="net_amount"/>
+                <field name="payment_date" optional="show"/>
+                <field name="currency_id" column_invisible="1"/>
+                <field name="state" widget="badge" decoration-info="state == 'draft'" decoration-primary="state == 'done'" decoration-success="state == 'paid'"/>
+            </list>
+        </field>
+    </record>
+
+    <record id="payslip_run_view_form" model="ir.ui.view">
+        <field name="name">hr.payslip.run.form</field>
+        <field name="model">hr.payslip.run</field>
+        <field name="arch" type="xml">
+            <form>
+                <header>
+                    <button name="action_generate" type="object" string="Prepare Payslips" class="btn-primary"
+                            invisible="state != 'draft' or slip_count"/>
+                    <button name="action_confirm" type="object" string="Confirm" class="btn-primary"
+                            invisible="state != 'draft' or not slip_count"
+                            confirm="Confirm every payslip of this pay run? They are numbered and locked."/>
+                    <button name="action_open_pay" type="object" string="Mark as Paid" class="btn-primary"
+                            invisible="state != 'done'"/>
+                    <button name="action_generate" type="object" string="Compute Again / Add Missing"
+                            invisible="state != 'draft' or not slip_count"
+                            help="Computes every draft payslip again, and adds the employees who have no payslip for the period yet."/>
+                    <button name="%(payslip_input_fill_action)d" type="action" string="Add an Entry to Many"
+                            invisible="state != 'draft' or not slip_count" context="{'default_run_id': id}"
+                            help="A bonus, an incentive, a fine: on many payslips at once, or from a pasted list."/>
+                    <button name="action_export" type="object" string="Export" icon="download" invisible="not slip_count"/>
+                    <button name="action_print_payslips" type="object" string="Print Payslips" icon="print" invisible="not slip_count"/>
+                    <button name="action_send_payslips" type="object" string="Send Payslips" icon="mail"
+                            invisible="state not in ('done', 'paid')"
+                            confirm="E-mail each employee their payslip?"/>
+                    <button name="action_draft" type="object" string="Reopen" invisible="state not in ('done', 'paid', 'cancel')"
+                            groups="ebshel_hr_payroll.group_payroll_manager"
+                            confirm="Reopen this pay run? Its payslips become drafts again and its journal entries are reversed."/>
+                    <button name="action_cancel" type="object" string="Cancel" invisible="state != 'draft'"
+                            confirm="Cancel this pay run and its payslips?"/>
+                    <field name="state" widget="statusbar" statusbar_visible="draft,done,paid"/>
+                </header>
+                <sheet>
+                    <div class="oe_button_box" name="button_box">
+                        <button name="action_open_slips" type="object" class="oe_stat_button" icon="article">
+                            <field name="slip_count" widget="statinfo" string="Payslips"/>
+                        </button>
+                        <button name="action_open_issues" type="object" class="oe_stat_button" icon="warning"
+                                invisible="not issue_count">
+                            <field name="issue_count" widget="statinfo" string="To Check"/>
+                        </button>
+                    </div>
+                    <div class="oe_title">
+                        <h1><field name="name" readonly="state != 'draft'" placeholder="Salary November 2026"/></h1>
+                    </div>
+                    <group>
+                        <group>
+                            <label for="date_from" string="Period"/>
+                            <div class="o_row">
+                                <field name="date_from" readonly="state != 'draft' or slip_count" class="oe_inline"/>
+                                <span class="mx-2">to</span>
+                                <field name="date_to" readonly="state != 'draft' or slip_count" class="oe_inline"/>
+                            </div>
+                            <field name="structure_ids" widget="many2many_tags" readonly="state != 'draft'" options="{'no_create': True}"
+                                   placeholder="Everyone with a salary structure"/>
+                            <field name="department_ids" widget="many2many_tags" readonly="state != 'draft'" options="{'no_create': True}"
+                                   placeholder="Every department"/>
+                        </group>
+                        <group>
+                            <field name="company_id" groups="base.group_multi_company" readonly="slip_count"/>
+                            <field name="payment_date" invisible="not payment_date"/>
+                            <field name="move_id" invisible="not move_id" groups="account.group_account_readonly"/>
+                            <field name="payment_move_id" invisible="not payment_move_id" groups="account.group_account_readonly"/>
+                        </group>
+                    </group>
+                    <field name="currency_id" invisible="1"/>
+                    <field name="sheet" widget="pay_sheet" nolabel="1" invisible="not slip_count"/>
+                    <field name="note" placeholder="A note about this pay run..."/>
+                </sheet>
+                <chatter/>
+            </form>
+        </field>
+    </record>
+
+    <record id="payslip_run_view_search" model="ir.ui.view">
+        <field name="name">hr.payslip.run.search</field>
+        <field name="model">hr.payslip.run</field>
+        <field name="arch" type="xml">
+            <search>
+                <field name="name"/>
+                <filter name="draft" string="In Preparation" domain="[('state', '=', 'draft')]"/>
+                <filter name="done" string="Confirmed" domain="[('state', '=', 'done')]"/>
+                <filter name="paid" string="Paid" domain="[('state', '=', 'paid')]"/>
+                <separator/>
+                <filter name="period" string="Period" date="date_from"/>
+            </search>
+        </field>
+    </record>
+
+    <record id="payslip_run_action" model="ir.actions.act_window">
+        <field name="name">Pay Runs</field>
+        <field name="res_model">hr.payslip.run</field>
+        <field name="view_mode">list,form</field>
+        <field name="help" type="html">
+            <p class="o_view_nocontent_smiling_face">No pay run yet</p>
+            <p>A pay run pays everyone for a period: it makes the payslips, you check them, confirm, and mark them paid.</p>
+        </field>
+    </record>
+
+    <record id="payroll_desk_action" model="ir.actions.client">
+        <field name="name">Payroll</field>
+        <field name="tag">ebshel_hr_payroll.desk</field>
+    </record>
+</odoo>

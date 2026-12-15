@@ -1,0 +1,37 @@
+id,name,model_id,group_id/id,operation,domain
+access_parameter_user,Payroll parameter: officers read,hr.payroll.parameter,group_payroll_user,r,
+access_parameter_manager,Payroll parameter: administrators,hr.payroll.parameter,group_payroll_manager,crud,
+access_parameter_value_user,Payroll parameter value: officers read,hr.payroll.parameter.value,group_payroll_user,r,
+access_parameter_value_manager,Payroll parameter value: administrators,hr.payroll.parameter.value,group_payroll_manager,crud,
+access_slab_user,Payroll slab: officers read,hr.payroll.slab,group_payroll_user,r,
+access_slab_manager,Payroll slab: administrators,hr.payroll.slab,group_payroll_manager,crud,
+access_slab_line_user,Payroll slab band: officers read,hr.payroll.slab.line,group_payroll_user,r,
+access_slab_line_manager,Payroll slab band: administrators,hr.payroll.slab.line,group_payroll_manager,crud,
+access_category_hr,Salary category: HR reads,hr.salary.rule.category,hr.group_hr_user,r,
+access_category_manager,Salary category: administrators,hr.salary.rule.category,group_payroll_manager,crud,
+access_structure_hr,Salary structure: HR reads,hr.payroll.structure,hr.group_hr_user,r,
+access_structure_manager,Salary structure: administrators,hr.payroll.structure,group_payroll_manager,crud,
+access_rule_hr,Salary component: HR reads,hr.salary.rule,hr.group_hr_user,r,
+access_rule_manager,Salary component: administrators,hr.salary.rule,group_payroll_manager,crud,
+access_input_type_self,Payslip entry type: employees read,hr.payslip.input.type,group_payroll_self,r,
+access_input_type_manager,Payslip entry type: administrators,hr.payslip.input.type,group_payroll_manager,crud,
+access_salary_line_hr,Employee salary component: HR reads,hr.version.salary.line,hr.group_hr_user,r,
+access_salary_line_hr_manager,Employee salary component: HR managers,hr.version.salary.line,hr.group_hr_manager,crud,
+access_payslip_self,Payslip: own once confirmed,hr.payslip,group_payroll_self,r,"[('employee_id.user_id', '=', user.id), ('state', 'in', ('done', 'paid'))]"
+access_payslip_user,Payslip: officers,hr.payslip,group_payroll_user,crud,
+rule_payslip_company,Payslip: multi-company,hr.payslip,,crud,"[('company_id', 'in', company_ids)]"
+access_payslip_line_self,Payslip line: own once confirmed,hr.payslip.line,group_payroll_self,r,"[('slip_id.employee_id.user_id', '=', user.id), ('slip_id.state', 'in', ('done', 'paid'))]"
+access_payslip_line_user,Payslip line: officers,hr.payslip.line,group_payroll_user,crud,
+access_payslip_input_self,Payslip entry: own once confirmed,hr.payslip.input,group_payroll_self,r,"[('slip_id.employee_id.user_id', '=', user.id), ('slip_id.state', 'in', ('done', 'paid'))]"
+access_payslip_input_user,Payslip entry: officers,hr.payslip.input,group_payroll_user,crud,
+access_run_user,Pay run: officers,hr.payslip.run,group_payroll_user,crud,
+rule_run_company,Pay run: multi-company,hr.payslip.run,,crud,"[('company_id', 'in', company_ids)]"
+access_loan_self,Advance / loan: own,hr.loan,group_payroll_self,cru,"[('employee_id.user_id', '=', user.id)]"
+access_loan_user,Advance / loan: officers,hr.loan,group_payroll_user,crud,
+rule_loan_company,Advance / loan: multi-company,hr.loan,,crud,"[('company_id', 'in', company_ids)]"
+access_loan_line_self,Instalment: own,hr.loan.line,group_payroll_self,r,"[('loan_id.employee_id.user_id', '=', user.id)]"
+access_loan_line_user,Instalment: officers,hr.loan.line,group_payroll_user,crud,
+access_export_user,Pay run export: officers,hr.payslip.export,group_payroll_user,crud,
+access_pay_user,Mark as paid: officers,hr.payslip.pay,group_payroll_user,crud,
+access_settle_user,Settle advance / loan: officers,hr.loan.settle,group_payroll_user,crud,
+access_input_fill_user,Add entry to many payslips: officers,hr.payslip.input.fill,group_payroll_user,crud,

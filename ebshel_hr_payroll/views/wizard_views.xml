@@ -1,0 +1,119 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<odoo>
+    <record id="payslip_export_view_form" model="ir.ui.view">
+        <field name="name">hr.payslip.export.form</field>
+        <field name="model">hr.payslip.export</field>
+        <field name="arch" type="xml">
+            <form>
+                <group>
+                    <field name="run_id" readonly="1" options="{'no_open': True}"/>
+                    <field name="file_format" widget="radio"/>
+                </group>
+                <footer>
+                    <button name="action_export" type="object" string="Download" class="btn-primary" icon="download"/>
+                    <button special="cancel" string="Close"/>
+                </footer>
+            </form>
+        </field>
+    </record>
+
+    <record id="payslip_pay_view_form" model="ir.ui.view">
+        <field name="name">hr.payslip.pay.form</field>
+        <field name="model">hr.payslip.pay</field>
+        <field name="arch" type="xml">
+            <form>
+                <field name="posts" invisible="1"/>
+                <field name="currency_id" invisible="1"/>
+                <field name="company_id" invisible="1"/>
+                <group>
+                    <group>
+                        <field name="count" string="Payslips"/>
+                        <field name="amount" string="Net Pay"/>
+                    </group>
+                    <group>
+                        <field name="payment_date"/>
+                        <field name="journal_id" invisible="not posts" required="posts" options="{'no_create': True}"/>
+                        <field name="reference" placeholder="Bank reference, cheque number..."/>
+                    </group>
+                </group>
+                <footer>
+                    <button name="action_pay" type="object" string="Mark as Paid" class="btn-primary"/>
+                    <button special="cancel" string="Discard"/>
+                </footer>
+            </form>
+        </field>
+    </record>
+
+    <record id="loan_settle_view_form" model="ir.ui.view">
+        <field name="name">hr.loan.settle.form</field>
+        <field name="model">hr.loan.settle</field>
+        <field name="arch" type="xml">
+            <form>
+                <field name="posts" invisible="1"/>
+                <field name="currency_id" invisible="1"/>
+                <group>
+                    <field name="loan_id" readonly="1" options="{'no_open': True}"/>
+                    <field name="balance" string="Outstanding"/>
+                    <field name="mode" widget="radio"/>
+                </group>
+                <group invisible="mode != 'direct'">
+                    <group>
+                        <field name="amount" required="mode == 'direct'"/>
+                        <field name="date"/>
+                    </group>
+                    <group>
+                        <field name="journal_id" invisible="not posts" required="posts and mode == 'direct'" options="{'no_create': True}"/>
+                    </group>
+                </group>
+                <group invisible="mode == 'direct'">
+                    <group>
+                        <field name="instalments" invisible="mode != 'plan'" required="mode == 'plan'"/>
+                        <field name="first_due" required="mode != 'direct'"/>
+                    </group>
+                </group>
+                <footer>
+                    <button name="action_apply" type="object" string="Apply" class="btn-primary"/>
+                    <button special="cancel" string="Discard"/>
+                </footer>
+            </form>
+        </field>
+    </record>
+
+    <record id="payslip_input_fill_view_form" model="ir.ui.view">
+        <field name="name">hr.payslip.input.fill.form</field>
+        <field name="model">hr.payslip.input.fill</field>
+        <field name="arch" type="xml">
+            <form>
+                <field name="currency_id" invisible="1"/>
+                <group>
+                    <group>
+                        <field name="run_id" readonly="1" options="{'no_open': True}"/>
+                        <field name="input_type_id" options="{'no_create': True, 'no_open': True}"/>
+                        <field name="name" placeholder="e.g. Onam bonus"/>
+                    </group>
+                    <group>
+                        <field name="mode" widget="radio"/>
+                        <field name="replace"/>
+                    </group>
+                </group>
+                <group invisible="mode != 'same'">
+                    <field name="amount" required="mode == 'same'"/>
+                    <field name="employee_ids" widget="many2many_tags" options="{'no_create': True}" placeholder="Everyone in the pay run"/>
+                </group>
+                <group invisible="mode != 'list'">
+                    <field name="pasted" required="mode == 'list'" placeholder="EMP001    12500&#10;EMP002    8400&#10;or: Employee name, amount"/>
+                </group>
+                <footer>
+                    <button name="action_apply" type="object" string="Add and Compute" class="btn-primary"/>
+                    <button special="cancel" string="Discard"/>
+                </footer>
+            </form>
+        </field>
+    </record>
+    <record id="payslip_input_fill_action" model="ir.actions.act_window">
+        <field name="name">Add an Entry to Many Payslips</field>
+        <field name="res_model">hr.payslip.input.fill</field>
+        <field name="view_mode">form</field>
+        <field name="target">new</field>
+    </record>
+</odoo>

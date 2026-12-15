@@ -1,0 +1,48 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<odoo>
+    <!--
+        Three rights.
+
+        Own payslips  - an employee: reads the payslips confirmed for them and asks
+                        for a salary advance or a loan.
+        Officer       - prepares, confirms and pays the pay runs; approves and
+                        follows advances and loans.
+        Administrator - also sets the salaries, the structures, the components and
+                        the parameters.
+    -->
+    <record id="res_groups_privilege_payroll" model="res.groups.privilege">
+        <field name="name">Payroll</field>
+        <field name="category_id" ref="base.module_category_human_resources"/>
+        <field name="sequence" eval="12"/>
+    </record>
+
+    <record id="group_payroll_self" model="res.groups">
+        <field name="name">Own Payslips</field>
+        <field name="sequence" eval="5"/>
+        <field name="privilege_id" ref="res_groups_privilege_payroll"/>
+        <field name="comment">Reads the payslips confirmed for them; asks for a salary advance or a loan.</field>
+        <field name="implied_ids" eval="[(4, ref('base.group_user'))]"/>
+    </record>
+
+    <record id="group_payroll_user" model="res.groups">
+        <field name="name">Officer</field>
+        <field name="sequence" eval="10"/>
+        <field name="privilege_id" ref="res_groups_privilege_payroll"/>
+        <field name="comment">Prepares, confirms and pays the pay runs; approves advances and loans.</field>
+        <field name="implied_ids" eval="[(4, ref('group_payroll_self')), (4, ref('hr.group_hr_user'))]"/>
+    </record>
+
+    <record id="group_payroll_manager" model="res.groups">
+        <field name="name">Administrator</field>
+        <field name="sequence" eval="20"/>
+        <field name="privilege_id" ref="res_groups_privilege_payroll"/>
+        <field name="comment">Sets the salaries, the salary structures and the payroll parameters.</field>
+        <field name="implied_ids" eval="[(4, ref('group_payroll_user')), (4, ref('hr.group_hr_manager'))]"/>
+    </record>
+
+    <record id="base.user_admin" model="res.users">
+        <field name="group_ids" eval="[(4, ref('group_payroll_manager'))]"/>
+    </record>
+
+    <!-- Record access (permissions and the multi-company restrictions) is in ir.access.csv. -->
+</odoo>

@@ -1,0 +1,77 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<odoo>
+    <record id="view_employee_form" model="ir.ui.view">
+        <field name="name">hr.employee.form.payroll.in</field>
+        <field name="model">hr.employee</field>
+        <field name="inherit_id" ref="ebshel_hr_payroll.view_employee_form"/>
+        <field name="arch" type="xml">
+            <xpath expr="//div[@name='salary_setup']" position="after">
+                <div class="o_horizontal_separator text-uppercase fw-bolder small mt-3 mb-2">Statutory (India)</div>
+                <group name="statutory_in">
+                    <group>
+                        <field name="l10n_in_pf_member"/>
+                        <field name="l10n_in_pf_above_ceiling" invisible="not l10n_in_pf_member"/>
+                        <field name="l10n_in_uan" invisible="not l10n_in_pf_member"/>
+                        <field name="l10n_in_pf_number" invisible="not l10n_in_pf_member"/>
+                        <field name="l10n_in_esi_member"/>
+                        <field name="l10n_in_esic_number" invisible="not l10n_in_esi_member"/>
+                        <field name="l10n_in_lwf_member"/>
+                    </group>
+                    <group>
+                        <field name="l10n_in_pan"/>
+                        <field name="l10n_in_tax_regime" widget="radio" options="{'horizontal': True}"/>
+                        <field name="l10n_in_tds_exempt"/>
+                        <field name="l10n_in_tds_amount" invisible="l10n_in_tds_exempt"/>
+                        <field name="l10n_in_pt_amount"/>
+                        <field name="l10n_in_guardian_name"/>
+                        <field name="l10n_in_designation_code"/>
+                    </group>
+                </group>
+            </xpath>
+        </field>
+    </record>
+
+    <record id="salary_rule_view_form" model="ir.ui.view">
+        <field name="name">hr.salary.rule.form.in</field>
+        <field name="model">hr.salary.rule</field>
+        <field name="inherit_id" ref="ebshel_hr_payroll.salary_rule_view_form"/>
+        <field name="arch" type="xml">
+            <field name="appears_on_payslip" position="after">
+                <field name="l10n_in_wps_column" invisible="kind == 'employer'"/>
+            </field>
+        </field>
+    </record>
+
+    <record id="payroll_structure_view_form" model="ir.ui.view">
+        <field name="name">hr.payroll.structure.form.in</field>
+        <field name="model">hr.payroll.structure</field>
+        <field name="inherit_id" ref="ebshel_hr_payroll.payroll_structure_view_form"/>
+        <field name="arch" type="xml">
+            <xpath expr="//field[@name='rule_ids']/list/field[@name='amount_type']" position="after">
+                <field name="l10n_in_wps_column" optional="hide"/>
+            </xpath>
+        </field>
+    </record>
+
+    <record id="payslip_input_type_view_list" model="ir.ui.view">
+        <field name="name">hr.payslip.input.type.list.in</field>
+        <field name="model">hr.payslip.input.type</field>
+        <field name="inherit_id" ref="ebshel_hr_payroll.payslip_input_type_view_list"/>
+        <field name="arch" type="xml">
+            <field name="kind" position="after">
+                <field name="l10n_in_wps_column" optional="show"/>
+            </field>
+        </field>
+    </record>
+
+    <template id="report_payslip_document" inherit_id="ebshel_hr_payroll.report_payslip_document">
+        <xpath expr="//tr[@name='payment_row']" position="after">
+            <tr t-if="employee.l10n_in_uan or employee.l10n_in_esic_number or employee.l10n_in_pan">
+                <td class="text-muted">UAN</td>
+                <td><span t-out="employee.l10n_in_uan or ''"/></td>
+                <td class="text-muted">ESI No. · PAN</td>
+                <td><span t-out="employee.l10n_in_esic_number or '-'"/> · <span t-out="employee.l10n_in_pan or '-'"/></td>
+            </tr>
+        </xpath>
+    </template>
+</odoo>

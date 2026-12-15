@@ -1,0 +1,265 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<odoo>
+    <record id="salary_rule_view_form" model="ir.ui.view">
+        <field name="name">hr.salary.rule.form</field>
+        <field name="model">hr.salary.rule</field>
+        <field name="arch" type="xml">
+            <form>
+                <sheet>
+                    <div class="oe_title">
+                        <label for="name"/>
+                        <h2><field name="name" placeholder="e.g. House Rent Allowance"/></h2>
+                    </div>
+                    <group>
+                        <group>
+                            <field name="code" placeholder="HRA"/>
+                            <field name="category_id" options="{'no_create': True}"/>
+                            <field name="sequence"/>
+                            <field name="active" widget="boolean_toggle"/>
+                        </group>
+                        <group>
+                            <field name="amount_type" widget="radio"/>
+                            <field name="amount_fixed" invisible="amount_type != 'fixed'"/>
+                            <label for="percent" invisible="amount_type != 'percent'"/>
+                            <div class="o_row" invisible="amount_type != 'percent'">
+                                <field name="percent" class="oe_inline"/><span class="mx-1">% of</span>
+                                <field name="percent_base" class="oe_inline" required="amount_type == 'percent'"/>
+                            </div>
+                        </group>
+                    </group>
+                    <group invisible="amount_type != 'formula'">
+                        <field name="formula" widget="code" options="{'mode': 'python'}" required="amount_type == 'formula'"/>
+                    </group>
+                    <group>
+                        <group>
+                            <field name="condition" placeholder="Always"/>
+                            <field name="prorate"/>
+                            <field name="rounding"/>
+                            <field name="appears_on_payslip"/>
+                        </group>
+                        <group string="Accounting" groups="account.group_account_readonly">
+                            <field name="account_debit_id" options="{'no_create': True}"/>
+                            <field name="account_credit_id" options="{'no_create': True}"/>
+                        </group>
+                    </group>
+                    <field name="note" placeholder="What this component is, where the figure comes from..."/>
+                    <div invisible="amount_type not in ('formula', 'percent') and not condition" class="mt-2">
+                        <div class="o_horizontal_separator">What a formula can read</div>
+                        <field name="formula_help" class="font-monospace small text-muted" nolabel="1"/>
+                    </div>
+                </sheet>
+            </form>
+        </field>
+    </record>
+
+    <record id="payroll_structure_view_list" model="ir.ui.view">
+        <field name="name">hr.payroll.structure.list</field>
+        <field name="model">hr.payroll.structure</field>
+        <field name="arch" type="xml">
+            <list>
+                <field name="sequence" widget="handle"/>
+                <field name="name"/>
+                <field name="code" optional="show"/>
+                <field name="day_basis"/>
+                <field name="lop_mode"/>
+                <field name="employee_count" string="Employees"/>
+                <field name="company_id" groups="base.group_multi_company" optional="show"/>
+            </list>
+        </field>
+    </record>
+
+    <record id="payroll_structure_view_form" model="ir.ui.view">
+        <field name="name">hr.payroll.structure.form</field>
+        <field name="model">hr.payroll.structure</field>
+        <field name="arch" type="xml">
+            <form>
+                <sheet>
+                    <div class="oe_button_box" name="button_box">
+                        <button name="action_open_employees" type="object" class="oe_stat_button" icon="group">
+                            <field name="employee_count" widget="statinfo" string="Employees"/>
+                        </button>
+                    </div>
+                    <widget name="web_ribbon" title="Archived" bg_color="text-bg-danger" invisible="active"/>
+                    <field name="active" invisible="1"/>
+                    <div class="oe_title">
+                        <label for="name"/>
+                        <h1><field name="name" placeholder="e.g. Monthly Salary"/></h1>
+                    </div>
+                    <group>
+                        <group>
+                            <field name="code"/>
+                            <field name="day_basis"/>
+                            <field name="lop_mode" widget="radio"/>
+                        </group>
+                        <group>
+                            <field name="country_id" options="{'no_create': True, 'no_open': True}"/>
+                            <field name="company_id" groups="base.group_multi_company" options="{'no_create': True}"/>
+                        </group>
+                    </group>
+                    <notebook>
+                        <page string="Salary Components" name="rules">
+                            <field name="rule_ids" context="{'default_structure_id': id}">
+                                <list decoration-muted="not active">
+                                    <field name="sequence" widget="handle"/>
+                                    <field name="name"/>
+                                    <field name="code"/>
+                                    <field name="category_id"/>
+                                    <field name="kind"/>
+                                    <field name="amount_type"/>
+                                    <field name="prorate" optional="show"/>
+                                    <field name="appears_on_payslip" optional="hide"/>
+                                    <field name="active" column_invisible="1"/>
+                                </list>
+                            </field>
+                            <div class="text-muted small">Computed from top to bottom: a component can read the ones above it.</div>
+                        </page>
+                        <page string="Note" name="note">
+                            <field name="note"/>
+                        </page>
+                    </notebook>
+                </sheet>
+            </form>
+        </field>
+    </record>
+
+    <record id="payroll_structure_action" model="ir.actions.act_window">
+        <field name="name">Salary Structures</field>
+        <field name="res_model">hr.payroll.structure</field>
+        <field name="view_mode">list,form</field>
+    </record>
+
+    <record id="salary_rule_category_view_list" model="ir.ui.view">
+        <field name="name">hr.salary.rule.category.list</field>
+        <field name="model">hr.salary.rule.category</field>
+        <field name="arch" type="xml">
+            <list editable="bottom">
+                <field name="sequence" widget="handle"/>
+                <field name="name"/>
+                <field name="code"/>
+                <field name="kind"/>
+            </list>
+        </field>
+    </record>
+    <record id="salary_rule_category_action" model="ir.actions.act_window">
+        <field name="name">Component Categories</field>
+        <field name="res_model">hr.salary.rule.category</field>
+        <field name="view_mode">list</field>
+    </record>
+
+    <record id="payslip_input_type_view_list" model="ir.ui.view">
+        <field name="name">hr.payslip.input.type.list</field>
+        <field name="model">hr.payslip.input.type</field>
+        <field name="arch" type="xml">
+            <list editable="bottom">
+                <field name="sequence"/>
+                <field name="name"/>
+                <field name="code"/>
+                <field name="category_id" options="{'no_create': True}"/>
+                <field name="kind"/>
+                <field name="account_id" optional="hide" groups="account.group_account_readonly" options="{'no_create': True}"/>
+                <field name="active" widget="boolean_toggle"/>
+            </list>
+        </field>
+    </record>
+    <record id="payslip_input_type_action" model="ir.actions.act_window">
+        <field name="name">Other Earnings &amp; Deductions</field>
+        <field name="res_model">hr.payslip.input.type</field>
+        <field name="view_mode">list</field>
+        <field name="context">{'active_test': False}</field>
+    </record>
+
+    <record id="payroll_parameter_view_list" model="ir.ui.view">
+        <field name="name">hr.payroll.parameter.list</field>
+        <field name="model">hr.payroll.parameter</field>
+        <field name="arch" type="xml">
+            <list>
+                <field name="code"/>
+                <field name="name"/>
+                <field name="current_value"/>
+                <field name="country_id" optional="show"/>
+            </list>
+        </field>
+    </record>
+    <record id="payroll_parameter_view_form" model="ir.ui.view">
+        <field name="name">hr.payroll.parameter.form</field>
+        <field name="model">hr.payroll.parameter</field>
+        <field name="arch" type="xml">
+            <form>
+                <sheet>
+                    <div class="oe_title"><h2><field name="name" placeholder="e.g. Provident fund wage ceiling"/></h2></div>
+                    <group>
+                        <group>
+                            <field name="code"/>
+                            <field name="country_id" options="{'no_create': True, 'no_open': True}"/>
+                        </group>
+                        <group><field name="current_value"/></group>
+                    </group>
+                    <field name="value_ids">
+                        <list editable="top">
+                            <field name="date_from"/>
+                            <field name="value"/>
+                            <field name="note"/>
+                        </list>
+                    </field>
+                    <div class="text-muted small">A payslip uses the value in force on the last day of its period: add a line when the figure changes, never overwrite the old one.</div>
+                    <field name="note" placeholder="Where the figure comes from..."/>
+                </sheet>
+            </form>
+        </field>
+    </record>
+    <record id="payroll_parameter_action" model="ir.actions.act_window">
+        <field name="name">Parameters</field>
+        <field name="res_model">hr.payroll.parameter</field>
+        <field name="view_mode">list,form</field>
+    </record>
+
+    <record id="payroll_slab_view_list" model="ir.ui.view">
+        <field name="name">hr.payroll.slab.list</field>
+        <field name="model">hr.payroll.slab</field>
+        <field name="arch" type="xml">
+            <list>
+                <field name="code"/>
+                <field name="name"/>
+                <field name="state_id" optional="show"/>
+                <field name="date_from"/>
+                <field name="period"/>
+            </list>
+        </field>
+    </record>
+    <record id="payroll_slab_view_form" model="ir.ui.view">
+        <field name="name">hr.payroll.slab.form</field>
+        <field name="model">hr.payroll.slab</field>
+        <field name="arch" type="xml">
+            <form>
+                <sheet>
+                    <div class="oe_title"><h2><field name="name"/></h2></div>
+                    <group>
+                        <group>
+                            <field name="code"/>
+                            <field name="date_from"/>
+                            <field name="period"/>
+                        </group>
+                        <group>
+                            <field name="country_id" options="{'no_create': True, 'no_open': True}"/>
+                            <field name="state_id" options="{'no_create': True, 'no_open': True}"/>
+                            <field name="active" widget="boolean_toggle"/>
+                        </group>
+                    </group>
+                    <field name="line_ids">
+                        <list editable="bottom">
+                            <field name="limit_from"/>
+                            <field name="amount"/>
+                            <field name="rate"/>
+                        </list>
+                    </field>
+                    <field name="note" placeholder="Where the table comes from..."/>
+                </sheet>
+            </form>
+        </field>
+    </record>
+    <record id="payroll_slab_action" model="ir.actions.act_window">
+        <field name="name">Slab Tables</field>
+        <field name="res_model">hr.payroll.slab</field>
+        <field name="view_mode">list,form</field>
+    </record>
+</odoo>

@@ -1,0 +1,252 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<odoo>
+    <record id="payslip_view_list" model="ir.ui.view">
+        <field name="name">hr.payslip.list</field>
+        <field name="model">hr.payslip</field>
+        <field name="arch" type="xml">
+            <list decoration-muted="state == 'cancel'" decoration-warning="issue and state == 'draft'">
+                <field name="number" optional="show"/>
+                <field name="employee_id" widget="many2one_avatar_employee" options="{'no_open': True}"/>
+                <field name="department_id" optional="hide"/>
+                <field name="date_from"/>
+                <field name="date_to" optional="hide"/>
+                <field name="days_paid" string="Paid Days"/>
+                <field name="days_lop" string="LOP" optional="show"/>
+                <field name="gross_amount" sum="Earnings"/>
+                <field name="deduction_amount" sum="Deductions"/>
+                <field name="net_amount" sum="Net Pay"/>
+                <field name="issue" optional="show"/>
+                <field name="run_id" optional="hide"/>
+                <field name="currency_id" column_invisible="1"/>
+                <field name="state" widget="badge" decoration-info="state == 'draft'" decoration-success="state == 'paid'" decoration-primary="state == 'done'"/>
+            </list>
+        </field>
+    </record>
+
+    <record id="payslip_view_form" model="ir.ui.view">
+        <field name="name">hr.payslip.form</field>
+        <field name="model">hr.payslip</field>
+        <field name="arch" type="xml">
+            <form>
+                <header>
+                    <button name="action_compute" type="object" string="Compute" class="btn-primary"
+                            invisible="state != 'draft' or line_ids" groups="ebshel_hr_payroll.group_payroll_user"/>
+                    <button name="action_compute" type="object" string="Compute Again"
+                            invisible="state != 'draft' or not line_ids" groups="ebshel_hr_payroll.group_payroll_user"/>
+                    <button name="action_confirm" type="object" string="Confirm" class="btn-primary"
+                            invisible="state != 'draft' or not line_ids or run_id" groups="ebshel_hr_payroll.group_payroll_user"/>
+                    <button name="action_open_pay" type="object" string="Mark as Paid" class="btn-primary"
+                            invisible="state != 'done'" groups="ebshel_hr_payroll.group_payroll_user"/>
+                    <button name="action_print" type="object" string="Print" icon="print" invisible="not line_ids"/>
+                    <button name="action_send_one" type="object" string="Send by E-mail" icon="mail"
+                            invisible="state not in ('done', 'paid')" groups="ebshel_hr_payroll.group_payroll_user"/>
+                    <button name="action_draft" type="object" string="Set to Draft"
+                            invisible="state == 'draft' or run_id" groups="ebshel_hr_payroll.group_payroll_user"/>
+                    <button name="action_cancel" type="object" string="Cancel"
+                            invisible="state in ('cancel', 'paid') or run_id" groups="ebshel_hr_payroll.group_payroll_user"
+                            confirm="Cancel this payslip?"/>
+                    <field name="state" widget="statusbar" statusbar_visible="draft,done,paid"/>
+                </header>
+                <sheet>
+                    <div class="alert alert-warning py-2 mb-2" role="alert" invisible="not issue or state != 'draft'">
+                        <field name="issue" nolabel="1" readonly="1"/>
+                    </div>
+                    <div class="oe_title">
+                        <h2><field name="name" readonly="state != 'draft'"/></h2>
+                    </div>
+                    <group>
+                        <group>
+                            <field name="employee_id" readonly="state != 'draft' or line_ids" options="{'no_open': True, 'no_create': True}"/>
+                            <field name="structure_id" readonly="state != 'draft'" options="{'no_open': True, 'no_create': True}"/>
+                            <field name="department_id" invisible="not department_id" options="{'no_open': True}"/>
+                            <field name="job_title" invisible="not job_title"/>
+                        </group>
+                        <group>
+                            <label for="date_from" string="Period"/>
+                            <div class="o_row">
+                                <field name="date_from" readonly="state != 'draft'" class="oe_inline"/>
+                                <span class="mx-2">to</span>
+                                <field name="date_to" readonly="state != 'draft'" class="oe_inline"/>
+                            </div>
+                            <field name="number" invisible="not number"/>
+                            <field name="run_id" invisible="not run_id" readonly="1" groups="ebshel_hr_payroll.group_payroll_user"/>
+                            <field name="pay_mode" readonly="state not in ('draft', 'done')"/>
+                            <field name="bank_account_id" invisible="pay_mode != 'bank' or not bank_account_id" options="{'no_open': True}"/>
+                            <field name="payment_date" invisible="not payment_date"/>
+                            <field name="payment_ref" invisible="state not in ('done', 'paid')" readonly="state == 'paid'"/>
+                            <field name="move_id" invisible="not move_id" groups="account.group_account_readonly"/>
+                        </group>
+                    </group>
+                    <field name="currency_id" invisible="1"/>
+                    <field name="company_id" invisible="1"/>
+                    <field name="days_manual" invisible="1"/>
+                    <field name="statement" widget="payslip_statement" nolabel="1"/>
+                    <notebook>
+                        <page string="Days" name="days">
+                            <group>
+                                <group string="Paid On">
+                                    <field name="days_paid" readonly="state != 'draft'"/>
+                                    <field name="days_lop" readonly="state != 'draft'"/>
+                                    <field name="days_basis"/>
+                                    <field name="overtime_hours" readonly="state != 'draft'"/>
+                                    <button name="action_reset_days" type="object" string="Count the Days Again" class="btn-link px-0"
+                                            invisible="not days_manual or state != 'draft'" colspan="2"
+                                            help="The loss of pay days were typed by hand. Count them again from the time off and the attendance."/>
+                                </group>
+                                <group string="The Period">
+                                    <field name="days_month"/>
+                                    <field name="days_worked"/>
+                                    <field name="days_weekly_off"/>
+                                    <field name="days_holiday"/>
+                                    <field name="days_leave_paid"/>
+                                    <field name="days_leave_unpaid"/>
+                                    <field name="days_absent" invisible="not days_absent"/>
+                                    <field name="days_out" invisible="not days_out"/>
+                                    <field name="leave_summary" invisible="not leave_summary"/>
+                                </group>
+                            </group>
+                        </page>
+                        <page string="Other Earnings &amp; Deductions" name="entries" groups="ebshel_hr_payroll.group_payroll_user">
+                            <field name="input_line_ids" readonly="state != 'draft'">
+                                <list editable="bottom">
+                                    <field name="input_type_id" options="{'no_create': True}" readonly="loan_line_id"/>
+                                    <field name="name" readonly="loan_line_id"/>
+                                    <field name="kind"/>
+                                    <field name="amount"/>
+                                    <field name="loan_line_id" column_invisible="1"/>
+                                    <field name="currency_id" column_invisible="1"/>
+                                </list>
+                            </field>
+                            <div class="text-muted small">Type a bonus, an incentive, a fine... then <b>Compute Again</b>. Instalments of advances and loans come by themselves.</div>
+                        </page>
+                        <page string="Computation" name="lines" groups="ebshel_hr_payroll.group_payroll_user">
+                            <field name="line_ids" readonly="1">
+                                <list>
+                                    <field name="sequence" column_invisible="1"/>
+                                    <field name="name"/>
+                                    <field name="code"/>
+                                    <field name="category_id"/>
+                                    <field name="kind"/>
+                                    <field name="full_amount" optional="show"/>
+                                    <field name="amount" sum="Total"/>
+                                    <field name="currency_id" column_invisible="1"/>
+                                </list>
+                            </field>
+                        </page>
+                        <page string="Note" name="note">
+                            <field name="note" placeholder="Printed on the payslip." readonly="state == 'paid'"/>
+                        </page>
+                    </notebook>
+                </sheet>
+                <chatter/>
+            </form>
+        </field>
+    </record>
+
+    <record id="payslip_view_search" model="ir.ui.view">
+        <field name="name">hr.payslip.search</field>
+        <field name="model">hr.payslip</field>
+        <field name="arch" type="xml">
+            <search>
+                <field name="employee_id"/>
+                <field name="number"/>
+                <field name="run_id"/>
+                <field name="department_id"/>
+                <filter name="draft" string="Draft" domain="[('state', '=', 'draft')]"/>
+                <filter name="done" string="Confirmed" domain="[('state', '=', 'done')]"/>
+                <filter name="paid" string="Paid" domain="[('state', '=', 'paid')]"/>
+                <separator/>
+                <filter name="to_check" string="To Check" domain="[('issue', '!=', False), ('state', '=', 'draft')]"/>
+                <separator/>
+                <filter name="period" string="Period" date="date_from"/>
+                <group>
+                    <filter name="group_employee" string="Employee" context="{'group_by': 'employee_id'}"/>
+                    <filter name="group_month" string="Month" context="{'group_by': 'date_from:month'}"/>
+                    <filter name="group_department" string="Department" context="{'group_by': 'department_id'}"/>
+                    <filter name="group_run" string="Pay Run" context="{'group_by': 'run_id'}"/>
+                    <filter name="group_state" string="Status" context="{'group_by': 'state'}"/>
+                </group>
+            </search>
+        </field>
+    </record>
+
+    <record id="payslip_action" model="ir.actions.act_window">
+        <field name="name">Payslips</field>
+        <field name="res_model">hr.payslip</field>
+        <field name="view_mode">list,form</field>
+        <field name="help" type="html">
+            <p class="o_view_nocontent_smiling_face">No payslip yet</p>
+            <p>Start a pay run from the Payroll desk: it makes the payslips of everyone with a salary structure.</p>
+        </field>
+    </record>
+
+    <record id="payslip_action_mine" model="ir.actions.act_window">
+        <field name="name">My Payslips</field>
+        <field name="res_model">hr.payslip</field>
+        <field name="view_mode">list,form</field>
+        <field name="domain">[('employee_id.user_id', '=', uid), ('state', 'in', ('done', 'paid'))]</field>
+        <field name="context">{'create': False, 'edit': False, 'delete': False}</field>
+        <field name="help" type="html">
+            <p class="o_view_nocontent_smiling_face">No payslip yet</p>
+            <p>Your payslips show here once payroll confirms them.</p>
+        </field>
+    </record>
+
+    <!-- analysis: what was paid, by component -->
+    <record id="payslip_line_view_pivot" model="ir.ui.view">
+        <field name="name">hr.payslip.line.pivot</field>
+        <field name="model">hr.payslip.line</field>
+        <field name="arch" type="xml">
+            <pivot sample="1">
+                <field name="name" type="row"/>
+                <field name="date_from" interval="month" type="col"/>
+                <field name="amount" type="measure"/>
+            </pivot>
+        </field>
+    </record>
+    <record id="payslip_line_view_list" model="ir.ui.view">
+        <field name="name">hr.payslip.line.list</field>
+        <field name="model">hr.payslip.line</field>
+        <field name="arch" type="xml">
+            <list create="0" edit="0" delete="0">
+                <field name="date_from"/>
+                <field name="employee_id"/>
+                <field name="department_id" optional="show"/>
+                <field name="name"/>
+                <field name="kind"/>
+                <field name="amount" sum="Total"/>
+                <field name="currency_id" column_invisible="1"/>
+            </list>
+        </field>
+    </record>
+    <record id="payslip_line_view_search" model="ir.ui.view">
+        <field name="name">hr.payslip.line.search</field>
+        <field name="model">hr.payslip.line</field>
+        <field name="arch" type="xml">
+            <search>
+                <field name="employee_id"/>
+                <field name="name"/>
+                <field name="department_id"/>
+                <filter name="confirmed" string="Confirmed" domain="[('state', 'in', ('done', 'paid'))]"/>
+                <separator/>
+                <filter name="earnings" string="Earnings" domain="[('kind', '=', 'earning')]"/>
+                <filter name="deductions" string="Deductions" domain="[('kind', '=', 'deduction')]"/>
+                <filter name="employer" string="Employer Contributions" domain="[('kind', '=', 'employer')]"/>
+                <separator/>
+                <filter name="period" string="Period" date="date_from"/>
+                <group>
+                    <filter name="group_component" string="Component" context="{'group_by': 'name'}"/>
+                    <filter name="group_employee" string="Employee" context="{'group_by': 'employee_id'}"/>
+                    <filter name="group_department" string="Department" context="{'group_by': 'department_id'}"/>
+                    <filter name="group_month" string="Month" context="{'group_by': 'date_from:month'}"/>
+                </group>
+            </search>
+        </field>
+    </record>
+    <record id="payslip_line_action" model="ir.actions.act_window">
+        <field name="name">Payroll Analysis</field>
+        <field name="res_model">hr.payslip.line</field>
+        <field name="view_mode">pivot,list</field>
+        <field name="context">{'search_default_confirmed': 1}</field>
+    </record>
+</odoo>

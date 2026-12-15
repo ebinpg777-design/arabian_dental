@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<odoo>
+    <menuitem id="menu_payroll_root" name="Payroll" sequence="186"
+              web_icon="ebshel_hr_payroll,static/description/icon.png"
+              groups="ebshel_hr_payroll.group_payroll_self"/>
+
+    <menuitem id="menu_payroll_desk" name="Desk" parent="menu_payroll_root" sequence="1"
+              action="payroll_desk_action" groups="ebshel_hr_payroll.group_payroll_self"/>
+
+    <menuitem id="menu_payroll_mine" name="My Pay" parent="menu_payroll_root" sequence="5"
+              groups="ebshel_hr_payroll.group_payroll_self"/>
+    <menuitem id="menu_payslip_mine" name="My Payslips" parent="menu_payroll_mine" sequence="1"
+              action="payslip_action_mine"/>
+    <menuitem id="menu_loan_mine" name="My Advances &amp; Loans" parent="menu_payroll_mine" sequence="2"
+              action="loan_action_mine"/>
+
+    <menuitem id="menu_payroll_pay" name="Payroll" parent="menu_payroll_root" sequence="10"
+              groups="ebshel_hr_payroll.group_payroll_user"/>
+    <menuitem id="menu_payslip_run" name="Pay Runs" parent="menu_payroll_pay" sequence="1" action="payslip_run_action"/>
+    <menuitem id="menu_payslip" name="Payslips" parent="menu_payroll_pay" sequence="2" action="payslip_action"/>
+    <menuitem id="menu_loan" name="Advances &amp; Loans" parent="menu_payroll_pay" sequence="3" action="loan_action"/>
+
+    <menuitem id="menu_payroll_reporting" name="Reporting" parent="menu_payroll_root" sequence="20"
+              action="payslip_line_action" groups="ebshel_hr_payroll.group_payroll_user"/>
+
+    <menuitem id="menu_payroll_config" name="Configuration" parent="menu_payroll_root" sequence="90"
+              groups="ebshel_hr_payroll.group_payroll_manager"/>
+    <menuitem id="menu_payroll_settings" name="Settings" parent="menu_payroll_config" sequence="1"
+              action="payroll_settings_action" groups="base.group_system"/>
+    <menuitem id="menu_payroll_structure" name="Salary Structures" parent="menu_payroll_config" sequence="10"
+              action="payroll_structure_action"/>
+    <menuitem id="menu_payslip_input_type" name="Other Earnings &amp; Deductions" parent="menu_payroll_config"
+              sequence="20" action="payslip_input_type_action"/>
+    <menuitem id="menu_salary_rule_category" name="Component Categories" parent="menu_payroll_config"
+              sequence="30" action="salary_rule_category_action"/>
+    <menuitem id="menu_payroll_parameter" name="Parameters" parent="menu_payroll_config" sequence="40"
+              action="payroll_parameter_action"/>
+    <menuitem id="menu_payroll_slab" name="Slab Tables" parent="menu_payroll_config" sequence="50"
+              action="payroll_slab_action"/>
+</odoo>

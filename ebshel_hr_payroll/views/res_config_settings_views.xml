@@ -1,0 +1,59 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<odoo>
+    <record id="res_config_settings_view_form" model="ir.ui.view">
+        <field name="name">res.config.settings.form.payroll</field>
+        <field name="model">res.config.settings</field>
+        <field name="inherit_id" ref="base.res_config_settings_view_form"/>
+        <field name="arch" type="xml">
+            <xpath expr="//form" position="inside">
+                <app data-string="Payroll" string="Payroll" name="ebshel_hr_payroll" groups="ebshel_hr_payroll.group_payroll_manager">
+                    <block title="Employees" name="payroll_employees">
+                        <setting string="Employee Self-Service" help="Every employee sees their own payslips and asks for a salary advance or a loan from the Payroll app.">
+                            <field name="group_payroll_self"/>
+                        </setting>
+                        <setting string="Absence Without Leave" company_dependent="1" help="For employees paid from their attendance: a working day with no attendance and no approved time off is a loss of pay day.">
+                            <field name="payroll_absence_is_lop"/>
+                        </setting>
+                    </block>
+                    <block title="Advances &amp; Loans" name="payroll_loans">
+                        <setting string="Salary Advance Limit" company_dependent="1" help="The most an employee may ask, in percent of the monthly wage. 0 = no limit.">
+                            <field name="payroll_advance_limit_percent" class="oe_inline"/> <span>%</span>
+                        </setting>
+                        <setting string="One Advance at a Time" company_dependent="1" help="A new salary advance is refused while an earlier one is still being recovered.">
+                            <field name="payroll_single_advance"/>
+                        </setting>
+                    </block>
+                    <block title="Accounting" name="payroll_accounting">
+                        <setting string="Post Payroll to Accounting" company_dependent="1" help="Confirming a pay run writes one journal entry; paying it writes the payment; advances and loans are posted when paid out and recovered.">
+                            <field name="payroll_post_entries"/>
+                            <div class="content-group mt-2" invisible="not payroll_post_entries">
+                                <div class="row"><label for="payroll_journal_id" class="col-lg-5 o_light_label"/><field name="payroll_journal_id" class="col-lg-7" options="{'no_create': True}"/></div>
+                                <div class="row"><label for="payroll_expense_account_id" class="col-lg-5 o_light_label"/><field name="payroll_expense_account_id" class="col-lg-7" options="{'no_create': True}"/></div>
+                                <div class="row"><label for="payroll_payable_account_id" class="col-lg-5 o_light_label"/><field name="payroll_payable_account_id" class="col-lg-7" options="{'no_create': True}"/></div>
+                                <div class="row"><label for="payroll_deduction_account_id" class="col-lg-5 o_light_label"/><field name="payroll_deduction_account_id" class="col-lg-7" options="{'no_create': True}"/></div>
+                                <div class="row"><label for="payroll_loan_account_id" class="col-lg-5 o_light_label"/><field name="payroll_loan_account_id" class="col-lg-7" options="{'no_create': True}"/></div>
+                            </div>
+                        </setting>
+                    </block>
+                    <block title="Wage Protection System" name="payroll_wps">
+                        <setting string="WPS Salary File" company_dependent="1" help="What the salary information file (SIF) names the employer by. Each employee carries their own person ID and bank code, on the Settings tab of the employee.">
+                            <div class="content-group">
+                                <div class="row"><label for="wps_employer_id" class="col-lg-5 o_light_label"/><field name="wps_employer_id" class="col-lg-7"/></div>
+                                <div class="row"><label for="wps_bank_routing_code" class="col-lg-5 o_light_label"/><field name="wps_bank_routing_code" class="col-lg-7"/></div>
+                                <div class="row"><label for="wps_employer_reference" class="col-lg-5 o_light_label"/><field name="wps_employer_reference" class="col-lg-7"/></div>
+                            </div>
+                        </setting>
+                    </block>
+                </app>
+            </xpath>
+        </field>
+    </record>
+
+    <record id="payroll_settings_action" model="ir.actions.act_window">
+        <field name="name">Settings</field>
+        <field name="res_model">res.config.settings</field>
+        <field name="view_mode">form</field>
+        <field name="target">current</field>
+        <field name="context">{'module': 'ebshel_hr_payroll'}</field>
+    </record>
+</odoo>
