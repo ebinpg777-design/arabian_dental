@@ -37,6 +37,14 @@ At the top of the panel, above the small calendar:
 * **Public holidays ahead** - the next four, with how many days away;
   those within a week are highlighted. A click opens that month.
 
+## On a request
+
+* **"View Overlaps" works on Odoo Community.** The box that says how many
+  team members are off in the same days opened a Gantt chart, a view only
+  Odoo Enterprise has, and ended in "View types not defined gantt". Without
+  Gantt the same requests open as a list. With Gantt installed nothing
+  changes.
+
 ## Technical
 
 * Public holidays are `resource.calendar.leaves` without a resource, for
@@ -49,3 +57,6 @@ At the top of the panel, above the small calendar:
   calendar, as the user.
 * The browser side patches `TimeOffCalendarModel`, the common and year
   renderers and `TimeOffCalendarSidePanel`.
+* `LeaveStatsComponent.action_department_leaves` is patched
+  (`static/src/leave_overlaps.js`); it falls back to Odoo's own action when
+  the `gantt` view is registered.

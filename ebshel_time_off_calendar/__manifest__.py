@@ -1,7 +1,7 @@
 # Part of ebshel_time_off_calendar. See LICENSE file for full copyright and licensing details.
 {
     "name": "Time Off Calendar Plus",
-    "version": "20.0.1.1.0",
+    "version": "20.0.1.2.0",
     "category": "Human Resources/Time Off",
     "summary": "Public holidays named and coloured on the Time Off calendar, how many "
     "are off each day, who is off today, requests waiting and the holidays coming up.",
@@ -23,6 +23,8 @@ planning the week looks for:
 * Darker, easier to read leave labels - past leaves too, which Odoo washes out.
 * Overview comes before My Time in the menu, so the app opens on the team's
   calendar (Odoo's own order is put back on uninstall).
+* "View Overlaps" on a request works without the Gantt view of Odoo Enterprise:
+  the colleagues off in the same days open as a list.
     """,
     "author": "Ebshel Technologies",
     "maintainer": "Ebshel Technologies",
@@ -34,6 +36,7 @@ planning the week looks for:
     "assets": {
         "web.assets_backend": [
             "ebshel_time_off_calendar/static/src/time_off_calendar.js",
+            "ebshel_time_off_calendar/static/src/leave_overlaps.js",
             "ebshel_time_off_calendar/static/src/side_panel.xml",
             "ebshel_time_off_calendar/static/src/time_off_calendar.scss",
         ],
