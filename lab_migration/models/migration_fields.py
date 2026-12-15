@@ -69,3 +69,18 @@ XREF_MODELS = [
 ]
 
 _generated = [_xref(m) for m in XREF_MODELS]
+
+
+class HrEmployee(models.Model):
+    """The source id of an employee is for HR only.
+
+    People without HR rights read employees through the public profile, and Odoo
+    refuses the whole read when a field that is not on that profile is asked for.
+    A stored field with no group is fetched with every other one, so with a bare
+    ``x_src_id`` on it NO such user could read an employee at all - their own
+    time off request would not open ("The fields x_src_id ... are not available
+    for employee public profiles"). Odoo's own rule for this model is the fix: a
+    field that is not public carries the HR group."""
+    _inherit = 'hr.employee'
+
+    x_src_id = fields.Integer(groups='hr.group_hr_user')
