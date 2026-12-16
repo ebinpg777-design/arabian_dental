@@ -249,3 +249,32 @@ class TestBenchTeam(TransactionCase):
         self.assertEqual(summary['totals']['jobs'], 1, "one job on the floor")
         only_ben = Perf.station_summary(workcenter_ids=[self.bench.id], user_ids=[self.ben.id])
         self.assertEqual([row['name'] for row in only_ben['people']], ['Team Ben'])
+
+    # ------------------------------------------ given out before it is started
+    def test_a_job_given_out_before_it_is_started(self):
+        """Given to a technician from the board, nothing else happens to it; the
+        scan that starts it later asks nobody and keeps the name. (client,
+        2026-12-16: "make some works assigned to a technician that doesn't mean
+        starting the work ... no need to ask technician name when doing scan")"""
+        mo, wo = self._job()
+        board = self.Station.assign(wo.id, [self.asha.id])
+        self.assertEqual(wo.bench_user_id, self.asha)
+        self.assertFalse(wo.accepted_at, "given, not taken on")
+        self.assertNotEqual(wo.state, 'progress', "and no clock running")
+        card = next(c for c in board['incoming'] if c['id'] == wo.id)
+        self.assertEqual(card['bench_user_id'], self.asha.id, "the waiting card says whose it is")
+        # the lead is scanning the tray for somebody else: the job keeps its name
+        answer = self.Station.scan(mo.name, self.bench.id, team=[self.ben.id])
+        self.assertEqual(answer['action'], 'accepted', "no question")
+        self.assertIn('Team Asha', answer['message'], "it says whose it is")
+        self.assertEqual(wo.bench_user_id, self.asha)
+        self.assertFalse(wo.bench_helper_ids)
+        self.assertTrue(wo.accepted_at)
+
+    def test_a_job_given_out_can_be_taken_back(self):
+        mo, wo = self._job()
+        self.Station.assign(wo.id, [self.asha.id, self.ben.id])
+        self.Station.assign(wo.id, [])
+        self.assertFalse(wo.bench_user_id | wo.bench_helper_ids)
+        answer = self.Station.scan(mo.name, self.bench.id)
+        self.assertEqual(answer['action'], 'needs_person', "nobody's again: the scan asks")

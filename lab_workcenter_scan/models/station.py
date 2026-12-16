@@ -1891,15 +1891,18 @@ class LabStation(models.AbstractModel):
                 given = self._give_to_team(wo, team)
                 if not given:
                     return self._ask_person(wo, person_id, stage='accepted')
+            # Given by this scan, or given out before it was started (client,
+            # 2026-12-16): say to whom, every time - a team that stays on for the
+            # tray must never take a job silently, and a job given out this morning
+            # is started under the name it was given to, not the scanner's.
+            people = wo._bench_people()
             return {'action': 'accepted',
                     # The number on the job card, not the work order's display name:
                     # "MO/280575 - Wire Bending/ Adams Clasp" buries the one thing the
                     # person just scanned. (client, 2026-08-29)
-                    # Given by this scan: say to whom, every time - a team that
-                    # stays on for the tray must never take a job silently.
                     'message': _("%(job)s accepted — %(who)s.", job=self._job_label(wo),
-                                 who=', '.join(wo._bench_people().mapped('name')))
-                    if given else _("%s accepted.", self._job_label(wo)),
+                                 who=', '.join(people.mapped('name')))
+                    if people else _("%s accepted.", self._job_label(wo)),
                     'board': self.get_station(workcenter.id, person_id)}
         if self._needs_person(wo) and not self._takes_own_scan(wo) \
                 and not self._give_to_team(wo, team):

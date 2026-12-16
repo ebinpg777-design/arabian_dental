@@ -21,6 +21,7 @@
             <div class="o_st_doing_next">
                 <i class="fa fa-share me-1" title="Then"/>
                 <t t-if="this.handsOn">Then it goes to </t>
+                <t t-elif="this.isGive">Not started. After this bench it goes to </t>
                 <t t-else="">Stays on the bench; later it goes to </t>
                 <strong t-out="this.props.job.next_station or 'finish'"/>
             </div>
@@ -127,6 +128,11 @@
         </t>
 
         <div class="o_st_doing_foot">
+            <button t-if="this.isGive and this.props.canClear and this.props.canAssign"
+                    class="btn btn-link o_st_take_back" t-att-disabled="this.state.busy"
+                    t-on-click="() => this.takeBack()">
+                <i class="fa fa-user-times me-1" title="Take it back"/>Give to nobody
+            </button>
             <button class="btn btn-link" t-on-click="() => this.props.close()">Not now</button>
         </div>
     </Dialog>

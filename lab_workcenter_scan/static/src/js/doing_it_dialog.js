@@ -56,12 +56,15 @@ export class DoingItDialog extends Component {
         // 'finisher': the answer names who FINISHED it and hands it on - asked at a
         // bench whose work centre records the two separately;
         // 'team': no job at all - who the lead is scanning FOR from now on;
-        // 'bulk': the jobs ticked on the board, given out together.
+        // 'bulk': the jobs ticked on the board, given out together;
+        // 'give': a job waiting at the bench given to somebody BEFORE it is
+        // started - the scan that starts it later asks nobody.
         stage: t.string().optional(),
         count: t.number().optional(),   // 'bulk': how many jobs
         teams: t.array().optional(),    // [{ids, names}] — groups lately worked in here
         preset: t.array().optional(),   // ids already chosen (the team being scanned for)
         canKeep: t.boolean().optional(),// offer "Keep for the next scans"
+        canClear: t.boolean().optional(),// 'give': offer to take the job back from them
         onPick: t.function(),       // async (userIds, keep) => void
     });
 
@@ -101,7 +104,12 @@ export class DoingItDialog extends Component {
     }
 
     get handsOn() {
-        return !["accepted", "team", "bulk"].includes(this.props.stage);
+        return !["accepted", "team", "bulk", "give"].includes(this.props.stage);
+    }
+
+    /** Given out before it is started: nothing happens to the job but the name. */
+    get isGive() {
+        return this.props.stage === "give";
     }
 
     get isFinisher() {
@@ -132,6 +140,9 @@ export class DoingItDialog extends Component {
         if (this.isBulk) {
             return _t("Give %s job(s) to…", this.props.count || 0);
         }
+        if (this.isGive) {
+            return _t("Give this job to…");
+        }
         return this.handsOn ? _t("Who did this?") : _t("Who is doing this?");
     }
 
@@ -149,13 +160,17 @@ export class DoingItDialog extends Component {
         if (this.isBulk) {
             return _t("Tap the technician taking them.");
         }
+        if (this.isGive) {
+            return _t("Tap the technician. It is not started: it waits for them, and "
+                      + "scanning it starts it under their name without asking who.");
+        }
         return this.handsOn
             ? _t("Tap the technician who did the work — one tap names them and hands it on.")
             : _t("Tap the technician taking it — the job stays on the bench under their name.");
     }
 
     get warning() {
-        if (this.isTeamSetup || this.isBulk) {
+        if (this.isTeamSetup || this.isBulk || this.isGive) {
             return "";
         }
         const job = this.props.job || {};
@@ -276,6 +291,11 @@ export class DoingItDialog extends Component {
         return this.handsOn
             ? _t("%s — hand it on", who)
             : _t("Give it to %s", who);
+    }
+
+    /** 'give': nobody's again - the scan that starts it will ask. */
+    takeBack() {
+        return this.give([], false);
     }
 
     async give(userIds, spinner) {

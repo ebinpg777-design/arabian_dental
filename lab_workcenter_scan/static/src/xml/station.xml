@@ -837,6 +837,18 @@
                           t-out="this.initials(c.bench_user)"/>
                     <span class="o_sb_tech_n" t-out="this.teamLine(c)"/>
                 </span>
+                <!-- Given out before it is started: the name is on it, the clock
+                     is not. Scanning it starts it under that name and asks
+                     nobody. (client, 2026-12-16) -->
+                <span t-if="kind === 'arr' and c.bench_user" class="o_sb_given"
+                      title="Given out, not started: scanning it starts it under this name">Not started</span>
+                <button t-if="kind === 'arr' and this.state.data.can_assign and this.benchPeople.length"
+                        type="button" class="o_sb_give" t-att-class="{ o_sb_give_on: c.bench_user }"
+                        t-on-click.stop="() => this.giveJob(c)"
+                        t-att-title="c.bench_user ? 'Give it to somebody else, or to nobody' : 'Give it to a technician without starting it'">
+                    <i class="fa" t-att-class="c.bench_user ? 'fa-exchange' : 'fa-user-plus'" aria-hidden="true"/>
+                    <span t-if="!c.bench_user">Give to…</span>
+                </button>
                 <!-- A job that has only arrived has no hand-over to sit the
                      "more" button beside: the card itself opens, and says so. -->
                 <i t-if="kind === 'arr'" class="fa o_sb_card_hint"
@@ -950,6 +962,11 @@
                         class="o_sb_btn o_sb_btn_reassign" t-on-click="() => this.reassignJob(c)"
                         title="Reassign to another technician">
                     <i class="fa fa-random" aria-hidden="true"/>Reassign
+                </button>
+                <button t-if="kind === 'arr' and this.state.data.can_assign and this.benchPeople.length"
+                        class="o_sb_btn o_sb_btn_give" t-on-click="() => this.giveJob(c)"
+                        title="Give it to a technician without starting it">
+                    <i class="fa fa-user-plus" aria-hidden="true"/><t t-out="c.bench_user ? 'Give to someone else' : 'Give to…'"/>
                 </button>
                 <!-- Cannot be started, or cannot go on, for now.
                      (client, 2026-11-26) -->

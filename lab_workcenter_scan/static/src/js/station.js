@@ -1389,6 +1389,44 @@ export class LabStation extends Component {
         });
     }
 
+    /**
+     * A waiting job given to somebody before it is started. Nothing happens to
+     * the job but the name: no acceptance, no clock. The scan that starts it
+     * later finds it named and asks nobody. (client, 2026-12-16: "make some works
+     * assigned to a technician that doesn't mean starting the work ... if the work
+     * assigned then no need to ask technician name when doing scan to start work")
+     */
+    giveJob(card) {
+        const given = (card.bench_team || []).map((p) => p.id);
+        const job = card.production || card.name;
+        this.dialog.add(DoingItDialog, {
+            job: card,
+            people: this.benchPeople,
+            canAssign: !!this.state.data.can_assign,
+            stage: "give",
+            teams: this.state.data.recent_teams || [],
+            preset: given,
+            canClear: given.length > 0,
+            onPick: async (userIds) => {
+                this.state.data = await this.orm.call("lab.station", "assign", [
+                    card.id,
+                    userIds,
+                    this.state.person,
+                ]);
+                this.buzz(true);
+                this.notification.add(
+                    userIds.length
+                        ? _t("%(job)s given to %(who)s. Not started: scanning it starts it.", {
+                              job,
+                              who: this.namesOf(userIds),
+                          })
+                        : _t("%s is nobody's again: the scan will ask who.", job),
+                    { type: userIds.length ? "success" : "info" }
+                );
+            },
+        });
+    }
+
     /** The names behind a list of ids, as a sentence wants them. */
     namesOf(userIds) {
         return userIds

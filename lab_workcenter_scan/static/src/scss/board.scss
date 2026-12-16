@@ -1014,6 +1014,34 @@ html .o_web_client > .o_action_manager > .o_action.o_sb {
         color: $sb-ink;
     }
     .o_sb_tech_n { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    // given out, not started (client, 2026-12-16)
+    .o_sb_given {
+        flex: 0 0 auto;
+        padding: 1px 7px;
+        border-radius: 999px;
+        background-color: $sb-amber-t;
+        color: $sb-amber-d;
+        font-size: 11.5px;
+        font-weight: 600;
+        white-space: nowrap;
+    }
+    .o_sb_give {
+        flex: 0 0 auto;
+        display: inline-flex;
+        align-items: center;
+        gap: 5px;
+        height: 28px;
+        padding: 0 10px;
+        border: 1px solid $sb-line;
+        border-radius: 8px;
+        background-color: #fff;
+        color: $sb-teal;
+        font-size: 13px;
+        font-weight: 600;
+        white-space: nowrap;
+        &:hover { border-color: $sb-teal; }
+        &.o_sb_give_on { padding: 0 8px; color: $sb-ink-3; }
+    }
     .o_sb_card_hint { flex: 0 0 auto; color: $sb-ink-3; font-size: 18px; }
 
     .o_sb_pend_line {
@@ -1092,7 +1120,7 @@ html .o_web_client > .o_action_manager > .o_action.o_sb {
         gap: 8px;
         margin-top: 12px;
         .o_sb_btn { height: 38px; padding: 0 12px; border-radius: 10px; font-size: 14px; .fa { font-size: 13px; } }
-        .o_sb_btn_reassign .fa { color: $sb-teal; }
+        .o_sb_btn_reassign .fa, .o_sb_btn_give .fa { color: $sb-teal; }
         .o_sb_btn_pend .fa { color: $sb-violet; }
         .o_sb_btn_undo .fa { color: $sb-red; }
     }
