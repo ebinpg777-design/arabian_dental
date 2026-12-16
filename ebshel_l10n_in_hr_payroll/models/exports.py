@@ -43,6 +43,12 @@ KERALA_WPS_MONEY = set(range(17, 42))
 KERALA_WPS_DATES = {4, 7, 42}
 KERALA_WPS_MOBILE = 8
 KERALA_WPS_NET = 41
+# Those paid outside the register (2026-12-16): what a bank or an auditor asks of each.
+NOT_IN_WPS_HEADERS = [
+    'Employee code', 'Employee name', 'Designation', 'Department', 'Date of joining',
+    'Mobile number', 'E-mail', 'Bank name', 'IFSC code', 'Bank account number',
+    'Days paid', 'Loss of pay days', 'Gross', 'Deductions', 'Net pay', 'Remarks',
+]
 EARNING_COLUMNS = ['overtime', 'leave', 'holiday', 'arrear', 'bonus', 'maternity', 'other_allowance', 'advance_paid']
 DEDUCTION_COLUMNS = ['epf', 'esi', 'advance', 'welfare', 'pt', 'tds', 'fine', 'damage', 'other_deduction']
 
@@ -57,20 +63,25 @@ class HrPayslipRun(models.Model):
             formats.append(('kerala_wps_xls', self.env._("Kerala WPS wage register (Excel 97-2003, the upload sheet)")))
         return super()._export_formats() + formats + [
             ('kerala_wps_xlsx', self.env._("Kerala WPS wage register (Excel)")),
+            ('not_in_wps_xlsx', self.env._("Paid outside the WPS register, with their details (Excel)")),
             ('epf_ecr', self.env._("EPF return - ECR file (text)")),
             ('esic_xlsx', self.env._("ESIC monthly contribution (Excel)")),
         ]
 
     # ------------------------------------------------------------------ Kerala WPS
+    def _wps_month_payslips(self):
+        """Every payslip of the company for this period, whichever pay run it is in."""
+        self.ensure_one()
+        return self.env['hr.payslip'].search([
+            ('company_id', '=', self.company_id.id), ('date_from', '=', self.date_from),
+            ('date_to', '=', self.date_to), ('state', '!=', 'cancel'),
+        ])
+
     def _kerala_wps_slips(self):
         """The payslips the month's wage register lists: those of every pay run of the
         company for this period whose structure is in the register - one register a
         month, however many pay runs it took."""
-        self.ensure_one()
-        slips = self.env['hr.payslip'].search([
-            ('company_id', '=', self.company_id.id), ('date_from', '=', self.date_from),
-            ('date_to', '=', self.date_to), ('state', '!=', 'cancel'),
-        ]).filtered(lambda s: s.structure_id.l10n_in_wps_register)
+        slips = self._wps_month_payslips().filtered(lambda s: s.structure_id.l10n_in_wps_register)
         if not slips:
             raise UserError(self.env._(
                 "No payslip of %s is in the WPS wage register. Tick \"In the WPS Wage Register\" "
@@ -247,6 +258,139 @@ class HrPayslipRun(models.Model):
         if not lines:
             raise UserError(self.env._("No payslip of %s deducts provident fund (component code EPF).", self.name))
         return ('ecr_%s.txt' % self._file_stamp(), ('\n'.join(lines) + '\n').encode(), 'text/plain')
+
+    # ------------------------------------------------------------------ not in WPS
+    def _not_in_wps_slips(self):
+        """The month's payslips the WPS register leaves out: those paid on a structure
+        that is not in it (contract staff, trainees, daily wages)."""
+        return self._wps_month_payslips().filtered(
+            lambda s: not s.structure_id.l10n_in_wps_register).sorted(
+            lambda s: (s.structure_id.name or '', s.employee_id.sudo().barcode or '~',
+                       s.employee_id.name or ''))
+
+    def _export_not_in_wps_xlsx(self):
+        """Everybody paid outside the WPS register this month, one table per salary
+        structure with its total, and what a bank or an auditor asks of each person:
+        designation, joining date, contact, bank details, days, gross and net."""
+        slips = self._not_in_wps_slips()
+        if not slips:
+            raise UserError(self.env._("Everybody paid in %s is in the WPS register.", self.name))
+        buffer = io.BytesIO()
+        book = xlsxwriter.Workbook(buffer, {'in_memory': True})
+        sheet = book.add_worksheet('NOT IN WPS')
+        base = {'font_name': 'Arial', 'font_size': 10, 'valign': 'vcenter'}
+        cell = dict(base, border=1)
+        title = book.add_format(dict(base, bold=True, font_size=13))
+        sub = book.add_format(dict(base, font_color='#555555'))
+        head = book.add_format(dict(cell, bold=True, text_wrap=True, bg_color='#E8EEF3'))
+        group = book.add_format(dict(base, bold=True, font_size=11, bg_color='#FDF3E1', border=1))
+        text = book.add_format(cell)
+        when = book.add_format(dict(cell, num_format='dd/mm/yyyy', align='left'))
+        days = book.add_format(dict(cell, num_format='0.##', align='center'))
+        money = book.add_format(dict(cell, num_format='#,##0'))
+        money_b = book.add_format(dict(cell, num_format='#,##0', bold=True, bg_color='#F4F6F8'))
+        label_b = book.add_format(dict(cell, bold=True, bg_color='#F4F6F8'))
+        month = self.date_from.strftime('%B %Y').upper()
+        sheet.write(0, 0, '%s - PAID OUTSIDE THE WPS REGISTER - %s' % (
+            (self.company_id.name or '').upper(), month), title)
+        sheet.write(1, 0, self.env._("%(people)s people, %(runs)s", people=len(slips),
+                                     runs=', '.join(slips.run_id.mapped('name'))), sub)
+        row = 3
+        for col, label in enumerate(NOT_IN_WPS_HEADERS):
+            sheet.write(row, col, label, head)
+        sheet.set_row(row, 30)
+        sheet.freeze_panes(row + 1, 2)
+        row += 1
+        grand = [0.0, 0.0, 0.0]
+        for structure in slips.structure_id:
+            mine = slips.filtered(lambda s, st=structure: s.structure_id == st)
+            sheet.merge_range(row, 0, row, len(NOT_IN_WPS_HEADERS) - 1,
+                              '%s  (%s)' % ((structure.name or '').upper(), len(mine)), group)
+            row += 1
+            totals = [0.0, 0.0, 0.0]
+            for slip in mine:
+                employee = slip.employee_id.sudo()
+                version = slip.version_id.sudo()
+                bank = slip.bank_account_id.sudo()
+                joined = version.contract_date_start or (
+                    employee._get_first_version_date() if hasattr(employee, '_get_first_version_date') else False)
+                mobile = self._wps_mobile(employee.private_phone or employee.mobile_phone)
+                values = [
+                    employee.barcode or '', employee.legal_name or employee.name or '',
+                    (employee.l10n_in_wps_designation or slip.job_title or employee.job_title or '').upper(),
+                    employee.department_id.name or '', joined, mobile,
+                    employee.private_email or employee.work_email or '',
+                    (bank.bank_name or '').upper(), (bank.bank_bic or '').upper(), bank.account_number or '',
+                    slip.days_paid, slip.days_lop,
+                    slip.gross_amount, slip.deduction_amount, slip.net_amount, slip.note or '',
+                ]
+                for col, value in enumerate(values):
+                    if col == 4:
+                        if value:
+                            sheet.write_datetime(row, col, datetime.combine(value, time()), when)
+                        else:
+                            sheet.write_blank(row, col, None, when)
+                    elif col in (10, 11):
+                        sheet.write_number(row, col, value or 0, days)
+                    elif col in (12, 13, 14):
+                        sheet.write_number(row, col, value or 0, money)
+                    elif isinstance(value, int):
+                        sheet.write_number(row, col, value, text)
+                    else:
+                        sheet.write_string(row, col, str(value or ''), text)
+                totals = [totals[0] + slip.gross_amount, totals[1] + slip.deduction_amount,
+                          totals[2] + slip.net_amount]
+                row += 1
+            sheet.merge_range(row, 0, row, 11, self.env._("Total %s", structure.name or ''), label_b)
+            for col, value in zip((12, 13, 14), totals):
+                sheet.write_number(row, col, value, money_b)
+            sheet.write_blank(row, 15, None, label_b)
+            grand = [a + b for a, b in zip(grand, totals)]
+            row += 2
+        sheet.merge_range(row, 0, row, 11, self.env._("Total paid outside the WPS register"), label_b)
+        for col, value in zip((12, 13, 14), grand):
+            sheet.write_number(row, col, value, money_b)
+        sheet.write_blank(row, 15, None, label_b)
+        for col, width in enumerate([12, 26, 22, 16, 12, 13, 26, 20, 13, 20, 8, 8, 11, 11, 11, 24]):
+            sheet.set_column(col, col, width)
+        sheet.set_landscape()
+        sheet.fit_to_pages(1, 0)
+        sheet.repeat_rows(3)
+        book.close()
+        return ('not_in_wps_%s.xlsx' % self._file_stamp(), buffer.getvalue(),
+                'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet')
+
+    # ------------------------------------------------------------------ the desk
+    @api.model
+    def _desk_downloads(self, runs):
+        """The WPS register and the list of those paid outside it, on the Payroll desk.
+        Every structure is in the register unless it is switched off on the structure,
+        so a company that never set WPS up gets everybody's register."""
+        files = super()._desk_downloads(runs)
+        run = runs.filtered('slip_count')[:1]
+        if not run:
+            return files
+        slips = run._wps_month_payslips()
+        inside = slips.filtered(lambda s: s.structure_id.l10n_in_wps_register)
+        outside = slips - inside
+        xls = 'kerala_wps_xls' in dict(self._export_formats())
+        return files + [{
+            'code': 'kerala_wps_xls' if xls else 'kerala_wps_xlsx',
+            'title': self.env._("WPS Register"),
+            'hint': self.env._("Kerala WPS wage register, the sheet the bank uploads"),
+            'icon': 'fa-university', 'tone': 'green', 'ext': '.xls' if xls else '.xlsx',
+            'people': len(inside), 'unit': self.env._("employees"),
+            'amount': sum(inside.mapped('net_amount')),
+            'empty': self.env._("No payslip of this month is in the register"),
+        }, {
+            'code': 'not_in_wps_xlsx',
+            'title': self.env._("Not in WPS"),
+            'hint': self.env._("Contract staff, trainees and daily wages, with their details"),
+            'icon': 'fa-users', 'tone': 'amber', 'ext': '.xlsx',
+            'people': len(outside), 'unit': self.env._("people"),
+            'amount': sum(outside.mapped('net_amount')),
+            'empty': self.env._("Everybody paid this month is in the WPS register"),
+        }]
 
     # ------------------------------------------------------------------ ESIC
     def _export_esic_xlsx(self):

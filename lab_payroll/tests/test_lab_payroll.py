@@ -85,3 +85,45 @@ class TestLabPayroll(PayrollCommon):
         self.assertIn('LABT0001', html)
         report = self.env.ref('ebshel_hr_payroll.action_report_payslip')
         self.assertEqual(report.paperformat_id, self.env.ref('sale_custom.paperformat_lab_invoice'))
+
+    def test_the_desk_hands_over_the_months_files(self):
+        """The WPS register, those paid outside it and the lab's salary sheet, one tap
+        each on the Payroll desk - with nothing to set up first. (client, 2026-12-16:
+        "WPS download option is still not available ... without any config of WPS.
+        also need to download the employees details which are not in WPS")"""
+        one, two = self._runs()
+        Run = self.env['hr.payslip.run'].with_user(self.officer)
+        desk = Run.get_desk('2026-11')
+        files = {f['code']: f for f in desk['downloads']}
+        wps = files.get('kerala_wps_xls') or files['kerala_wps_xlsx']
+        self.assertEqual(wps['people'], 1, "the permanent staff")
+        self.assertEqual(files['not_in_wps_xlsx']['people'], 1, "the contract staff")
+        self.assertEqual(files['lab_salary_sheet']['people'], 2, "everybody")
+        self.assertAlmostEqual(files['not_in_wps_xlsx']['amount'], two.slip_ids.net_amount, places=2)
+        # each one downloads, and is kept on the month's pay run
+        for code in files:
+            action = Run.desk_download('2026-11', code)
+            self.assertEqual(action['type'], 'ir.actions.act_url')
+            self.assertEqual(action['target'], 'download')
+        # the people outside the register, with their details, under their structure
+        name, content, _mime = one._export('not_in_wps_xlsx')
+        self.assertEqual(name, 'not_in_wps_2026_11.xlsx')
+        sheet = openpyxl.load_workbook(io.BytesIO(content))['NOT IN WPS']
+        rows = [r for r in sheet.iter_rows(values_only=True) if any(v not in (None, '') for v in r)]
+        self.assertIn('PAID OUTSIDE THE WPS REGISTER - NOVEMBER 2026', rows[0][0])
+        heads = list(rows[2])
+        self.assertIn('Bank account number', heads)
+        person = next(r for r in rows if r[0] == 'LABT0002')
+        self.assertEqual(person[heads.index('Gross')], 18000)
+        self.assertFalse(any(r[0] == 'LABT0001' for r in rows), "the register's people are not here")
+        self.assertTrue(any(str(r[0] or '').startswith('CONTRACT TEST') for r in rows), "headed by its structure")
+        with self.assertRaises(Exception, msg="a file the desk does not offer"):
+            Run.desk_download('2026-11', 'nothing')
+        with self.assertRaises(Exception, msg="only payroll officers"):
+            self.env['hr.payslip.run'].with_user(self.user_a).desk_download('2026-11', 'lab_salary_sheet')
+        self.assertFalse(self.env['hr.payslip.run'].with_user(self.user_a).get_desk('2026-11')['downloads'])
+
+    def test_no_wps_set_up_means_everybody_is_in_the_register(self):
+        """A structure is in the register unless it is switched off: nothing to configure."""
+        structure = self.env['hr.payroll.structure'].create({'name': 'Fresh', 'code': 'FRESH_TEST'})
+        self.assertTrue(structure.l10n_in_wps_register)

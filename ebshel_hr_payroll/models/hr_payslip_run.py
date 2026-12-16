@@ -272,6 +272,7 @@ class HrPayslipRun(models.Model):
                          'digits': company.currency_id.decimal_places},
             'officer': officer, 'manager': self.env.user.has_group('ebshel_hr_payroll.group_payroll_manager'),
             'runs': [], 'history': [], 'requests': [], 'loans': {}, 'setup': {}, 'mine': {},
+            'downloads': [],
         }
         employee = self.env.user.employee_id
         if employee:
@@ -300,6 +301,7 @@ class HrPayslipRun(models.Model):
             'period': '%s - %s' % (format_date(self.env, run.date_from, date_format='d MMM'),
                                    format_date(self.env, run.date_to, date_format='d MMM y')),
         } for run in runs]
+        result['downloads'] = self._desk_downloads(runs) if runs else []
         Employee = self.env['hr.employee'].sudo()
         active = Employee.search([('company_id', '=', company.id)])
         ready = active.filtered('payroll_structure_id')
@@ -340,6 +342,35 @@ class HrPayslipRun(models.Model):
             'waiting': Loan.search_count([('company_id', '=', company.id), ('state', '=', 'submitted')]),
         }
         return result
+
+    # ------------------------------------------------------------------ downloads
+    @api.model
+    def _desk_downloads(self, runs):
+        """The month's files the desk hands over in one tap, beside its pay runs:
+        [{code, title, hint, icon, tone, people, amount, empty}]. `code` is a format of
+        the Export window; `people` and `amount` say what is in the file, `empty` why
+        there is nothing in it. A country or company module adds its own."""
+        return []
+
+    @api.model
+    def desk_download(self, month, code):
+        """Make one of the desk's files for a month ('YYYY-MM'), as the Export window
+        makes it: kept on the month's pay run, handed to the browser."""
+        if not self.env.user.has_group('ebshel_hr_payroll.group_payroll_user'):
+            raise UserError(self.env._("Only payroll officers can download the month's files."))
+        first = date(int(month[:4]), int(month[5:7]), 1)
+        last = first + relativedelta(day=31)
+        runs = self.search([
+            ('company_id', '=', self.env.company.id), ('state', '!=', 'cancel'),
+            ('date_from', '<=', last), ('date_to', '>=', first)], order='date_from, id')
+        if not runs:
+            raise UserError(self.env._("There is no pay run for %s yet.",
+                                       format_date(self.env, first, date_format='MMMM y')))
+        if code not in {item['code'] for item in self._desk_downloads(runs)}:
+            raise UserError(self.env._("That file is not offered for this month."))
+        run = runs.filtered('slip_count')[:1] or runs[:1]
+        return self.env['hr.payslip.export'].create(
+            {'run_id': run.id, 'file_format': code}).action_export()
 
     @api.model
     def desk_start(self, month):

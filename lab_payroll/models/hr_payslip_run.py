@@ -29,6 +29,27 @@ class HrPayslipRun(models.Model):
     def action_export_salary_sheet(self):
         return self._download('lab_salary_sheet')
 
+    @api.model
+    def _desk_downloads(self, runs):
+        """The lab's own salary sheet beside the WPS files on the Payroll desk."""
+        files = super()._desk_downloads(runs)
+        run = runs.filtered('slip_count')[:1]
+        if not run:
+            return files
+        slips = self.env['hr.payslip'].search([
+            ('company_id', '=', run.company_id.id), ('date_from', '=', run.date_from),
+            ('date_to', '=', run.date_to), ('state', '!=', 'cancel')])
+        return files + [{
+            'code': 'lab_salary_sheet',
+            'title': self.env._("Salary Sheet"),
+            'hint': self.env._("The lab's monthly workbook: permanent, contract, trainees and "
+                               "daily wages, executives, staff list"),
+            'icon': 'fa-table', 'tone': 'blue', 'ext': '.xlsx',
+            'people': len(slips), 'unit': self.env._("payslips"),
+            'amount': sum(slips.mapped('net_amount')),
+            'empty': self.env._("No payslip this month"),
+        }]
+
     # ------------------------------------------------------------------ the salary sheet
     def _month_slips(self):
         """Every payslip of the company for this period, whichever pay run it is in."""

@@ -65,6 +65,40 @@
                                 </div>
                             </div>
 
+                            <!-- the month's files, one tap each: the bank's and the
+                                 Labour Department's sheets live here, where payroll
+                                 is done, not behind a pay run's menu -->
+                            <div class="o_pay_card o_pay_files" t-if="this.data.downloads.length">
+                                <div class="o_pay_card_title">
+                                    <i class="fa fa-download" title="Files"/>
+                                    Files for <t t-out="this.data.label"/>
+                                </div>
+                                <div class="o_pay_file_grid">
+                                    <div t-foreach="this.data.downloads" t-as="file" t-key="file.code"
+                                         class="o_pay_file" t-att-class="'o_pay_file_' + (file.tone || 'plain')">
+                                        <span class="o_pay_file_icon"><i t-attf-class="fa {{ file.icon || 'fa-file-excel-o' }}" title="File"/></span>
+                                        <div class="o_pay_file_text">
+                                            <b class="o_pay_file_title" t-out="file.title"/>
+                                            <span class="o_pay_file_hint" t-out="file.hint"/>
+                                            <span class="o_pay_file_what">
+                                                <t t-if="file.people">
+                                                    <b t-out="file.people"/> <t t-out="file.unit or 'people'"/>
+                                                    <t t-if="file.amount"> · net <b t-out="this.shortMoney(file.amount)"/></t>
+                                                </t>
+                                                <t t-else="" t-out="file.empty or 'Nobody in it this month'"/>
+                                            </span>
+                                        </div>
+                                        <button class="btn btn-sm o_pay_file_go"
+                                                t-att-class="file.people ? 'btn-primary' : 'btn-light'"
+                                                t-att-disabled="!file.people or this.state.fileBusy"
+                                                t-on-click="() => this.download(file)">
+                                            <i t-att-class="this.state.fileBusy === file.code ? 'fa fa-circle-o-notch fa-spin' : 'fa fa-download'" title="Download"/>
+                                            <span t-out="file.ext ? 'Download ' + file.ext : 'Download'"/>
+                                        </button>
+                                    </div>
+                                </div>
+                            </div>
+
                             <!-- the months before -->
                             <div class="o_pay_card" t-if="this.data.history.length">
                                 <div class="o_pay_card_title">Months before</div>

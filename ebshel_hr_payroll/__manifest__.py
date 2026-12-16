@@ -1,7 +1,7 @@
 # Part of ebshel_hr_payroll. See LICENSE file for full copyright and licensing details.
 {
     "name": "Payroll",
-    "version": "20.0.1.2.0",
+    "version": "20.0.1.3.0",
     "category": "Human Resources/Payroll",
     "summary": "Payroll for Odoo Community: salary structures and formulas, pay runs with "
     "a pay sheet, payslips from time off and attendance, salary advances and loans "

@@ -1,6 +1,6 @@
 {
     'name': 'Lab Payroll',
-    'version': '20.0.1.0.0',
+    'version': '20.0.1.1.0',
     'summary': "The lab's payslip on its own stationery, its WPS wage register and its monthly salary sheet",
     'description': """
 Lab Payroll

@@ -21,7 +21,7 @@ export class PayrollDesk extends Component {
         this.orm = useService("orm");
         this.action = useService("action");
         this.notification = useService("notification");
-        this.state = proxy({ data: null, busy: false, month: null });
+        this.state = proxy({ data: null, busy: false, month: null, fileBusy: false });
         onWillStart(() => this.load());
     }
 
@@ -76,6 +76,20 @@ export class PayrollDesk extends Component {
             await this.openRun(runId);
         } finally {
             this.state.busy = false;
+        }
+    }
+
+    /** One of the month's files, made on the spot and handed to the browser. */
+    async download(file) {
+        this.state.fileBusy = file.code;
+        try {
+            const action = await this.orm.call("hr.payslip.run", "desk_download", [
+                this.state.month,
+                file.code,
+            ]);
+            await this.action.doAction(action);
+        } finally {
+            this.state.fileBusy = false;
         }
     }
 
