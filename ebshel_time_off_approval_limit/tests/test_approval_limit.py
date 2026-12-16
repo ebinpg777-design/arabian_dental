@@ -60,16 +60,17 @@ class TestApprovalLimit(TransactionCase):
         past = self.enter(self.desk, -9, -8)
         today = self.enter(self.desk, 0, 0)
         self.assertEqual((past.state, today.state), ('validate', 'validate'))
-        self.assertFalse(past.approval_limit_note or today.approval_limit_note)
 
     def test_what_is_still_to_come_waits_for_the_approver(self):
         for first, last in ((1, 1), (20, 24), (-2, 3)):
             leave = self.enter(self.desk, first, last)
             self.assertEqual(leave.state, 'confirm', "%s to %s: not approved by the desk" % (first, last))
             self.assertFalse(leave.can_validate or leave.can_approve, "and no Approve button")
-            self.assertIn('later date is approved by tal_approver', leave.approval_limit_note)
-            with self.assertRaises(UserError):
+            with self.assertRaises(UserError) as refused:
                 leave.action_approve()
+            # said plainly, with nobody named (client, 2026-12-16: "No need of this message")
+            self.assertIn('up to today', str(refused.exception))
+            self.assertNotIn('tal_approver', str(refused.exception))
             with self.assertRaises(UserError):
                 leave.write({'state': 'validate'})
             leave.unlink()
@@ -78,7 +79,6 @@ class TestApprovalLimit(TransactionCase):
         leave = self.enter(self.desk, 5, 6)
         boss_view = leave.with_user(self.boss)
         self.assertTrue(boss_view.can_validate)
-        self.assertFalse(boss_view.approval_limit_note, "the note is for the limited reader only")
         boss_view.action_approve()
         self.assertEqual(leave.state, 'validate')
 
@@ -125,7 +125,7 @@ class TestApprovalLimit(TransactionCase):
         own = self.enter(self.desk, -2, -2, employee=self.desk_employee)
         self.assertEqual(own.state, 'confirm')
         self.assertFalse(own.can_validate)
-        self.assertIn('Your own time off', own.approval_limit_note)
+        self.assertNotIn('approval_limit_note', own._fields, "no note on the form")
         own.with_user(self.boss).action_approve()
         self.assertEqual(own.state, 'validate')
 

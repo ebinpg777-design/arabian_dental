@@ -1,7 +1,7 @@
 # Part of ebshel_time_off_approval_limit. See LICENSE file for full copyright and licensing details.
 {
     "name": "Time Off Approval up to Today",
-    "version": "20.0.1.0.0",
+    "version": "20.0.1.0.1",
     "category": "Human Resources/Time Off",
     "summary": "Officers who enter everybody's time off and approve only what is over or "
     "today's. Time off on a later date waits for the approver in charge.",
@@ -20,7 +20,7 @@ Tick **Time Off: approves up to today only** on an officer and:
 * time off they enter that runs to a later date is saved **To Approve** and the
   approver in charge is told;
 * they cannot approve or validate a request that runs past today - the buttons
-  are not offered, and the request says who approves it;
+  are simply not offered;
 * an approved request they set back and move to a later date waits for the
   approver again;
 * their own time off is never approved by themselves.
@@ -34,10 +34,7 @@ they always did.
     "support": "ebinpg777@gmail.com",
     "license": "OPL-1",
     "depends": ["hr_holidays"],
-    "data": [
-        "security/security.xml",
-        "views/hr_leave_views.xml",
-    ],
+    "data": ["security/security.xml"],
     "images": ["static/description/icon.png"],
     "installable": True,
     "application": False,

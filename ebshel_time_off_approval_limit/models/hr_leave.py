@@ -4,17 +4,11 @@ from odoo.exceptions import UserError
 from odoo.tools import format_date
 
 LIMITED = 'ebshel_time_off_approval_limit.group_approve_up_to_today'
-WAITING = ('confirm', 'validate1')
 APPROVED = ('validate', 'validate1')
 
 
 class HrLeave(models.Model):
     _inherit = 'hr.leave'
-
-    approval_limit_note = fields.Char(
-        compute='_compute_approval_limit_note', export_string_translation=False,
-        help="Why the reader does not approve this request, where they are limited to "
-             "time off up to today.")
 
     # ------------------------------------------------------------------ the rule
     @api.model
@@ -31,26 +25,15 @@ class HrLeave(models.Model):
         """
         self.ensure_one()
         employee = self.sudo().employee_id
-        who = employee.leave_manager_id.name or _("a Time Off administrator")
         if employee.user_id and employee.user_id == self.env.user:
-            return _("Your own time off is approved by %s.", who)
+            return _("You cannot approve your own time off.")
         last = self.request_date_to
         if not last and self.date_to:
             last = fields.Datetime.context_timestamp(self, self.date_to).date()
         if last and last > fields.Date.context_today(self):
-            return _("This time off runs to %(last)s. You approve time off up to today; "
-                     "a later date is approved by %(who)s.",
-                     last=format_date(self.env, last), who=who)
+            return _("You approve time off up to today. This one runs to %s.",
+                     format_date(self.env, last))
         return False
-
-    @api.depends_context('uid')
-    @api.depends('request_date_to', 'date_to', 'employee_id', 'state')
-    def _compute_approval_limit_note(self):
-        limited = self._approval_is_limited()
-        for leave in self:
-            leave.approval_limit_note = (
-                limited and leave.employee_id and leave.state in WAITING
-                and leave._approval_limit_reason()) or False
 
     # ------------------------------------------------------------------ approving
     # The buttons' own fields: they now also turn on the last day and on who is
