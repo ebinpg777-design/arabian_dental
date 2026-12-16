@@ -510,12 +510,17 @@ class SaleOrder(models.Model):
         }
 
     @api.model
-    def _lab_trial_preview(self, job, types, arch=None):
-        """What the Send for Trial panel shows for `job`."""
+    def _lab_trial_preview(self, job, types, arch=None, here=None):
+        """What the Send for Trial panel shows for `job`. `here`: the step on the
+        board's card - the one in the technician's hand. A live job is often worked
+        out of order (an early step still open while it is at Metal), so its first
+        open step is not where the trial is being made."""
         job = job.sudo()
         steps = self._lab_trial_steps(job, arch)
         rows = self._lab_trial_type_rows(types)
-        current = next((s for s in steps if s['current']), None)
+        current = next((s for s in steps if here and s['id'] == here.id
+                        and s['state'] not in ('done', 'cancel')), None) \
+            or next((s for s in steps if s['current']), None)
         for row in rows:
             # out after the step in hand, where the department is making the trial
             # now - a bisque trial before the glaze, a resin one once printed; from

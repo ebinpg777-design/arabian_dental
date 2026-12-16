@@ -130,7 +130,8 @@ class LabStation(models.AbstractModel):
         types = self._trial_types_at(bench)
         if not types:
             raise UserError(_("%s makes no trials.", bench.display_name))
-        preview = self.env['sale.order']._lab_trial_preview(wo.production_id, types, wo.arch or '')
+        preview = self.env['sale.order']._lab_trial_preview(wo.production_id, types, wo.arch or '',
+                                                             here=wo)
         preview['workorder_id'] = wo.id
         return preview
 

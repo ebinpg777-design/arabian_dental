@@ -157,6 +157,14 @@ class TestTrial(TransactionCase):
             self.Station.with_user(self.ceramic_tech).send_trial(
                 step.id, self.resin.id, step.id, [], False, self.designing.id)
 
+    def test_the_trial_goes_out_after_the_step_in_hand(self):
+        """Live jobs are worked out of order: Designing still open while the job is at
+        Casting. The trial goes out after the card's step, not the first open one."""
+        order, job = self._order()
+        casting = self._step(job, self.casting)
+        preview = self.Station.with_user(self.metal_tech).trial_preview(casting.id, self.casting.id)
+        self.assertEqual(preview['types'][0]['default_out'], casting.id)
+
     # ------------------------------------------------------------------ decide
     def test_the_department_decides_and_the_final_work_goes_on(self):
         order, job = self._order()
