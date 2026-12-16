@@ -1,0 +1,58 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<templates xml:space="preserve">
+
+<t t-name="lab_trial.Station" t-inherit="lab_workcenter_scan.Station" t-inherit-mode="extension">
+    <xpath expr="//div[hasclass('o_st_type_acts')]" position="inside">
+        <!-- The department's trials out at the clinic, in one tap. -->
+        <button t-if="this.trialTypes.length" type="button" class="o_sb_act o_lt_act"
+                t-att-class="{ o_lt_act_late: this.trialCounts.late }"
+                t-on-click="() => this.openTrials()"
+                title="This department's trials: being made, ready to go, at the clinic - and the doctor's word">
+            <i class="fa fa-flask o_sb_act_i" aria-hidden="true"/>
+            <span class="o_sb_act_n">Trials</span>
+            <span t-if="this.trialCounts.total" class="o_lt_act_count" t-out="this.trialCounts.total"/>
+            <span class="o_lt_act_sub" t-out="this.trialChipText"/>
+        </button>
+    </xpath>
+</t>
+
+<t t-name="lab_trial.StationCard" t-inherit="lab_workcenter_scan.StationCard" t-inherit-mode="extension">
+    <xpath expr="//span[hasclass('o_sb_pills')]" position="inside">
+        <!-- This job IS a trial: it goes to the clinic, not on to the finish. -->
+        <span t-if="c.trial" class="o_sb_tag o_lt_tag" t-attf-style="--trial-hue: {{ c.trial.color }}"
+              t-att-title="c.trial.type + ' ' + c.trial.name + ' for ' + c.trial.of">
+            <i t-attf-class="fa {{ c.trial.icon }}" aria-hidden="true"/><t t-out="c.trial.type"/>
+        </span>
+        <!-- Back from a trial: what the doctor said, before anybody touches it. -->
+        <button t-if="c.trial_after" type="button" class="o_sb_tag o_lt_tag o_lt_tag_after"
+                t-attf-class="o_lt_after_{{ c.trial_after.verdict }}"
+                t-att-title="c.trial_after.name + ': ' + c.trial_after.verdict_label"
+                t-on-click.stop="() => this.openTrial(c.trial_after.id)">
+            <i class="fa fa-commenting" aria-hidden="true"/>After <t t-out="c.trial_after.type.toLowerCase()"/>
+        </button>
+        <span t-foreach="c.trial_wanted or []" t-as="w" t-key="w.id" class="o_sb_tag o_lt_tag o_lt_tag_want"
+              t-attf-style="--trial-hue: {{ w.color }}" title="The doctor asked for this trial">
+            <i class="fa fa-flask" aria-hidden="true"/><t t-out="w.name"/> wanted
+        </span>
+    </xpath>
+    <xpath expr="//div[hasclass('o_sb_card_main')]" position="inside">
+        <div t-if="c.trial_after and (c.trial_after.feedback or c.trial_after.issues.length)"
+             class="o_lt_said_line" t-attf-class="o_lt_after_{{ c.trial_after.verdict }}">
+            <i class="fa fa-quote-left" aria-hidden="true"/>
+            <t t-if="c.trial_after.issues.length"><strong t-out="c.trial_after.issues.join(', ')"/> </t>
+            <t t-out="c.trial_after.feedback"/>
+        </div>
+    </xpath>
+    <xpath expr="//button[hasclass('o_sb_btn_pend')]" position="before">
+        <button t-if="c.can_trial" class="o_sb_btn o_lt_btn" t-on-click="() => this.sendTrial(c)"
+                title="Send this job to the clinic as a trial: the case gets a new job that waits for the doctor's word">
+            <i class="fa fa-flask" aria-hidden="true"/>Send for trial
+        </button>
+        <button t-if="c.trial and kind !== 'done'" class="o_sb_btn o_lt_btn" t-on-click="() => this.openTrial(c.trial.id)"
+                title="The trial this job is">
+            <i class="fa fa-flask" aria-hidden="true"/><t t-out="c.trial.name"/>
+        </button>
+    </xpath>
+</t>
+
+</templates>

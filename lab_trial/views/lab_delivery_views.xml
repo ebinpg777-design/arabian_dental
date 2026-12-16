@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="view_delivery_list_trial" model="ir.ui.view">
+        <field name="name">lab.delivery.list.trial</field>
+        <field name="model">lab.delivery</field>
+        <field name="inherit_id" ref="lab_delivery.view_delivery_list"/>
+        <field name="arch" type="xml">
+            <field name="partner_id" position="after">
+                <field name="trial_type_id" widget="badge" optional="show" string="Trial"
+                       decoration-warning="trial_type_id"/>
+            </field>
+        </field>
+    </record>
+
+    <record id="view_delivery_form_trial" model="ir.ui.view">
+        <field name="name">lab.delivery.form.trial</field>
+        <field name="model">lab.delivery</field>
+        <field name="inherit_id" ref="lab_delivery.view_delivery_form"/>
+        <field name="arch" type="xml">
+            <xpath expr="//sheet" position="inside">
+                <field name="is_trial" invisible="1"/>
+                <widget name="web_ribbon" title="TRIAL" bg_color="text-bg-warning" invisible="not is_trial"/>
+            </xpath>
+            <xpath expr="//sheet" position="before">
+                <div class="alert alert-warning mb-0 rounded-0" role="alert" invisible="not is_trial">
+                    <i class="fa fa-flask me-1" title="Trial"/>
+                    <strong>A trial, not the finished work.</strong>
+                    Bring back the doctor's word - and the trial piece - for
+                    <field name="trial_of_id" readonly="1" class="d-inline fw-bold" options="{'no_open': True}"/>.
+                </div>
+            </xpath>
+        </field>
+    </record>
+</odoo>

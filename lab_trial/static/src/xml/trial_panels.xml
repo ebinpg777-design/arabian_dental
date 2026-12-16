@@ -1,0 +1,333 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<templates xml:space="preserve">
+
+<!-- The job, said the way the bench says it. -->
+<t t-name="lab_trial.JobHead">
+    <div class="o_lt_head">
+        <div class="o_lt_head_l1">
+            <span class="o_lt_mo" t-out="job.production"/>
+            <span t-if="job.order" class="o_lt_ref" t-out="job.order"/>
+            <span t-if="job.ul" class="o_lt_chip" t-out="job.ul"/>
+            <span t-if="job.colour" class="o_lt_chip" t-out="job.colour"/>
+        </div>
+        <div class="o_lt_head_l2">
+            <span t-if="job.patient" class="o_lt_patient" t-out="job.patient"/>
+            <span t-if="job.patient and job.clinic" class="o_lt_dot">·</span>
+            <span t-if="job.clinic" class="o_lt_clinic" t-out="job.clinic"/>
+        </div>
+        <div t-if="job.product_name" class="o_lt_product">
+            <i class="fa fa-cube me-1" title="Appliance"/><t t-out="job.product_name"/>
+            <span t-if="job.two_pieces" class="o_lt_note_s"> · both pieces go together</span>
+        </div>
+    </div>
+</t>
+
+<!-- SEND FOR TRIAL ============================================================ -->
+<t t-name="lab_trial.SendPanel">
+    <t t-set="d" t-value="this.props.data"/>
+    <div class="o_lt o_lt_send">
+        <t t-call="lab_trial.JobHead" job="d.job"/>
+
+        <div t-if="d.jobs and d.jobs.length > 1" class="o_lt_jobs">
+            <span class="o_lt_label_s">Which job</span>
+            <button t-foreach="d.jobs" t-as="j" t-key="j.id" type="button" class="o_lt_pill"
+                    t-att-class="{ o_lt_pill_on: j.id === d.job.production_id }"
+                    t-on-click="() => this.props.onPickJob and this.props.onPickJob(j.id)">
+                <t t-out="j.name"/><span class="o_lt_note_s"> <t t-out="j.product"/> <t t-out="j.ul"/></span>
+            </button>
+        </div>
+
+        <div t-if="d.earlier.length" class="o_lt_earlier">
+            <span class="o_lt_label_s">Earlier trials</span>
+            <span t-foreach="d.earlier" t-as="e" t-key="e_index" class="o_lt_pill o_lt_pill_muted">
+                <t t-out="e.type"/> · <t t-out="e.verdict"/>
+            </span>
+            <span class="o_lt_note_s">This will be trial no. <t t-out="d.seq"/></span>
+        </div>
+
+        <div class="o_lt_label">Which trial?</div>
+        <div class="o_lt_types">
+            <button t-foreach="d.types" t-as="k" t-key="k.id" type="button" class="o_lt_type"
+                    t-att-class="{ o_lt_type_on: k.id === this.state.typeId }"
+                    t-attf-style="--trial-hue: {{ k.color }}"
+                    t-att-disabled="this.state.busy or d.refusal"
+                    t-on-click="() => this.pickType(k)">
+                <span class="o_lt_type_icon"><i t-attf-class="fa {{ k.icon }}" aria-hidden="true"/></span>
+                <span class="o_lt_type_body">
+                    <span class="o_lt_type_name" t-out="k.name"/>
+                    <span class="o_lt_type_desc" t-out="k.description"/>
+                    <span class="o_lt_type_dept"><t t-out="k.dept"/> decides</span>
+                </span>
+                <span t-if="this.isWanted(k)" class="o_lt_wanted" title="The doctor asked for this trial">Asked for</span>
+                <i t-if="k.id === this.state.typeId" class="fa fa-check-circle o_lt_type_tick" aria-hidden="true"/>
+            </button>
+        </div>
+
+        <div class="o_lt_label">Goes to the clinic after <span class="o_lt_label_hint">tap a step</span></div>
+        <div class="o_lt_route" role="list">
+            <t t-foreach="d.steps" t-as="s" t-key="s.id">
+                <button type="button" role="listitem" class="o_lt_step" t-att-class="this.stepClass(s, s_index)"
+                        t-att-disabled="s.state === 'done' or s.state === 'cancel' or this.state.busy"
+                        t-att-title="s.bench + (s.dept ? ' · ' + s.dept : '')"
+                        t-on-click="() => this.pickOut(s)">
+                    <i t-if="s.state === 'done'" class="fa fa-check" aria-hidden="true"/>
+                    <i t-elif="s.id === this.state.outId" class="fa fa-paper-plane" aria-hidden="true"/>
+                    <i t-elif="s.current" class="fa fa-circle o_lt_now_dot" aria-hidden="true"/>
+                    <t t-out="s.name"/>
+                </button>
+                <span t-if="!s_last" class="o_lt_step_join" aria-hidden="true"/>
+            </t>
+        </div>
+        <div class="o_lt_legend">
+            <span><i class="fa fa-circle o_lt_now_dot" aria-hidden="true"/> where it is now</span>
+            <span><span class="o_lt_swatch o_lt_swatch_off"/> left off the trial</span>
+            <span t-if="this.type and this.type.keep.length"><span class="o_lt_swatch o_lt_swatch_keep"/> on its way out</span>
+        </div>
+
+        <div class="o_lt_label">For the doctor to check</div>
+        <div class="o_lt_chips">
+            <button t-foreach="d.checks" t-as="c" t-key="c.id" type="button" class="o_lt_chipbtn"
+                    t-att-class="{ o_lt_chipbtn_on: this.state.checks.includes(c.id) }"
+                    t-att-disabled="this.state.busy"
+                    t-on-click="() => this.toggleCheck(c.id)" t-out="c.name"/>
+        </div>
+        <textarea class="o_lt_text" rows="2" t-model.proxy="this.state.note"
+                  placeholder="Anything else for the doctor or the executive…"/>
+
+        <ol t-if="this.type and this.outStep" class="o_lt_story">
+            <li><strong t-out="d.job.production"/> becomes the <strong t-out="this.type.name.toLowerCase()"/>:
+                keep working with its job sheet.</li>
+            <li>It goes to the clinic after <strong t-out="this.outStep.name"/><t t-if="this.type.keep.length">,
+                through <t t-out="this.type.keep.join(', ')"/></t>.</li>
+            <li><strong t-out="d.job.order"/> gets a new job that waits, off every bench, until
+                <t t-out="this.type.dept"/> records the doctor's word.</li>
+        </ol>
+
+        <div t-if="this.state.error" class="o_lt_error"><i class="fa fa-exclamation-triangle me-1" title="Problem"/><t t-out="this.state.error"/></div>
+        <div class="o_lt_foot">
+            <button type="button" class="btn btn-secondary" t-on-click="() => this.props.onCancel()">Not now</button>
+            <button type="button" class="btn btn-primary o_lt_go" t-att-disabled="!this.canSend"
+                    t-attf-style="--trial-hue: {{ this.type ? this.type.color : '#5b6b7f' }}"
+                    t-on-click="() => this.send()">
+                <i class="fa fa-paper-plane me-1" aria-hidden="true"/>
+                <t t-if="this.state.busy">Sending…</t>
+                <t t-elif="this.type">Send as <t t-out="this.type.name.toLowerCase()"/></t>
+                <t t-else="">Send for trial</t>
+            </button>
+        </div>
+    </div>
+</t>
+
+<!-- THE DOCTOR'S WORD ========================================================= -->
+<t t-name="lab_trial.DecidePanel">
+    <t t-set="d" t-value="this.props.data"/>
+    <t t-set="tr" t-value="d.trial"/>
+    <div class="o_lt o_lt_decide">
+        <div class="o_lt_banner" t-attf-style="--trial-hue: {{ tr.color }}">
+            <span class="o_lt_type_icon"><i t-attf-class="fa {{ tr.icon }}" aria-hidden="true"/></span>
+            <span class="o_lt_banner_body">
+                <span class="o_lt_banner_t"><t t-out="tr.type"/> · <t t-out="tr.name"/>
+                    <span class="o_lt_note_s"> trial no. <t t-out="tr.seq"/> of <t t-out="d.case_order"/></span>
+                </span>
+                <span class="o_lt_banner_s">
+                    Sent by <t t-out="tr.sent_by"/> on <t t-out="tr.sent_on"/>, after <t t-out="tr.out_after"/>
+                    · trial work <t t-out="tr.trial_job"/>
+                </span>
+            </span>
+            <span class="o_lt_stage" t-attf-class="o_lt_alert_{{ tr.alert }}">
+                <t t-out="tr.state_label"/><t t-if="tr.days"> · <t t-out="tr.days"/> d</t>
+            </span>
+        </div>
+        <t t-call="lab_trial.JobHead" job="d.job"/>
+
+        <div t-if="tr.checks.length or tr.note" class="o_lt_asked">
+            <span class="o_lt_label_s">The doctor was asked to check</span>
+            <span t-foreach="tr.checks" t-as="c" t-key="c_index" class="o_lt_pill o_lt_pill_muted" t-out="c"/>
+            <div t-if="tr.note" class="o_lt_asked_note">“<t t-out="tr.note"/>”</div>
+        </div>
+
+        <t t-if="!this.readOnly">
+            <div class="o_lt_label">What did the doctor say?</div>
+            <div class="o_lt_verdicts">
+                <button t-foreach="d.verdicts" t-as="v" t-key="v.key" type="button" class="o_lt_verdict"
+                        t-attf-class="o_lt_verdict_{{ this.tones[v.key] }}"
+                        t-att-class="{ o_lt_verdict_on: this.state.verdict === v.key }"
+                        t-att-disabled="this.state.busy"
+                        t-on-click="() => this.pickVerdict(v.key)">
+                    <i t-attf-class="fa {{ this.icons[v.key] }}" aria-hidden="true"/>
+                    <span class="o_lt_verdict_t" t-out="v.label.split(' - ')[0]"/>
+                    <span class="o_lt_verdict_s" t-out="this.hints[v.key]"/>
+                </button>
+            </div>
+
+            <t t-if="this.state.verdict">
+                <div class="o_lt_label">
+                    <t t-if="this.state.verdict === 'approved'">Anything to note?</t>
+                    <t t-else="">What was not right?</t>
+                </div>
+                <div class="o_lt_chips">
+                    <button t-foreach="this.issueChoices" t-as="c" t-key="c.id" type="button"
+                            class="o_lt_chipbtn o_lt_chipbtn_issue"
+                            t-att-class="{ o_lt_chipbtn_on: this.state.issues.includes(c.id) }"
+                            t-att-disabled="this.state.busy"
+                            t-on-click="() => this.toggleIssue(c.id)" t-out="c.name"/>
+                </div>
+                <textarea class="o_lt_text" rows="2" t-model.proxy="this.state.feedback"
+                          t-att-class="{ o_lt_text_need: this.needsWords }"
+                          placeholder="The doctor's words…"/>
+
+                <div class="o_lt_label">How did the word come?</div>
+                <div class="o_lt_chips">
+                    <button t-foreach="d.via" t-as="w" t-key="w.key" type="button" class="o_lt_chipbtn"
+                            t-att-class="{ o_lt_chipbtn_on: this.state.via === w.key }"
+                            t-on-click="() => this.state.via = w.key" t-out="w.label"/>
+                    <label class="o_lt_chipbtn o_lt_photo_btn">
+                        <i class="fa fa-camera me-1" aria-hidden="true"/>
+                        <t t-if="this.state.photo">Photo added</t><t t-else="">Add a photo</t>
+                        <input type="file" accept="image/*" capture="environment" class="d-none"
+                               t-on-change="(ev) => this.onPhoto(ev)"/>
+                    </label>
+                    <span t-if="this.state.photoUrl" class="o_lt_thumb">
+                        <img t-att-src="this.state.photoUrl" alt="Trial photo"/>
+                        <button type="button" class="o_lt_thumb_x" title="Remove the photo"
+                                t-on-click="() => this.dropPhoto()"><i class="fa fa-times" aria-hidden="true"/></button>
+                    </span>
+                </div>
+
+                <div class="o_lt_label"><t t-out="tr.final_job"/> goes on from <span class="o_lt_label_hint">tap a step</span></div>
+                <div class="o_lt_route" role="list">
+                    <t t-foreach="d.steps" t-as="s" t-key="s.id">
+                        <button type="button" role="listitem" class="o_lt_step" t-att-class="this.stepClass(s, s_index)"
+                                t-att-disabled="s.state === 'done' or s.state === 'cancel' or this.state.busy"
+                                t-att-title="s.bench + (s.dept ? ' · ' + s.dept : '')"
+                                t-on-click="() => this.pickResume(s)">
+                            <i t-if="s.id === this.state.resumeId" class="fa fa-play" aria-hidden="true"/>
+                            <t t-out="s.name"/>
+                        </button>
+                        <span t-if="!s_last" class="o_lt_step_join" aria-hidden="true"/>
+                    </t>
+                </div>
+                <div t-if="this.resumeStep" class="o_lt_story o_lt_story_one">
+                    <i class="fa fa-info-circle me-1" aria-hidden="true"/>
+                    <t t-if="this.coveredCount"><t t-out="this.coveredCount"/> step(s) before
+                        <strong t-out="this.resumeStep.name"/> are covered by the trial and come off.</t>
+                    <t t-else="">The work starts again from the first step.</t>
+                    It shows at <strong t-out="this.resumeStep.bench"/> at once.
+                </div>
+            </t>
+        </t>
+        <div t-else="" class="o_lt_said_done">
+            <t t-if="tr.verdict">
+                <i class="fa fa-check-circle me-1" aria-hidden="true"/>Already decided.
+                <span t-if="tr.feedback">“<t t-out="tr.feedback"/>”</span>
+            </t>
+        </div>
+
+        <div t-if="this.state.error" class="o_lt_error"><i class="fa fa-exclamation-triangle me-1" title="Problem"/><t t-out="this.state.error"/></div>
+        <div class="o_lt_foot">
+            <button t-if="d.can_undo and this.props.onUndo" type="button" class="btn btn-link o_lt_undo"
+                    t-on-click="() => this.undo()">
+                <i class="fa fa-undo me-1" aria-hidden="true"/>Undo this trial
+            </button>
+            <span class="o_lt_foot_gap"/>
+            <button type="button" class="btn btn-secondary" t-on-click="() => this.props.onCancel()">Close</button>
+            <button t-if="!this.readOnly" type="button" class="btn btn-primary o_lt_go" t-att-disabled="!this.canSave"
+                    t-attf-style="--trial-hue: {{ tr.color }}" t-on-click="() => this.save()">
+                <t t-if="this.state.busy">Saving…</t>
+                <t t-else="" t-out="this.saveLabel"/>
+            </button>
+        </div>
+    </div>
+</t>
+
+<t t-name="lab_trial.SendDialog">
+    <Dialog title="'Send for trial'" size="'lg'" footer="false" contentClass="'o_lt_dlg'">
+        <TrialSendPanel data="this.props.data" onSend.bind="this.send"
+                        onCancel="() => this.props.close()"/>
+    </Dialog>
+</t>
+
+<t t-name="lab_trial.DecideDialog">
+    <Dialog title="'The doctor\'s word'" size="'lg'" footer="false" contentClass="'o_lt_dlg'">
+        <TrialDecidePanel data="this.props.data" onDecide.bind="this.decide"
+                          onUndo="this.props.onUndo ? this.undo.bind(this) : undefined"
+                          onCancel="() => this.props.close()"/>
+    </Dialog>
+</t>
+
+<!-- THE DEPARTMENT'S TRIALS ==================================================== -->
+<t t-name="lab_trial.TrayDialog">
+    <Dialog title="'Trials'" size="'lg'" footer="false" contentClass="'o_lt_dlg'">
+        <div class="o_lt o_lt_tray">
+            <div t-if="this.state.error" class="o_lt_error" t-out="this.state.error"/>
+            <div t-elif="!this.state.data" class="o_lt_note_s">Loading…</div>
+            <t t-else="">
+                <div t-if="!this.state.data.open.length" class="o_lt_empty">
+                    <i class="fa fa-flask" aria-hidden="true"/>No trial of this department is out.
+                </div>
+                <t t-foreach="this.stages" t-as="st" t-key="st.key">
+                    <t t-set="rows" t-value="this.rowsOf(st.key)"/>
+                    <div t-if="rows.length" class="o_lt_tray_group">
+                        <div class="o_lt_tray_h"><i t-attf-class="fa {{ st.icon }} me-1" aria-hidden="true"/>
+                            <t t-out="st.label"/> <span class="o_lt_count" t-out="rows.length"/></div>
+                        <button t-foreach="rows" t-as="r" t-key="r.id" type="button" class="o_lt_row"
+                                t-attf-style="--trial-hue: {{ r.color }}" t-on-click="() => this.open(r)">
+                            <span class="o_lt_row_icon"><i t-attf-class="fa {{ r.icon }}" aria-hidden="true"/></span>
+                            <span class="o_lt_row_body">
+                                <span class="o_lt_row_t"><t t-out="r.patient or r.order"/>
+                                    <span class="o_lt_note_s"> · <t t-out="r.clinic"/></span></span>
+                                <span class="o_lt_row_s"><t t-out="r.type"/> <t t-out="r.name"/> · <t t-out="r.order"/>
+                                    · <t t-out="r.product"/> · trial work <t t-out="r.trial_job"/></span>
+                            </span>
+                            <span class="o_lt_stage" t-attf-class="o_lt_alert_{{ r.alert }}"><t t-out="r.days"/> d</span>
+                            <span class="o_lt_row_go">
+                                <t t-if="st.key === 'making'">Open</t>
+                                <t t-else="">Doctor's word</t>
+                                <i class="fa fa-angle-right ms-1" aria-hidden="true"/>
+                            </span>
+                        </button>
+                    </div>
+                </t>
+                <div t-if="this.state.data.decided.length" class="o_lt_tray_group">
+                    <button type="button" class="o_lt_tray_h o_lt_tray_toggle"
+                            t-on-click="() => this.state.showDecided = !this.state.showDecided">
+                        <i class="fa fa-check-circle me-1" aria-hidden="true"/>Decided this week
+                        <span class="o_lt_count" t-out="this.state.data.decided.length"/>
+                        <i class="fa ms-1" t-att-class="this.state.showDecided ? 'fa-angle-up' : 'fa-angle-down'" aria-hidden="true"/>
+                    </button>
+                    <t t-if="this.state.showDecided">
+                        <div t-foreach="this.state.data.decided" t-as="r" t-key="r.id" class="o_lt_row o_lt_row_done"
+                             t-attf-style="--trial-hue: {{ r.color }}">
+                            <span class="o_lt_row_icon"><i t-attf-class="fa {{ r.icon }}" aria-hidden="true"/></span>
+                            <span class="o_lt_row_body">
+                                <span class="o_lt_row_t"><t t-out="r.patient or r.order"/> · <t t-out="r.verdict_label"/></span>
+                                <span class="o_lt_row_s"><t t-out="r.name"/> · <t t-out="r.order"/>
+                                    <t t-if="r.feedback"> · “<t t-out="r.feedback"/>”</t></span>
+                            </span>
+                        </div>
+                    </t>
+                </div>
+            </t>
+        </div>
+    </Dialog>
+</t>
+
+<!-- From the order form: the same panels, as an action. -->
+<t t-name="lab_trial.SendAction">
+    <div class="o_lt_action">
+        <div t-if="this.state.error" class="o_lt_error" t-out="this.state.error"/>
+        <TrialSendPanel t-elif="this.state.data" t-key="this.state.key" data="this.state.data"
+                        onSend.bind="this.send" onCancel.bind="this.close"
+                        onPickJob="(id) => this.load(id)"/>
+    </div>
+</t>
+
+<t t-name="lab_trial.DecideAction">
+    <div class="o_lt_action">
+        <div t-if="this.state.error" class="o_lt_error" t-out="this.state.error"/>
+        <TrialDecidePanel t-elif="this.state.data" data="this.state.data"
+                          onDecide.bind="this.decide" onCancel.bind="this.close"/>
+    </div>
+</t>
+
+</templates>

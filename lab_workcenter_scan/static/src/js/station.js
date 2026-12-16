@@ -1250,11 +1250,21 @@ export class LabStation extends Component {
             this.askDoingIt(result);
             return true;
         }
+        // What another module's scan means: a trial waiting for the doctor's
+        // word opens its own panel (lab_trial).
+        if (await this.onScanResult(result, code, keepGoing)) {
+            return true;
+        }
         this.buzz(result.action !== "elsewhere");
         this.notification.add(result.message, {
             type: result.action === "elsewhere" ? "warning" : "success",
         });
         return true;
+    }
+
+    /** A scan answer this board does not know itself: true when it was handled. */
+    async onScanResult(result, code, keepGoing) {
+        return false;
     }
 
     /**

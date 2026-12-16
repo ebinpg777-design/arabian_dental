@@ -1,0 +1,237 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <!-- THE ORDER: its trials as one strip above the head, the buttons that send
+         and decide them, and on a trial everything about it. (client, 2026-12-16) -->
+    <record id="view_order_form_lab_trial" model="ir.ui.view">
+        <field name="name">sale.order.form.lab.trial.journey</field>
+        <field name="model">sale.order</field>
+        <field name="inherit_id" ref="sale.view_order_form"/>
+        <field name="arch" type="xml">
+            <xpath expr="//header" position="inside">
+                <button name="action_lab_trial_send" type="object" string="Send for Trial"
+                        icon="fa-flask" invisible="state != 'sale' or is_trial"
+                        groups="mrp.group_mrp_user,sales_team.group_sale_salesman_all_leads,lab_fieldwork.group_fieldwork_manager"/>
+                <button name="action_lab_trial_decide" type="object" string="Doctor's Word"
+                        icon="fa-commenting" class="btn-primary"
+                        invisible="trial_state not in ('ready', 'at_clinic')"
+                        groups="mrp.group_mrp_user,sales_team.group_sale_salesman_all_leads,lab_fieldwork.group_fieldwork_manager"/>
+                <button name="action_lab_trial_undo" type="object" string="Undo Trial" icon="fa-undo"
+                        invisible="trial_state != 'making'"
+                        confirm="Undo this trial? The trial work goes back to the case's order with its route, and the waiting final work and this trial order are cancelled."
+                        groups="mrp.group_mrp_user,sales_team.group_sale_salesman_all_leads,lab_fieldwork.group_fieldwork_manager"/>
+            </xpath>
+            <xpath expr="//div[@name='button_box']" position="inside">
+                <button name="action_view_trials" type="object" class="oe_stat_button" icon="fa-flask"
+                        invisible="trial_count == 0">
+                    <field name="trial_count" string="Trials" widget="statinfo"/>
+                </button>
+                <button name="action_view_trial_case" type="object" class="oe_stat_button"
+                        icon="fa-level-up" invisible="not trial_of_id">
+                    <div class="o_stat_info">
+                        <span class="o_stat_value"><field name="trial_of_id" readonly="1" options="{'no_open': True}"/></span>
+                        <span class="o_stat_text">Trial Of</span>
+                    </div>
+                </button>
+                <button name="action_view_trial_job" type="object" class="oe_stat_button"
+                        icon="fa-wrench" invisible="not trial_job_id">
+                    <div class="o_stat_info">
+                        <span class="o_stat_value"><field name="trial_job_id" readonly="1" options="{'no_open': True}"/></span>
+                        <span class="o_stat_text">Trial Work</span>
+                    </div>
+                </button>
+                <button name="action_view_final_job" type="object" class="oe_stat_button"
+                        icon="fa-check-square-o" invisible="not trial_final_job_id">
+                    <div class="o_stat_info">
+                        <span class="o_stat_value"><field name="trial_final_job_id" readonly="1" options="{'no_open': True}"/></span>
+                        <span class="o_stat_text">Final Work</span>
+                    </div>
+                </button>
+            </xpath>
+            <xpath expr="//group[@name='sale_header']" position="before">
+                <div name="lab_trial_strip" class="o_lab_trial_strip"
+                     invisible="not id or (state == 'cancel' and not trial_of_id)">
+                    <field name="trial_journey" invisible="1"/>
+                    <field name="trial_state" invisible="1"/>
+                    <field name="is_trial" invisible="1"/>
+                    <widget name="lab_trial_journey"
+                            invisible="not trial_of_id and trial_count == 0 and not trial_plan_type_ids"/>
+                    <div class="o_lab_trial_want" invisible="is_trial">
+                        <span class="o_lab_trial_want_l"><i class="fa fa-flask me-1" title="Trials"/>Trials wanted</span>
+                        <field name="trial_plan_type_ids" widget="many2many_tags" nolabel="1"
+                               placeholder="None"
+                               options="{'no_create': True, 'no_open': True}"/>
+                    </div>
+                </div>
+            </xpath>
+            <xpath expr="//notebook" position="inside">
+                <page name="lab_trial" string="Trial" invisible="not trial_of_id">
+                    <group>
+                        <group string="Sent">
+                            <field name="trial_type_id" options="{'no_open': True}"/>
+                            <field name="trial_seq"/>
+                            <field name="trial_state" widget="badge"
+                                   decoration-info="trial_state == 'making'"
+                                   decoration-warning="trial_state in ('ready', 'at_clinic')"
+                                   decoration-success="trial_state == 'decided'"/>
+                            <field name="trial_by_id"/>
+                            <field name="trial_requested_at"/>
+                            <field name="trial_bench_id"/>
+                            <field name="trial_out_after_wc_id"/>
+                            <field name="trial_check_ids" widget="many2many_tags"/>
+                            <field name="trial_request_note"/>
+                            <field name="trial_at_clinic_since" invisible="not trial_at_clinic_since"/>
+                        </group>
+                        <group string="The Doctor's Word">
+                            <field name="trial_verdict"/>
+                            <field name="trial_feedback_via"/>
+                            <field name="trial_issue_ids" widget="many2many_tags"/>
+                            <field name="trial_feedback"/>
+                            <field name="trial_resume_step"/>
+                            <field name="trial_decided_by_id"/>
+                            <field name="trial_decided_at"/>
+                            <field name="trial_photo" widget="image" class="o_lab_trial_photo"
+                                   invisible="not trial_photo"/>
+                        </group>
+                    </group>
+                    <group string="Steps">
+                        <field name="trial_cut_step_ids" widget="many2many_tags" readonly="1"/>
+                        <field name="trial_skipped_step_ids" widget="many2many_tags" readonly="1"/>
+                    </group>
+                </page>
+            </xpath>
+        </field>
+    </record>
+
+    <!-- THE TRIAL DESK: every trial by where it stands, oldest worry first. -->
+    <record id="view_trial_kanban" model="ir.ui.view">
+        <field name="name">sale.order.kanban.lab.trial</field>
+        <field name="model">sale.order</field>
+        <field name="priority">90</field>
+        <field name="arch" type="xml">
+            <kanban class="o_lab_trial_kanban" default_group_by="trial_state" group_create="0"
+                    group_delete="0" group_edit="0" records_draggable="0" quick_create="0"
+                    create="0" sample="0" default_order="trial_requested_at">
+                <field name="trial_type_color"/>
+                <field name="trial_type_icon"/>
+                <field name="trial_alert"/>
+                <field name="trial_stage_days"/>
+                <field name="trial_state"/>
+                <field name="trial_verdict"/>
+                <templates>
+                    <t t-name="card" class="o_lab_trial_card p-0">
+                        <div class="o_lab_trial_card_in"
+                             t-attf-style="--trial-hue: {{ record.trial_type_color.raw_value or '#5b6b7f' }}">
+                            <div class="o_lab_trial_card_top">
+                                <span class="o_lab_trial_kind">
+                                    <i t-attf-class="fa {{ record.trial_type_icon.raw_value or 'fa-flask' }}" title="Trial"/>
+                                    <field name="trial_type_id"/>
+                                </span>
+                                <span t-attf-class="o_lab_trial_age o_lab_trial_age_{{ record.trial_alert.raw_value or 'ok' }}"
+                                      title="Days at this stage">
+                                    <t t-out="record.trial_stage_days.raw_value"/>d
+                                </span>
+                            </div>
+                            <div class="o_lab_trial_card_who">
+                                <field name="patient" class="fw-bold"/>
+                            </div>
+                            <div class="o_lab_trial_card_doc text-muted"><field name="partner_id"/></div>
+                            <div class="o_lab_trial_card_refs">
+                                <field name="name" class="o_lab_trial_ref"/>
+                                <span class="text-muted">for</span>
+                                <field name="trial_of_id" class="o_lab_trial_ref"/>
+                                <span class="text-muted">·</span>
+                                <field name="trial_job_id" class="text-muted"/>
+                            </div>
+                            <div t-if="record.trial_verdict.raw_value" class="o_lab_trial_card_verdict"
+                                 t-attf-class="o_lab_trial_v_{{ record.trial_verdict.raw_value }}">
+                                <field name="trial_verdict"/>
+                                <t t-if="record.trial_resume_step.raw_value"> → <field name="trial_resume_step"/></t>
+                            </div>
+                            <div t-if="record.trial_feedback.raw_value" class="o_lab_trial_card_said">
+                                “<field name="trial_feedback"/>”
+                            </div>
+                            <div class="o_lab_trial_card_foot text-muted">
+                                <field name="trial_by_id" widget="many2one_avatar_user"/>
+                                <field name="trial_requested_at" widget="date"/>
+                            </div>
+                        </div>
+                    </t>
+                </templates>
+            </kanban>
+        </field>
+    </record>
+
+    <record id="view_trial_list" model="ir.ui.view">
+        <field name="name">sale.order.list.lab.trial.desk</field>
+        <field name="model">sale.order</field>
+        <field name="priority">90</field>
+        <field name="arch" type="xml">
+            <list create="0" decoration-muted="trial_state in ('decided', 'cancelled')"
+                  decoration-danger="trial_alert == 'late'" decoration-warning="trial_alert == 'warn'">
+                <field name="trial_alert" column_invisible="1"/>
+                <field name="name"/>
+                <field name="trial_type_id"/>
+                <field name="trial_seq" string="No."/>
+                <field name="trial_of_id"/>
+                <field name="partner_id"/>
+                <field name="patient" optional="show"/>
+                <field name="trial_job_id" optional="show"/>
+                <field name="trial_final_job_id" optional="show"/>
+                <field name="trial_state" widget="badge" decoration-info="trial_state == 'making'"
+                       decoration-warning="trial_state in ('ready', 'at_clinic')"
+                       decoration-success="trial_state == 'decided'"/>
+                <field name="trial_stage_days" string="Days"/>
+                <field name="trial_verdict" optional="show"/>
+                <field name="trial_resume_step" optional="hide"/>
+                <field name="trial_by_id" optional="show"/>
+                <field name="trial_requested_at" optional="show"/>
+                <field name="trial_decided_by_id" optional="hide"/>
+            </list>
+        </field>
+    </record>
+
+    <record id="view_trial_search" model="ir.ui.view">
+        <field name="name">sale.order.search.lab.trial.desk</field>
+        <field name="model">sale.order</field>
+        <field name="priority">90</field>
+        <field name="arch" type="xml">
+            <search>
+                <field name="name" string="Trial"/>
+                <field name="trial_of_id"/>
+                <field name="partner_id"/>
+                <field name="patient"/>
+                <field name="trial_job_id"/>
+                <filter name="current" string="Open and lately decided"
+                        domain="['|', ('trial_state', 'in', ['making', 'ready', 'at_clinic']), ('trial_decided_at', '&gt;=', (context_today() - relativedelta(days=14)).strftime('%Y-%m-%d'))]"/>
+                <filter name="open" string="Not decided" domain="[('trial_state', 'in', ['making', 'ready', 'at_clinic'])]"/>
+                <filter name="at_clinic" string="At the clinic" domain="[('trial_state', '=', 'at_clinic')]"/>
+                <separator/>
+                <filter name="mine" string="Sent by me" domain="[('trial_by_id', '=', uid)]"/>
+                <separator/>
+                <filter name="g_type" string="Trial type" context="{'group_by': 'trial_type_id'}"/>
+                <filter name="g_state" string="Stage" context="{'group_by': 'trial_state'}"/>
+                <filter name="g_verdict" string="Verdict" context="{'group_by': 'trial_verdict'}"/>
+                <filter name="g_clinic" string="Clinic" context="{'group_by': 'partner_id'}"/>
+            </search>
+        </field>
+    </record>
+
+    <record id="action_trial_desk" model="ir.actions.act_window">
+        <field name="name">Trial Desk</field>
+        <field name="res_model">sale.order</field>
+        <field name="view_mode">kanban,list,form</field>
+        <field name="domain">[('trial_of_id', '!=', False)]</field>
+        <field name="context">{'create': False, 'search_default_current': 1}</field>
+        <field name="search_view_id" ref="view_trial_search"/>
+        <field name="view_ids" eval="[(5, 0, 0),
+            (0, 0, {'view_mode': 'kanban', 'view_id': ref('view_trial_kanban')}),
+            (0, 0, {'view_mode': 'list', 'view_id': ref('view_trial_list')}),
+            (0, 0, {'view_mode': 'form', 'view_id': ref('sale.view_order_form')})]"/>
+        <field name="help" type="html">
+            <p class="o_view_nocontent_smiling_face">No trials yet</p>
+            <p>A bench of CAD, Metal or Ceramic sends a trial from the Station Board: the job
+               in hand goes to the clinic as the trial, and the case's work waits here for
+               the doctor's word.</p>
+        </field>
+    </record>
+</odoo>

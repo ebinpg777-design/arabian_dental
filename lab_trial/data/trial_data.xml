@@ -1,0 +1,50 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <!-- What a doctor looks at on a trial. Editable: Manufacturing > Configuration. -->
+    <data noupdate="1">
+        <record id="check_fit" model="lab.trial.check"><field name="name">Fit</field><field name="sequence">1</field></record>
+        <record id="check_margins" model="lab.trial.check"><field name="name">Margins</field><field name="sequence">2</field></record>
+        <record id="check_bite" model="lab.trial.check"><field name="name">Bite</field><field name="sequence">3</field></record>
+        <record id="check_contacts" model="lab.trial.check"><field name="name">Contacts</field><field name="sequence">4</field></record>
+        <record id="check_space" model="lab.trial.check"><field name="name">Space for ceramic</field><field name="sequence">5</field></record>
+        <record id="check_shape" model="lab.trial.check"><field name="name">Shape</field><field name="sequence">6</field></record>
+        <record id="check_shade" model="lab.trial.check"><field name="name">Shade</field><field name="sequence">7</field></record>
+        <record id="check_contour" model="lab.trial.check"><field name="name">Contour</field><field name="sequence">8</field></record>
+
+        <!-- (client, 2026-12-16) "Resine trial - Cad, Metal Trial - Metal dept,
+             Bisque - Ceramic dept. Each dept will decide based on the trials" -->
+        <record id="type_resin" model="lab.trial.type">
+            <field name="name">Resin Trial</field>
+            <field name="code">resin</field>
+            <field name="sequence">1</field>
+            <field name="department_id" ref="lab_masters.dept_cadcam"/>
+            <field name="description">A resin copy of the design, tried before it is milled or cast</field>
+            <field name="color">#7c5cbf</field>
+            <field name="icon">fa-cube</field>
+            <field name="check_ids" eval="[(6, 0, [ref('check_fit'), ref('check_margins'), ref('check_bite'), ref('check_contacts'), ref('check_shape')])]"/>
+            <field name="keep_workcenter_ids" eval="[(6, 0, [ref('lab_masters.wc_packing')])]"/>
+        </record>
+        <record id="type_metal" model="lab.trial.type">
+            <field name="name">Metal Trial</field>
+            <field name="code">metal</field>
+            <field name="sequence">2</field>
+            <field name="department_id" ref="lab_masters.dept_metal"/>
+            <field name="description">The metal coping, tried before the ceramic goes on</field>
+            <field name="color">#4f6d8a</field>
+            <field name="icon">fa-cog</field>
+            <field name="check_ids" eval="[(6, 0, [ref('check_fit'), ref('check_margins'), ref('check_space'), ref('check_bite')])]"/>
+            <field name="keep_workcenter_ids" eval="[(6, 0, [ref('lab_masters.wc_packing')])]"/>
+        </record>
+        <record id="type_bisque" model="lab.trial.type">
+            <field name="name">Bisque Trial</field>
+            <field name="code">bisque</field>
+            <field name="sequence">3</field>
+            <field name="department_id" ref="lab_masters.dept_ceramic"/>
+            <field name="description">The ceramic before glazing: shape, shade and contacts</field>
+            <field name="color">#b7791f</field>
+            <field name="icon">fa-paint-brush</field>
+            <field name="check_ids" eval="[(6, 0, [ref('check_shape'), ref('check_shade'), ref('check_contacts'), ref('check_bite'), ref('check_contour')])]"/>
+            <field name="keep_workcenter_ids" eval="[(6, 0, [ref('lab_masters.wc_packing')])]"/>
+        </record>
+    </data>
+</odoo>

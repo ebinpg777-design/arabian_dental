@@ -1,0 +1,42 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<templates xml:space="preserve">
+
+<t t-name="lab_trial.Journey">
+    <t t-set="j" t-value="this.data"/>
+    <div t-if="j and j.steps.length" class="o_ltj">
+        <button type="button" class="o_ltj_case" t-att-disabled="j.on_case"
+                t-on-click="() => this.open(j.order_id)" title="The case's order">
+            <span class="o_ltj_case_k">Trials of</span>
+            <span class="o_ltj_case_v" t-out="j.order"/>
+        </button>
+        <div class="o_ltj_line">
+            <t t-foreach="j.steps" t-as="s" t-key="s_index">
+                <button type="button" class="o_ltj_node"
+                        t-attf-class="o_ltj_{{ s.planned ? 'planned' : s.state }} {{ s.verdict ? 'o_ltj_v_' + s.verdict : '' }} {{ s.current ? 'o_ltj_current' : '' }} {{ s.alert === 'late' ? 'o_ltj_late' : '' }}"
+                        t-attf-style="--trial-hue: {{ s.color }}"
+                        t-att-disabled="!s.id"
+                        t-att-title="s.feedback ? '“' + s.feedback + '”' : (s.resume ? 'Went on from ' + s.resume : s.type)"
+                        t-on-click="() => this.open(s.id)">
+                    <span class="o_ltj_dot"><i t-attf-class="fa {{ s.icon }}" aria-hidden="true"/></span>
+                    <span class="o_ltj_txt">
+                        <span class="o_ltj_t"><t t-out="s.type"/><t t-if="s.name"> <span class="o_ltj_n" t-out="s.name"/></t></span>
+                        <span class="o_ltj_s" t-out="this.nodeLine(s)"/>
+                    </span>
+                </button>
+                <span class="o_ltj_join" aria-hidden="true"/>
+            </t>
+            <span class="o_ltj_node o_ltj_final" t-att-class="{ o_ltj_final_wait: j.final_waiting }">
+                <span class="o_ltj_dot"><i class="fa fa-flag-checkered" aria-hidden="true"/></span>
+                <span class="o_ltj_txt">
+                    <span class="o_ltj_t">Final work</span>
+                    <span class="o_ltj_s">
+                        <t t-if="j.final_waiting">Waiting for the word</t>
+                        <t t-else="">In the making</t>
+                    </span>
+                </span>
+            </span>
+        </div>
+    </div>
+</t>
+
+</templates>

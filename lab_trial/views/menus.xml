@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <menuitem id="menu_trial_desk_sales" name="Trial Desk" parent="sale.sale_order_menu"
+              sequence="24" action="action_trial_desk"
+              groups="lab_order_control.group_lab_order_checker,lab_fieldwork.group_fieldwork_manager,sales_team.group_sale_salesman_all_leads"/>
+    <menuitem id="menu_trial_desk_mrp" name="Trial Desk" parent="mrp.menu_mrp_manufacturing"
+              sequence="15" action="action_trial_desk" groups="mrp.group_mrp_user"/>
+    <menuitem id="menu_trial_types" name="Trial Types" parent="mrp.menu_mrp_configuration"
+              sequence="60" action="action_trial_type" groups="mrp.group_mrp_manager"/>
+    <menuitem id="menu_trial_checks" name="Trial Checks" parent="mrp.menu_mrp_configuration"
+              sequence="61" action="action_trial_check" groups="mrp.group_mrp_manager"/>
+</odoo>
