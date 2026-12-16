@@ -2226,8 +2226,11 @@ class LabStation(models.AbstractModel):
         self.env['mrp.production']._lab_repair_premature_to_close(
             found.production_id.ids)
         # Back into the caller's environment: the sudo above was for finding it, and a
-        # sudo recordset would sail straight through every check that follows.
-        return found.with_env(self.env)
+        # sudo recordset would sail straight through every check that follows. A
+        # fresh record, not `with_env`: that keeps the lookup's prefetch - every
+        # step of the job, other benches' included - and the first field read as
+        # the bench user then tried them all, was refused, and read again one by one.
+        return self.env['mrp.workorder'].browse(found.ids)
 
     @api.model
     def assign(self, workorder_id, user_id, person_id=None):

@@ -51,6 +51,19 @@ class MrpWorkorder(models.Model):
         so the unplan cannot happen any more; this stays as a belt for the step's own
         writes and costs nothing.
         """
+        # A job still in draft is confirmed before any step of it starts. Core
+        # rebuilds a DRAFT job's steps from its bill of materials whenever the job
+        # is written to (`_compute_workorder_ids`), and starting a step writes the
+        # job's start date and quantity - so the step being started was swapped for
+        # a fresh copy mid-scan, and naming the technician on it failed with
+        # "Record does not exist or has been deleted". A job only stays draft when
+        # its bill of materials has steps and no components (core will not confirm
+        # those on its own, see stock_rule.py), which is every lab route since
+        # 2026-11-24. Elevated: confirming reads every step of the job, and a
+        # bench-bound user may read only their own bench's. (client, 2026-12-16)
+        drafts = self.production_id.filtered(lambda p: p.state == 'draft')
+        if drafts:
+            drafts.sudo().action_confirm()
         steps = self.filtered(
             lambda wo: wo.production_id.state not in ('done', 'cancel'))
         if steps:
