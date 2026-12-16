@@ -18,6 +18,105 @@ function errorText(error) {
     return error?.data?.message || error?.message || _t("That could not be saved.");
 }
 
+/* What a machine's tile says and how it looks - on the board's button and in
+   the machines dialog alike. `now`: the server's clock when the board was read. */
+export function runSpan(minutes) {
+    const h = Math.floor(minutes / 60);
+    const m = minutes % 60;
+    return h ? (m ? `${h}h ${m}m` : `${h}h`) : `${m}m`;
+}
+
+export function machineDue(tile, now) {
+    const run = tile.run;
+    return !!(run && run.end_epoch && run.end_epoch <= (now || 0));
+}
+
+export function machineLine(tile, now) {
+    if (tile.busy === "plate") {
+        return tile.status;
+    }
+    const run = tile.run;
+    if (!run) {
+        return _t("Free — tap to load");
+    }
+    const jobs = _t("%s job(s)", run.jobs);
+    if (!run.end_epoch) {
+        return `${jobs} · ${_t("since %s", run.started)}`;
+    }
+    const left = Math.round((run.end_epoch - (now || 0)) / 60);
+    return left >= 0
+        ? `${jobs} · ${_t("off %(at)s (%(left)s)", { at: run.off_at, left: runSpan(left) })}`
+        : `${jobs} · ${_t("ready since %s", run.off_at)}`;
+}
+
+export function machinePct(tile, now) {
+    const run = tile.run;
+    if (!run || !run.end_epoch) {
+        return 0;
+    }
+    const total = Math.max(1, run.end_epoch - run.started_epoch);
+    return Math.max(0, Math.min(100, Math.round((((now || 0) - run.started_epoch) / total) * 100)));
+}
+
+export function machineClass(tile, now) {
+    const run = tile.run;
+    return {
+        o_mr_tile_free: !tile.busy,
+        o_mr_tile_run: tile.busy === "run",
+        o_mr_tile_plate: tile.busy === "plate",
+        o_mr_tile_due: machineDue(tile, now),
+        o_mr_tile_other: !!run && !run.here,
+    };
+}
+
+/**
+ * The bench's machines, behind the board's Machines button (client, 2026-12-16:
+ * "Make Machines also a button near to the button Trials" - as a strip they
+ * pushed the board a screen down on a phone). A tile opens the machine.
+ */
+export class MachinesDialog extends Component {
+    static template = "lab_machine_run.MachinesDialog";
+    static components = { Dialog };
+    props = useProps({
+        close: t.function(),
+        tiles: t.array(),
+        now: t.number().optional(),
+        bench: t.string(),
+        canAdd: t.boolean(),
+        addLabel: t.string().optional(),
+        onOpen: t.function(),      // (key) => void
+        onAdd: t.function(),       // () => void
+    });
+
+    line(tile) {
+        return machineLine(tile, this.props.now);
+    }
+
+    pct(tile) {
+        return machinePct(tile, this.props.now);
+    }
+
+    cls(tile) {
+        return machineClass(tile, this.props.now);
+    }
+
+    /** What needs a hand first: ready to take off, then running, then free. */
+    get tiles() {
+        const rank = (tile) => (machineDue(tile, this.props.now) ? 0 : tile.busy === "run" ? 1 : tile.busy ? 3 : 2);
+        return [...this.props.tiles].sort((a, b) => rank(a) - rank(b));
+    }
+
+    open(tile) {
+        this.props.close();
+        this.props.onOpen(tile.key);
+    }
+
+    add() {
+        this.props.close();
+        this.props.onAdd();
+    }
+}
+
 export class RunDialog extends Component {
     static template = "lab_machine_run.RunDialog";
     static components = { Dialog };

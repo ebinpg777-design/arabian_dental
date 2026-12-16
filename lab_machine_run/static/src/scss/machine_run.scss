@@ -8,35 +8,41 @@ $mr-free: #15803d;
 $mr-bad: #c53030;
 $mr-warn: #b7791f;
 
-// ------------------------------------------------------------ the strip on the board
-.o_sb .o_mr_strip {
-    margin: 0.5rem 0; padding: 0.5rem 0.6rem; background: #fff; border: 1px solid $mr-line; border-radius: 6px;
-    .o_mr_strip_h { font-weight: 700; font-size: 0.85rem; color: $mr-ink; margin-bottom: 0.4rem;
-        .fa { margin-right: 0.35rem; color: $mr-run; } }
-    .o_mr_strip_s { font-weight: 400; color: $mr-muted; font-size: 0.78rem; margin-left: 0.5rem; }
-    .o_mr_tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(11.5rem, 1fr)); gap: 0.45rem; }
-    .o_mr_tile {
-        display: grid; grid-template-columns: auto 1fr; column-gap: 0.5rem; align-items: center; text-align: left;
-        background: #fff; border: 1px solid $mr-line; border-left: 4px solid $mr-free; border-radius: 4px;
-        padding: 0.4rem 0.55rem; cursor: pointer; min-height: 3.4rem; color: $mr-ink;
-        &:hover { background: $mr-soft; }
+// ------------------------------------------------------------ the button on the board
+.o_sb {
+    .o_mr_act { position: relative;
+        .o_sb_act_i { color: $mr-run; }
+        .o_mr_act_sub { font-size: 0.72rem; color: $mr-muted; margin-left: 0.3rem; }
+        .o_mr_act_count { margin-left: 0.3rem; min-width: 1.2rem; padding: 0 0.3rem; border-radius: 999px;
+                          background: $mr-run; color: #fff; font-size: 0.72rem; font-weight: 700; text-align: center; }
+        &.o_mr_act_due { border-color: $mr-warn;
+            .o_mr_act_count { background: $mr-warn; } .o_mr_act_sub { color: $mr-warn; font-weight: 700; } }
     }
-    .o_mr_tile_code { grid-row: span 2; font-weight: 800; font-size: 0.9rem; padding: 0.15rem 0.4rem; border-radius: 3px;
-                      background: $mr-soft; white-space: nowrap; }
-    .o_mr_tile_name { font-weight: 600; font-size: 0.82rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-    .o_mr_tile_line { font-size: 0.76rem; color: $mr-free; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-    .o_mr_tile_bar { grid-column: 1 / -1; height: 4px; background: #e6ebf0; border-radius: 2px; margin-top: 0.3rem;
-        span { display: block; height: 100%; background: $mr-run; border-radius: 2px; } }
-    .o_mr_tile_run { border-left-color: $mr-run; .o_mr_tile_line { color: $mr-run; font-weight: 600; }
-                     .o_mr_tile_code { background: $mr-run; color: #fff; } }
-    .o_mr_tile_due { border-left-color: $mr-warn; .o_mr_tile_line { color: $mr-warn; }
-                     .o_mr_tile_code { background: $mr-warn; } .o_mr_tile_bar span { background: $mr-warn; } }
-    .o_mr_tile_plate, .o_mr_tile_other { border-left-color: #a0a8b2; .o_mr_tile_line { color: $mr-muted; font-weight: 400; }
-                                         .o_mr_tile_code { background: #a0a8b2; color: #fff; } }
-    .o_mr_tile_add { border-style: dashed; border-left: 1px dashed $mr-line; color: $mr-muted;
-                     .o_mr_tile_line { color: $mr-muted; } }
+    .o_mr_tag { background: $mr-run; color: #fff; border-color: $mr-run; }
 }
-.o_sb .o_mr_tag { background: $mr-run; color: #fff; border-color: $mr-run; }
+
+// ------------------------------------------------------------ the machines, as tiles
+.o_mr_tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(11.5rem, 1fr)); gap: 0.45rem; }
+.o_mr_tile {
+    display: grid; grid-template-columns: auto 1fr; column-gap: 0.5rem; align-items: center; text-align: left;
+    background: #fff; border: 1px solid $mr-line; border-left: 4px solid $mr-free; border-radius: 4px;
+    padding: 0.45rem 0.55rem; cursor: pointer; min-height: 3.4rem; color: $mr-ink;
+    &:hover { background: $mr-soft; }
+}
+.o_mr_tile_code { grid-row: span 2; font-weight: 800; font-size: 0.9rem; padding: 0.15rem 0.4rem; border-radius: 3px;
+                  background: $mr-soft; white-space: nowrap; }
+.o_mr_tile_name { font-weight: 600; font-size: 0.82rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.o_mr_tile_line { font-size: 0.76rem; color: $mr-free; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.o_mr_tile_bar { grid-column: 1 / -1; height: 4px; background: #e6ebf0; border-radius: 2px; margin-top: 0.3rem;
+    span { display: block; height: 100%; background: $mr-run; border-radius: 2px; } }
+.o_mr_tile_run { border-left-color: $mr-run; .o_mr_tile_line { color: $mr-run; font-weight: 600; }
+                 .o_mr_tile_code { background: $mr-run; color: #fff; } }
+.o_mr_tile_due { border-left-color: $mr-warn; .o_mr_tile_line { color: $mr-warn; }
+                 .o_mr_tile_code { background: $mr-warn; } .o_mr_tile_bar span { background: $mr-warn; } }
+.o_mr_tile_plate, .o_mr_tile_other { border-left-color: #a0a8b2; .o_mr_tile_line { color: $mr-muted; font-weight: 400; }
+                                     .o_mr_tile_code { background: #a0a8b2; color: #fff; } }
+.o_mr_tile_add { border-style: dashed; border-left: 1px dashed $mr-line; color: $mr-muted;
+                 .o_mr_tile_line { color: $mr-muted; } }
 
 // ------------------------------------------------------------ the machine's dialog
 .o_mr {

@@ -175,6 +175,37 @@
     </Dialog>
 </t>
 
+<t t-name="lab_machine_run.MachinesDialog">
+    <Dialog title="'Machines · ' + this.props.bench" size="'lg'" footer="false" contentClass="'o_mr_dlg'">
+        <div class="o_mr o_mr_machines">
+            <div class="o_mr_note">Tap a machine: load it with the jobs waiting here and start them together,
+                or take its run off.</div>
+            <div class="o_mr_tiles">
+                <button t-foreach="this.tiles" t-as="mt" t-key="mt.key" type="button" class="o_mr_tile"
+                        t-att-class="this.cls(mt)" t-on-click="() => this.open(mt)"
+                        t-att-title="mt.kind_label + ' ' + mt.name">
+                    <span class="o_mr_tile_code" t-out="mt.code or mt.name"/>
+                    <span class="o_mr_tile_name" t-out="mt.name"/>
+                    <span class="o_mr_tile_line" t-out="this.line(mt)"/>
+                    <span t-if="mt.run" class="o_mr_tile_bar"><span t-attf-style="width: {{ this.pct(mt) }}%"/></span>
+                </button>
+                <button t-if="this.props.canAdd" type="button" class="o_mr_tile o_mr_tile_add" t-on-click="() => this.add()">
+                    <span class="o_mr_tile_code"><i class="fa fa-plus" aria-hidden="true"/></span>
+                    <span class="o_mr_tile_name">Add a machine</span>
+                    <span class="o_mr_tile_line" t-out="this.props.addLabel or 'A furnace, a metal printer…'"/>
+                </button>
+            </div>
+            <div t-if="!this.tiles.length and !this.props.canAdd" class="o_mr_empty">
+                <i class="fa fa-cubes" aria-hidden="true"/>No machine yet: the bench's lead adds them here.
+            </div>
+            <div class="o_mr_foot">
+                <span class="o_mr_gap"/>
+                <button type="button" class="btn btn-secondary" t-on-click="() => this.props.close()">Close</button>
+            </div>
+        </div>
+    </Dialog>
+</t>
+
 <t t-name="lab_machine_run.MachineAddDialog">
     <Dialog title="'Add a machine'" size="'md'" footer="false" contentClass="'o_mr_dlg'">
         <div class="o_mr o_mr_add">

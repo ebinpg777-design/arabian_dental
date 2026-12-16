@@ -4,12 +4,12 @@ import { patch } from "@web/core/utils/patch";
 import { _t } from "@web/core/l10n/translation";
 import { scanBarcode } from "@web/core/barcode/barcode_dialog";
 import { LabStation } from "@lab_workcenter_scan/js/station";
-import { MachineAddDialog, RunDialog } from "@lab_machine_run/js/run_dialog";
+import { MachineAddDialog, MachinesDialog, RunDialog, machineDue } from "@lab_machine_run/js/run_dialog";
 
 /**
- * The machines of a bench that works in runs, across the top of its board
- * (client, 2026-12-16). A tile opens the machine: load it and start, or take
- * its run off. Scanning the machine's own label does the same.
+ * The machines of a bench that works in runs, behind a Machines button beside
+ * Trials (client, 2026-12-16). A tile opens the machine: load it and start, or
+ * take its run off. Scanning the machine's own label does the same.
  */
 patch(LabStation.prototype, {
     get runMachines() {
@@ -20,51 +20,42 @@ patch(LabStation.prototype, {
         return !!this.state.data?.workcenter && (this.state.data.run_mode || "none") !== "none";
     },
 
-    /** What a machine's tile says under its name. */
-    machineLine(tile) {
-        if (tile.busy === "plate") {
-            return tile.status;
-        }
-        const run = tile.run;
-        if (!run) {
-            return _t("Free — tap to load");
-        }
-        const jobs = _t("%s job(s)", run.jobs);
-        if (!run.end_epoch) {
-            return `${jobs} · ${_t("since %s", run.started)}`;
-        }
-        const left = Math.round((run.end_epoch - (this.state.data.now_epoch || 0)) / 60);
-        return left >= 0
-            ? `${jobs} · ${_t("off %(at)s (%(left)s)", { at: run.off_at, left: this.runSpan(left) })}`
-            : `${jobs} · ${_t("ready since %s", run.off_at)}`;
-    },
-
-    runSpan(minutes) {
-        const h = Math.floor(minutes / 60);
-        const m = minutes % 60;
-        return h ? (m ? `${h}h ${m}m` : `${h}h`) : `${m}m`;
-    },
-
-    machinePct(tile) {
-        const run = tile.run;
-        if (!run || !run.end_epoch) {
-            return 0;
-        }
-        const total = Math.max(1, run.end_epoch - run.started_epoch);
-        const done = (this.state.data.now_epoch || 0) - run.started_epoch;
-        return Math.max(0, Math.min(100, Math.round((done / total) * 100)));
-    },
-
-    machineClass(tile) {
-        const run = tile.run;
-        const due = run && run.end_epoch && run.end_epoch <= (this.state.data.now_epoch || 0);
+    /** How the machines stand, for the button: what is running, what is ready. */
+    get runCounts() {
+        const now = this.state.data?.now_epoch || 0;
+        const tiles = this.runMachines;
         return {
-            o_mr_tile_free: !tile.busy,
-            o_mr_tile_run: tile.busy === "run",
-            o_mr_tile_plate: tile.busy === "plate",
-            o_mr_tile_due: !!due,
-            o_mr_tile_other: !!run && !run.here,
+            total: tiles.length,
+            running: tiles.filter((m) => m.busy === "run").length,
+            due: tiles.filter((m) => machineDue(m, now) && m.run.here).length,
+            free: tiles.filter((m) => !m.busy).length,
         };
+    },
+
+    get runChipText() {
+        const c = this.runCounts;
+        if (!c.total) {
+            return _t("none yet");
+        }
+        if (c.due) {
+            return _t("%s ready to take off", c.due);
+        }
+        return c.running ? _t("%(run)s running · %(free)s free", { run: c.running, free: c.free })
+            : _t("%s free", c.free);
+    },
+
+    /** The machines, in one dialog: a tile opens the machine. */
+    openMachines() {
+        const data = this.state.data;
+        this.dialog.add(MachinesDialog, {
+            tiles: this.runMachines,
+            now: data.now_epoch,
+            bench: data.workcenter.name,
+            canAdd: data.run_mode === "machine" && !!data.can_assign,
+            addLabel: data.run_machine_label || "",
+            onOpen: (key) => this.openMachine(key),
+            onAdd: () => this.addMachine(),
+        });
     },
 
     async openMachine(key) {
