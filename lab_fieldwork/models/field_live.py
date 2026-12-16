@@ -226,6 +226,12 @@ class LabFieldLive(models.AbstractModel):
         return counts
 
     @api.model
+    def _on_wifi(self, net):
+        """On Wi-Fi with internet, as the phone last said."""
+        return bool(net.get('wifi')) and net.get('online') is not False \
+            and net.get('network') != 'none'
+
+    @api.model
     def _phone_of(self, user, ex, offline_s):
         """The phone behind the dot: on the app or not, heard from when."""
         last = ex.get('last') or {}
@@ -430,6 +436,11 @@ class LabFieldLive(models.AbstractModel):
             if since:
                 bands.append({'kind': kind, 'from_epoch': since, 'to_epoch': max(since, open_until),
                               'label': span_labels[kind], 'open': True})
+        # Mobile data off is drawn only where the phone also had no internet: the
+        # rest of it was on Wi-Fi, and nothing was missed. (client, 2026-12-16)
+        lost = [b for b in bands if b['kind'] == 'nonet']
+        bands = [b for b in bands if b['kind'] != 'dataoff' or any(
+            n['from_epoch'] < b['to_epoch'] and b['from_epoch'] < n['to_epoch'] for n in lost)]
         # A phone that does not say it (before ADL Pro 1.0.18) shows it all the same:
         # positions that reached the office long after they were taken waited on the
         # phone for a connection.
@@ -523,10 +534,13 @@ class LabFieldLive(models.AbstractModel):
         if ex.get('on_duty') and (net.get('airplane') or airplane_since):
             add('airplane', 'danger', _('Airplane mode is ON'),
                 _('nothing reaches the office until it is off'))
-        elif ex.get('on_duty') and net.get('mobile_data') is False:
+        elif ex.get('on_duty') and net.get('mobile_data') is False and not self._on_wifi(net):
+            # Off on Wi-Fi with internet is nothing to chase: the positions reach the
+            # office over the Wi-Fi. (client, 2026-12-16: "If the sales executives
+            # makes mobile data off and connected to wifi with internet then no need
+            # to show the mobile data is off")
             add('mobile_data', 'warning', _('Mobile data is OFF'),
-                (_('on Wi-Fi now - ') if net.get('wifi') else '')
-                + _('positions reach the office only over Wi-Fi; ask them to turn mobile data on'))
+                _('positions reach the office only over Wi-Fi; ask them to turn mobile data on'))
         if ex.get('on_duty') and net.get('location') is False and not off_since:
             add('location_switch', 'danger', _('Location is OFF'),
                 _("the phone's Location switch was off at its last report"))
@@ -554,7 +568,10 @@ class LabFieldLive(models.AbstractModel):
                 elif phone.get('on_app'):
                     detail += _(' · not heard from: no network, or ADL Pro was stopped by '
                                 'battery saving')
-                    if net.get('mobile_data') is False:
+                    if net.get('mobile_data') is False and net.get('wifi'):
+                        detail += _(' · it last reported over Wi-Fi with mobile data OFF: '
+                                    'away from the Wi-Fi it has no internet')
+                    elif net.get('mobile_data') is False:
                         detail += _(' · mobile data was OFF at its last report')
                     elif net.get('network') == 'wifi':
                         detail += _(' · it last reported over Wi-Fi')

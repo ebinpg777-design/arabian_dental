@@ -259,7 +259,7 @@
                             </span>
                             <span class="o_fw_fl_app" t-att-class="this.appClass(ex.phone_app)" t-out="this.phoneWord(ex.phone_app)"/>
                             <span t-foreach="this.netChips(ex.phone_app, true)" t-as="chip" t-key="chip.key"
-                                  t-attf-class="o_fw_fl_net o_fw_fl_net_{{ chip.level }}" t-att-title="this.netTitle(ex.phone_app)">
+                                  t-attf-class="o_fw_fl_net o_fw_fl_net_{{ chip.level }} {{ chip.strong ? 'o_fw_fl_net_strong' : '' }}" t-att-title="this.netTitle(ex.phone_app)">
                                 <i t-attf-class="fa {{ chip.icon }}" aria-hidden="true"/> <t t-out="chip.label"/>
                             </span>
                             <a t-if="ex.phone" t-attf-href="tel:{{ ex.phone }}" class="o_fw_fl_tel ms-auto"
@@ -321,7 +321,7 @@
                         </span>
                         <span t-if="phone.net" class="o_fw_fl_net_row" t-att-title="this.netTitle(phone)">
                             <span t-foreach="this.netChips(phone)" t-as="chip" t-key="chip.key"
-                                  t-attf-class="o_fw_fl_net o_fw_fl_net_{{ chip.level }}">
+                                  t-attf-class="o_fw_fl_net o_fw_fl_net_{{ chip.level }} {{ chip.strong ? 'o_fw_fl_net_strong' : '' }}">
                                 <i t-attf-class="fa {{ chip.icon }}" aria-hidden="true"/> <t t-out="chip.label"/>
                             </span>
                         </span>
@@ -685,7 +685,7 @@
                     <span t-att-class="{ 'o_fw_fl_silent': ex.phone_app.silent }"><i class="fa fa-signal" aria-hidden="true"/> <t t-out="this.lastSeen(ex)"/></span>
                     <span t-if="ex.last and ex.last.accuracy_m" class="o_fw_fl_muted">±<t t-out="this.round(ex.last.accuracy_m)"/> m</span>
                     <span t-foreach="this.netChips(ex.phone_app)" t-as="chip" t-key="chip.key"
-                          t-attf-class="o_fw_fl_net o_fw_fl_net_{{ chip.level }}" t-att-title="this.netTitle(ex.phone_app)">
+                          t-attf-class="o_fw_fl_net o_fw_fl_net_{{ chip.level }} {{ chip.strong ? 'o_fw_fl_net_strong' : '' }}" t-att-title="this.netTitle(ex.phone_app)">
                         <i t-attf-class="fa {{ chip.icon }}" aria-hidden="true"/> <t t-out="chip.label"/>
                     </span>
                     <span t-if="ex.sheet" class="o_fw_fl_muted ms-auto" t-out="ex.sheet.label"/>

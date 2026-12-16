@@ -83,15 +83,37 @@ class TestFieldLive(TransactionCase):
         net = self._me(board)['phone_app']['net']
         self.assertEqual((net['mobile_data'], net['wifi']), (False, True))
         self.assertIn('age_s', net)
-        alert = self._alerts(board, 'mobile_data', self.exec_user)
-        self.assertTrue(alert, "mobile data off: positions reach the office only over Wi-Fi")
-        self.assertIn('Wi-Fi', alert[0]['detail'])
+        # (client, 2026-12-16) mobile data off on Wi-Fi with internet is nothing to chase
+        self.assertFalse(self._alerts(board, 'mobile_data', self.exec_user))
+        self._status(network='none', wifi=False, wifi_on=True, mobile_data=False,
+                     airplane=False, location=True, online=False)
+        alert = self._alerts(self._board(), 'mobile_data', self.exec_user)
+        self.assertTrue(alert, "off Wi-Fi with mobile data off: nothing reaches the office")
+        self._status(network='wifi', wifi=True, wifi_on=True, mobile_data=False,
+                     airplane=False, location=True, online=False)
+        self.assertTrue(self._alerts(self._board(), 'mobile_data', self.exec_user),
+                        "a Wi-Fi with no internet is no help")
         self._status(network='cellular', wifi=False, wifi_on=False, mobile_data=True,
                      airplane=True, location=False, online=True)
         board = self._board()
         self.assertTrue(self._alerts(board, 'airplane', self.exec_user))
         self.assertTrue(self._alerts(board, 'location_switch', self.exec_user))
         self.assertFalse(self._alerts(board, 'mobile_data', self.exec_user))
+
+    def test_mobile_data_off_is_drawn_only_without_internet(self):
+        """(client, 2026-12-16) Off on Wi-Fi is nothing missed: no band. Off with no
+        internet at the same time is why nothing came: the band stays."""
+        self._on_duty(hours_ago=4)
+        self._ping(5)
+        now = fields.Datetime.now()
+        at = lambda minutes: fields.Datetime.to_string(now - timedelta(minutes=minutes))  # noqa: E731
+        self.env['lab.location.event'].sudo()._record(self.exec_user, [
+            {'kind': 'mobile_data_off', 'ts': at(200)}, {'kind': 'mobile_data_on', 'ts': at(170)},
+            {'kind': 'mobile_data_off', 'ts': at(120)}, {'kind': 'internet_lost', 'ts': at(110)},
+            {'kind': 'internet_back', 'ts': at(100)}, {'kind': 'mobile_data_on', 'ts': at(90)}])
+        me = self._me(self._board())
+        off = [b for b in me['bands'] if b['kind'] == 'dataoff']
+        self.assertEqual(len(off), 1, "only the stretch with no internet in it")
 
     def test_the_connection_said_late_is_drawn_on_the_day(self):
         self._on_duty(hours_ago=3)

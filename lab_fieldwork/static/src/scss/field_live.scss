@@ -248,6 +248,7 @@ $fl-info: #2563eb;
     .o_fw_fl_net_danger { background: #fef2f2; border-color: #fca5a5; color: #991b1b; font-weight: 700; }
     .o_fw_fl_net_warning { background: #fffbeb; border-color: #fcd34d; color: #92400e; font-weight: 700; }
     .o_fw_fl_net_ok { background: #ecfdf5; border-color: #a7f3d0; color: #065f46; }
+    .o_fw_fl_net_strong { color: #15803d; font-weight: 700; }
     .o_fw_fl_net_row { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: .25rem; margin-top: .2rem; }
     .o_fw_fl_tel { color: $fl-ink; text-decoration: none; padding: .1rem .3rem; &:hover { color: $fl-brand; } }
     .o_fw_fl_card_alerts { display: flex; flex-wrap: wrap; gap: .25rem; margin-top: .35rem; }

@@ -850,13 +850,18 @@ export class FieldLive extends LiveMap {
         if (net.online === false || net.network === "none") {
             chips.push({ key: "online", level: "danger", icon: "fa-chain-broken", label: _t("No internet") });
         }
-        if (net.mobile_data === false) {
+        // On Wi-Fi with internet, mobile data off is nothing to chase: the chip says
+        // "Wi-Fi connected" in green instead. (client, 2026-12-16)
+        const onWifi = !!net.wifi && net.online !== false && net.network !== "none";
+        if (net.mobile_data === false && !onWifi) {
             chips.push({ key: "data", level: "warning", icon: "fa-signal", label: _t("Mobile data OFF") });
         } else if (net.mobile_data === true) {
             chips.push({ key: "data", level: "ok", icon: "fa-signal", label: _t("Mobile data on") });
         }
-        if (net.wifi) {
-            chips.push({ key: "wifi", level: "ok", icon: "fa-wifi", label: _t("Wi-Fi") });
+        if (onWifi) {
+            chips.push({ key: "wifi", level: "ok", icon: "fa-wifi", label: _t("Wi-Fi connected"), strong: true });
+        } else if (net.wifi) {
+            chips.push({ key: "wifi", level: "muted", icon: "fa-wifi", label: _t("Wi-Fi, no internet") });
         } else {
             chips.push({ key: "wifi", level: "muted", icon: "fa-wifi",
                          label: net.wifi_on === false ? _t("Wi-Fi off") : _t("Wi-Fi not connected") });
