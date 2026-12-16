@@ -1,0 +1,99 @@
+// The order's head: flags as chips, three columns, the answers in one row.
+// Flat: a tint and a border per flag, no shadows or gradients.
+
+$lof-muted: var(--secondary-color, #6c757d);
+$lof-line: var(--border-color, #dee2e6);
+
+// ---- the flags -----------------------------------------------------------
+.o_form_view .o_lof_flags {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px 8px;
+    margin: 2px 0 10px;
+    // the field's own box: no phone margin, no minimum height under the chip
+    // (the phone form draws every field outside a group as an outlined box of a
+    // set height; a chip is its own box)
+    > .o_field_widget {
+        --fieldWidget-margin-bottom: 0px;
+        width: auto; display: inline-flex; align-items: center;
+        margin: 0 !important; min-height: 0 !important; height: auto !important;
+        padding: 0 !important; border: 0 !important; background: none !important;
+    }
+    // a confirmed order shows only the flags that are on
+    .o_field_flag_chip:has(.o_flag_chip_ro:not(.o_flag_chip_on)) { display: none; }
+    .o_field_badge .badge { font-size: .8rem; padding: 5px 10px; }
+}
+
+.o_flag_chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    border: 1px solid $lof-line;
+    background: var(--body-bg, #fff);
+    color: #495057;
+    border-radius: 16px;
+    padding: 4px 12px;
+    font-size: .85rem;
+    font-weight: 600;
+    line-height: 1.3;
+    cursor: pointer;
+    i { color: #adb5bd; }
+    &:hover:not(:disabled) { border-color: #868e96; }
+    &:disabled { opacity: 1; cursor: default; }
+
+    @mixin flag-tone($ink, $tint, $edge) {
+        &.o_flag_chip_on { background: $tint; border-color: $edge; color: $ink; i { color: $ink; } }
+    }
+    &.o_flag_amber { @include flag-tone(#92400e, #fff4e0, #f0b44c); }
+    &.o_flag_blue { @include flag-tone(#1e40af, #eaf1ff, #8fb0f2); }
+    &.o_flag_violet { @include flag-tone(#5b21b6, #f2eeff, #b7a2f0); }
+    &.o_flag_teal { @include flag-tone(#0f5f59, #e6f6f4, #7ccdc2); }
+    &.o_flag_green { @include flag-tone(#166534, #eaf7ee, #87cc9f); }
+    &.o_flag_red { @include flag-tone(#991b1b, #fdecec, #ef9a9a); }
+}
+
+// ---- what came with the case: one wrapping row ---------------------------
+.o_form_view .o_lof_answers {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px 28px;
+    padding: 10px 0 4px;
+    margin: 2px 0 6px;
+    border-top: 1px solid $lof-line;
+    .o_lof_answer { display: flex; flex-direction: column; min-width: 0; }
+    .o_lof_label { font-size: .75rem; font-weight: 600; color: $lof-muted; margin: 0 0 4px; }
+    .o_field_widget { width: auto; margin: 0; }
+    // the impression materials side by side
+    .o_field_many2many_checkboxes > div { display: flex; flex-wrap: wrap; gap: 2px 14px; }
+    .o_field_many2many_checkboxes .form-check { margin: 0; }
+}
+
+// what a flag that is on needs: under the chips, a tint of their grey
+.o_form_view .o_lof_details { margin: 0 0 8px; padding: 4px 12px 0; background: #f8f9fa; border-radius: 6px; }
+
+// tap answers, here and for the priority: the manufacturing order's badges
+.o_form_view .o_lof_answers .o_selection_badge,
+.o_form_view .o_field_badges_selection[name='priority'] .o_selection_badge {
+    border: 1px solid $lof-line;
+    background: var(--body-bg, #fff);
+    color: inherit;
+    font-weight: 600;
+    padding: 3px 12px;
+    border-radius: 16px;
+    &:hover { border-color: $o-brand-primary; }
+    &.active { background: $o-brand-primary; border-color: $o-brand-primary; color: #fff; }
+}
+
+// four priorities on one line of the middle column
+.o_form_view .o_field_badges_selection[name='priority'] .o_selection_badge {
+    padding: 1px 8px;
+    font-size: .76rem;
+    margin: 0 3px 3px 0 !important;
+}
+
+@include media-breakpoint-down(md) {
+    .o_form_view .o_lof_answers { gap: 10px 16px; }
+    .o_form_view .o_lof_flags { gap: 6px; }
+    .o_flag_chip { padding: 3px 10px; font-size: .82rem; }
+}

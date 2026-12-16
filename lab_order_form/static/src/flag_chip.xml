@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<templates xml:space="preserve">
+    <t t-name="lab_order_form.FlagChip">
+        <button type="button" class="o_flag_chip" t-att-class="this.classes"
+                t-att-aria-pressed="this.on ? 'true' : 'false'"
+                t-att-title="this.help"
+                t-att-disabled="this.props.readonly"
+                t-on-click="() => this.toggle()">
+            <i t-att-class="this.on ? 'fa fa-check-circle' : 'fa fa-circle-o'" aria-hidden="true"/>
+            <span t-out="this.label"/>
+        </button>
+    </t>
+</templates>

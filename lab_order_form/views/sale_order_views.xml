@@ -1,0 +1,186 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <!--
+        The head of the order, read without scrolling (client, 2026-12-16: "re arrange
+        these fields to 3 columns ... to avoid the large scrolling ... in an innovative
+        way"). It took two long columns - seven yes/no toggles a row each, the customer's
+        address, then two more blocks for the impression and the models.
+
+        Now: the flags in one row of chips, what a flag that is on needs under it, three
+        columns - the case, the dates, the people - and what came with the case as one
+        wrapping row of tap answers (the manufacturing order's own design).
+
+        Only moves: every field stays as the module that added it made it (domain,
+        onchange, required, invisible), so this view runs after all of them - priority
+        100 on the core form, and the manifest depends on each module with a field here.
+    -->
+    <record id="view_order_form_layout" model="ir.ui.view">
+        <field name="name">sale.order.form.lab.layout</field>
+        <field name="model">sale.order</field>
+        <field name="inherit_id" ref="sale.view_order_form"/>
+        <field name="priority">100</field>
+        <field name="arch" type="xml">
+            <!-- ── where things go ── -->
+            <xpath expr="//group[@name='sale_header']" position="before">
+                <div class="o_lof_flags" name="lab_flags"/>
+                <!-- the page's width, two fields a line: a rework's four fields take two
+                     lines, not four in a third of the page -->
+                <group name="lab_flag_details" col="1" class="o_lof_details"
+                       invisible="not (is_rework or deliver_to_patient or deliver_to_custom or call_doctor_required)">
+                    <group name="lab_rework_details" invisible="not is_rework">
+                        <group name="lab_rework_from"/>
+                        <group name="lab_rework_why"/>
+                    </group>
+                    <group name="lab_delivery_details" invisible="not (deliver_to_patient or deliver_to_custom)">
+                        <group name="lab_delivery_address"/>
+                        <group name="lab_delivery_hint"/>
+                    </group>
+                    <group name="lab_call_details" invisible="not call_doctor_required">
+                        <group name="lab_call_reason"/>
+                        <group name="lab_call_resolved"/>
+                    </group>
+                </group>
+            </xpath>
+            <xpath expr="//group[@name='sale_header']" position="attributes">
+                <attribute name="col">3</attribute>
+            </xpath>
+            <xpath expr="//group[@name='order_details']" position="after">
+                <group name="lab_people"/>
+            </xpath>
+            <xpath expr="//group[@name='lab_impression']" position="before">
+                <div class="o_lof_answers" name="lab_answers">
+                    <div class="o_lof_answer" name="answer_impression"><label for="impression_material_ids" class="o_lof_label"/></div>
+                    <div class="o_lof_answer" name="answer_tray"><label for="impression_tray" class="o_lof_label"/></div>
+                    <div class="o_lof_answer" name="answer_scanned"><label for="scanned_impression" class="o_lof_label"/></div>
+                    <div class="o_lof_answer" name="answer_wax"><label for="wax_bite" class="o_lof_label"/></div>
+                    <div class="o_lof_answer" name="answer_opposing"><label for="opposing_model" class="o_lof_label"/></div>
+                    <div class="o_lof_answer" name="answer_pre_cutting"><label for="pre_cutting_model" class="o_lof_label"/></div>
+                </div>
+            </xpath>
+
+            <!-- ── the flags: one row of chips ── -->
+            <xpath expr="//div[@name='lab_flags']" position="inside">
+                <xpath expr="//group[@name='partner_details']/field[@name='is_rework']" position="move"/>
+                <xpath expr="//group[@name='partner_details']/field[@name='is_trial']" position="move"/>
+                <xpath expr="//group[@name='partner_details']/field[@name='is_repair']" position="move"/>
+                <xpath expr="//group[@name='partner_details']/field[@name='is_3d_model_print']" position="move"/>
+                <xpath expr="//group[@name='partner_details']/field[@name='deliver_to_patient']" position="move"/>
+                <xpath expr="//group[@name='partner_details']/field[@name='deliver_to_custom']" position="move"/>
+                <xpath expr="//group[@name='order_details']/field[@name='call_doctor_required']" position="move"/>
+                <xpath expr="//group[@name='order_details']/field[@name='call_status']" position="move"/>
+            </xpath>
+            <xpath expr="//div[@name='lab_flags']/field[@name='is_rework']" position="attributes">
+                <attribute name="widget">flag_chip</attribute>
+                <attribute name="options">{'tone': 'amber'}</attribute>
+            </xpath>
+            <xpath expr="//div[@name='lab_flags']/field[@name='is_trial']" position="attributes">
+                <attribute name="widget">flag_chip</attribute>
+                <attribute name="options">{'tone': 'blue'}</attribute>
+            </xpath>
+            <xpath expr="//div[@name='lab_flags']/field[@name='is_repair']" position="attributes">
+                <attribute name="widget">flag_chip</attribute>
+                <attribute name="options">{'tone': 'violet'}</attribute>
+            </xpath>
+            <xpath expr="//div[@name='lab_flags']/field[@name='is_3d_model_print']" position="attributes">
+                <attribute name="widget">flag_chip</attribute>
+                <attribute name="options">{'tone': 'teal'}</attribute>
+            </xpath>
+            <xpath expr="//div[@name='lab_flags']/field[@name='deliver_to_patient']" position="attributes">
+                <attribute name="widget">flag_chip</attribute>
+                <attribute name="options">{'tone': 'green'}</attribute>
+            </xpath>
+            <xpath expr="//div[@name='lab_flags']/field[@name='deliver_to_custom']" position="attributes">
+                <attribute name="widget">flag_chip</attribute>
+                <attribute name="options">{'tone': 'green', 'label': 'Deliver to Custom Address'}</attribute>
+            </xpath>
+            <xpath expr="//div[@name='lab_flags']/field[@name='call_doctor_required']" position="attributes">
+                <attribute name="widget">flag_chip</attribute>
+                <attribute name="options">{'tone': 'red'}</attribute>
+            </xpath>
+            <!-- the call's state only while there is a call to make or made -->
+            <xpath expr="//div[@name='lab_flags']/field[@name='call_status']" position="attributes">
+                <attribute name="invisible">call_status == 'none'</attribute>
+            </xpath>
+
+            <!-- ── what a flag that is on needs ── -->
+            <xpath expr="//group[@name='lab_rework_from']" position="inside">
+                <xpath expr="//group[@name='partner_details']/field[@name='rework_origin_id']" position="move"/>
+                <xpath expr="//group[@name='partner_details']/field[@name='rework_reason_id']" position="move"/>
+            </xpath>
+            <xpath expr="//group[@name='lab_rework_why']" position="inside">
+                <xpath expr="//group[@name='partner_details']/field[@name='rework_responsibility']" position="move"/>
+                <xpath expr="//group[@name='partner_details']/field[@name='rework_note']" position="move"/>
+            </xpath>
+            <xpath expr="//group[@name='lab_delivery_address']" position="inside">
+                <xpath expr="//group[@name='partner_details']/field[@name='patient_address']" position="move"/>
+                <xpath expr="//group[@name='partner_details']/field[@name='custom_address']" position="move"/>
+            </xpath>
+            <xpath expr="//group[@name='lab_delivery_hint']" position="inside">
+                <xpath expr="//group[@name='partner_details']/div[hasclass('small')][@invisible='not deliver_to_custom']" position="move"/>
+            </xpath>
+            <xpath expr="//group[@name='lab_call_reason']" position="inside">
+                <xpath expr="//group[@name='order_details']/field[@name='call_doctor_reason']" position="move"/>
+            </xpath>
+            <xpath expr="//group[@name='lab_call_resolved']" position="inside">
+                <xpath expr="//group[@name='order_details']/field[@name='call_doctor_resolved']" position="move"/>
+            </xpath>
+
+            <!-- ── column 2, the dates: the priority first, as buttons ── -->
+            <xpath expr="//group[@name='order_details']/field[@name='validity_date']" position="before">
+                <xpath expr="//group[@name='partner_details']/field[@name='priority']" position="move"/>
+            </xpath>
+            <xpath expr="//group[@name='order_details']/field[@name='priority']" position="attributes">
+                <attribute name="widget">badges_selection</attribute>
+            </xpath>
+
+            <!-- ── column 3, the people ── -->
+            <xpath expr="//group[@name='lab_people']" position="inside">
+                <xpath expr="//group[@name='order_details']/field[@name='department_id']" position="move"/>
+                <xpath expr="//group[@name='order_details']/field[@name='user_id']" position="move"/>
+                <xpath expr="//group[@name='order_details']/field[@name='team_id']" position="move"/>
+                <xpath expr="//group[@name='partner_details']/field[@name='technician_ids']" position="move"/>
+                <xpath expr="//group[@name='order_details']/field[@name='case_received_via']" position="move"/>
+                <xpath expr="//group[@name='order_details']/field[@name='case_received_ref']" position="move"/>
+                <xpath expr="//group[@name='order_details']/field[@name='case_contact_user_id']" position="move"/>
+                <xpath expr="//group[@name='order_details']/field[@name='case_contact_note']" position="move"/>
+            </xpath>
+
+            <!-- ── what came with the case: one wrapping row of tap answers ── -->
+            <xpath expr="//div[@name='answer_impression']" position="inside">
+                <xpath expr="//group[@name='lab_impression']//field[@name='impression_material_ids']" position="move"/>
+            </xpath>
+            <xpath expr="//div[@name='answer_tray']" position="inside">
+                <xpath expr="//group[@name='lab_impression']//field[@name='impression_tray']" position="move"/>
+            </xpath>
+            <xpath expr="//div[@name='answer_scanned']" position="inside">
+                <xpath expr="//group[@name='lab_impression']//field[@name='scanned_impression']" position="move"/>
+            </xpath>
+            <xpath expr="//div[@name='answer_wax']" position="inside">
+                <xpath expr="//group[@name='lab_impression']//field[@name='wax_bite']" position="move"/>
+            </xpath>
+            <xpath expr="//div[@name='answer_opposing']" position="inside">
+                <xpath expr="//group[@name='lab_impression']//field[@name='opposing_model']" position="move"/>
+            </xpath>
+            <xpath expr="//div[@name='answer_pre_cutting']" position="inside">
+                <xpath expr="//group[@name='lab_impression']//field[@name='pre_cutting_model']" position="move"/>
+            </xpath>
+            <xpath expr="//div[@name='lab_answers']/div/field[@name='impression_tray']" position="attributes">
+                <attribute name="widget">badges_selection</attribute>
+            </xpath>
+            <xpath expr="//div[@name='lab_answers']/div/field[@name='scanned_impression']" position="attributes">
+                <attribute name="widget">badges_selection</attribute>
+            </xpath>
+            <xpath expr="//div[@name='lab_answers']/div/field[@name='wax_bite']" position="attributes">
+                <attribute name="widget">badges_selection</attribute>
+            </xpath>
+            <xpath expr="//div[@name='lab_answers']/div/field[@name='opposing_model']" position="attributes">
+                <attribute name="widget">badges_selection</attribute>
+            </xpath>
+            <xpath expr="//div[@name='lab_answers']/div/field[@name='pre_cutting_model']" position="attributes">
+                <attribute name="widget">badges_selection</attribute>
+            </xpath>
+            <!-- the two blocks they came from are empty now -->
+            <xpath expr="//group[@name='lab_impression']" position="replace"/>
+        </field>
+    </record>
+</odoo>
