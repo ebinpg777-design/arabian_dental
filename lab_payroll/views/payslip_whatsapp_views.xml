@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <!-- The payslip to the employee on WhatsApp: a button on the payslip and on
+         each row of the list, and whether it has gone and been opened.
+         (client, 2026-12-16) -->
+    <record id="payslip_view_form_whatsapp" model="ir.ui.view">
+        <field name="name">hr.payslip.form.whatsapp</field>
+        <field name="model">hr.payslip</field>
+        <field name="inherit_id" ref="ebshel_hr_payroll.payslip_view_form"/>
+        <field name="arch" type="xml">
+            <button name="action_send_one" position="after">
+                <button name="action_whatsapp_payslip" type="object" string="WhatsApp" icon="fa-whatsapp"
+                        invisible="state not in ('done', 'paid')"
+                        groups="epg_whatsapp.group_whatsapp_user"
+                        title="Send this payslip's PDF to the employee on WhatsApp"/>
+            </button>
+        </field>
+    </record>
+
+    <record id="payslip_view_list_whatsapp" model="ir.ui.view">
+        <field name="name">hr.payslip.list.whatsapp</field>
+        <field name="model">hr.payslip</field>
+        <field name="inherit_id" ref="ebshel_hr_payroll.payslip_view_list"/>
+        <field name="arch" type="xml">
+            <field name="state" position="after">
+                <field name="whatsapp_state" widget="badge" optional="show"
+                       decoration-success="whatsapp_state == 'seen'" decoration-info="whatsapp_state == 'sent'"
+                       decoration-muted="whatsapp_state == 'none'"/>
+                <button name="action_whatsapp_payslip" type="object" icon="fa-whatsapp"
+                        title="Send this payslip's PDF to the employee on WhatsApp"
+                        invisible="state not in ('done', 'paid')" groups="epg_whatsapp.group_whatsapp_user"/>
+            </field>
+        </field>
+    </record>
+</odoo>
