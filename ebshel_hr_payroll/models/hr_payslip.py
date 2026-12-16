@@ -58,6 +58,7 @@ class HrPayslip(models.Model):
         [('draft', 'Draft'), ('done', 'Confirmed'), ('paid', 'Paid'), ('cancel', 'Cancelled')],
         default='draft', required=True, tracking=True, copy=False, index=True)
     line_ids = fields.One2many('hr.payslip.line', 'slip_id', copy=False)
+    override_ids = fields.One2many('hr.payslip.override', 'slip_id', string='Typed for This Payslip', copy=False)
     input_line_ids = fields.One2many('hr.payslip.input', 'slip_id', string='Other Earnings & Deductions', copy=True)
 
     # the days the pay is counted on
@@ -341,6 +342,8 @@ class HrPayslip(models.Model):
         return {
             'wage': version.sudo().wage or 0.0,
             'amounts': Bag(version._salary_amounts()),
+            # amounts typed for THIS payslip on the pay grid, by component
+            'typed': {typed.rule_id.id: typed.amount for typed in self.override_ids},
             'rules': Bag(), 'categories': Bag(),
             'inputs': Bag(),
             'days': days, 'employee': self._employee_facts(version),
@@ -367,10 +370,15 @@ class HrPayslip(models.Model):
         """(amount, amount of a full month) of one component, or None when it does not apply."""
         if rule.amount_type == 'rate':
             return None
+        typed = context.get('typed', {}).get(rule.id)
         try:
-            if rule.condition and not safe_eval(rule.condition.strip(), dict(context)):
+            if typed is not None:
+                # Typed for this payslip (the pay grid): the employee's own amount,
+                # the formula and its condition stand aside for this month.
+                amount = typed
+            elif rule.condition and not safe_eval(rule.condition.strip(), dict(context)):
                 return None
-            if rule.amount_type == 'employee':
+            elif rule.amount_type == 'employee':
                 amount = context['amounts'][rule.code]
             elif rule.amount_type == 'fixed':
                 amount = rule.amount_fixed

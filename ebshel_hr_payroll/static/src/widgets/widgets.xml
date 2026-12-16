@@ -105,6 +105,12 @@
                 <button class="btn btn-sm btn-light" t-on-click="() => this.toggleAll()">
                     <t t-if="this.state.allOpen">Hide the details</t><t t-else="">Show every detail</t>
                 </button>
+                <!-- every earning and deduction of every employee, typed in one grid -->
+                <button t-if="this.props.record.resId" class="btn btn-sm o_pay_sheet_grid"
+                        t-att-class="this.data.editable ? 'btn-primary' : 'btn-light'" t-on-click="() => this.openGrid()">
+                    <i class="fa fa-table me-1" aria-hidden="true"/>
+                    <t t-if="this.data.editable">Edit earnings &amp; deductions</t><t t-else="">Earnings &amp; deductions</t>
+                </button>
                 <span class="o_pay_sheet_count"><t t-out="this.rows.length"/> of <t t-out="this.data.rows.length"/></span>
             </div>
             <div class="o_pay_sheet_head">

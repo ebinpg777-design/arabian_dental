@@ -7,6 +7,7 @@ import { registry } from "@web/core/registry";
 import { useService } from "@web/core/utils/hooks";
 import { formatFloat, formatMonetary } from "@web/views/fields/formatters";
 import { standardFieldProps } from "@web/views/fields/standard_field_props";
+import { PayGridDialog } from "@ebshel_hr_payroll/grid/pay_grid";
 
 /** Shared by the widgets: the record's currency, and figures as people write them. */
 class PayrollField extends Component {
@@ -57,7 +58,17 @@ export class PaySheet extends PayrollField {
         this.orm = useService("orm");
         this.action = useService("action");
         this.notification = useService("notification");
+        this.dialog = useService("dialog");
         this.state = proxy({ search: "", onlyIssues: false, open: {}, allOpen: false, busy: false });
+    }
+
+    /** Every earning and deduction of every payslip, typed in place. */
+    async openGrid() {
+        if (this.props.record.isDirty) {
+            await this.props.record.save();
+        }
+        this.dialog.add(PayGridDialog, { runId: this.props.record.resId },
+                        { onClose: () => this.props.record.load() });
     }
 
     get rows() {

@@ -1,0 +1,154 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Part of ebshel_hr_payroll. See LICENSE file for full copyright and licensing details. -->
+<templates xml:space="preserve">
+
+<t t-name="ebshel_hr_payroll.PayGridHead">
+    <th class="o_pg_col" t-att-class="{ o_pg_col_minus: col.kind !== 'earning', o_pg_col_open: this.state.menu === col.key }"
+        t-att-title="col.label + ' - ' + this.sourceWord(col)">
+        <button type="button" class="o_pg_col_btn" t-att-disabled="!this.editable" t-on-click="() => this.openMenu(col)">
+            <span class="o_pg_col_name" t-out="col.label"/>
+            <span class="o_pg_col_kind" t-attf-class="o_pg_kind_{{ col.source }}" t-out="this.sourceWord(col)"/>
+        </button>
+        <div t-if="this.state.menu === col.key" class="o_pg_menu">
+            <div class="o_pg_menu_fill">
+                <input type="text" inputmode="decimal" class="form-control form-control-sm" placeholder="Amount"
+                       t-model.proxy="this.state.fill" t-on-keydown="(ev) => ev.key === 'Enter' and this.fillColumn(col)"/>
+                <button type="button" class="btn btn-sm btn-primary" t-on-click="() => this.fillColumn(col)">Set for all shown</button>
+            </div>
+            <button type="button" class="o_pg_menu_item" t-on-click="() => this.lastMonth(col)">
+                <i class="fa fa-history me-1" aria-hidden="true"/>Same as last month
+            </button>
+            <button type="button" class="o_pg_menu_item" t-on-click="() => this.clearColumn(col)">
+                <i class="fa fa-undo me-1" aria-hidden="true"/>
+                <t t-if="col.source === 'entry'">Clear this column</t><t t-else="">Back to the usual</t>
+            </button>
+            <button type="button" class="o_pg_menu_item" t-on-click="() => this.hideColumn(col)">
+                <i class="fa fa-eye-slash me-1" aria-hidden="true"/>Hide this column
+            </button>
+        </div>
+    </th>
+</t>
+
+<t t-name="ebshel_hr_payroll.PayGridDialog">
+    <Dialog title="this.state.data ? 'Earnings and deductions - ' + this.state.data.run.name : 'Earnings and deductions'"
+            size="'fs'" footer="false" contentClass="'o_pg_dlg'">
+        <div class="o_pg">
+            <div t-if="!this.state.data and !this.state.error" class="o_pg_note">Loading...</div>
+            <t t-if="this.state.data">
+                <t t-set="d" t-value="this.state.data"/>
+                <div class="o_pg_bar">
+                    <input type="text" class="form-control o_pg_search" placeholder="Find an employee..."
+                           t-model.proxy="this.state.search"/>
+                    <div t-if="d.editable" class="o_pg_scope" role="group" aria-label="What a change applies to">
+                        <span class="o_pg_scope_l">A change on the salary applies</span>
+                        <button type="button" class="o_pg_seg" t-att-class="{ o_pg_seg_on: this.state.scope === 'month' }"
+                                t-on-click="() => this.state.scope = 'month'">This month only</button>
+                        <button type="button" class="o_pg_seg" t-att-class="{ o_pg_seg_on: this.state.scope === 'onward' }"
+                                t-att-disabled="!d.can_change_salary"
+                                t-att-title="d.can_change_salary ? 'Written to the employee\'s salary: this payslip and every one after it' : 'For the payroll administrator'"
+                                t-on-click="() => this.state.scope = 'onward'">From now on</button>
+                    </div>
+                    <label class="o_pg_check"><input type="checkbox" t-model.proxy="this.state.onlyTyped"/> Changed this month only</label>
+                    <button type="button" class="btn btn-sm btn-light" t-on-click="() => this.state.choosing = !this.state.choosing">
+                        <i class="fa fa-columns me-1" aria-hidden="true"/>Columns
+                    </button>
+                    <span class="o_pg_status">
+                        <t t-if="this.state.saving"><i class="fa fa-circle-o-notch fa-spin me-1" aria-hidden="true"/>Saving...</t>
+                        <t t-elif="this.state.flash"><i class="fa fa-check me-1" aria-hidden="true"/><t t-out="this.state.flash"/></t>
+                    </span>
+                </div>
+                <div t-if="this.state.choosing" class="o_pg_chooser">
+                    <div class="o_pg_chooser_g">
+                        <span class="o_pg_chooser_h">Earnings</span>
+                        <button t-foreach="this.allEarnings" t-as="c" t-key="c.key" type="button" class="o_pg_pick"
+                                t-att-class="{ o_pg_pick_on: this.isShown(c) }" t-on-click="() => this.toggleColumn(c)">
+                            <i class="fa me-1" t-att-class="this.isShown(c) ? 'fa-check-square-o' : 'fa-square-o'" aria-hidden="true"/><t t-out="c.label"/>
+                        </button>
+                    </div>
+                    <div class="o_pg_chooser_g">
+                        <span class="o_pg_chooser_h">Deductions</span>
+                        <button t-foreach="this.allDeductions" t-as="c" t-key="c.key" type="button" class="o_pg_pick o_pg_pick_minus"
+                                t-att-class="{ o_pg_pick_on: this.isShown(c) }" t-on-click="() => this.toggleColumn(c)">
+                            <i class="fa me-1" t-att-class="this.isShown(c) ? 'fa-check-square-o' : 'fa-square-o'" aria-hidden="true"/><t t-out="c.label"/>
+                        </button>
+                    </div>
+                </div>
+                <div t-if="this.state.error" class="o_pg_error"><i class="fa fa-exclamation-triangle me-1" title="Problem"/><t t-out="this.state.error"/></div>
+                <div t-if="!d.editable" class="o_pg_note">This pay run is confirmed: the figures are shown as they were paid.</div>
+
+                <div class="o_pg_wrap">
+                    <table class="o_pg_table">
+                        <thead>
+                            <tr class="o_pg_groups">
+                                <th class="o_pg_emp" rowspan="2">Employee <span class="o_pg_count"><t t-out="this.rows.length"/> of <t t-out="d.rows.length"/></span></th>
+                                <th t-if="this.earningColumns.length" t-att-colspan="this.earningColumns.length" class="o_pg_group">Earnings</th>
+                                <th t-if="this.deductionColumns.length" t-att-colspan="this.deductionColumns.length" class="o_pg_group o_pg_group_minus">Deductions</th>
+                                <th class="o_pg_sum" rowspan="2">Earnings</th>
+                                <th class="o_pg_sum" rowspan="2">Deductions</th>
+                                <th class="o_pg_sum o_pg_net" rowspan="2">Net pay</th>
+                            </tr>
+                            <tr>
+                                <t t-foreach="this.columns" t-as="col" t-key="col.key">
+                                    <t t-call="ebshel_hr_payroll.PayGridHead" col="col"/>
+                                </t>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <tr t-foreach="this.rows" t-as="row" t-key="row.id">
+                                <th class="o_pg_emp">
+                                    <span class="o_pg_name" t-out="row.employee"/>
+                                    <span class="o_pg_sub"><t t-out="row.department"/><t t-if="row.department and row.job"> · </t><t t-out="row.job"/>
+                                        <t t-if="row.paid !== row.basis"> · <t t-out="row.paid"/> of <t t-out="row.basis"/> days</t></span>
+                                </th>
+                                <td t-foreach="this.columns" t-as="col" t-key="col.key" class="o_pg_cell"
+                                    t-att-class="this.cellClass(row, col)" t-att-title="this.cellTitle(row, col)">
+                                    <t t-set="cell" t-value="this.cell(row, col)"/>
+                                    <t t-if="cell">
+                                        <input t-if="this.canType(row, col)" type="text" inputmode="decimal" class="o_pg_in"
+                                               t-att-data-r="row_index" t-att-data-c="col.key"
+                                               t-att-value="this.number(cell.value)"
+                                               t-att-placeholder="cell.source === 'entry' ? '' : '0'"
+                                               t-on-focus="(ev) => ev.target.select()"
+                                               t-on-change="(ev) => this.onChange(row, col, ev)"
+                                               t-on-paste="(ev) => this.onPaste(row, col, ev)"
+                                               t-on-keydown="(ev) => this.onKeydown(ev)"/>
+                                        <span t-else="" class="o_pg_ro" t-out="this.number(cell.value)"/>
+                                        <button t-if="cell.typed and this.canType(row, col)" type="button" class="o_pg_reset"
+                                                tabindex="-1" t-on-click="() => this.reset(row, col)"
+                                                t-att-title="'Back to the usual ' + this.money(cell.usual)">
+                                            <i class="fa fa-undo" aria-hidden="true"/>
+                                        </button>
+                                    </t>
+                                    <span t-else="" class="o_pg_dash">-</span>
+                                </td>
+                                <td class="o_pg_sum" t-out="this.money(row.gross)"/>
+                                <td class="o_pg_sum" t-out="this.money(row.deduction)"/>
+                                <td class="o_pg_sum o_pg_net" t-out="this.money(row.net)"/>
+                            </tr>
+                            <tr t-if="!this.rows.length"><td class="o_pg_note" t-att-colspan="this.columns.length + 4">No employee matches.</td></tr>
+                        </tbody>
+                        <tfoot>
+                            <tr>
+                                <th class="o_pg_emp">Total of the pay run</th>
+                                <td t-foreach="this.columns" t-as="col" t-key="col.key" class="o_pg_total" t-out="this.number(col.total)"/>
+                                <td class="o_pg_sum" t-out="this.money(d.gross)"/>
+                                <td class="o_pg_sum" t-out="this.money(d.deduction)"/>
+                                <td class="o_pg_sum o_pg_net" t-out="this.money(d.net)"/>
+                            </tr>
+                        </tfoot>
+                    </table>
+                </div>
+                <div class="o_pg_foot">
+                    <span class="o_pg_legend"><span class="o_pg_swatch o_pg_sw_typed"/> typed for this month</span>
+                    <span class="o_pg_legend"><span class="o_pg_swatch o_pg_sw_computed"/> computed</span>
+                    <span class="o_pg_legend">Enter moves down · paste a column from a spreadsheet to fill downwards · empty a box to go back to the usual</span>
+                    <span class="o_pg_gap"/>
+                    <button type="button" class="btn btn-primary" t-on-click="() => this.props.close()">Done</button>
+                </div>
+            </t>
+            <div t-elif="this.state.error" class="o_pg_error" t-out="this.state.error"/>
+        </div>
+    </Dialog>
+</t>
+
+</templates>

@@ -1,0 +1,109 @@
+// The pay grid: a spreadsheet of the pay run. Flat; green for what is paid, red for
+// what is deducted, amber for what was typed over the usual.
+$pg-ink: #1f2933;
+$pg-muted: #6b7785;
+$pg-line: #d9dee4;
+$pg-soft: #f4f6f8;
+$pg-plus: #0e7a4a;
+$pg-minus: #b42318;
+$pg-typed: #b7791f;
+
+.o_pg_dlg .modal-body { padding: 0.6rem 0.8rem; }
+.o_pg {
+    color: $pg-ink;
+
+    .o_pg_bar { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 0.75rem; margin-bottom: 0.5rem; }
+    .o_pg_search { width: 15rem; max-width: 100%; }
+    .o_pg_scope { display: inline-flex; align-items: center; gap: 0; }
+    .o_pg_scope_l { font-size: 0.8rem; color: $pg-muted; margin-right: 0.45rem; }
+    .o_pg_seg { border: 1px solid $pg-line; background: #fff; padding: 0.22rem 0.7rem; font-size: 0.85rem; font-weight: 600;
+        &:first-of-type { border-radius: 4px 0 0 4px; } &:last-of-type { border-radius: 0 4px 4px 0; border-left: 0; }
+        &.o_pg_seg_on { background: $pg-ink; border-color: $pg-ink; color: #fff; }
+        &:disabled { opacity: 0.55; } }
+    .o_pg_check { margin: 0; font-size: 0.85rem; display: inline-flex; align-items: center; gap: 0.3rem; }
+    .o_pg_status { margin-left: auto; font-size: 0.82rem; color: $pg-plus; font-weight: 600; min-height: 1.2rem; }
+    .o_pg_note { color: $pg-muted; font-size: 0.85rem; padding: 0.4rem 0; }
+    .o_pg_error { background: #fde2e1; color: #9b1c1c; border-radius: 4px; padding: 0.4rem 0.6rem; margin-bottom: 0.5rem; }
+
+    .o_pg_chooser { border: 1px solid $pg-line; border-radius: 4px; background: $pg-soft; padding: 0.45rem 0.6rem; margin-bottom: 0.5rem; }
+    .o_pg_chooser_g { display: flex; flex-wrap: wrap; align-items: center; gap: 0.3rem; & + .o_pg_chooser_g { margin-top: 0.35rem; } }
+    .o_pg_chooser_h { width: 5.5rem; font-size: 0.75rem; font-weight: 700; text-transform: uppercase; color: $pg-muted; }
+    .o_pg_pick { border: 1px solid $pg-line; background: #fff; border-radius: 4px; padding: 0.15rem 0.5rem; font-size: 0.82rem; color: $pg-muted;
+        &.o_pg_pick_on { color: $pg-plus; border-color: $pg-plus; font-weight: 600; }
+        &.o_pg_pick_minus.o_pg_pick_on { color: $pg-minus; border-color: $pg-minus; } }
+
+    // the table: its own scroll, the heads and the names stay put
+    // its own frame: the page behind never scrolls, the heads, names and totals stay in view
+    .o_pg_wrap { max-height: calc(100vh - 15.5rem); min-height: 12rem; overflow: auto; border: 1px solid $pg-line;
+                 border-radius: 4px; background: #fff; }
+    .o_pg_table { border-collapse: separate; border-spacing: 0; width: max-content; font-size: 0.86rem; }
+    th, td { border-bottom: 1px solid $pg-line; border-right: 1px solid #eceff2; padding: 0; white-space: nowrap; }
+    thead th { position: sticky; top: 0; z-index: 3; background: $pg-soft; font-weight: 700; }
+    thead tr:nth-child(2) th { top: 1.75rem; }
+    .o_pg_groups th { height: 1.75rem; padding: 0 0.5rem; font-size: 0.72rem; text-transform: uppercase; letter-spacing: 0.04em; }
+    .o_pg_group { color: $pg-plus; text-align: center; border-bottom: 2px solid $pg-plus; }
+    .o_pg_group_minus { color: $pg-minus; border-bottom-color: $pg-minus; }
+    .o_pg_emp { position: sticky; left: 0; z-index: 2; background: #fff; text-align: left; padding: 0.3rem 0.6rem; min-width: 14rem; max-width: 18rem;
+                border-right: 1px solid $pg-line; font-weight: 400; }
+    thead .o_pg_emp { z-index: 4; background: $pg-soft; font-weight: 700; vertical-align: bottom; }
+    tfoot .o_pg_emp { background: $pg-soft; font-weight: 700; }
+    .o_pg_count { font-weight: 400; color: $pg-muted; font-size: 0.75rem; margin-left: 0.4rem; }
+    .o_pg_name { display: block; font-weight: 700; overflow: hidden; text-overflow: ellipsis; }
+    .o_pg_sub { display: block; font-size: 0.74rem; color: $pg-muted; overflow: hidden; text-overflow: ellipsis; }
+
+    .o_pg_col { position: sticky; width: 7rem; min-width: 7rem; max-width: 7rem; text-align: right; vertical-align: bottom; }
+    // (a table cell takes the width of what is in it: the widths are set on the
+    // button and the box, which a cell's own max-width does not hold)
+    .o_pg_col_btn { display: block; width: 7rem; border: 0; background: transparent; padding: 0.25rem 0.5rem; text-align: right; color: $pg-ink;
+        &:hover:not(:disabled) { background: #e9edf1; } }
+    .o_pg_col_open .o_pg_col_btn { background: #e3e8ed; }
+    // a long name takes two lines, not the width of the screen
+    .o_pg_col_name { display: block; font-weight: 700; color: $pg-plus; white-space: normal; line-height: 1.15; }
+    .o_pg_col_minus .o_pg_col_name { color: $pg-minus; }
+    .o_pg_col_kind { display: block; font-size: 0.68rem; font-weight: 400; color: $pg-muted; }
+    .o_pg_menu { position: absolute; right: 0; top: 100%; z-index: 6; background: #fff; border: 1px solid $pg-line; border-radius: 4px;
+                 padding: 0.4rem; min-width: 15rem; text-align: left; font-weight: 400; box-shadow: 0 2px 6px rgba(31, 41, 51, 0.12); }
+    .o_pg_menu_fill { display: flex; gap: 0.3rem; margin-bottom: 0.3rem; input { width: 6rem; } .btn { white-space: nowrap; } }
+    .o_pg_menu_item { display: block; width: 100%; border: 0; background: transparent; text-align: left; padding: 0.3rem 0.4rem; border-radius: 3px;
+        font-size: 0.85rem; color: $pg-ink; &:hover { background: $pg-soft; } }
+
+    .o_pg_cell { position: relative; width: 7rem; min-width: 7rem; max-width: 7rem; text-align: right; }
+    .o_pg_in { width: 7rem; border: 0; outline: 0; background: transparent; text-align: right; padding: 0.42rem 0.5rem; color: $pg-ink;
+        font-variant-numeric: tabular-nums;
+        &:focus { box-shadow: inset 0 0 0 2px #0e7490; background: #f0f9fb; } }
+    .o_pg_ro, .o_pg_dash { display: block; width: 7rem; padding: 0.42rem 0.5rem; font-variant-numeric: tabular-nums; }
+    .o_pg_computed .o_pg_in, .o_pg_computed .o_pg_ro { color: $pg-muted; font-style: italic; }
+    .o_pg_none { background: #fafbfc; .o_pg_dash { color: #c3cad2; text-align: center; } }
+    .o_pg_locked .o_pg_ro { color: $pg-muted; }
+    .o_pg_part .o_pg_in { text-decoration: underline dotted $pg-muted; text-underline-offset: 3px; }
+    .o_pg_typed { background: #fdf6e8; box-shadow: inset 3px 0 0 $pg-typed;
+        .o_pg_in, .o_pg_ro { color: $pg-ink; font-style: normal; font-weight: 700; padding-left: 1.5rem; } }
+    .o_pg_reset { position: absolute; left: 0.3rem; top: 50%; transform: translateY(-50%); border: 0; background: transparent; padding: 0.1rem 0.2rem;
+                  color: $pg-typed; font-size: 0.72rem; opacity: 0.75; &:hover { opacity: 1; } }
+
+    .o_pg_sum { position: sticky; z-index: 1; background: $pg-soft; text-align: right; padding: 0.3rem 0.6rem; font-variant-numeric: tabular-nums; min-width: 7.2rem; }
+    thead .o_pg_sum { z-index: 4; vertical-align: bottom; }
+    td.o_pg_sum, th.o_pg_sum { right: 0; }
+    td.o_pg_sum:nth-last-child(3), th.o_pg_sum:nth-last-child(3) { right: 14.4rem; }
+    td.o_pg_sum:nth-last-child(2), th.o_pg_sum:nth-last-child(2) { right: 7.2rem; }
+    .o_pg_sum { width: 7.2rem; max-width: 7.2rem; border-left: 1px solid $pg-line; }
+    .o_pg_net { font-weight: 700; }
+    tfoot td, tfoot th { position: sticky; bottom: 0; z-index: 3; background: $pg-soft; font-weight: 700; border-top: 2px solid $pg-line; }
+    tfoot .o_pg_emp { z-index: 5; }
+    tfoot .o_pg_sum { z-index: 5; }
+    .o_pg_total { text-align: right; padding: 0.35rem 0.5rem; font-variant-numeric: tabular-nums; }
+
+    .o_pg_foot { display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem 1rem; margin-top: 0.5rem; }
+    .o_pg_legend { font-size: 0.76rem; color: $pg-muted; }
+    .o_pg_swatch { display: inline-block; width: 0.9rem; height: 0.7rem; vertical-align: middle; margin-right: 0.2rem; border: 1px solid $pg-line; }
+    .o_pg_sw_typed { background: #fdf6e8; box-shadow: inset 3px 0 0 $pg-typed; }
+    .o_pg_sw_computed { background: #fff; border-style: dashed; }
+    .o_pg_gap { flex: 1; }
+
+    @media (max-width: 767px) {
+        .o_pg_emp { min-width: 9.5rem; max-width: 9.5rem; }
+        .o_pg_sum { position: static; }
+        .o_pg_status { margin-left: 0; width: 100%; }
+    }
+}
+.o_pay_sheet .o_pay_sheet_grid { white-space: nowrap; }

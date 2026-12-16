@@ -24,6 +24,8 @@ access_payslip_line_self,Payslip line: own once confirmed,hr.payslip.line,group_
 access_payslip_line_user,Payslip line: officers,hr.payslip.line,group_payroll_user,crud,
 access_payslip_input_self,Payslip entry: own once confirmed,hr.payslip.input,group_payroll_self,r,"[('slip_id.employee_id.user_id', '=', user.id), ('slip_id.state', 'in', ('done', 'paid'))]"
 access_payslip_input_user,Payslip entry: officers,hr.payslip.input,group_payroll_user,crud,
+access_payslip_override_self,Payslip typed amount: own once confirmed,hr.payslip.override,group_payroll_self,r,"[('slip_id.employee_id.user_id', '=', user.id), ('slip_id.state', 'in', ('done', 'paid'))]"
+access_payslip_override_user,Payslip typed amount: officers,hr.payslip.override,group_payroll_user,crud,
 access_run_user,Pay run: officers,hr.payslip.run,group_payroll_user,crud,
 rule_run_company,Pay run: multi-company,hr.payslip.run,,crud,"[('company_id', 'in', company_ids)]"
 access_loan_self,Advance / loan: own,hr.loan,group_payroll_self,cru,"[('employee_id.user_id', '=', user.id)]"

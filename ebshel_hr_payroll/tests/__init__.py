@@ -2,3 +2,4 @@
 from . import test_payslip
 from . import test_loans
 from . import test_pay_run
+from . import test_pay_grid
