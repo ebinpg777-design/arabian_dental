@@ -172,7 +172,7 @@ class TestCollectionBasis(TransactionCase):
         before = self.perf.movement_data(self.options)
         self.assertAlmostEqual(
             before['opening'] + before['billed'] - before['received'] - before['adjustments']
-            + before['other'], before['closing'], 2)
+            - before['advance_used'] + before['other'], before['closing'], 2)
         self.assertAlmostEqual(before['closing'], round(sum(
             d['open'] for d in self.perf._open_debits(
                 self.company, cutoff=date(2026, 2, 28))), 2), 2)
@@ -187,6 +187,73 @@ class TestCollectionBasis(TransactionCase):
         self.assertAlmostEqual(after['closing'] - before['closing'], 400.0, 2)
         self.assertAlmostEqual(after['opening'], before['opening'], 2)
         self.assertAlmostEqual(after['other'], before['other'], 2)
+
+    def _credit_note(self, amount, day):
+        note = self.env['account.move'].create({
+            'move_type': 'out_refund', 'partner_id': self.clinic.id,
+            'invoice_date': day, 'date': day, 'company_id': self.company.id,
+            'invoice_line_ids': [(0, 0, {
+                'product_id': self.product.id, 'quantity': 1, 'price_unit': amount,
+                'tax_ids': [(6, 0, [])]})],
+        })
+        note.action_post()
+        return note
+
+    def test_credit_notes_are_said_with_their_amount(self):
+        """(client, 2026-12-16: "Add credit note amount also in this widget") Invoiced
+        stays net of them; what they took off is its own figure, on the card and in
+        the movement."""
+        before = self.perf.dashboard_data(self.options, with_trend=False)
+        self._invoice(1000.0, '2026-01-10')
+        self._credit_note(150.0, '2026-01-12')
+        self._invoice(700.0, '2026-02-05')
+        self._credit_note(200.0, '2026-02-06')
+        after = self.perf.dashboard_data(self.options, with_trend=False)
+        t0, t1 = before['totals'], after['totals']
+        self.assertAlmostEqual(t1['sales'] - t0['sales'], 850.0, 2, msg="net, as before")
+        self.assertAlmostEqual(t1['credit_note_amount'] - t0['credit_note_amount'], 150.0, 2)
+        self.assertAlmostEqual(t1['gross_sales'] - t0['gross_sales'], 1000.0, 2)
+        self.assertEqual(t1['credit_notes'] - t0['credit_notes'], 1)
+        m0, m1 = before['movement'], after['movement']
+        self.assertAlmostEqual(m1['invoiced'] - m0['invoiced'], 700.0, 2)
+        self.assertAlmostEqual(m1['credit_notes'] - m0['credit_notes'], 200.0, 2)
+        self.assertEqual(m1['credit_note_count'] - m0['credit_note_count'], 1)
+        self.assertAlmostEqual(m1['billed'], m1['invoiced'] - m1['credit_notes'], 2)
+        self.assertAlmostEqual(m1['other'], m0['other'], 2)
+        notes = self.perf.action_drill('credit_notes', 'team_id', None, self.options)
+        moves = self.env['account.move'].browse(notes['domain'][0][2])
+        self.assertTrue(moves and set(moves.mapped('move_type')) == {'out_refund'})
+
+    def test_an_invoice_met_by_an_advance_has_a_name(self):
+        """A clinic pays ahead in January and is invoiced in February: the invoice is
+        billed, nothing more is owed, and the strip says why instead of "other"."""
+        ahead = self.env['res.partner'].create({'name': 'Basis Paid Ahead'})
+        move = self.env['account.move'].create({
+            'move_type': 'entry', 'journal_id': self.misc.id, 'date': '2026-01-20',
+            'line_ids': [
+                (0, 0, {'account_id': self.income.id, 'debit': 500.0}),
+                (0, 0, {'account_id': self.receivable.id, 'credit': 500.0, 'partner_id': ahead.id}),
+            ]})
+        move.action_post()
+        before = self.perf.movement_data(self.options)
+        invoice = self.env['account.move'].create({
+            'move_type': 'out_invoice', 'partner_id': ahead.id, 'invoice_date': '2026-02-03',
+            'date': '2026-02-03', 'company_id': self.company.id,
+            'invoice_line_ids': [(0, 0, {'product_id': self.product.id, 'quantity': 1,
+                                         'price_unit': 300.0, 'tax_ids': [(6, 0, [])]})]})
+        invoice.action_post()
+        after = self.perf.movement_data(self.options)
+        self.assertAlmostEqual(after['billed'] - before['billed'], 300.0, 2)
+        self.assertAlmostEqual(after['closing'], before['closing'], 2, msg="nothing more is owed")
+        self.assertAlmostEqual(after['advance_used'] - before['advance_used'], 300.0, 2)
+        self.assertAlmostEqual(after['advances_closing'], before['advances_closing'] - 300.0, 2)
+        self.assertAlmostEqual(after['other'], before['other'], 2, msg="and nothing is left unexplained")
+
+    def test_the_age_bar_adds_up_to_a_hundred(self):
+        debits = [{'days': 5, 'open': 486.0}, {'days': 40, 'open': 206.0},
+                  {'days': 70, 'open': 111.0}, {'days': 120, 'open': 197.0}]
+        shares = [b['share'] for b in self.perf._ageing_from(debits)['buckets']]
+        self.assertEqual(sum(shares), 100, shares)
 
     def test_a_period_still_running_closes_today(self):
         today = fields.Date.context_today(self.env.user)

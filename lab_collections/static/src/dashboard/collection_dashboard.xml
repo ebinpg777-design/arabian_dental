@@ -98,6 +98,17 @@
                                 </span>
                             </div>
                             <div class="o_coll_kpi_value" t-out="this.money(this.state.data.totals.sales)"/>
+                            <!-- what the credit notes took off the figure above, said on
+                                 its own (client, 2026-12-16) -->
+                            <div t-if="this.state.data.totals.credit_note_amount" class="o_coll_kpi_adjust o_coll_kpi_credit"
+                                 t-att-class="this.canDrillDocuments ? 'o_coll_clickable' : ''"
+                                 title="Credit notes dated in the invoiced period. Invoiced above is already net of them: invoices less credit notes."
+                                 t-on-click="(ev) => this.canDrillDocuments and this.drill('credit_notes', null, ev)">
+                                <span>Invoices</span>
+                                <b t-out="this.money(this.state.data.totals.gross_sales)"/>
+                                <span>− Credit notes</span>
+                                <b t-out="this.money(this.state.data.totals.credit_note_amount)"/>
+                            </div>
                         </div>
                         <!-- The book the day before the receipts began: the ledger
                              closed at that date, both sides. No drill: the open-item
@@ -164,6 +175,14 @@
                                 </span>
                             </div>
                             <div class="o_coll_kpi_value" t-out="this.money(this.state.data.totals.open)"/>
+                            <!-- what clinics owe; money paid ahead by others is not netted off it -->
+                            <div t-if="this.movement and this.movement.closing_is_today and this.movement.advances_closing > 0"
+                                 class="o_coll_kpi_adjust o_coll_kpi_advance"
+                                 title="Clinics that have paid ahead owe nothing and are not in this figure. The accounts ledger nets their credit off: its receivable balance is this figure less the advances held.">
+                                <span>Advances held</span>
+                                <b t-out="this.money(this.movement.advances_closing)"/>
+                                <span class="o_coll_kpi_adjust_n"><t t-out="this.movement.advance_clinics"/> clinic(s) · not netted off</span>
+                            </div>
                         </div>
                         <div class="o_coll_kpi o_coll_kpi_pending o_coll_clickable"
                              t-on-click="() => this.drill('overdue', null)">
@@ -282,9 +301,20 @@
                             <span class="o_coll_flow_op">+</span>
                             <div class="o_coll_flow_cell o_coll_flow_inv">
                                 <span class="o_coll_flow_l">Invoiced</span>
-                                <span class="o_coll_flow_v" t-out="this.shortMoney(this.movement.billed)"/>
-                                <span class="o_coll_flow_s">in the receipts period</span>
+                                <span class="o_coll_flow_v" t-out="this.shortMoney(this.movement.invoiced)"/>
+                                <span class="o_coll_flow_s"><t t-out="this.movement.invoice_count"/> invoices</span>
                             </div>
+                            <t t-if="this.movement.credit_notes">
+                                <span class="o_coll_flow_op">−</span>
+                                <div class="o_coll_flow_cell o_coll_flow_credit"
+                                     t-att-class="this.canDrillDocuments ? 'o_coll_clickable' : ''"
+                                     title="Credit notes dated in the receipts period: they take what was invoiced back off the receivable."
+                                     t-on-click="(ev) => this.canDrillDocuments and this.drill('credit_notes_period', null, ev)">
+                                    <span class="o_coll_flow_l">Credit notes</span>
+                                    <span class="o_coll_flow_v" t-out="this.shortMoney(this.movement.credit_notes)"/>
+                                    <span class="o_coll_flow_s"><t t-out="this.movement.credit_note_count"/> notes</span>
+                                </div>
+                            </t>
                             <span class="o_coll_flow_op">−</span>
                             <div class="o_coll_flow_cell o_coll_flow_recv">
                                 <span class="o_coll_flow_l">Received</span>
@@ -300,13 +330,22 @@
                                     <span class="o_coll_flow_s"><t t-out="this.movement.adjustment_count"/> entries</span>
                                 </div>
                             </t>
+                            <t t-if="this.movement.advance_used">
+                                <span class="o_coll_flow_op" t-out="this.movement.advance_used > 0 ? '−' : '+'"/>
+                                <div class="o_coll_flow_cell o_coll_flow_advance"
+                                     t-att-title="this.movement.advance_used > 0 ? 'Invoices met by money the clinics had already paid ahead: invoiced, but nothing more is owed for them.' : 'Money received ahead of invoices in this period: it is in Received, and takes nothing off what is owed yet.'">
+                                    <span class="o_coll_flow_l"><t t-if="this.movement.advance_used > 0">Paid from advances</t><t t-else="">Paid in advance</t></span>
+                                    <span class="o_coll_flow_v" t-out="this.shortMoney(this.abs(this.movement.advance_used))"/>
+                                    <span class="o_coll_flow_s">held <t t-out="this.shortMoney(this.movement.advances_opening)"/> → <t t-out="this.shortMoney(this.movement.advances_closing)"/></span>
+                                </div>
+                            </t>
                             <t t-if="this.movement.other">
                                 <span class="o_coll_flow_op" t-out="this.movement.other > 0 ? '+' : '−'"/>
                                 <div class="o_coll_flow_cell o_coll_flow_other"
-                                     title="Movement that is neither an invoice nor a receipt: credit notes on plain entries, write-offs, opening entries, and clinics in credit. Reported rather than hidden - if it is large, somebody should look.">
-                                    <span class="o_coll_flow_l">Other movements</span>
+                                     title="What is left when invoices, credit notes, receipts, discounts and advances are taken out. On a clean ledger this is nothing: an entry dated differently from its invoice, or a receivable line with no customer. Somebody should look.">
+                                    <span class="o_coll_flow_l">Not explained</span>
                                     <span class="o_coll_flow_v" t-out="this.shortMoney(this.abs(this.movement.other))"/>
-                                    <span class="o_coll_flow_s">adjustments</span>
+                                    <span class="o_coll_flow_s">to be looked at</span>
                                 </div>
                             </t>
                             <span class="o_coll_flow_op">=</span>
@@ -439,8 +478,13 @@
                                         </button>
                                     </td>
                                     <td class="text-end o_coll_link"
-                                        t-on-click="(ev) => this.drill('invoices', row, ev)"
-                                        t-out="this.money(row.sales)"/>
+                                        t-on-click="(ev) => this.drill('invoices', row, ev)">
+                                        <t t-out="this.money(row.sales)"/>
+                                        <div t-if="row.refund_amount" class="o_coll_row_adjust o_coll_row_credit"
+                                             title="Credit notes on this row, already taken off its Invoiced">
+                                            − <t t-out="this.money(row.refund_amount)"/> cr. notes
+                                        </div>
+                                    </td>
                                     <td class="text-end o_coll_opening" t-out="this.money(row.opening)"/>
                                     <td class="text-end o_coll_link o_coll_good"
                                         t-on-click="(ev) => this.drill('receipts', row, ev)">

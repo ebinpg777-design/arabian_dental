@@ -392,14 +392,17 @@ class CollectionPerformance(models.AbstractModel):
                    SUM(CASE WHEN m.move_type = 'out_invoice'
                             THEN m.amount_total ELSE -m.amount_total END) AS amount,
                    COUNT(*) FILTER (WHERE m.move_type = 'out_invoice') AS invoices,
-                   COUNT(*) FILTER (WHERE m.move_type = 'out_refund') AS refunds
+                   COUNT(*) FILTER (WHERE m.move_type = 'out_refund') AS refunds,
+                   COALESCE(SUM(m.amount_total) FILTER (WHERE m.move_type = 'out_refund'), 0)
               FROM account_move m
               %s
              WHERE %s
              GROUP BY 1
         """, key_sql, join_sql, self._invoice_where(dates, company)))
+        # `refund_amount`: what the credit notes took off `amount`, said on its own
+        # (client, 2026-12-16: "Add credit note amount also in this widget")
         return {row[0] or 0: {'amount': row[1] or 0.0, 'count': row[2],
-                              'refunds': row[3]}
+                              'refunds': row[3], 'refund_amount': float(row[4] or 0.0)}
                 for row in self.env.cr.fetchall()}
 
     # ------------------------------------------------------------------ received
@@ -669,12 +672,21 @@ class CollectionPerformance(models.AbstractModel):
             sums[bucket] += debit['open']
             counts[bucket] += 1
         total = sum(sums.values())
+        # Whole percentages that add up to 100: each rounded on its own could
+        # make 101 on the bar. The largest remainders take the points the
+        # rounding-down left over.
+        shares = {key: 0 for key in sums}
+        if total > 0:
+            exact = {key: max(value, 0.0) / total * 100 for key, value in sums.items()}
+            shares = {key: int(value) for key, value in exact.items()}
+            for key in sorted(exact, key=lambda k: exact[k] - shares[k], reverse=True)[
+                    :max(0, 100 - sum(shares.values()))]:
+                shares[key] += 1
         return {
             'total': round(total, 2),
             'buckets': [
                 {'key': key, 'label': label, 'amount': round(sums[key], 2),
-                 'count': counts[key],
-                 'share': round(sums[key] / total * 100) if total else 0}
+                 'count': counts[key], 'share': shares[key]}
                 for key, label, _lo, _hi in AGE_BUCKETS
             ],
         }
@@ -1290,6 +1302,7 @@ class CollectionPerformance(models.AbstractModel):
                 'sales': round(sold, 2),
                 'invoices': sales.get(key, {}).get('count', 0),
                 'refunds': sales.get(key, {}).get('refunds', 0),
+                'refund_amount': round(sales.get(key, {}).get('refund_amount', 0.0), 2),
                 'collected': round(got, 2),
                 'receipts': pays.get(key, {}).get('count', 0),
                 'adjustments': round(adjust.get(key, {}).get('amount', 0.0), 2),
@@ -1473,6 +1486,9 @@ class CollectionPerformance(models.AbstractModel):
                 'target': target,
                 'invoices': sum(r['invoices'] for r in by_route),
                 'credit_notes': sum(r['refunds'] for r in by_route),
+                # what they took off: `sales` is already net of it
+                'credit_note_amount': round(sum(r['refund_amount'] for r in by_route), 2),
+                'gross_sales': round(sales + sum(r['refund_amount'] for r in by_route), 2),
                 'receipts': sum(r['receipts'] for r in by_route),
                 'adjustments': round(sum(r['adjustments'] for r in by_route), 2),
                 'adjustment_count': sum(r['adjustment_count'] for r in by_route),
@@ -1550,6 +1566,44 @@ class CollectionPerformance(models.AbstractModel):
         return round(value or 0.0, 2)
 
     @api.model
+    def _paper_between(self, company, date_from, date_to):
+        """(invoiced, invoices, credit notes, their count) dated in the window:
+        `_billed_between` taken apart, so the strip can say what the credit notes
+        took off. (client, 2026-12-16)"""
+        self.env.cr.execute(SQL("""
+            SELECT COALESCE(SUM(amount_total) FILTER (WHERE move_type = 'out_invoice'), 0),
+                   COUNT(*) FILTER (WHERE move_type = 'out_invoice'),
+                   COALESCE(SUM(amount_total) FILTER (WHERE move_type = 'out_refund'), 0),
+                   COUNT(*) FILTER (WHERE move_type = 'out_refund')
+              FROM account_move
+             WHERE state = 'posted' AND company_id = %s
+               AND move_type IN ('out_invoice', 'out_refund')
+               AND invoice_date >= %s AND invoice_date <= %s
+        """, company.id, date_from, date_to))
+        invoiced, invoices, credited, notes = self.env.cr.fetchone()
+        return round(float(invoiced), 2), invoices, round(float(credited), 2), notes
+
+    @api.model
+    def _ledger_net(self, company, cutoff):
+        """(the receivable ledger's own balance on a day, clinics in credit on it).
+
+        The open book counts what clinics OWE; a clinic that has paid ahead owes
+        nothing and is not in it. The ledger nets that clinic's credit off. The
+        difference between the two is the advances the lab is holding."""
+        self.env.cr.execute(SQL("""
+            SELECT COALESCE(SUM(b), 0), COUNT(*) FILTER (WHERE b < -0.005)
+              FROM (SELECT l.partner_id, SUM(l.debit - l.credit) AS b
+                      FROM account_move_line l
+                      JOIN account_move m ON m.id = l.move_id
+                     WHERE m.state = 'posted' AND m.company_id = %s
+                       AND l.account_id IN %s AND l.partner_id IS NOT NULL
+                       AND l.date <= %s
+                     GROUP BY 1) x
+        """, company.id, self._receivable_ids(company), cutoff))
+        net, in_credit = self.env.cr.fetchone()
+        return round(float(net or 0.0), 2), in_credit
+
+    @api.model
     def _dso(self, company, open_total, days=90):
         """Days sales outstanding: how many days of invoicing the open book is.
 
@@ -1619,19 +1673,43 @@ class CollectionPerformance(models.AbstractModel):
         opening = round(sum(d['open'] for d in opening_debits), 2)
         closing = round(sum(d['open'] for d in closing_debits), 2)
         billed = self._billed_between(company, dates['pay_from'], closing_day)
+        invoiced, invoices, credited, credit_notes = self._paper_between(
+            company, dates['pay_from'], closing_day)
         received, receipts = self._received_total(
             company, dates['pay_from'], closing_day)
         received = round(received, 2)
         adjusted, adjusted_count = self._received_total(
             company, dates['pay_from'], closing_day, adjustments=True)
         adjusted = round(adjusted, 2)
+        # ADVANCES. A clinic that had paid ahead and is then invoiced owes nothing
+        # more: its invoice is in `billed`, and the open book does not rise for it.
+        # That used to sit in "Other movements" with no name; checked against the
+        # ledger it was exactly the fall in what clinics in credit were holding.
+        # Advances held = the open book less the ledger's own balance, on each day.
+        net_open, _n = self._ledger_net(company, opening_day)
+        net_close, in_credit = self._ledger_net(company, closing_day)
+        advances_open = round(opening - net_open, 2)
+        advances_close = round(closing - net_close, 2)
+        advance_used = round(advances_open - advances_close, 2)
         return {
             'opening': opening,
+            # net of credit notes, as before; the strip shows the two apart
             'billed': billed,
+            'invoiced': invoiced,
+            'invoice_count': invoices,
+            'credit_notes': credited,
+            'credit_note_count': credit_notes,
             'received': received,
             'adjustments': adjusted,
             'adjustment_count': adjusted_count,
-            'other': round(closing - (opening + billed - received - adjusted), 2),
+            # > 0: invoices met by money already held; < 0: paid ahead in the period
+            'advance_used': advance_used,
+            'advances_opening': advances_open,
+            'advances_closing': advances_close,
+            'advance_clinics': in_credit,
+            # what is left when everything with a name is taken out: nothing, on
+            # a clean ledger. Shown when it is not, because somebody should look.
+            'other': round(closing - (opening + billed - received - adjusted - advance_used), 2),
             'closing': closing,
             'receipts': receipts,
             'opening_date': opening_day.strftime('%d/%m/%Y'),
@@ -1965,7 +2043,8 @@ class CollectionPerformance(models.AbstractModel):
         # documents only produced Odoo's raw "not allowed to access Journal Entry"
         # dialog on top of the dashboard. The open-money drills stay: those open
         # lab.collection.open.item, which they own. (client, 2026-08-25)
-        if kind in ('invoices', 'receipts', 'adjustments') and not self._can_drill_documents():
+        if kind in ('invoices', 'receipts', 'adjustments', 'credit_notes', 'credit_notes_period') \
+                and not self._can_drill_documents():
             raise AccessError(_(
                 "Your Collections screen shows the figures for your route, but the "
                 "invoices and receipts behind them are accounts-office documents. "
@@ -1986,6 +2065,20 @@ class CollectionPerformance(models.AbstractModel):
         if kind == 'invoices':
             ids = self._drill_invoice_ids(group, key, dates, company, scope)
             name = 'Invoices'
+        elif kind == 'credit_notes':
+            # the credit notes inside the Invoiced figure (client, 2026-12-16)
+            ids = self.env['account.move'].sudo().search([
+                ('id', 'in', self._drill_invoice_ids(group, key, dates, company, scope)),
+                ('move_type', '=', 'out_refund')]).ids
+            name = 'Credit Notes'
+        elif kind == 'credit_notes_period':
+            # the movement strip's: dated in the receipts period, whole lab
+            closing_day = min(dates['pay_to'], fields.Date.context_today(self))
+            ids = self.env['account.move'].sudo().search([
+                ('move_type', '=', 'out_refund'), ('state', '=', 'posted'),
+                ('company_id', '=', company.id), ('invoice_date', '>=', dates['pay_from']),
+                ('invoice_date', '<=', closing_day)]).ids if scope is None else []
+            name = 'Credit Notes'
         else:
             # Open money opens the OPEN ITEMS, not the documents. A document list
             # cannot state this figure: the item's own value is what it was billed

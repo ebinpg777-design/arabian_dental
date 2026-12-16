@@ -377,6 +377,11 @@
         b { font-size: .8rem; white-space: nowrap; }
         .o_coll_kpi_adjust_n { color: var(--muted, #6c757d); } }
     .o_coll_row_adjust { font-size: .7rem; font-weight: 400; color: #6d28d9; white-space: nowrap; }
+    // credit notes: what they took off Invoiced (client, 2026-12-16)
+    .o_coll_kpi_adjust.o_coll_kpi_credit, .o_coll_row_adjust.o_coll_row_credit { color: #b45309; }
+    .o_coll_kpi_adjust.o_coll_kpi_advance { color: #0e7490; }
+    .o_coll_flow_cell.o_coll_flow_credit { border-left-color: #b45309; .o_coll_flow_v { color: #b45309; } }
+    .o_coll_flow_cell.o_coll_flow_advance { border-left-color: #0e7490; .o_coll_flow_v { color: #0e7490; } }
     .o_coll_flow_cell.o_coll_flow_close { border-left-color: #3730a3;
         .o_coll_flow_v { color: #3730a3; } }
     .o_coll_flow_cell.o_coll_book_cleared { border-left-color: #067647; }
