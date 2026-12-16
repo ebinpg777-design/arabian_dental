@@ -11,7 +11,7 @@
             <t t-set="lab" t-value="env['website'].sudo().lab_info()"/>
             <div class="o_lab">
                 <t t-call="lab_website.page_hero"
-                    hero_img.f="/lab_website/static/src/img/crowns-on-model.jpg"
+                    hero_img.f="/lab_website/static/src/img/work/smile-forever-mug.jpg"
                     hero_kicker.f="Contact"
                     hero_title.f="Talk to the lab"
                     hero_text.f="A question about a case, a material or a course — write here, ring, or message us on WhatsApp."/>

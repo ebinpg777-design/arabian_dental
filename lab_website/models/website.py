@@ -9,7 +9,7 @@ cannot quietly drift from what the lab actually does.
 """
 from markupsafe import Markup
 
-from odoo import api, models
+from odoo import api, fields, models
 
 IMG = '/lab_website/static/src/img/'
 
@@ -35,6 +35,10 @@ LAB = {
     'website': 'https://arabiandentallab.com',
     'instagram': 'https://www.instagram.com/arabiandentallab_uae_kerala',
     'instagram_handle': '@arabiandentallab_uae_kerala',
+    'academy_instagram': 'https://www.instagram.com/adl_dental_academy',
+    'academy_instagram_handle': '@adl_dental_academy',
+    # On the lab's own sign at the front desk and on the Clario poster: "Since 2000".
+    'since': 2000,
     'maps': 'https://www.google.com/maps/search/?api=1&query=Arabian+Dental+Lab+Manjeri',
     'maps_embed': 'https://www.google.com/maps?q=Arabian+Dental+Lab+Manjeri+Kerala&output=embed',
     'google_rating': '4.6',
@@ -43,40 +47,87 @@ LAB = {
     'hall': 'Crown Conference Hall',
 }
 
-# The homepage slider. Each slide is one promise over one photograph of the lab's work.
-# The implant case opens it (client, 2026-09-23).
-HERO = [
-    {
-        'img': IMG + 'implant-bridge.jpg',
-        'pos': '70% 50%',
-        'kicker': 'Implant prosthetics',
-        'title': 'Seated first time,<br/>on every system',
-        'text': 'Screw-retained and cemented crowns, custom abutments, bars and full-arch '
-                'hybrids — passive fit verified before dispatch.',
-        'cta': ('Implant work', '/services/implant-prosthetics'),
-        'cta2': ('Talk to the lab', '/contactus'),
-    },
-    {
-        'img': IMG + 'anterior-veneers.jpg',
-        'pos': '62% 55%',          # the incisors, right of the headline
-        'kicker': 'Crown & bridge · Veneers',
-        'title': 'Made to disappear<br/>in the smile',
-        'text': 'Layered ceramics matched to the shade you send, finished by hand and '
-                'checked on the model before they leave the bench.',
-        'cta': ('See what we make', '/services'),
-        'cta2': ('Send us a case', '/send-a-case'),
-    },
-    {
-        'img': IMG + 'technician-bench.jpg',
-        'pos': '75% 30%',
-        'kicker': 'Doorstep service · Malappuram & beyond',
-        'title': 'A laboratory that<br/>comes to your clinic',
-        'text': 'Our own executives ride fixed routes, collecting impressions from your '
-                'chair-side and bringing the finished work back to it.',
-        'cta': ('How to send a case', '/send-a-case'),
-        'cta2': ('Track your cases', '/my/cases'),
-    },
+WORK_IMG = IMG + 'work/'
+
+# The lab's own photographs (December 2026, from the lab), one entry per piece of work:
+# no two shots of the same piece. `cat` is the filter chip it sits under. The captions
+# say what can be seen - the photographs do not say which material was used, so the
+# captions do not either.
+CATEGORIES = [
+    ('bridges', 'Bridges'),
+    ('crowns', 'Crowns'),
+    ('implants', 'Implant work'),
+    ('partials', 'Partials'),
+    ('bench', 'Digital & bench'),
 ]
+WORK = [
+    ('bridge-heliconia', 'Bridge with gum-shade ceramic', 'bridges'),
+    ('anterior-crown-flower', 'Single anterior crown', 'crowns'),
+    ('cast-partial-leaves', 'Cast partial framework', 'partials'),
+    ('implant-crowns-screw', 'Screw-retained implant crowns', 'implants'),
+    ('full-arch-flower', 'Full-arch bridge', 'bridges'),
+    ('full-arch-on-model', 'Full arch, checked on the model', 'bench'),
+    ('molar-crown', 'Molar crown', 'crowns'),
+    ('cast-partial-on-model', 'Cast partial on the working model', 'partials'),
+    ('bridge-violet', 'Ceramic bridge', 'bridges'),
+    ('crown-printed-model', 'Crown on a 3D-printed model', 'bench'),
+    ('implant-crown-tweezers', 'Screw-retained implant crown', 'implants'),
+    ('anterior-crown-model', 'Anterior crown on the model', 'crowns'),
+    ('bridge-ivy', 'Bridge with gum-shade ceramic', 'bridges'),
+    ('crowns-printed-model', 'Crowns on the printed model', 'bench'),
+    ('anterior-bridge-leaf', 'Anterior bridge', 'bridges'),
+    ('bridge-polishing', 'Final polish at the bench', 'bench'),
+    ('full-arch-heliconia', 'Full-arch bridge', 'bridges'),
+    ('anterior-layering', 'Anterior crown, layered by hand', 'crowns'),
+    ('bridge-violet-2', 'Bridge with gum-shade ceramic', 'bridges'),
+    ('bridge-on-model', 'Bridge seated on the model', 'bench'),
+    ('packed-for-dispatch', 'Packed for dispatch', 'bench'),
+    ('anterior-bridge-fern', 'Anterior bridge', 'bridges'),
+    ('checked-against-photo', "Checked against the clinic's photograph", 'bench'),
+    ('pmma-disc', 'Milled from a PMMA disc', 'bench'),
+    ('long-span-bridge', 'Long-span bridge', 'bridges'),
+    ('smile-forever-mug', 'Fresh off the bench', 'bridges'),
+    ('front-desk-bridge', 'At the front desk, Manjeri', 'bridges'),
+    ('bridge-dark-leaves', 'Ceramic bridge', 'bridges'),
+]
+# The ones shot wide rather than tall, so the wall can give them a wider tile.
+WIDE = {'full-arch-on-model', 'crown-printed-model', 'crowns-printed-model', 'anterior-layering', 'bridge-on-model'}
+
+# The homepage story player: tall photographs, shown the way a story plays on the
+# lab's Instagram. The front desk with the lab's sign opens it.
+STORY = ['front-desk-bridge', 'bridge-heliconia', 'anterior-crown-flower', 'cast-partial-leaves',
+         'full-arch-flower', 'implant-crowns-screw']
+
+# The homepage shows each photograph once: the story, the service panels, the
+# scan-to-seat steps, "why clinics stay" and the academy band each have their own, and
+# the short wall below "Work that leaves here" is the rest. The gallery has them all.
+HOME_MORE = ['molar-crown', 'anterior-bridge-leaf', 'full-arch-heliconia', 'bridge-violet-2',
+             'anterior-bridge-fern', 'smile-forever-mug', 'bridge-dark-leaves', 'packed-for-dispatch']
+
+# Reels on the lab's and the academy's Instagram (public posts, newest first). Shown with
+# Instagram's own embed, loaded only when the visitor scrolls to them.
+REELS = [
+    ('reel', 'Dg-dpWRSIzV'), ('reel', 'Dg1vyXEyVMC'), ('reel', 'DgvEAzWyMdE'), ('reel', 'Dgra__axUCc'),
+    ('reel', 'DgpVyw1S0Vs'), ('reel', 'DglFC1EyMVz'), ('reel', 'DghVxpCxFTW'), ('reel', 'DgbUkgNyU-3'),
+]
+ACADEMY_POSTS = [
+    ('reel', 'DaBEfouhfFE'), ('p', 'DaAd1heh77q'), ('reel', 'DaAXd31hhXe'), ('reel', 'DZrCRvjh-jO'),
+]
+
+# Clario Aligners - the lab's own clear-aligner line; artwork from the lab's door poster.
+CLARIO = {
+    'name': 'Clario Aligners',
+    'tagline': ('Aligned', 'Clear', 'Confident'),
+    # cut out of the poster, so they sit straight on the band's own colour
+    'logo': WORK_IMG + 'clario-logo.webp',
+    'img': WORK_IMG + 'clario-model.webp',
+}
+
+# "From scan to seat": the technology steps, each over one photograph of that step.
+TECH_IMG = {
+    'Scan intake': 'checked-against-photo', 'CAD design': 'crowns-printed-model', 'Milling': 'pmma-disc',
+    '3D printing': 'crown-printed-model', 'Ceramic layering': 'anterior-layering', 'Quality gate': 'bridge-on-model',
+}
 
 # The services, in the order they are presented. `match` are the words that identify
 # their product categories in the catalogue (case-insensitive "contains"), so the site
@@ -87,7 +138,7 @@ SERVICES = [
         'title': 'Crown & Bridge',
         'kicker': 'Fixed prosthetics',
         'icon': 'fa-diamond',
-        'img': IMG + 'zirconia-bridge.jpg',
+        'img': WORK_IMG + 'bridge-violet.jpg',
         'summary': 'Monolithic and layered zirconia, lithium disilicate, PFM and full-metal '
                    'crowns and bridges, from a single unit to a full arch.',
         'body': [
@@ -109,7 +160,7 @@ SERVICES = [
         'title': 'Implant Prosthetics',
         'kicker': 'Every major system',
         'icon': 'fa-anchor',
-        'img': IMG + 'implant-bridge.jpg',
+        'img': WORK_IMG + 'implant-crown-tweezers.jpg',
         'summary': 'Screw-retained and cemented crowns, custom abutments, bars and '
                    'full-arch hybrid prostheses, with passive fit verified on the model.',
         'body': [
@@ -131,7 +182,7 @@ SERVICES = [
         'title': 'Veneers & Aesthetics',
         'kicker': 'Smile design',
         'icon': 'fa-star-o',
-        'img': IMG + 'layered-ceramic.jpg',
+        'img': WORK_IMG + 'anterior-crown-model.jpg',
         'summary': 'Hand-layered ceramic veneers and anterior crowns, built to a wax-up '
                    'or a digital design and matched to the shade in daylight.',
         'body': [
@@ -152,7 +203,7 @@ SERVICES = [
         'title': 'Removable Prosthetics',
         'kicker': 'Dentures & partials',
         'icon': 'fa-smile-o',
-        'img': IMG + 'model-in-hand.jpg',
+        'img': WORK_IMG + 'cast-partial-on-model.jpg',
         'summary': 'Complete dentures, cast partial frameworks, flexible dentures and '
                    'over-dentures, finished so the patient will actually wear them.',
         'body': [
@@ -174,7 +225,7 @@ SERVICES = [
         'title': 'Digital Dentistry',
         'kicker': 'Scan · Design · Mill · Print',
         'icon': 'fa-desktop',
-        'img': IMG + 'posterior-bridge.jpg',
+        'img': WORK_IMG + 'full-arch-on-model.jpg',
         'summary': 'Intra-oral scans accepted from every major scanner, designed in CAD, '
                    'milled or printed in house — and still finished by hand.',
         'body': [
@@ -196,7 +247,7 @@ SERVICES = [
         'title': 'Orthodontic & Speciality',
         'kicker': 'Appliances & guards',
         'icon': 'fa-magic',
-        'img': IMG + 'anterior-crowns-model.jpg',
+        'img': WORK_IMG + 'clario-aligner.jpg',
         'summary': 'Retainers, aligners, splints, night guards, space maintainers and the '
                    'one-off speciality work a general catalogue never lists.',
         'body': [
@@ -289,20 +340,6 @@ ROLES = [
     ('fa-phone', 'Front office', 'Registering cases, answering doctors on WhatsApp and the phone, keeping the promised dates honest.'),
 ]
 
-# The gallery: the lab's own photographs.
-GALLERY = [
-    (IMG + 'layered-ceramic.jpg', 'Layered ceramic anteriors', 'Veneers & aesthetics'),
-    (IMG + 'zirconia-bridge.jpg', 'Posterior zirconia bridge', 'Crown & bridge'),
-    (IMG + 'implant-bridge.jpg', 'Implant-supported bridge', 'Implant prosthetics'),
-    (IMG + 'anterior-veneers.jpg', 'Anterior veneers on the model', 'Veneers & aesthetics'),
-    (IMG + 'posterior-bridge.jpg', 'Three-unit posterior bridge', 'Crown & bridge'),
-    (IMG + 'single-crown.jpg', 'Single molar crown on its die', 'Crown & bridge'),
-    (IMG + 'anterior-crowns-model.jpg', 'Anterior crowns seated on the model', 'Crown & bridge'),
-    (IMG + 'model-in-hand.jpg', 'Posterior crowns on the working model', 'Quality check'),
-    (IMG + 'crowns-on-model.jpg', 'Full-arch on the articulator', 'Quality check'),
-    (IMG + 'technician-bench.jpg', 'Checking the work with the clinician', 'The bench'),
-]
-
 # Real quotes go here when the lab supplies them; until then the site shows the Google
 # rating and nothing invented.
 TESTIMONIALS = []
@@ -318,13 +355,31 @@ class Website(models.Model):
     @api.model
     def lab_content(self):
         """Static page content, for the templates."""
-        # The hero titles carry a deliberate line break; everything else is plain text.
-        hero = [dict(slide, title=Markup(slide['title'])) for slide in HERO]
+        cats = dict(CATEGORIES)
+        work = [{'key': key, 'img': WORK_IMG + key + '.jpg', 'title': title, 'cat': cat,
+                 'cat_label': cats[cat], 'wide': key in WIDE} for key, title, cat in WORK]
+        by_key = {w['key']: w for w in work}
+        technology = [{'icon': icon, 'title': title, 'text': text,
+                       'img': by_key[TECH_IMG[title]]['img'] if title in TECH_IMG else None}
+                      for icon, title, text in TECHNOLOGY]
         return {
-            'hero': hero, 'technology': TECHNOLOGY, 'process': PROCESS, 'reasons': REASONS,
+            'work': work, 'categories': CATEGORIES, 'story': [by_key[k] for k in STORY],
+            'home_more': [by_key[k] for k in HOME_MORE],
+            'reels': [self._lab_post(kind, code) for kind, code in REELS],
+            'academy_posts': [self._lab_post(kind, code) for kind, code in ACADEMY_POSTS],
+            'clario': CLARIO, 'technology': technology, 'process': PROCESS, 'reasons': REASONS,
             'courses': COURSES, 'audience': AUDIENCE, 'faq': FAQ, 'roles': ROLES,
-            'gallery': GALLERY, 'testimonials': TESTIMONIALS,
+            'gallery': work, 'testimonials': TESTIMONIALS, 'years': self._lab_years(),
         }
+
+    @api.model
+    def _lab_years(self):
+        return max(1, fields.Date.context_today(self).year - LAB['since'])
+
+    @api.model
+    def _lab_post(self, kind, code):
+        url = 'https://www.instagram.com/%s/%s/' % (kind, code)
+        return {'kind': kind, 'code': code, 'url': url, 'embed': url + 'embed/'}
 
     @api.model
     def lab_services(self):
@@ -361,7 +416,7 @@ class Website(models.Model):
         else:
             clinic_domain = None
         clinics = Partner.search_count(clinic_domain) if clinic_domain is not None else 0
-        tiles = []
+        tiles = [{'n': self._lab_years(), 'suffix': '', 'l': 'Years at the bench, since %d' % LAB['since']}]
         if designs:
             tiles.append({'n': designs, 'suffix': '+', 'l': 'Restoration designs in the catalogue'})
         if clinics:

@@ -8,7 +8,7 @@
             website_meta_description.f="Crown and bridge, implant prosthetics, veneers, dentures, digital dentistry and orthodontic appliances from Arabian Dental Lab, Manjeri.">
             <div id="wrap" class="oe_structure o_lab">
                 <t t-call="lab_website.page_hero"
-                    hero_img.f="/lab_website/static/src/img/zirconia-bridge.jpg"
+                    hero_img.f="/lab_website/static/src/img/work/full-arch-flower.jpg"
                     hero_kicker.f="Our services"
                     hero_title.f="Everything a clinic sends, under one roof"
                     hero_text.f="Six service lines, one quality gate. Where a count is shown it is live from our own catalogue, not a brochure figure."/>

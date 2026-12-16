@@ -151,6 +151,30 @@ def _set_logos(env, website):
         _logger.info("lab_website: set the app icon")
 
 
+def _set_favicon(env, website):
+    """The lab's shield in the browser tab, instead of Odoo's.
+
+    Replaced only while it is still Odoo's own icon (as the default left it, or as
+    the website stores it once processed) or empty; an icon somebody uploaded stays.
+    """
+    from odoo.tools import file_open
+    from odoo.tools.binary import BinaryBytes
+    with file_open('lab_website/static/src/img/favicon.png', 'rb') as fh:
+        ours = BinaryBytes(fh.read(), 'favicon.png')
+    current = bytes(website.favicon) if website.favicon else b''
+    stock = set()
+    if hasattr(website, '_default_favicon'):
+        raw = website._default_favicon()
+        stock.add(bytes(raw))
+        processed = {'favicon': raw}
+        if hasattr(website, '_handle_favicon'):
+            website._handle_favicon(processed)
+            stock.add(bytes(processed['favicon']))
+    if not current or current in stock:
+        website.write({'favicon': ours})
+        _logger.info("lab_website: set the favicon")
+
+
 def post_init_hook(env):
     _configure_company(env)
     _fix_contact_thanks_page(env)
@@ -168,6 +192,7 @@ def post_init_hook(env):
     website.write(vals)
     _fill_blanks(website, {'social_instagram': LAB['instagram']})
     _set_logos(env, website)
+    _set_favicon(env, website)
 
     # Replace what "/" renders with our homepage, leaving the stock one intact so the
     # change is reversible by pointing the page back at it.

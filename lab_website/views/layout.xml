@@ -1,8 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <odoo>
 
-    <!-- Type. Two families the theme does not ship: a serif for display and a
-         humanist sans for everything else. Linked from the head rather than
+    <!-- Type. Two families the theme does not ship: Sora, a geometric sans, for the
+         headlines and the numbers, and Manrope for everything else. Linked from the head rather than
          @imported from SCSS, which the bundler would leave mid-file where a
          browser ignores it. -->
     <template id="lab_head" inherit_id="website.layout" name="Arabian Dental Lab: head">
@@ -10,7 +10,15 @@
             <script>document.documentElement.classList.add('o_lab_js');</script>
             <link rel="preconnect" href="https://fonts.googleapis.com"/>
             <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin="anonymous"/>
-            <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,500;0,600;0,700;1,500&amp;family=Manrope:wght@400;500;600;700;800&amp;display=swap"/>
+            <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Sora:wght@500;600;700&amp;family=Manrope:wght@400;500;600;700&amp;display=swap"/>
+        </xpath>
+    </template>
+
+    <!-- WhatsApp on every public page, bottom right. Left out of the editor, where it
+         would sit over the builder's own controls. -->
+    <template id="lab_whatsapp_fab" inherit_id="website.layout" name="Arabian Dental Lab: WhatsApp button">
+        <xpath expr="//div[@id='wrapwrap']" position="inside">
+            <t t-if="not editable and not translatable" t-call="lab_website.whatsapp_fab"/>
         </xpath>
     </template>
 

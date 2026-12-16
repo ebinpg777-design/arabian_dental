@@ -7,15 +7,16 @@
             website_meta_description.f="ADL Dental Academy: hands-on dental technology training in a working laboratory in Manjeri, and the Crown Conference Hall for clinicians.">
             <div id="wrap" class="oe_structure o_lab o_lab_academy">
                 <t t-call="lab_website.page_hero"
-                    hero_img.f="/lab_website/static/src/img/technician-bench.jpg"
-                    hero_kicker.f="Training · Manjeri"
-                    hero_title="lab['academy']"
+                    hero_img.f="/lab_website/static/src/img/work/anterior-layering.jpg"
+                    hero_pos.f="65% 45%"
+                    hero_kicker="lab['academy'] + ' · ' + lab['city']"
+                    hero_title.f="Learn on the bench that ships the work"
                     hero_text.f="Hands-on dental technology training in a working laboratory, and a conference hall for the clinicians who send it work."
                     hero_cta="('Enquire about a batch', '#enquire')"
-                    hero_cta2="('The programmes', '#programmes')"/>
+                    hero_cta2="('See the programmes', '#programmes')"/>
 
-                <!-- Three numbers the academy stands on, over the hero edge. -->
-                <div class="container o_lab_hero_strip_wrap o_lab_hero_strip_wrap_inner">
+                <!-- Four things the academy stands on, over the hero edge. -->
+                <div class="container o_lab_hero_strip_wrap_inner">
                     <div class="o_lab_hero_strip">
                         <div><i class="fa fa-users"/><div><strong>Small batches</strong><span>Taught at the bench</span></div></div>
                         <div><i class="fa fa-flask"/><div><strong>A working lab</strong><span>Real cases, real deadlines</span></div></div>
@@ -24,34 +25,69 @@
                     </div>
                 </div>
 
+                <!-- ============================================== PROGRAMME EXPLORER -->
                 <section class="o_lab_sec" id="programmes">
                     <div class="container">
                         <div class="o_lab_sec_head o_lab_reveal">
                             <span class="o_lab_kicker">Programmes</span>
-                            <h2 class="o_lab_h2">Learn the bench that ships the work</h2>
+                            <h2 class="o_lab_h2">Pick what you want to learn</h2>
                             <p>Taught by the technicians who do the work every day, on the cases the lab is making that week.</p>
                         </div>
-                        <div class="row g-4">
-                            <div t-foreach="content['courses']" t-as="c" class="col-md-6 col-lg-4 o_lab_reveal" t-attf-style="--d: #{c_index * 60}ms">
-                                <div class="o_lab_course">
-                                    <span class="o_lab_course_n" t-out="'%02d' % (c_index + 1)"/>
-                                    <i t-attf-class="fa #{c[0]}"/>
+                        <div class="o_lab_prog o_lab_reveal">
+                            <div class="o_lab_prog_list" role="tablist" aria-label="Programmes">
+                                <button t-foreach="content['courses']" t-as="c" type="button" role="tab"
+                                        t-attf-class="o_lab_prog_tab #{'is-on' if c_first else ''}"
+                                        t-att-aria-selected="'true' if c_first else 'false'" t-attf-data-i="#{c_index}">
+                                    <span class="o_lab_prog_n" t-out="'%02d' % (c_index + 1)"/>
+                                    <span class="o_lab_prog_t"><strong t-out="c[1]"/><small t-out="c[3]"/></span>
+                                    <i class="fa fa-angle-right" aria-hidden="true"/>
+                                </button>
+                            </div>
+                            <div class="o_lab_prog_view">
+                                <article t-foreach="content['courses']" t-as="c" t-attf-class="o_lab_prog_card #{'is-on' if c_first else ''}" role="tabpanel">
+                                    <i t-attf-class="fa #{c[0]} o_lab_prog_icon"/>
+                                    <span class="o_lab_kicker">Programme <t t-out="'%02d' % (c_index + 1)"/></span>
                                     <h3 t-out="c[1]"/>
                                     <p t-out="c[2]"/>
-                                    <small t-out="c[3]"/>
-                                </div>
+                                    <div class="o_lab_chips">
+                                        <span t-foreach="c[3].split(' · ')" t-as="tag" class="o_lab_chip" t-out="tag"/>
+                                    </div>
+                                    <button type="button" class="btn o_lab_btn mt-4 o_lab_prog_ask" t-att-data-course="c[1]">Enquire about this programme<i class="fa fa-long-arrow-right ms-2"/></button>
+                                </article>
                             </div>
                         </div>
                     </div>
                 </section>
 
+                <!-- ============================================== HOW A BATCH RUNS -->
+                <section class="o_lab_sec o_lab_sec_paper">
+                    <div class="container">
+                        <div class="o_lab_sec_head o_lab_reveal">
+                            <span class="o_lab_kicker">How a batch runs</span>
+                            <h2 class="o_lab_h2">Morning at the bench, afternoon on your own case</h2>
+                        </div>
+                        <ol class="o_lab_batch o_lab_reveal">
+                            <li><span class="o_lab_batch_n">1</span><strong>Demonstration</strong><p>The technician makes it in front of you, on a live case.</p></li>
+                            <li><span class="o_lab_batch_n">2</span><strong>Your turn</strong><p>The same step on your own model, with the instructor beside you.</p></li>
+                            <li><span class="o_lab_batch_n">3</span><strong>Review</strong><p>Every piece checked the way the lab's quality gate checks it.</p></li>
+                            <li><span class="o_lab_batch_n">4</span><strong>Certificate</strong><p>And a bench to come back to.</p></li>
+                        </ol>
+                        <div class="o_lab_batch_photos o_lab_reveal">
+                            <img src="/lab_website/static/src/img/work/bridge-polishing.jpg" alt="Final polish at the bench" loading="lazy"/>
+                            <img src="/lab_website/static/src/img/work/crowns-printed-model.jpg" alt="Crowns on the printed model" loading="lazy"/>
+                            <img src="/lab_website/static/src/img/work/cast-partial-on-model.jpg" alt="Cast partial on the working model" loading="lazy"/>
+                        </div>
+                    </div>
+                </section>
+
+                <!-- ============================================== WHO + HALL -->
                 <section class="o_lab_sec o_lab_sec_dark">
                     <div class="container">
-                        <div class="row g-5 align-items-center">
+                        <div class="row g-4 g-lg-5 align-items-center">
                             <div class="col-lg-6 o_lab_reveal">
                                 <span class="o_lab_kicker o_lab_kicker_light"><t t-out="lab['hall']"/></span>
                                 <h2 class="o_lab_h2">A hall for the clinicians</h2>
-                                <p class="o_lab_lead">Continuing dental education programmes, study clubs and product evenings, on site at the laboratory — so a lecture on a material can be followed by seeing it layered at the bench.</p>
+                                <p class="o_lab_lead">Continuing dental education programmes, study clubs and product evenings, on site at the laboratory, so a lecture on a material can be followed by seeing it layered at the bench.</p>
                                 <ul class="o_lab_facts o_lab_facts_light">
                                     <li><span>For</span><strong>Practising dentists &amp; postgraduates</strong></li>
                                     <li><span>Format</span><strong>Lectures, hands-on, study clubs</strong></li>
@@ -71,32 +107,24 @@
                     </div>
                 </section>
 
+                <!-- ============================================== ON INSTAGRAM -->
                 <section class="o_lab_sec">
                     <div class="container">
-                        <div class="row g-5 align-items-center">
-                            <div class="col-lg-6 o_lab_reveal">
-                                <div class="o_lab_intro_art o_lab_intro_art_sm">
-                                    <img src="/lab_website/static/src/img/anterior-crowns-model.jpg" alt="Anterior crowns on the model" class="o_lab_intro_img1" loading="lazy"/>
-                                    <img src="/lab_website/static/src/img/single-crown.jpg" alt="A single crown on its die" class="o_lab_intro_img2" loading="lazy"/>
-                                </div>
+                        <div class="o_lab_sec_head o_lab_sec_head_row o_lab_reveal">
+                            <div>
+                                <span class="o_lab_kicker">On Instagram</span>
+                                <h2 class="o_lab_h2">Inside the academy</h2>
                             </div>
-                            <div class="col-lg-6 o_lab_reveal">
-                                <span class="o_lab_kicker">How a batch runs</span>
-                                <h2 class="o_lab_h2">Morning at the bench, afternoon on your own case</h2>
-                                <ol class="o_lab_checklist o_lab_checklist_lg">
-                                    <li><strong>Demonstration</strong> — the technician makes it in front of you, on a live case.</li>
-                                    <li><strong>Your turn</strong> — the same step on your own model, with the instructor beside you.</li>
-                                    <li><strong>Review</strong> — every piece checked the way the lab's quality gate checks it.</li>
-                                    <li><strong>Certificate</strong> — and a bench to come back to.</li>
-                                </ol>
-                            </div>
+                            <a t-att-href="lab['academy_instagram']" target="_blank" rel="noopener" class="o_lab_link"><i class="fa fa-instagram me-1"/>Follow <t t-out="lab['academy_instagram_handle']"/></a>
                         </div>
+                        <t t-call="lab_website.reels" posts="content['academy_posts']"/>
                     </div>
                 </section>
 
+                <!-- ============================================== ENQUIRE -->
                 <section class="o_lab_sec o_lab_sec_paper" id="enquire">
                     <div class="container">
-                        <div class="row g-5">
+                        <div class="row g-4 g-lg-5">
                             <div class="col-lg-5 o_lab_reveal">
                                 <span class="o_lab_kicker">Enquire</span>
                                 <h2 class="o_lab_h2">Ask about the next batch</h2>
@@ -112,7 +140,7 @@
                                         choices_label.f="Programme"
                                         choices="[c[1] for c in content['courses']] + ['Crown Conference Hall (CDE)', 'Not sure yet']"
                                         message_label.f="About you"
-                                        message_placeholder.f="Student, technician or clinician — and what you want to learn."
+                                        message_placeholder.f="Student, technician or clinician, and what you want to learn."
                                         submit_label.f="Send my enquiry"/>
                                 </div>
                             </div>

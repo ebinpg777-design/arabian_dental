@@ -4,18 +4,25 @@
     <!-- Shared pieces. One template each so every page prints the same address, the
          same form and the same closing band, and a change is made once. -->
 
-    <!-- Page hero over a photograph, for every inner page. -->
+    <!-- Page hero for every inner page: the words on the dark ground, the photograph
+         beside them as a card, so a tall photograph is shown whole-ish rather than cut
+         into a letterbox. -->
     <template id="page_hero" name="Page hero">
-        <section class="o_lab_pagehero" t-attf-style="--hero-img: url('#{hero_img}')">
+        <section class="o_lab_pagehero">
             <div class="container">
-                <div class="o_lab_pagehero_in o_lab_reveal">
-                    <span t-if="hero_kicker" class="o_lab_kicker o_lab_kicker_light" t-out="hero_kicker"/>
-                    <h1 t-out="hero_title"/>
-                    <p t-if="hero_text" t-out="hero_text"/>
-                    <div t-if="hero_cta" class="o_lab_cta">
-                        <a t-att-href="hero_cta[1]" class="btn o_lab_btn"><t t-out="hero_cta[0]"/></a>
-                        <a t-if="hero_cta2" t-att-href="hero_cta2[1]" class="btn o_lab_btn_glass"><t t-out="hero_cta2[0]"/></a>
+                <div t-attf-class="o_lab_pagehero_grid #{'' if hero_img else 'o_lab_pagehero_grid_solo'}">
+                    <div class="o_lab_pagehero_in o_lab_reveal">
+                        <span t-if="hero_kicker" class="o_lab_kicker o_lab_kicker_light" t-out="hero_kicker"/>
+                        <h1 t-out="hero_title"/>
+                        <p t-if="hero_text" t-out="hero_text"/>
+                        <div t-if="hero_cta" class="o_lab_cta">
+                            <a t-att-href="hero_cta[1]" class="btn o_lab_btn"><t t-out="hero_cta[0]"/></a>
+                            <a t-if="hero_cta2" t-att-href="hero_cta2[1]" class="btn o_lab_btn_ghost"><t t-out="hero_cta2[0]"/></a>
+                        </div>
                     </div>
+                    <figure t-if="hero_img" class="o_lab_pagehero_art o_lab_reveal">
+                        <img t-att-src="hero_img" alt="" fetchpriority="high" t-attf-style="object-position: #{hero_pos or 'center'}"/>
+                    </figure>
                 </div>
             </div>
         </section>
@@ -123,7 +130,7 @@
                     </div>
                     <div class="o_lab_cta">
                         <a href="/send-a-case" class="btn o_lab_btn o_lab_btn_lg">How to send a case</a>
-                        <a t-attf-href="https://wa.me/#{lab['whatsapp']}" target="_blank" rel="noopener" class="btn o_lab_btn_glass o_lab_btn_lg"><i class="fa fa-whatsapp me-2"/>WhatsApp the lab</a>
+                        <a t-attf-href="https://wa.me/#{lab['whatsapp']}" target="_blank" rel="noopener" class="btn o_lab_btn_ghost o_lab_btn_lg"><i class="fa fa-whatsapp me-2"/>WhatsApp the lab</a>
                     </div>
                 </div>
             </div>
@@ -158,6 +165,96 @@
                 </div>
             </div>
         </section>
+    </template>
+
+    <!-- The story player: the lab's tall photographs, played the way a story plays on
+         Instagram - bars across the top, tap the right half for the next one, the left
+         for the one before, press and hold (or the pause button) to stop. Every frame
+         is in the page, so without JavaScript the first one simply shows. -->
+    <template id="story" name="Story player">
+        <t t-set="lab" t-value="env['website'].sudo().lab_info()"/>
+        <div class="o_lab_story" data-interval="4200" role="region" aria-roledescription="carousel" aria-label="Recent work from the lab">
+            <!-- two plain cards behind, for the look of a deck -->
+            <div class="o_lab_story_ghost o_lab_story_ghost1" aria-hidden="true"/>
+            <div class="o_lab_story_ghost o_lab_story_ghost2" aria-hidden="true"/>
+            <div class="o_lab_story_card">
+                <div class="o_lab_story_bars" aria-hidden="true"><span t-foreach="frames" t-as="f"><i/></span></div>
+                <div class="o_lab_story_head">
+                    <span class="o_lab_story_avatar"><img src="/lab_website/static/src/img/logo-mark.png" alt=""/></span>
+                    <span class="o_lab_story_who"><strong>arabiandentallab</strong><small><t t-out="lab['city']"/> · <t t-out="lab['state']"/></small></span>
+                    <button type="button" class="o_lab_story_pause" aria-label="Pause the photographs"><i class="fa fa-pause"/></button>
+                </div>
+                <div class="o_lab_story_frames">
+                    <figure t-foreach="frames" t-as="f" t-attf-class="o_lab_story_frame #{'is-on' if f_first else ''}">
+                        <img t-att-src="f['img']" t-att-alt="f['title']" t-att-loading="'eager' if f_first else 'lazy'" t-att-fetchpriority="'high' if f_first else None"/>
+                        <figcaption><small t-out="f['cat_label']"/><span t-out="f['title']"/></figcaption>
+                    </figure>
+                </div>
+                <button type="button" class="o_lab_story_tap o_lab_story_prev" aria-label="Previous photograph"/>
+                <button type="button" class="o_lab_story_tap o_lab_story_next" aria-label="Next photograph"/>
+            </div>
+            <a t-att-href="lab['instagram']" target="_blank" rel="noopener" class="o_lab_story_follow"><i class="fa fa-instagram me-2"/><t t-out="lab['instagram_handle']"/></a>
+        </div>
+    </template>
+
+    <!-- The work wall: the lab's photographs as tiles, filtered by kind, each opening
+         full size in the viewer. A tile is a plain link to the photograph, so it still
+         works with JavaScript off. -->
+    <template id="work_wall" name="Work wall">
+        <div class="o_lab_wall" data-lab-gallery="1">
+            <div t-if="not no_filters" class="o_lab_wall_filters" role="toolbar" aria-label="Show only">
+                <button type="button" class="o_lab_fchip active" data-cat="" aria-pressed="true">All <b t-out="len(items)"/></button>
+                <t t-foreach="categories" t-as="c">
+                    <t t-set="n" t-value="len([i for i in items if i['cat'] == c[0]])"/>
+                    <button t-if="n" type="button" class="o_lab_fchip" t-att-data-cat="c[0]" aria-pressed="false"><t t-out="c[1]"/> <b t-out="n"/></button>
+                </t>
+            </div>
+            <div class="o_lab_wall_grid">
+                <a t-foreach="items" t-as="w" t-att-href="w['img']" t-attf-class="o_lab_wall_item #{'o_lab_wall_wide' if w['wide'] else ''}"
+                   t-att-data-cat="w['cat']" t-att-data-caption="w['title']" t-att-data-label="w['cat_label']" data-lab-view="1">
+                    <img t-att-src="w['img']" t-att-alt="w['title']" loading="lazy"/>
+                    <span class="o_lab_wall_cap"><small t-out="w['cat_label']"/><strong t-out="w['title']"/></span>
+                    <span class="o_lab_wall_zoom" aria-hidden="true"><i class="fa fa-expand"/></span>
+                </a>
+            </div>
+            <t t-call="lab_website.viewer"/>
+        </div>
+    </template>
+
+    <!-- Full-size viewer for any wall: arrows, swipe, Escape, and a count. -->
+    <template id="viewer" name="Photo viewer">
+        <div class="o_lab_viewer" role="dialog" aria-modal="true" aria-label="Photograph" hidden="hidden">
+            <button type="button" class="o_lab_viewer_btn o_lab_viewer_close" aria-label="Close"><i class="fa fa-times"/></button>
+            <button type="button" class="o_lab_viewer_btn o_lab_viewer_prev" aria-label="Previous"><i class="fa fa-angle-left"/></button>
+            <figure class="o_lab_viewer_fig">
+                <img src="" alt="" class="o_lab_viewer_img"/>
+                <figcaption><small class="o_lab_viewer_label"/><span class="o_lab_viewer_cap"/><b class="o_lab_viewer_n"/></figcaption>
+            </figure>
+            <button type="button" class="o_lab_viewer_btn o_lab_viewer_next" aria-label="Next"><i class="fa fa-angle-right"/></button>
+        </div>
+    </template>
+
+    <!-- Instagram posts with Instagram's own embed. The embed is put in only when the
+         visitor scrolls near it (nothing is fetched from Instagram before that), and the
+         card underneath is a link to the post, for when the embed cannot load. -->
+    <template id="reels" name="Instagram posts">
+        <div class="o_lab_reels">
+            <div t-foreach="posts" t-as="r" class="o_lab_reel" t-att-data-src="r['embed']">
+                <a t-att-href="r['url']" target="_blank" rel="noopener" class="o_lab_reel_ph">
+                    <i class="fa fa-instagram"/>
+                    <span t-out="'Watch the reel' if r['kind'] == 'reel' else 'See the post'"/>
+                    <small>on Instagram</small>
+                </a>
+            </div>
+        </div>
+    </template>
+
+    <!-- WhatsApp, one tap away on every page. -->
+    <template id="whatsapp_fab" name="WhatsApp button">
+        <t t-set="lab" t-value="env['website'].sudo().lab_info()"/>
+        <a t-attf-href="https://wa.me/#{lab['whatsapp']}" target="_blank" rel="noopener" class="o_lab_fab" aria-label="WhatsApp the lab">
+            <i class="fa fa-whatsapp"/><span>WhatsApp</span>
+        </a>
     </template>
 
 </odoo>

@@ -1,11 +1,15 @@
 # -*- coding: utf-8 -*-
 """The public pages answer, say where the lab is, and the hook filled in the blanks."""
+import re
+
 from markupsafe import escape
 
 from odoo.tests import HttpCase, TransactionCase, tagged
+from odoo.tools import file_open
+from odoo.tools.binary import BinaryBytes
 
-from ..hooks import post_init_hook
-from ..models.website import LAB, SERVICES
+from ..hooks import _set_favicon, post_init_hook
+from ..models.website import ACADEMY_POSTS, LAB, REELS, SERVICES, STORY, WORK
 
 PAGES = ('/', '/services', '/technology', '/gallery', '/academy', '/about-us',
          '/send-a-case', '/careers', '/faq', '/contactus', '/contactus-thank-you')
@@ -22,17 +26,52 @@ class TestPublicPages(HttpCase):
         self.assertEqual(self.url_open('/services/no-such-thing').status_code, 404)
 
     def test_the_homepage_is_ours_and_names_the_lab(self):
-        """The hook must have pointed "/" at page_home — otherwise the visitor gets
+        """The hook must have pointed "/" at page_home - otherwise the visitor gets
         Odoo's stock homepage, which passes a 200 check for the wrong reason."""
         html = self.url_open('/').text
-        self.assertIn('o_lab_hero', html)
-        self.assertIn('id="labHero"', html, 'the hero slider')
+        self.assertIn('o_lab_hero2', html)
+        self.assertIn('o_lab_story', html, 'the story player')
         self.assertIn('Arabian Dental Lab', html)
 
-    def test_the_slider_has_one_slide_per_promise(self):
+    def test_the_story_plays_the_lab_photographs(self):
         html = self.url_open('/').text
-        self.assertEqual(html.count('class="carousel-item'), 3)
-        self.assertEqual(html.count('data-bs-slide-to='), 3)
+        self.assertEqual(len(re.findall(r'class="o_lab_story_frame[ "]', html)), len(STORY))
+        self.assertEqual(html.count('<figure class="o_lab_story_frame is-on"'), 1, 'one frame shows first')
+        self.assertEqual(len(re.findall(r'class="o_lab_wall_item[ "]', html)), 8, 'the short wall: the photographs not shown above it')
+
+    def test_every_photograph_a_page_shows_is_in_the_module(self):
+        """A renamed or deleted photograph is a broken tile, not an error - so read
+        every page and open every file it points at."""
+        seen = set()
+        for url in PAGES + tuple('/services/%s' % s['slug'] for s in SERVICES):
+            html = self.url_open(url).text
+            seen.update(re.findall(r'/lab_website/static/src/img/[\w./-]+\.(?:jpg|png|svg|webp)', html))
+        self.assertGreater(len(seen), 20)
+        for path in sorted(seen):
+            with file_open(path.lstrip('/'), 'rb') as fh:
+                self.assertTrue(fh.read(16), path)
+
+    def test_no_page_shows_the_same_photograph_twice(self):
+        """The lab asked for no duplicate photographs: each page gives every section
+        its own, and the gallery has each one once."""
+        for url in PAGES + tuple('/services/%s' % s['slug'] for s in SERVICES):
+            srcs = re.findall(r'src="(/lab_website/static/src/img/work/[^"]+)"', self.url_open(url).text)
+            twice = sorted({p for p in srcs if srcs.count(p) > 1})
+            self.assertFalse(twice, '%s shows twice: %s' % (url, twice))
+
+    def test_instagram_waits_until_the_visitor_scrolls(self):
+        """The reels are Instagram's own embeds, put in by the script only when they
+        are near; the page itself carries a link to each post and no iframe."""
+        for url, posts in (('/', REELS[:4]), ('/academy', ACADEMY_POSTS), ('/gallery', REELS)):
+            html = self.url_open(url).text
+            self.assertNotIn('<iframe src="https://www.instagram.com', html, url)
+            for kind, code in posts:
+                self.assertIn('data-src="https://www.instagram.com/%s/%s/embed/"' % (kind, code), html, url)
+                self.assertIn('href="https://www.instagram.com/%s/%s/"' % (kind, code), html, url)
+
+    def test_whatsapp_is_one_tap_away_on_every_page(self):
+        for url in PAGES:
+            self.assertIn('class="o_lab_fab"', self.url_open(url).text, url)
 
     def test_the_address_phone_and_email_are_on_the_contact_pages(self):
         for url in ('/', '/about-us', '/contactus', '/send-a-case'):
@@ -77,10 +116,20 @@ class TestPublicPages(HttpCase):
             self.assertIn('name="subject"', html, url)
             self.assertIn('s_website_form_send', html, url)
 
-    def test_the_gallery_opens_into_the_lightbox(self):
+    def test_the_gallery_shows_every_photograph_once(self):
         html = self.url_open('/gallery').text
-        self.assertIn('id="labLightbox"', html)
-        self.assertGreaterEqual(html.count('data-bs-target="#labLightbox"'), 10)
+        tiles = [re.search(r'href="([^"]+)"', a).group(1)
+                 for a in re.findall(r'<a [^>]*class="o_lab_wall_item[^>]*>', html)]
+        self.assertEqual(len(tiles), len(WORK))
+        self.assertEqual(len(set(tiles)), len(tiles), 'no photograph twice')
+        self.assertIn('o_lab_viewer', html, 'the viewer the tiles open into')
+
+    def test_the_academy_picker_offers_every_programme_in_the_form(self):
+        html = self.url_open('/academy').text
+        content = self.env['website'].lab_content()
+        for course in content['courses']:
+            self.assertIn('data-course="%s"' % escape(course[1]), html)
+            self.assertIn('<option value="%s">' % escape(course[1]), html)
 
     def test_the_menu_points_at_pages_that_exist(self):
         """Odoo copies the generic menu tree into every website, so compare URLs, not
@@ -107,6 +156,9 @@ class TestPublicPages(HttpCase):
 class TestServices(TransactionCase):
 
     def test_a_service_counts_only_saleable_products_in_matching_categories(self):
+        # measured against what the database already has, so a lab's own catalogue
+        # does not decide the result
+        before = {s['slug']: s['count'] for s in self.env['website'].lab_services()}
         Category = self.env['product.category']
         crowns = Category.create({'name': 'Zirconia Crowns'})
         other = Category.create({'name': 'Consumables'})
@@ -117,7 +169,7 @@ class TestServices(TransactionCase):
         Product.create({'name': 'Alginate', 'categ_id': other.id, 'sale_ok': True})
 
         svc = {s['slug']: s for s in self.env['website'].lab_services()}
-        self.assertEqual(svc['crown-and-bridge']['count'], 2)
+        self.assertEqual(svc['crown-and-bridge']['count'] - before['crown-and-bridge'], 2)
         self.assertIn(crowns.id, svc['crown-and-bridge']['category_ids'])
         self.assertNotIn(other.id, svc['crown-and-bridge']['category_ids'])
 
@@ -134,12 +186,20 @@ class TestServices(TransactionCase):
 
     def test_the_content_is_complete(self):
         content = self.env['website'].lab_content()
-        self.assertEqual(len(content['hero']), 3)
         self.assertEqual(len(content['process']), 5, 'the five portal stages')
         self.assertGreaterEqual(len(content['faq']), 6)
-        self.assertGreaterEqual(len(content['gallery']), 10)
-        for slide in content['hero']:
-            self.assertTrue(slide['img'].startswith('/lab_website/static/src/img/'))
+        self.assertGreaterEqual(len(content['work']), 20)
+        self.assertEqual(len(content['story']), len(STORY))
+        self.assertGreaterEqual(content['years'], 26, 'since 2000')
+        keys = [w['key'] for w in content['work']]
+        self.assertEqual(len(keys), len(set(keys)), 'one entry per photograph')
+        cats = {c for c, _label in content['categories']}
+        self.assertTrue({w['cat'] for w in content['work']} <= cats)
+        for w in content['work']:
+            with file_open(w['img'].lstrip('/'), 'rb') as fh:
+                self.assertTrue(fh.read(16), w['img'])
+        for step in content['technology']:
+            self.assertTrue(step['img'], 'every scan-to-seat step has its photograph: %s' % step['title'])
 
 
 class TestHook(TransactionCase):
@@ -160,6 +220,22 @@ class TestHook(TransactionCase):
         home = self.env['website.page'].search([('url', '=', '/')])
         self.assertEqual(len(home), 1)
         self.assertEqual(home.view_id, self.env.ref('lab_website.page_home'))
+
+    def test_the_favicon_becomes_the_shield_unless_one_was_uploaded(self):
+        website = self.env['website'].search([], limit=1)
+        website.favicon = website._default_favicon()
+        _set_favicon(self.env, website)
+        with file_open('lab_website/static/src/img/favicon.png', 'rb') as fh:
+            ours = fh.read()
+        self.assertTrue(website.favicon)
+        self.assertNotEqual(bytes(website.favicon), bytes(website._default_favicon()), 'no longer Odoo\'s')
+        # somebody uploads their own: it stays
+        own = bytes(website.favicon)
+        website.favicon = BinaryBytes(ours, 'mine.png')
+        uploaded = bytes(website.favicon)
+        _set_favicon(self.env, website)
+        self.assertEqual(bytes(website.favicon), uploaded)
+        self.assertTrue(own)
 
     def test_a_placeholder_company_is_named_after_the_lab(self):
         company = self.env.company
