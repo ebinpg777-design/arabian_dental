@@ -28,12 +28,12 @@ class TestFloorLayout(TransactionCase):
                      'Acrylic/Model Preparation', 'Metal/Trimming', 'Ceramic/Trimming',
                      'Orthodontic/Trimming', 'Acrylic/Trimming', 'Metal/Polishing',
                      'Acrylic/Polishing', 'Acrylic/Tooth Repaire', 'Acrylic/Repaire', 'Packing',
-                     'Scanning', 'Finishing'):
+                     'Scanning', 'Finishing', 'Checking'):
             self.assertIn(name, names)
         for name in ('De Waxing', 'Acrylic/Packing', 'Curing'):
             self.assertNotIn(name, names, "part of Flasking since 2026-12-01")
         self.assertEqual(len(names), len(set(names)), "no two benches share a name")
-        self.assertEqual(len(names), 37)
+        self.assertEqual(len(names), 38)
 
     def test_the_benches_are_the_rows_of_the_sheets(self):
         for key, xmlid, _row, code, _dept, _rate, _shared in BENCHES:
@@ -383,6 +383,96 @@ class TestFloorLayout(TransactionCase):
         self.assertNotIn('Scooping', job.workorder_ids.mapped('workcenter_id.name'),
                          "a model preparation begun as one is finished as one")
 
+    # ------------------------------------------------- Checking after Investing
+    def _invested_job(self, bom):
+        job = self.env['mrp.production'].create({
+            'product_id': bom.product_tmpl_id.product_variant_id.id,
+            'bom_id': bom.id, 'product_qty': 1})
+        job.action_confirm()
+        return job
+
+    def test_checking_follows_investing(self):
+        """(client, 2026-12-16: "Add new 'Checking' work centre and operations for
+        this dept. add to all BoMs and MOs (which are not done). add the same
+        technicians and lead")"""
+        investing = self.env.ref('lab_masters.wc_investing')
+        checking = self.env.ref('lab_masters.wc_wax_checking')
+        self.assertEqual((checking.name, checking.code), ('Checking', 'WX-06'))
+        self.assertEqual(checking.department_id, investing.department_id, "a Wax Up bench")
+        self.assertEqual(checking.users, investing.users, "the same technicians")
+        self.assertEqual(checking.head_user_ids, investing.head_user_ids, "and the same leads")
+        bom = self._wax_bom(8.0)
+        before = self.Loader._floor_labour(bom)
+        self.Loader._floor_split_model_preparation()
+        self.Loader._floor_add_metal_steps()
+        self.assertTrue(self.Loader._floor_add_wax_checking())
+        self.assertFalse(self.Loader._floor_add_wax_checking(), "a second run finds nothing")
+        steps = bom.operation_ids.sorted(lambda o: (o.sequence, o.id))
+        self.assertEqual(steps.mapped('workcenter_id.name'), [
+            'Cutting', 'Scooping', 'Blocking', 'Spruing', 'Investing', 'Checking',
+            'Metal/Sintering', 'Metal/Casting', 'Metal/Printing', 'Metal/Trimming'])
+        self.assertFalse(steps.filtered(lambda o: o.workcenter_id == checking).time_cycle_manual,
+                         "no minutes, no cost")
+        self.assertAlmostEqual(self.Loader._floor_labour(bom), before, places=2)
+
+    def test_the_costed_crown_is_checked_after_investing(self):
+        names = self.env.ref('lab_masters.bom_metal_ceramic').operation_ids.sorted(
+            lambda o: (o.sequence, o.id)).mapped('workcenter_id.name')
+        self.assertEqual(names[names.index('Investing') + 1], 'Checking')
+
+    def test_a_job_not_past_investing_gets_checking(self):
+        bom = self._wax_bom(8.0)
+        self.Loader._floor_split_model_preparation()
+        self.Loader._floor_add_metal_steps()
+        job = self._invested_job(bom)
+        self.Loader._floor_add_wax_checking()
+        self.assertTrue(job.is_outdated_bom)
+        self.assertFalse(self.Loader.add_open_wax_checking(productions=job))
+        self.assertFalse(self.Loader.add_open_wax_checking(productions=job), "and only once")
+        steps = job.workorder_ids.sorted(lambda w: (w.sequence, w.id))
+        names = steps.mapped('workcenter_id.name')
+        self.assertEqual(names[names.index('Investing') + 1], 'Checking')
+        self.assertEqual(names.count('Checking'), 1)
+        for later, earlier in zip(steps[1:], steps[:-1]):
+            self.assertEqual(later.blocked_by_workorder_ids, earlier,
+                             "%s waits for %s" % (later.name, earlier.name))
+        self.assertFalse(job.is_outdated_bom, "it has every step of its bill of materials again")
+
+    def test_a_job_waiting_after_investing_goes_to_checking_first(self):
+        bom = self._wax_bom(8.0)
+        self.Loader._floor_split_model_preparation()
+        self.Loader._floor_add_metal_steps()
+        job = self._invested_job(bom)
+        investing = self.env.ref('lab_masters.wc_investing')
+        for step in job.workorder_ids.sorted(lambda w: (w.sequence, w.id)):
+            if step.workcenter_id == investing:
+                break
+            step.write({'state': 'done'})
+        job.workorder_ids.invalidate_recordset(['state'])
+        invest = job.workorder_ids.filtered(lambda w: w.workcenter_id == investing)
+        self.assertEqual(invest.state, 'ready')
+        self.Loader._floor_add_wax_checking()
+        self.Loader.add_open_wax_checking(productions=job)
+        check = job.workorder_ids.filtered(lambda w: w.workcenter_id.name == 'Checking')
+        after = job.workorder_ids.filtered(lambda w: w.workcenter_id.name == 'Metal/Sintering')
+        self.assertEqual(check.blocked_by_workorder_ids, invest)
+        self.assertEqual(check.state, 'blocked', "Investing is not finished yet")
+        self.assertEqual(after.blocked_by_workorder_ids, check, "Metal waits for the check")
+
+    def test_a_job_past_investing_is_left_as_it_is(self):
+        bom = self._wax_bom(8.0)
+        self.Loader._floor_split_model_preparation()
+        self.Loader._floor_add_metal_steps()
+        job = self._invested_job(bom)
+        investing = self.env.ref('lab_masters.wc_investing')
+        for step in job.workorder_ids.sorted(lambda w: (w.sequence, w.id)):
+            step.write({'state': 'done'})
+            if step.workcenter_id == investing:
+                break
+        self.Loader._floor_add_wax_checking()
+        self.Loader.add_open_wax_checking(productions=job)
+        self.assertNotIn('Checking', job.workorder_ids.mapped('workcenter_id.name'),
+                         "it has gone on to Metal")
 
     # ----------------------------- Flasking, De Waxing, Packing and Curing as one stage
     def _denture_bom(self):

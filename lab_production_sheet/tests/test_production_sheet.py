@@ -106,7 +106,7 @@ class TestProductionSheet(TransactionCase):
                          ['CAD/CAM', 'WAX UP', 'METAL', 'CERAMIC'])
         rows = {s['title']: [r['label'] for r in s['rows']] for s in sheet['sections']}
         self.assertEqual(rows['CAD/CAM'], ['Scanning', 'Designing', 'Printing', 'Light Curing'])
-        self.assertEqual(rows['WAX UP'], ['Spruing', 'Investing'])
+        self.assertEqual(rows['WAX UP'], ['Spruing', 'Investing', 'Checking'])
         self.assertEqual(rows['METAL'], ['Sintering', 'Casting', 'Printing', 'Trimming', 'Polishing'])
         self.assertEqual(rows['CERAMIC'], ['Opaque', 'Buildup', 'Trimming', 'Finishing'])
         subtitles = {s['title']: s['subtitle'] for s in sheet['sections']}

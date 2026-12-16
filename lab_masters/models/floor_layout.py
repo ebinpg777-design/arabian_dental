@@ -76,6 +76,10 @@ BENCHES = [
     # ---- Wax up
     ('spruing', 'wc_spruing', 'Spruing', 'WX-02', 'dept_wax_up', LABOUR, False),
     ('investing', 'wc_investing', 'Investing', 'WX-03', 'dept_wax_up', LABOUR, False),
+    # the invested ring checked before it goes to Metal (client, 2026-12-16: "Add new
+    # 'Checking' work centre and operations for this dept. add to all BoMs and MOs
+    # (which are not done). add the same technicians and lead"; after Investing)
+    ('wax_checking', 'wc_wax_checking', 'Checking', 'WX-06', 'dept_wax_up', LABOUR, False),
     # ---- Metal
     # Sintering before the casting and Printing after it (client, 2026-11-27: "Add two
     # workcentres before and after Metal/Casting: Metal/Sintering, Metal/Casting,
@@ -208,14 +212,14 @@ ROUTES = {
                  'opaque', 'buildup', 'ceramic_trimming', 'ceramic_finishing'] + FOOT,
     # the white sheet, every section of it
     'metal_ceramic': ['model_preparation', 'scooping', 'blocking', 'scanning', 'designing', 'printing', 'light_curing',
-                      'spruing', 'investing', 'metal_sintering', 'casting', 'metal_printing', 'metal_trimming', 'metal_polishing',
+                      'spruing', 'investing', 'wax_checking', 'metal_sintering', 'casting', 'metal_printing', 'metal_trimming', 'metal_polishing',
                       'opaque', 'buildup', 'ceramic_trimming', 'ceramic_finishing'] + FOOT,
     # the white sheet without its ceramic section
     'full_metal': ['model_preparation', 'scooping', 'blocking', 'scanning', 'designing', 'printing', 'light_curing',
-                   'spruing', 'investing', 'metal_sintering', 'casting', 'metal_printing', 'metal_trimming', 'metal_polishing'] + FOOT,
+                   'spruing', 'investing', 'wax_checking', 'metal_sintering', 'casting', 'metal_printing', 'metal_trimming', 'metal_polishing'] + FOOT,
     # pressed, not cast: the press is the casting of it, and there is no metal to polish
     'pressed': ['model_preparation', 'scooping', 'blocking', 'scanning', 'designing', 'printing', 'light_curing',
-                'spruing', 'investing', 'metal_sintering', 'casting', 'metal_printing', 'metal_trimming',
+                'spruing', 'investing', 'wax_checking', 'metal_sintering', 'casting', 'metal_printing', 'metal_trimming',
                 'opaque', 'buildup', 'ceramic_trimming', 'ceramic_finishing'] + FOOT,
     # the yellow sheet
     'orthodontic': ['ortho_model_preparation', 'wire_bending', 'acrylization',
@@ -644,6 +648,32 @@ class LabMastersLoader(models.AbstractModel):
                      "in %s bills of materials", len(boms))
         return len(boms)
 
+    @api.model
+    def _floor_add_wax_checking(self):
+        """Checking after Investing, in every bill of materials that invests
+        (client, 2026-12-16). A new Wax Up bench, the twin of Investing: the same
+        technicians and leads, rate, calendar and cost centre. No minutes - nobody
+        has timed it - so no product's cost moves. A bill of materials that has
+        Checking already is left alone. Returns how many were changed."""
+        benches = self._floor_benches()
+        investing, checking = benches['investing'], benches['wax_checking']
+        self._floor_twin(checking, investing)
+        Operation = self.env['mrp.routing.workcenter'].sudo()
+        boms = self.env['mrp.bom'].sudo().search([('operation_ids.workcenter_id', '=', investing.id)])
+        boms = boms.filtered(lambda b: checking not in b.operation_ids.workcenter_id)
+        for bom in boms:
+            invest = bom.operation_ids.filtered(lambda o: o.workcenter_id == investing).sorted(
+                lambda o: (o.sequence, o.id))[-1:]
+            Operation.create({
+                'bom_id': bom.id, 'name': checking.name, 'workcenter_id': checking.id,
+                'sequence': self._floor_slot_after(bom.operation_ids, invest),
+                'time_mode': 'manual', 'time_cycle_manual': 0.0,
+            })
+            bom.invalidate_recordset(['operation_ids'])
+        _logger.info("lab_masters: Checking added after Investing in %s bills of materials",
+                     len(boms))
+        return len(boms)
+
     # ------------------------------------------- the jobs already on the floor
     @api.model
     def _floor_insert_step(self, after, bench, operation, minutes=0.0):
@@ -841,6 +871,33 @@ class LabMastersLoader(models.AbstractModel):
             self._floor_insert_step(
                 step, printing, ops.filtered(lambda o: o.workcenter_id == printing)[:1])
             step.name = casting.name
+            self._floor_job_is_current(step.production_id)
+        return max(0, len(todo) - (limit or len(todo)))
+
+    @api.model
+    def add_open_wax_checking(self, limit=None, productions=None):
+        """The jobs not yet past Investing: Checking right after the Investing step,
+        in the same arch. A job whose Investing is finished has gone on to Metal and
+        is left as it is. Returns how many Investing steps are left to do."""
+        benches = self._floor_benches()
+        investing, checking = benches['investing'], benches['wax_checking']
+        domain = [('workcenter_id', '=', investing.id),
+                  ('state', 'not in', ('done', 'cancel')),
+                  ('production_id.state', 'not in', ('done', 'cancel'))]
+        if productions is not None:
+            domain.append(('production_id', 'in', productions.ids))
+
+        def untouched(step):
+            has_arch = 'arch' in step._fields
+            return not step.production_id.workorder_ids.filtered(
+                lambda w: w.workcenter_id == checking
+                and (not has_arch or (w.arch or '') == (step.arch or '')))
+
+        todo = self.env['mrp.workorder'].sudo().search(domain, order='id desc').filtered(untouched)
+        for step in todo[:limit] if limit else todo:
+            ops = step.production_id.bom_id.operation_ids
+            self._floor_insert_step(
+                step, checking, ops.filtered(lambda o: o.workcenter_id == checking)[:1])
             self._floor_job_is_current(step.production_id)
         return max(0, len(todo) - (limit or len(todo)))
 
