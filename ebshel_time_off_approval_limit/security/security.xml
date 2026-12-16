@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <!-- No privilege on purpose: inside the Time Off selector it would become a
+         level beside Officer and Administrator. It is a limit ticked on top of
+         the level the person holds. -->
+    <record id="group_approve_up_to_today" model="res.groups">
+        <field name="name">Time Off: approves up to today only</field>
+        <field name="comment">A limit on a Time Off officer: time off that ends today or earlier is
+            theirs to approve; anything that runs to a later date waits for the employee's
+            approver or an administrator - also when they enter it themselves. Their own time
+            off is never approved by themselves.</field>
+    </record>
+</odoo>
