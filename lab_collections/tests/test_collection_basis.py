@@ -31,8 +31,10 @@ class TestCollectionBasis(TransactionCase):
         cls.receivable = cls.env['account.account'].search([
             ('account_type', '=', 'asset_receivable'),
             ('company_ids', 'in', cls.company.id)], limit=1)
+        # what a receipt debits: bank or cash. (Against an income account it would
+        # be a discount, which is not money received - 2026-12-16.)
         cls.income = cls.env['account.account'].search([
-            ('account_type', '=', 'income'),
+            ('account_type', '=', 'asset_cash'),
             ('company_ids', 'in', cls.company.id)], limit=1)
         cls.misc = cls.env['account.journal'].search([
             ('type', '=', 'general'), ('company_id', '=', cls.company.id)], limit=1)
@@ -169,8 +171,8 @@ class TestCollectionBasis(TransactionCase):
     def test_the_movement_ties_to_the_closing_book(self):
         before = self.perf.movement_data(self.options)
         self.assertAlmostEqual(
-            before['opening'] + before['billed'] - before['received'] + before['other'],
-            before['closing'], 2)
+            before['opening'] + before['billed'] - before['received'] - before['adjustments']
+            + before['other'], before['closing'], 2)
         self.assertAlmostEqual(before['closing'], round(sum(
             d['open'] for d in self.perf._open_debits(
                 self.company, cutoff=date(2026, 2, 28))), 2), 2)
@@ -405,3 +407,40 @@ class TestCollectionBasis(TransactionCase):
         self.assertAlmostEqual(sum(r['carried'] for r in values['rows']),
                                values['book']['carried'], 2)
         self.assertEqual(values['dates']['sales_from'], values['dates']['pay_from'])
+
+    # ------------------------------------------------------ discounts, not money
+    def test_a_discount_is_shown_beside_the_money_not_in_it(self):
+        """client, 2026-12-16: "The received contains the discount and writeoff values.
+        Please show it separately. do not consider for the percentage of collection".
+        """
+        expense = self.env['account.account'].search([
+            ('account_type', '=', 'expense'), ('company_ids', 'in', self.company.id)], limit=1)
+        self._invoice(1000.0, '2026-01-12')
+        before = self.perf.dashboard_data(self.options)['totals']
+        moved = self.perf.movement_data(self.options)
+        self._journal_receipt(600.0, '2026-02-05')
+        discount = self.env['account.move'].create({
+            'move_type': 'entry', 'journal_id': self.misc.id, 'date': '2026-02-06',
+            'line_ids': [
+                (0, 0, {'account_id': expense.id, 'debit': 100.0}),
+                (0, 0, {'account_id': self.receivable.id, 'credit': 100.0, 'partner_id': self.clinic.id}),
+            ]})
+        discount.action_post()
+        after = self.perf.dashboard_data(self.options)['totals']
+        self.assertAlmostEqual(after['collected'] - before['collected'], 600.0, 2, "the money only")
+        self.assertAlmostEqual(after['adjustments'] - before['adjustments'], 100.0, 2, "the discount on its own")
+        self.assertEqual(after['adjustment_count'] - before['adjustment_count'], 1)
+        self.assertAlmostEqual(after['percent'], round(after['collected'] / after['base'] * 100, 1), 1,
+                               "the percentage counts the money alone")
+        again = self.perf.movement_data(self.options)
+        self.assertAlmostEqual(again['received'] - moved['received'], 600.0, 2)
+        self.assertAlmostEqual(again['adjustments'] - moved['adjustments'], 100.0, 2)
+        self.assertAlmostEqual(again['other'], moved['other'], 2, "the line still adds up")
+        drill = self.perf.action_drill('adjustments', group='team_id', key=None, options=self.options)
+        self.assertEqual(drill['name'], 'Discounts & write-offs')
+        lines = self.env['account.move.line'].browse(drill['domain'][0][2])
+        self.assertIn(discount, lines.move_id, "the discount is listed")
+        self.assertFalse(lines.move_id.filtered(lambda m: m.journal_id.type in ('bank', 'cash')),
+                         "and no money is")
+        receipts = self.perf.action_drill('receipts', group='team_id', key=None, options=self.options)
+        self.assertNotIn(discount, self.env['account.move.line'].browse(receipts['domain'][0][2]).move_id)

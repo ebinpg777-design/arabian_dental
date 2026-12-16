@@ -312,6 +312,36 @@ class CollectionPerformance(models.AbstractModel):
             "SELECT id FROM account_account WHERE account_type = 'asset_receivable'"))
         return tuple(r[0] for r in self.env.cr.fetchall()) or (0,)
 
+    # ------------------------------------------------------------- discounts
+    def _account_ids_of(self, types):
+        self.env.cr.execute(SQL("SELECT id FROM account_account WHERE account_type IN %s", tuple(types)))
+        return tuple(r[0] for r in self.env.cr.fetchall()) or (0,)
+
+    def _adjustment_sql(self, move_id):
+        """True for a discount or a write-off: an entry that credits the clinic with
+        no bank or cash in it, booked against an income or expense account - the
+        "discount on outstanding" entries (epg_outstanding_discount), a write-off, a
+        cheque-return charge. It clears what the clinic owes, but it is not money
+        in: it is shown on its own and the collection percentage leaves it out
+        (client, 2026-12-16: "The received contains the discount and writeoff
+        values. Please show it separately. do not consider for the percentage of
+        collection"). An entry with a bank or cash line stays a receipt, and so does
+        one with neither (a transfer between two clinics, a receipt booked to a
+        loan account). `move_id` is the SQL of the move's id in the query."""
+        money = self._account_ids_of(('asset_cash',))
+        pnl = self._account_ids_of(('income', 'income_other', 'expense', 'expense_depreciation',
+                                    'expense_direct_cost'))
+        return SQL("""(NOT EXISTS (SELECT 1 FROM account_move_line ax
+                                   WHERE ax.move_id = %s AND ax.account_id IN %s)
+                       AND EXISTS (SELECT 1 FROM account_move_line ax
+                                    WHERE ax.move_id = %s AND ax.account_id IN %s))""",
+                   move_id, money, move_id, pnl)
+
+    def _money_sql(self, move_id, adjustments=False):
+        """The filter of a receipts query: money in, or (adjustments) the discounts."""
+        test = self._adjustment_sql(move_id)
+        return test if adjustments else SQL("NOT %s", test)
+
     # ------------------------------------------------------------------ invoiced
     def _invoice_where(self, dates, company):
         """The moves that count as sales: posted customer paper in the window."""
@@ -373,7 +403,7 @@ class CollectionPerformance(models.AbstractModel):
                 for row in self.env.cr.fetchall()}
 
     # ------------------------------------------------------------------ received
-    def _receipt_agg(self, dates, company):
+    def _receipt_agg(self, dates, company, adjustments=False):
         """CTEs producing ``agg``: receipts summed per (clinic, move).
 
         A receipt is a posted credit on a clinic's receivable account. This
@@ -397,6 +427,7 @@ class CollectionPerformance(models.AbstractModel):
                  WHERE state = 'posted' AND company_id = %s
                    AND move_type NOT IN ('out_invoice', 'out_refund')
                    AND date >= %s AND date <= %s
+                   AND %s
             ), agg AS (
                 SELECT l.partner_id, l.move_id, SUM(l.credit - l.debit) AS amount
                   FROM account_move_line l
@@ -407,6 +438,7 @@ class CollectionPerformance(models.AbstractModel):
                  GROUP BY 1, 2
             )""",
             company.id, dates['pay_from'], dates['pay_to'],
+            self._money_sql(SQL("account_move.id"), adjustments),
             self._receivable_ids(company), dates['pay_from'], dates['pay_to'])
 
     def _receipt_key(self, group, dates, company):
@@ -436,8 +468,9 @@ class CollectionPerformance(models.AbstractModel):
                 company.id, dates['sales_from'], dates['sales_to']))
 
     @api.model
-    def _payments_by(self, group, dates, company):
-        """{key: {amount, count}} of money received in the collection window."""
+    def _payments_by(self, group, dates, company, adjustments=False):
+        """{key: {amount, count}} of money received in the collection window -
+        or, with `adjustments`, of the discounts and write-offs."""
         key_sql, booked_join = self._receipt_key(group, dates, company)
         self.env.cr.execute(SQL("""
             %s
@@ -450,7 +483,7 @@ class CollectionPerformance(models.AbstractModel):
               LEFT JOIN crm_team t ON t.id = COALESCE(rp.team_id, cp.team_id)
               %s
              GROUP BY 1
-        """, self._receipt_agg(dates, company), key_sql, booked_join))
+        """, self._receipt_agg(dates, company, adjustments), key_sql, booked_join))
         return {row[0] or 0: {'amount': row[1] or 0.0, 'count': row[2]}
                 for row in self.env.cr.fetchall()}
 
@@ -741,7 +774,7 @@ class CollectionPerformance(models.AbstractModel):
             # quiet-debtors panel. (2026-09-02)
             'view_mode': 'list,form',
             'views': [(list_view.id if list_view else False, 'list'),
-                      (False, 'form')],
+                      (self.env.ref('lab_collections.view_collection_open_item_form').id, 'form')],
             'domain': domain,
             'context': {'create': False},
         }
@@ -855,14 +888,16 @@ class CollectionPerformance(models.AbstractModel):
                AND l.account_id IN %s
                AND l.partner_id IS NOT NULL
                AND l.date >= %s AND l.date <= %s
+               AND %s
              GROUP BY 1
         """, grain, company.id, self._receivable_ids(company),
-            date_from, date_to))
+            date_from, date_to, self._money_sql(SQL("m.id"))))
         return {row[0]: float(row[1] or 0.0) for row in self.env.cr.fetchall()}
 
     @api.model
-    def _received_total(self, company, date_from, date_to):
-        """(amount, receipt count) for a window — the received card's pair."""
+    def _received_total(self, company, date_from, date_to, adjustments=False):
+        """(amount, receipt count) for a window — the received card's pair; with
+        `adjustments`, the discounts and write-offs beside it."""
         self.env.cr.execute(SQL("""
             SELECT COALESCE(SUM(l.credit - l.debit), 0),
                    COUNT(DISTINCT l.move_id)
@@ -873,7 +908,9 @@ class CollectionPerformance(models.AbstractModel):
                AND l.account_id IN %s
                AND l.partner_id IS NOT NULL
                AND l.date >= %s AND l.date <= %s
-        """, company.id, self._receivable_ids(company), date_from, date_to))
+               AND %s
+        """, company.id, self._receivable_ids(company), date_from, date_to,
+            self._money_sql(SQL("m.id"), adjustments)))
         amount, count = self.env.cr.fetchone()
         return float(amount or 0.0), count
 
@@ -894,8 +931,10 @@ class CollectionPerformance(models.AbstractModel):
                AND l.account_id IN %s
                AND l.partner_id IS NOT NULL
                AND l.date >= %s AND l.date <= %s
+               AND %s
              GROUP BY 1 ORDER BY 2 DESC
-        """, company.id, self._receivable_ids(company), date_from, date_to))
+        """, company.id, self._receivable_ids(company), date_from, date_to,
+            self._money_sql(SQL("m.id"))))
         labels = {'bank': _('Bank'), 'cash': _('Cash')}
         # Positive flows only, folded by label: this bar answers "how did the
         # money arrive", and a negative general-journal lump (April's opening
@@ -1040,6 +1079,7 @@ class CollectionPerformance(models.AbstractModel):
                  WHERE state = 'posted' AND company_id = %s
                    AND move_type NOT IN ('out_invoice', 'out_refund')
                    AND date >= %s
+                   AND %s
             ), agg AS (
                 SELECT l.partner_id,
                        date_trunc('month', l.date)::date AS month,
@@ -1055,7 +1095,8 @@ class CollectionPerformance(models.AbstractModel):
               JOIN res_partner rp ON rp.id = agg.partner_id
               LEFT JOIN res_partner cp ON cp.id = rp.commercial_partner_id
              GROUP BY 1, 2
-        """, company.id, start, self._receivable_ids(company), start))
+        """, company.id, start, self._money_sql(SQL("account_move.id")),
+            self._receivable_ids(company), start))
         received = {(r[0], r[1]): float(r[2] or 0) for r in self.env.cr.fetchall()}
         teams = {t for t, _m in list(invoiced) + list(received)}
         trend = {}
@@ -1209,6 +1250,8 @@ class CollectionPerformance(models.AbstractModel):
         basis = _basis or self._basis(options, company)
         sales = self._sales_by(group, dates, company)
         pays = self._payments_by(group, dates, company)
+        # discounts and write-offs: shown beside the money, never counted as it
+        adjust = self._payments_by(group, dates, company, adjustments=True)
         if _debits is None or _opening is None:
             # Called on its own: run what is missing, once. The salesperson map
             # is only needed to lay money at a person's door.
@@ -1226,7 +1269,7 @@ class CollectionPerformance(models.AbstractModel):
             trend = _trend
         else:
             trend = self._trend_by_route(dates, company) if group == 'team_id' else {}
-        labels = self._labels(group, set(sales) | set(pays) | set(overdue) | set(_opening))
+        labels = self._labels(group, set(sales) | set(pays) | set(adjust) | set(overdue) | set(_opening))
         targets = self._targets(company)
         # A salesperson works several routes, so no single route's target is theirs:
         # that column follows the company figure rather than inventing a number.
@@ -1234,7 +1277,7 @@ class CollectionPerformance(models.AbstractModel):
         sales_targets = self._sales_targets(group, company)
         excluded = self._excluded_users() if group == 'user_id' else set()
         rows = []
-        for key in set(sales) | set(pays) | set(overdue) | set(_opening):
+        for key in set(sales) | set(pays) | set(adjust) | set(overdue) | set(_opening):
             sold = sales.get(key, {}).get('amount', 0.0)
             got = pays.get(key, {}).get('amount', 0.0)
             opening = _opening.get(key, {}).get('open', 0.0)
@@ -1249,6 +1292,8 @@ class CollectionPerformance(models.AbstractModel):
                 'refunds': sales.get(key, {}).get('refunds', 0),
                 'collected': round(got, 2),
                 'receipts': pays.get(key, {}).get('count', 0),
+                'adjustments': round(adjust.get(key, {}).get('amount', 0.0), 2),
+                'adjustment_count': adjust.get(key, {}).get('count', 0),
                 'opening': round(opening, 2),
                 # The part of that opening money the period's receipts did not
                 # reach (FIFO, per clinic) - when the caller has the closing
@@ -1429,6 +1474,8 @@ class CollectionPerformance(models.AbstractModel):
                 'invoices': sum(r['invoices'] for r in by_route),
                 'credit_notes': sum(r['refunds'] for r in by_route),
                 'receipts': sum(r['receipts'] for r in by_route),
+                'adjustments': round(sum(r['adjustments'] for r in by_route), 2),
+                'adjustment_count': sum(r['adjustment_count'] for r in by_route),
                 'open': ageing['total'],
                 'overdue': round(sum(
                     d['open'] for d in debits if d['days'] > OVERDUE_DAYS), 2),
@@ -1575,11 +1622,16 @@ class CollectionPerformance(models.AbstractModel):
         received, receipts = self._received_total(
             company, dates['pay_from'], closing_day)
         received = round(received, 2)
+        adjusted, adjusted_count = self._received_total(
+            company, dates['pay_from'], closing_day, adjustments=True)
+        adjusted = round(adjusted, 2)
         return {
             'opening': opening,
             'billed': billed,
             'received': received,
-            'other': round(closing - (opening + billed - received), 2),
+            'adjustments': adjusted,
+            'adjustment_count': adjusted_count,
+            'other': round(closing - (opening + billed - received - adjusted), 2),
             'closing': closing,
             'receipts': receipts,
             'opening_date': opening_day.strftime('%d/%m/%Y'),
@@ -1913,7 +1965,7 @@ class CollectionPerformance(models.AbstractModel):
         # documents only produced Odoo's raw "not allowed to access Journal Entry"
         # dialog on top of the dashboard. The open-money drills stay: those open
         # lab.collection.open.item, which they own. (client, 2026-08-25)
-        if kind in ('invoices', 'receipts') and not self._can_drill_documents():
+        if kind in ('invoices', 'receipts', 'adjustments') and not self._can_drill_documents():
             raise AccessError(_(
                 "Your Collections screen shows the figures for your route, but the "
                 "invoices and receipts behind them are accounts-office documents. "
@@ -1922,6 +1974,8 @@ class CollectionPerformance(models.AbstractModel):
         dates = self._dates(options)
         if kind == 'silent':
             return self._silent_clinic_action(group, key, dates, company, scope)
+        if kind == 'adjustments':
+            return self._receipt_line_action(group, key, dates, company, scope, adjustments=True)
         if kind == 'receipts':
             # Journal items, NOT the entries: a receipt is booked as a plain journal
             # entry whose partner sits on the RECEIVABLE LINE, and the move itself
@@ -2081,9 +2135,10 @@ class CollectionPerformance(models.AbstractModel):
             'type': 'ir.actions.act_window',
             'name': name,
             'res_model': 'lab.collection.open.item',
-            'view_mode': 'list',
-            'views': [(self.env.ref(
-                'lab_collections.view_collection_open_item_list').id, 'list')],
+            # a row opens its details (client, 2026-12-16)
+            'view_mode': 'list,form',
+            'views': [(self.env.ref('lab_collections.view_collection_open_item_list').id, 'list'),
+                      (self.env.ref('lab_collections.view_collection_open_item_form').id, 'form')],
             # No `search_view_id`: a hand-built action must pass it as [id, name]
             # and a bare [id] stops the client opening the action at all. Odoo
             # finds the model's own search view without being told. (2026-08-22)
@@ -2106,8 +2161,9 @@ class CollectionPerformance(models.AbstractModel):
         """, company.id, self._receivable_ids(company)))
         return [r[0] for r in self.env.cr.fetchall()]
 
-    def _receipt_line_action(self, group, key, dates, company, scope=None):
-        """The receivable credits that make up the Received figure."""
+    def _receipt_line_action(self, group, key, dates, company, scope=None, adjustments=False):
+        """The receivable credits that make up the Received figure - or, with
+        `adjustments`, the discounts and write-offs beside it."""
         key_sql, booked_join = self._receipt_key(group, dates, company)
         group_sql = SQL("TRUE") if key is None else SQL("%s = %s", key_sql, key)
         if key is None and scope is not None:
@@ -2128,14 +2184,16 @@ class CollectionPerformance(models.AbstractModel):
                AND l.date >= %s AND l.date <= %s
                AND l.partner_id IS NOT NULL
                AND %s
+               AND %s
         """, booked_join, company.id, self._receivable_ids(company),
-             dates['pay_from'], dates['pay_to'], group_sql))
+             dates['pay_from'], dates['pay_to'], group_sql,
+             self._money_sql(SQL("m.id"), adjustments)))
         ids = [r[0] for r in self.env.cr.fetchall()]
         view = self.env.ref('lab_collections.view_collection_receipt_list',
                             raise_if_not_found=False)
         return {
             'type': 'ir.actions.act_window',
-            'name': 'Receipts',
+            'name': 'Discounts & write-offs' if adjustments else 'Receipts',
             'res_model': 'account.move.line',
             'view_mode': 'list,form',
             'views': [(view.id if view else False, 'list'), (False, 'form')],

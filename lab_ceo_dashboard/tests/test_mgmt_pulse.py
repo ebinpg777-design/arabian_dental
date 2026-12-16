@@ -410,8 +410,10 @@ class TestBoardsAgreeOnWhatIsOwed(TransactionCase):
         receivable = cls.env['account.account'].search(
             [('account_type', '=', 'asset_receivable'),
              ('company_ids', 'in', [cls.env.company.id])], limit=1)
+        # the other side of a receipt is bank or cash: against an income account it
+        # would be a discount, which is not money received (2026-12-16)
         other = cls.env['account.account'].search(
-            [('account_type', '=', 'income'),
+            [('account_type', '=', 'asset_cash'),
              ('company_ids', 'in', [cls.env.company.id])], limit=1)
         journal = cls.env['account.journal'].search(
             [('type', '=', 'general'),

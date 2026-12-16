@@ -45,7 +45,58 @@
                         invisible="move_type not in ('out_invoice', 'out_refund')"/>
                 <button name="action_print_statement" type="object" string="Statement"
                         icon="fa-file-text-o" title="Open this customer's Statement of Account"/>
+                <!-- the customer's profile, one tap from the row (client, 2026-12-16) -->
+                <button name="action_open_customer" type="object" string="Customer"
+                        icon="fa-user" title="Open this customer's profile"/>
             </list>
+        </field>
+    </record>
+
+    <!-- A row opened: what the item is, what the bill was for, and the same three
+         buttons. The document links to the invoice only for those who read invoices;
+         everyone else sees the bill's lines here instead. (client, 2026-12-16:
+         "couldn't drill down and view the details ... open customer profile") -->
+    <record id="view_collection_open_item_form" model="ir.ui.view">
+        <field name="name">lab.collection.open.item.form</field>
+        <field name="model">lab.collection.open.item</field>
+        <field name="arch" type="xml">
+            <form string="Open Item" create="false" edit="false" delete="false">
+                <header>
+                    <button name="action_print_invoice" type="object" string="Invoice"
+                            icon="fa-file-pdf-o" invisible="move_type not in ('out_invoice', 'out_refund')"/>
+                    <button name="action_print_statement" type="object" string="Statement" icon="fa-file-text-o"/>
+                    <button name="action_open_customer" type="object" string="Customer" icon="fa-user"/>
+                </header>
+                <sheet>
+                    <div class="oe_title">
+                        <h2><field name="description" readonly="1"/></h2>
+                    </div>
+                    <group>
+                        <group>
+                            <field name="partner_id" string="Customer"/>
+                            <field name="patient"/>
+                            <field name="team_id" string="Sales Route"/>
+                            <field name="move_id" string="Document" invisible="not can_open_document"/>
+                            <field name="move_id" string="Document" options="{'no_open': True}"
+                                   invisible="can_open_document"/>
+                        </group>
+                        <group>
+                            <field name="date" string="Item Date"/>
+                            <field name="days" string="Age (days)"/>
+                            <field name="billed_amount"/>
+                            <field name="open_amount"/>
+                            <field name="currency_id" invisible="1"/>
+                            <field name="move_type" invisible="1"/>
+                            <field name="can_open_document" invisible="1"/>
+                        </group>
+                    </group>
+                    <separator string="On this bill" invisible="not bill_lines"/>
+                    <field name="bill_lines" nolabel="1" invisible="not bill_lines"/>
+                    <div class="text-muted" invisible="bill_lines or move_type in ('out_invoice', 'out_refund')">
+                        A ledger entry carried over from the old books: there is no bill behind it.
+                    </div>
+                </sheet>
+            </form>
         </field>
     </record>
 

@@ -46,7 +46,10 @@
                                 <div class="ocl-card-value" t-out="money(totals['opening'])"/>
                                 <div class="ocl-card-note">as of <t t-out="opening_date"/></div></td>
                             <td class="ocl-card"><div class="oi-label">Collected</div>
-                                <div class="ocl-card-value" t-out="money(totals['collected'])"/></td>
+                                <div class="ocl-card-value" t-out="money(totals['collected'])"/>
+                                <!-- discounts and write-offs on their own, not in Collected (2026-12-16) -->
+                                <div t-if="totals.get('adjustments')" class="ocl-card-note">
+                                    + <t t-out="money(totals['adjustments'])"/> discounts &amp; write-offs, not counted</div></td>
                             <td class="ocl-card ocl-card-due"><div class="oi-label">Still to collect</div>
                                 <div class="ocl-card-value" t-out="money(totals['pending'])"/></td>
                             <td class="ocl-card"><div class="oi-label">Collection</div>

@@ -28,8 +28,11 @@ against 0.44 s for the view alone, and the list never finished loading. Filling
 rows from the parameterised countback (~190 ms) and reading them back as an
 ordinary table keeps the list instant. The rows are throw-away: Odoo vacuums them.
 """
+from markupsafe import Markup, escape
+
 from odoo import _, fields, models
 from odoo.exceptions import AccessError, UserError
+from odoo.tools import formatLang
 
 
 class CollectionOpenItem(models.TransientModel):
@@ -82,6 +85,57 @@ class CollectionOpenItem(models.TransientModel):
         string='Billed', readonly=True, currency_field='currency_id',
         help="The item's own value. Larger than Open where the clinic's payments "
              "have partly covered it.")
+
+    # the item opened: what the bill was for, and whether its document opens
+    can_open_document = fields.Boolean(compute='_compute_can_open_document')
+    bill_lines = fields.Html(string='On This Bill', compute='_compute_bill_lines', sanitize=False)
+
+    def _compute_can_open_document(self):
+        accounting = self.env['lab.collection.performance']._is_accounting_user()
+        for item in self:
+            item.can_open_document = accounting
+
+    def _compute_bill_lines(self):
+        """The bill's own lines - product, patient, quantity, amount - for anyone the
+        item is shown to. A field manager reads no invoices (an accounts-office
+        document), yet prints this one from the same row: the lines are read
+        elevated, after the same round check the Invoice button makes.
+        (client, 2026-12-16: "couldn't drill down and view the details")"""
+        Perf = self.env['lab.collection.performance']
+        for item in self:
+            move = item.move_id.sudo()
+            lines = move.invoice_line_ids.filtered(lambda l: l.display_type == 'product') \
+                if move and move.move_type in ('out_invoice', 'out_refund') else move.invoice_line_ids.browse()
+            if not lines or not Perf._partner_in_viewer_scope(move.commercial_partner_id):
+                item.bill_lines = False
+                continue
+            rows = Markup('').join(
+                Markup('<tr><td>%s</td><td>%s</td><td class="text-end">%s</td><td class="text-end">%s</td></tr>') % (
+                    line.product_id.display_name or line.name or '', getattr(line, 'patient', '') or '',
+                    ('%.2f' % line.quantity).rstrip('0').rstrip('.'),
+                    formatLang(self.env, line.price_total, currency_obj=move.currency_id))
+                for line in lines)
+            item.bill_lines = Markup(
+                '<table class="table table-sm o_lab_bill_lines"><thead><tr><th>Item</th><th>Patient</th>'
+                '<th class="text-end">Qty</th><th class="text-end">Amount</th></tr></thead><tbody>%s</tbody>'
+                '<tfoot><tr><th colspan="3">%s</th><th class="text-end">%s</th></tr></tfoot></table>') % (
+                rows, escape(move.name or ''), formatLang(self.env, move.amount_total, currency_obj=move.currency_id))
+
+    def action_open_customer(self):
+        """The customer's own profile, from the item's row or its details.
+        (client, 2026-12-16: "not able to open customer profile from this view")"""
+        self.ensure_one()
+        partner = self.partner_id
+        if not partner:
+            raise UserError(_("This item has no customer."))
+        try:
+            partner.check_access('read')
+        except AccessError:
+            raise UserError(_("You may not open %s's profile.", partner.sudo().display_name)) from None
+        return {
+            'type': 'ir.actions.act_window', 'res_model': 'res.partner', 'res_id': partner.id,
+            'view_mode': 'form', 'views': [(False, 'form')], 'target': 'current',
+        }
 
     # ------------------------------------------------------------------ printing
     def action_print_invoice(self):

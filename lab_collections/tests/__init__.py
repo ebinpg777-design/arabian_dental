@@ -7,3 +7,4 @@ from . import test_collection_basis
 from . import test_executive_boards
 from . import test_manager_menu
 from . import test_overdue_reminder
+from . import test_open_item_details

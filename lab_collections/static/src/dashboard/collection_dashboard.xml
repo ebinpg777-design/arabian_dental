@@ -118,6 +118,16 @@
                                 <span class="o_coll_kpi_sub"><t t-out="this.state.data.totals.receipts"/> receipts</span>
                             </div>
                             <div class="o_coll_kpi_value o_coll_good" t-out="this.money(this.state.data.totals.collected)"/>
+                            <!-- discounts and write-offs on outstanding: shown on their own,
+                                 never in Received or the collection % (client, 2026-12-16) -->
+                            <div t-if="this.state.data.totals.adjustments" class="o_coll_kpi_adjust"
+                                 t-att-class="this.canDrillDocuments ? 'o_coll_clickable' : ''"
+                                 title="Discounts and write-offs on the clinics' outstanding. They clear what is owed, but they are not money received: Received and the collection percentage leave them out."
+                                 t-on-click="(ev) => this.canDrillDocuments and this.drill('adjustments', null, ev)">
+                                <span>Discounts &amp; write-offs</span>
+                                <b t-out="this.money(this.state.data.totals.adjustments)"/>
+                                <span class="o_coll_kpi_adjust_n"><t t-out="this.state.data.totals.adjustment_count"/> · not counted</span>
+                            </div>
                         </div>
                         <div class="o_coll_kpi o_coll_kpi_pct">
                             <div class="o_coll_kpi_top">
@@ -281,6 +291,15 @@
                                 <span class="o_coll_flow_v o_coll_good" t-out="this.shortMoney(this.movement.received)"/>
                                 <span class="o_coll_flow_s"><t t-out="this.movement.receipts"/> receipts</span>
                             </div>
+                            <t t-if="this.movement.adjustments">
+                                <span class="o_coll_flow_op" t-out="this.movement.adjustments > 0 ? '−' : '+'"/>
+                                <div class="o_coll_flow_cell o_coll_flow_adjust"
+                                     title="Discounts and write-offs on outstanding: they clear the receivable without money coming in.">
+                                    <span class="o_coll_flow_l">Discounts &amp; write-offs</span>
+                                    <span class="o_coll_flow_v" t-out="this.shortMoney(this.abs(this.movement.adjustments))"/>
+                                    <span class="o_coll_flow_s"><t t-out="this.movement.adjustment_count"/> entries</span>
+                                </div>
+                            </t>
                             <t t-if="this.movement.other">
                                 <span class="o_coll_flow_op" t-out="this.movement.other > 0 ? '+' : '−'"/>
                                 <div class="o_coll_flow_cell o_coll_flow_other"
@@ -424,8 +443,13 @@
                                         t-out="this.money(row.sales)"/>
                                     <td class="text-end o_coll_opening" t-out="this.money(row.opening)"/>
                                     <td class="text-end o_coll_link o_coll_good"
-                                        t-on-click="(ev) => this.drill('receipts', row, ev)"
-                                        t-out="this.money(row.collected)"/>
+                                        t-on-click="(ev) => this.drill('receipts', row, ev)">
+                                        <t t-out="this.money(row.collected)"/>
+                                        <div t-if="row.adjustments" class="o_coll_row_adjust"
+                                             title="Discounts and write-offs on this row's outstanding - not in Received or the collection %">
+                                            + <t t-out="this.money(row.adjustments)"/> disc.
+                                        </div>
+                                    </td>
                                     <td class="text-end" t-if="this.isOpening">
                                         <t t-out="this.money(row.carried)"/>
                                         <small t-if="row.cleared_pct !== null" class="ms-1 text-muted"

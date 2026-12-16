@@ -15,8 +15,10 @@ class TestFinanceOpsCountback(TransactionCase):
         cls.receivable = cls.env['account.account'].search([
             ('account_type', '=', 'asset_receivable'),
             ('company_ids', 'in', cls.company.id)], limit=1)
+        # what a receipt debits: bank or cash. (Against an income account it would
+        # be a discount, which is not money received - 2026-12-16.)
         cls.income = cls.env['account.account'].search([
-            ('account_type', '=', 'income'),
+            ('account_type', '=', 'asset_cash'),
             ('company_ids', 'in', cls.company.id)], limit=1)
         cls.misc = cls.env['account.journal'].search([
             ('type', '=', 'general'), ('company_id', '=', cls.company.id)], limit=1)

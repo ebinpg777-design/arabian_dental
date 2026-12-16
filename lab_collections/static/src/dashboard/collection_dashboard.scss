@@ -267,6 +267,7 @@
             color: var(--muted, #6c757d); }
         .o_coll_flow_close { background: #eef2f7; box-shadow: inset 0 0 0 1px rgba(31, 58, 95, .15); }
         .o_coll_flow_other .o_coll_flow_v { color: #b45309; }
+        .o_coll_flow_adjust .o_coll_flow_v { color: #7c3aed; }
     }
 
     // ---------------------------------------------------------------- the table scrolls
@@ -369,6 +370,13 @@
     .o_coll_flow_cell.o_coll_flow_inv { border-left-color: #1f3a5f; }
     .o_coll_flow_cell.o_coll_flow_recv { border-left-color: #067647; }
     .o_coll_flow_cell.o_coll_flow_other { border-left-color: #b45309; }
+    .o_coll_flow_cell.o_coll_flow_adjust { border-left-color: #7c3aed; }
+    // discounts and write-offs: beside Received, in their own colour, never in it
+    .o_coll_kpi_adjust { display: flex; flex-wrap: wrap; align-items: baseline; gap: .1rem .35rem;
+        margin-top: .15rem; font-size: .7rem; color: #6d28d9;
+        b { font-size: .8rem; white-space: nowrap; }
+        .o_coll_kpi_adjust_n { color: var(--muted, #6c757d); } }
+    .o_coll_row_adjust { font-size: .7rem; font-weight: 400; color: #6d28d9; white-space: nowrap; }
     .o_coll_flow_cell.o_coll_flow_close { border-left-color: #3730a3;
         .o_coll_flow_v { color: #3730a3; } }
     .o_coll_flow_cell.o_coll_book_cleared { border-left-color: #067647; }
