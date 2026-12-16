@@ -17,9 +17,9 @@ class TestOrderFormLayout(TransactionCase):
                                                      'rework_responsibility', 'rework_note'],
             "//group[@name='lab_delivery_details']": ['patient_address', 'custom_address'],
             "//group[@name='lab_call_details']": ['call_doctor_reason', 'call_doctor_resolved'],
-            "//group[@name='partner_details']": ['partner_id', 'patient', 'color_scheme', 'material_id'],
+            "//group[@name='partner_details']": ['partner_id', 'patient', 'color_scheme', 'material_id', 'technician_ids'],
             "//group[@name='order_details']": ['priority', 'validity_date', 'payment_term_id', 'commitment_date'],
-            "//group[@name='lab_people']": ['department_id', 'user_id', 'team_id', 'technician_ids'],
+            "//group[@name='lab_people']": ['department_id', 'user_id', 'team_id'],
             "//div[@name='lab_answers']": ['impression_material_ids', 'impression_tray', 'scanned_impression',
                                            'wax_bite', 'opposing_model', 'pre_cutting_model'],
         }
@@ -36,3 +36,5 @@ class TestOrderFormLayout(TransactionCase):
         flags = arch.xpath("//div[@name='lab_flags']/field[@widget='flag_chip']")
         self.assertEqual(len(flags), 7)
         self.assertEqual(arch.xpath("//group[@name='sale_header']")[0].get('col'), '3')
+        first = [f.get('name') for f in arch.xpath("//group[@name='partner_details']/field")]
+        self.assertEqual(first.index('technician_ids'), first.index('material_id') + 1, "technicians under the material")

@@ -133,12 +133,16 @@
                 <attribute name="widget">badges_selection</attribute>
             </xpath>
 
+            <!-- ── column 1: the technicians under the material (client, 2026-12-16) ── -->
+            <xpath expr="//group[@name='partner_details']/field[@name='material_id']" position="after">
+                <xpath expr="//group[@name='partner_details']/field[@name='technician_ids']" position="move"/>
+            </xpath>
+
             <!-- ── column 3, the people ── -->
             <xpath expr="//group[@name='lab_people']" position="inside">
                 <xpath expr="//group[@name='order_details']/field[@name='department_id']" position="move"/>
                 <xpath expr="//group[@name='order_details']/field[@name='user_id']" position="move"/>
                 <xpath expr="//group[@name='order_details']/field[@name='team_id']" position="move"/>
-                <xpath expr="//group[@name='partner_details']/field[@name='technician_ids']" position="move"/>
                 <xpath expr="//group[@name='order_details']/field[@name='case_received_via']" position="move"/>
                 <xpath expr="//group[@name='order_details']/field[@name='case_received_ref']" position="move"/>
                 <xpath expr="//group[@name='order_details']/field[@name='case_contact_user_id']" position="move"/>

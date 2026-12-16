@@ -1,6 +1,6 @@
 {
     'name': 'Lab Order Form Layout',
-    'version': '20.0.1.0.0',
+    'version': '20.0.1.0.1',
     'summary': "The order's header in three columns, its flags as chips, what came with the case as tap answers",
     'description': """
 Lab Order Form Layout
@@ -12,9 +12,9 @@ The head of the sales order, laid out to be read without scrolling (client,
   Patient, Deliver to Custom Address, Doctor Call Needed - a tap turns one on; what a
   flag needs (the rework's source and reason, the address, the doctor call's reason)
   opens under the row only while it is on.
-* **Three columns**: the case (customer, patient, shade, material), the dates
-  (priority as buttons, quotation / order date, expiry, delivery date, payment
-  terms) and the people (department, salesperson, sales route, technicians).
+* **Three columns**: the case (customer, patient, shade, material, technicians),
+  the dates (priority as buttons, quotation / order date, expiry, delivery date,
+  payment terms) and the people (department, salesperson, sales route).
 * **What came with the case** in one wrapping row of tap answers - impression,
   tray, scanned impression, wax bite, opposing and pre cutting model - as on the
   manufacturing order.
