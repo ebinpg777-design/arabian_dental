@@ -1,0 +1,202 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <!-- BENCH MACHINES: sintering furnaces, metal printers... (the resin 3D printers
+         stay in the Scans app) -->
+    <record id="view_lab_machine_list" model="ir.ui.view">
+        <field name="name">lab.machine.list</field>
+        <field name="model">lab.machine</field>
+        <field name="arch" type="xml">
+            <list>
+                <field name="sequence" widget="handle"/>
+                <field name="code"/>
+                <field name="name"/>
+                <field name="kind"/>
+                <field name="workcenter_ids" widget="many2many_tags"/>
+                <field name="capacity"/>
+                <field name="cycle_minutes"/>
+                <field name="run_count" string="Runs"/>
+            </list>
+        </field>
+    </record>
+
+    <record id="view_lab_machine_form" model="ir.ui.view">
+        <field name="name">lab.machine.form</field>
+        <field name="model">lab.machine</field>
+        <field name="arch" type="xml">
+            <form>
+                <sheet>
+                    <div class="oe_button_box" name="button_box">
+                        <button name="action_view_runs" type="object" class="oe_stat_button" icon="fa-history">
+                            <field name="run_count" string="Runs" widget="statinfo"/>
+                        </button>
+                    </div>
+                    <widget name="web_ribbon" title="Archived" bg_color="text-bg-danger" invisible="active"/>
+                    <div class="oe_title">
+                        <label for="name"/>
+                        <h1><field name="name" placeholder="e.g. Zirconia furnace 1, Metal furnace 1"/></h1>
+                        <field name="code" class="text-muted"/>
+                    </div>
+                    <group>
+                        <group>
+                            <field name="kind"/>
+                            <field name="workcenter_ids" widget="many2many_tags" options="{'no_create': True}"/>
+                            <field name="active" invisible="1"/>
+                        </group>
+                        <group>
+                            <field name="capacity"/>
+                            <field name="cycle_minutes"/>
+                            <field name="note"/>
+                        </group>
+                    </group>
+                </sheet>
+            </form>
+        </field>
+    </record>
+
+    <record id="action_lab_machine" model="ir.actions.act_window">
+        <field name="name">Bench Machines</field>
+        <field name="res_model">lab.machine</field>
+        <field name="view_mode">list,form</field>
+        <field name="help" type="html">
+            <p class="o_view_nocontent_smiling_face">Add a sintering furnace or another bench machine</p>
+            <p>A bench's lead can also add one from the Station Board. The resin 3D printers are
+               in Scans &gt; 3D Printing &gt; 3D Printers.</p>
+        </field>
+    </record>
+
+    <!-- RUNS -->
+    <record id="view_lab_machine_run_list" model="ir.ui.view">
+        <field name="name">lab.machine.run.list</field>
+        <field name="model">lab.machine.run</field>
+        <field name="arch" type="xml">
+            <list create="0" decoration-info="state == 'running'" decoration-muted="state == 'cancel'">
+                <field name="name"/>
+                <field name="machine_label"/>
+                <field name="workcenter_id"/>
+                <field name="job_count" sum="Jobs"/>
+                <field name="unit_count" sum="Units"/>
+                <field name="failed_count" sum="Failed"/>
+                <field name="user_ids" widget="many2many_tags"/>
+                <field name="started_at"/>
+                <field name="expected_end" optional="show"/>
+                <field name="finished_at" optional="show"/>
+                <field name="duration_minutes" optional="show" avg="Average"/>
+                <field name="note" optional="hide"/>
+                <field name="state" widget="badge" decoration-info="state == 'running'"
+                       decoration-success="state == 'done'"/>
+            </list>
+        </field>
+    </record>
+
+    <record id="view_lab_machine_run_form" model="ir.ui.view">
+        <field name="name">lab.machine.run.form</field>
+        <field name="model">lab.machine.run</field>
+        <field name="arch" type="xml">
+            <form create="0" edit="0">
+                <header><field name="state" widget="statusbar" statusbar_visible="running,done"/></header>
+                <sheet>
+                    <div class="oe_title"><h1><field name="name"/></h1></div>
+                    <group>
+                        <group>
+                            <field name="machine_label"/>
+                            <field name="printer_id" invisible="not printer_id"/>
+                            <field name="machine_id" invisible="not machine_id"/>
+                            <field name="workcenter_id"/>
+                            <field name="user_ids" widget="many2many_tags"/>
+                            <field name="note"/>
+                        </group>
+                        <group>
+                            <field name="started_at"/>
+                            <field name="started_by_id"/>
+                            <field name="minutes"/>
+                            <field name="expected_end"/>
+                            <field name="finished_at"/>
+                            <field name="finished_by_id"/>
+                            <field name="duration_minutes"/>
+                        </group>
+                    </group>
+                    <field name="line_ids">
+                        <list decoration-danger="result == 'failed'" decoration-success="result == 'ok'">
+                            <field name="production_id"/>
+                            <field name="sale_id"/>
+                            <field name="product_id"/>
+                            <field name="qty"/>
+                            <field name="result" widget="badge" decoration-danger="result == 'failed'"
+                                   decoration-success="result == 'ok'"/>
+                            <field name="failure_note"/>
+                        </list>
+                    </field>
+                </sheet>
+                <chatter/>
+            </form>
+        </field>
+    </record>
+
+    <record id="view_lab_machine_run_search" model="ir.ui.view">
+        <field name="name">lab.machine.run.search</field>
+        <field name="model">lab.machine.run</field>
+        <field name="arch" type="xml">
+            <search>
+                <field name="name"/>
+                <field name="machine_label"/>
+                <field name="workcenter_id"/>
+                <field name="line_ids" string="Job" filter_domain="[('line_ids.production_id.name', 'ilike', self)]"/>
+                <filter name="running" string="Running" domain="[('state', '=', 'running')]"/>
+                <filter name="with_failed" string="With failed pieces" domain="[('failed_count', '&gt;', 0)]"/>
+                <filter name="prints" string="3D printers" domain="[('printer_id', '!=', False)]"/>
+                <filter name="g_machine" string="Machine" context="{'group_by': 'machine_label'}"/>
+                <filter name="g_bench" string="Bench" context="{'group_by': 'workcenter_id'}"/>
+                <filter name="g_day" string="Day" context="{'group_by': 'started_at:day'}"/>
+            </search>
+        </field>
+    </record>
+
+    <record id="action_lab_machine_run" model="ir.actions.act_window">
+        <field name="name">Machine Runs</field>
+        <field name="res_model">lab.machine.run</field>
+        <field name="view_mode">list,form</field>
+        <field name="domain">[('state', '!=', 'draft')]</field>
+        <field name="context">{'create': False}</field>
+    </record>
+
+    <record id="action_lab_bench_print_order" model="ir.actions.act_window">
+        <field name="name">Bench Print Orders</field>
+        <field name="res_model">lab.machine.run</field>
+        <field name="view_mode">list,form</field>
+        <field name="domain">[('printer_id', '!=', False), ('state', '!=', 'draft')]</field>
+        <field name="context">{'create': False}</field>
+        <field name="help" type="html">
+            <p class="o_view_nocontent_smiling_face">Nothing printed from the Printing bench yet</p>
+            <p>The Printing bench loads a 3D printer with its jobs on the Station Board. Each
+               run is listed here, on the same machines as the scan plates.</p>
+        </field>
+    </record>
+
+    <!-- the bench: how it works -->
+    <record id="view_workcenter_form_run_mode" model="ir.ui.view">
+        <field name="name">mrp.workcenter.form.run.mode</field>
+        <field name="model">mrp.workcenter</field>
+        <field name="inherit_id" ref="mrp.mrp_workcenter_view"/>
+        <field name="arch" type="xml">
+            <field name="code" position="after">
+                <field name="run_mode"/>
+                <field name="run_machine_kind" invisible="run_mode != 'machine'"/>
+                <field name="machine_ids" widget="many2many_tags" invisible="run_mode != 'machine'"/>
+            </field>
+        </field>
+    </record>
+
+    <!-- the Scans app's printer: its bench runs -->
+    <record id="view_scan_printer_form_bench_runs" model="ir.ui.view">
+        <field name="name">lab.scan.printer.form.bench.runs</field>
+        <field name="model">lab.scan.printer</field>
+        <field name="inherit_id" ref="lab_scan_register.view_scan_printer_form"/>
+        <field name="arch" type="xml">
+            <xpath expr="//div[@name='button_box']" position="inside">
+                <button name="action_view_bench_runs" type="object" class="oe_stat_button" icon="fa-industry">
+                    <field name="bench_run_count" string="Bench Runs" widget="statinfo"/>
+                </button>
+            </xpath>
+        </field>
+    </record>
+</odoo>

@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo noupdate="1">
+    <record id="seq_run_print" model="ir.sequence">
+        <field name="name">Bench Print Order</field>
+        <field name="code">lab.machine.run.print</field>
+        <field name="prefix">BPO/</field>
+        <field name="padding">4</field>
+        <field name="company_id" eval="False"/>
+    </record>
+    <record id="seq_run_machine" model="ir.sequence">
+        <field name="name">Machine Run</field>
+        <field name="code">lab.machine.run.machine</field>
+        <field name="prefix">RUN/</field>
+        <field name="padding">4</field>
+        <field name="company_id" eval="False"/>
+    </record>
+</odoo>

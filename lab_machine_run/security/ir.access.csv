@@ -1,0 +1,7 @@
+id,name,model_id,group_id/id,operation,domain
+access_lab_machine_user,bench machine read,lab.machine,base.group_user,r,
+access_lab_machine_mgr,bench machine manage,lab.machine,mrp.group_mrp_manager,crud,
+access_lab_machine_run_user,machine run read,lab.machine.run,mrp.group_mrp_user,r,
+access_lab_machine_run_mgr,machine run manage,lab.machine.run,mrp.group_mrp_manager,crud,
+access_lab_machine_run_line_user,machine run line read,lab.machine.run.line,mrp.group_mrp_user,r,
+access_lab_machine_run_line_mgr,machine run line manage,lab.machine.run.line,mrp.group_mrp_manager,crud,

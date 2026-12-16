@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <menuitem id="menu_machine_runs" name="Machine Runs" parent="mrp.menu_mrp_manufacturing"
+              sequence="16" action="action_lab_machine_run" groups="mrp.group_mrp_user"/>
+    <menuitem id="menu_bench_machines" name="Bench Machines" parent="mrp.menu_mrp_configuration"
+              sequence="62" action="action_lab_machine" groups="mrp.group_mrp_manager"/>
+    <menuitem id="menu_scan_bench_print_orders" name="Bench Print Orders"
+              parent="lab_scan_register.menu_scan_printing" sequence="19"
+              action="action_lab_bench_print_order"/>
+</odoo>

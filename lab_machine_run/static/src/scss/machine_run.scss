@@ -1,0 +1,117 @@
+// Machine runs: flat, one accent (teal for a run, green for free, red for failed).
+$mr-ink: #1f2933;
+$mr-muted: #6b7785;
+$mr-line: #d9dee4;
+$mr-soft: #f4f6f8;
+$mr-run: #0e7490;
+$mr-free: #15803d;
+$mr-bad: #c53030;
+$mr-warn: #b7791f;
+
+// ------------------------------------------------------------ the strip on the board
+.o_sb .o_mr_strip {
+    margin: 0.5rem 0; padding: 0.5rem 0.6rem; background: #fff; border: 1px solid $mr-line; border-radius: 6px;
+    .o_mr_strip_h { font-weight: 700; font-size: 0.85rem; color: $mr-ink; margin-bottom: 0.4rem;
+        .fa { margin-right: 0.35rem; color: $mr-run; } }
+    .o_mr_strip_s { font-weight: 400; color: $mr-muted; font-size: 0.78rem; margin-left: 0.5rem; }
+    .o_mr_tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(11.5rem, 1fr)); gap: 0.45rem; }
+    .o_mr_tile {
+        display: grid; grid-template-columns: auto 1fr; column-gap: 0.5rem; align-items: center; text-align: left;
+        background: #fff; border: 1px solid $mr-line; border-left: 4px solid $mr-free; border-radius: 4px;
+        padding: 0.4rem 0.55rem; cursor: pointer; min-height: 3.4rem; color: $mr-ink;
+        &:hover { background: $mr-soft; }
+    }
+    .o_mr_tile_code { grid-row: span 2; font-weight: 800; font-size: 0.9rem; padding: 0.15rem 0.4rem; border-radius: 3px;
+                      background: $mr-soft; white-space: nowrap; }
+    .o_mr_tile_name { font-weight: 600; font-size: 0.82rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .o_mr_tile_line { font-size: 0.76rem; color: $mr-free; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .o_mr_tile_bar { grid-column: 1 / -1; height: 4px; background: #e6ebf0; border-radius: 2px; margin-top: 0.3rem;
+        span { display: block; height: 100%; background: $mr-run; border-radius: 2px; } }
+    .o_mr_tile_run { border-left-color: $mr-run; .o_mr_tile_line { color: $mr-run; font-weight: 600; }
+                     .o_mr_tile_code { background: $mr-run; color: #fff; } }
+    .o_mr_tile_due { border-left-color: $mr-warn; .o_mr_tile_line { color: $mr-warn; }
+                     .o_mr_tile_code { background: $mr-warn; } .o_mr_tile_bar span { background: $mr-warn; } }
+    .o_mr_tile_plate, .o_mr_tile_other { border-left-color: #a0a8b2; .o_mr_tile_line { color: $mr-muted; font-weight: 400; }
+                                         .o_mr_tile_code { background: #a0a8b2; color: #fff; } }
+    .o_mr_tile_add { border-style: dashed; border-left: 1px dashed $mr-line; color: $mr-muted;
+                     .o_mr_tile_line { color: $mr-muted; } }
+}
+.o_sb .o_mr_tag { background: $mr-run; color: #fff; border-color: $mr-run; }
+
+// ------------------------------------------------------------ the machine's dialog
+.o_mr {
+    color: $mr-ink; font-size: 0.95rem;
+    .o_mr_bar { display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem; margin-bottom: 0.5rem; }
+    .o_mr_search { flex: 1 1 14rem; display: flex; align-items: center; gap: 0.4rem; border: 1px solid $mr-line;
+        border-radius: 4px; padding: 0.3rem 0.55rem; background: #fff; .fa { color: $mr-muted; } }
+    .o_mr_search_in { border: 0; outline: 0; flex: 1; min-width: 0; background: transparent; }
+    .o_mr_btn { border: 1px solid $mr-line; background: #fff; border-radius: 4px; padding: 0.3rem 0.65rem; font-weight: 600;
+        font-size: 0.85rem; .fa { margin-right: 0.3rem; } &:hover { background: $mr-soft; } }
+    .o_mr_btn_scan { border-color: $mr-run; color: $mr-run; }
+    .o_mr_tally { margin-left: auto; font-size: 0.85rem; display: inline-flex; align-items: center; gap: 0.3rem;
+        &.o_mr_tally_over { color: $mr-bad; } }
+    .o_mr_meter { display: inline-block; width: 5rem; height: 6px; background: #e6ebf0; border-radius: 3px;
+        span { display: block; height: 100%; background: $mr-run; border-radius: 3px; } }
+    .o_mr_tally_over .o_mr_meter span { background: $mr-bad; }
+    .o_mr_flash { color: $mr-free; font-size: 0.85rem; font-weight: 600; margin-bottom: 0.35rem; }
+    .o_mr_grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(15rem, 1fr)); gap: 0.4rem;
+                 max-height: 46vh; overflow-y: auto; padding: 1px; }
+    .o_mr_job {
+        display: flex; gap: 0.5rem; align-items: flex-start; text-align: left; background: #fff; color: $mr-ink;
+        border: 1px solid $mr-line; border-radius: 4px; padding: 0.4rem 0.5rem; cursor: pointer; min-width: 0;
+        &:disabled { cursor: default; }
+        .o_mr_job_tick { font-size: 1.25rem; line-height: 1.2; color: #b6bec8; flex: none; }
+        &.o_mr_job_on { border-color: $mr-run; box-shadow: inset 0 0 0 1px $mr-run; background: #f0f9fb;
+                        .o_mr_job_tick { color: $mr-run; } }
+        &.o_mr_job_good .o_mr_job_tick { color: $mr-free; }
+        &.o_mr_job_bad { border-color: $mr-bad; box-shadow: inset 0 0 0 1px $mr-bad; background: #fdf0ef;
+                         .o_mr_job_tick { color: $mr-bad; } }
+    }
+    .o_mr_running ~ .o_mr_grid .o_mr_job:not(.o_mr_job_bad) .o_mr_job_tick { color: $mr-free; }
+    .o_mr_job_body { display: flex; flex-direction: column; min-width: 0; flex: 1; }
+    .o_mr_job_l1 { display: flex; flex-wrap: wrap; gap: 0.3rem; align-items: center; }
+    .o_mr_job_patient { font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 100%; }
+    .o_mr_job_l2 { font-size: 0.8rem; color: #0f5f5c; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .o_mr_job_l3 { font-size: 0.76rem; color: $mr-muted; display: flex; flex-wrap: wrap; gap: 0.25rem; align-items: center; }
+    .o_mr_job_mo { font-weight: 700; color: $mr-ink; }
+    .o_mr_job_clinic { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 100%; }
+    .o_mr_chip { border: 1px solid $mr-line; border-radius: 3px; padding: 0 0.3rem; }
+    .o_mr_flag { font-size: 0.7rem; font-weight: 700; border-radius: 3px; padding: 0 0.3rem; .fa { margin-right: 0.2rem; } }
+    .o_mr_flag_urgent { background: #fde2e1; color: #9b1c1c; }
+    .o_mr_flag_late { background: #fdf2dc; color: #8a5a00; }
+    .o_mr_flag_again { background: #e6ebf0; color: $mr-ink; }
+    .o_mr_note { color: $mr-muted; font-size: 0.82rem; margin: 0.4rem 0; }
+    .o_mr_hint { margin: 0.5rem 0; font-size: 0.88rem; }
+    .o_mr_empty { padding: 1.4rem; text-align: center; color: $mr-muted; .fa { display: block; font-size: 1.7rem; margin-bottom: 0.4rem; } }
+
+    .o_mr_setup { margin-top: 0.7rem; border-top: 1px solid $mr-line; padding-top: 0.55rem; display: grid; gap: 0.45rem; }
+    .o_mr_set { display: grid; grid-template-columns: 7.5rem 1fr; gap: 0.5rem; align-items: center; }
+    .o_mr_set_k { font-size: 0.78rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.03em; color: $mr-muted; }
+    .o_mr_set_v { display: flex; flex-wrap: wrap; gap: 0.3rem; align-items: center; }
+    .o_mr_pick { border: 1px solid $mr-line; background: #fff; border-radius: 4px; padding: 0.2rem 0.55rem; font-size: 0.84rem;
+        &.o_mr_pick_on { background: $mr-ink; border-color: $mr-ink; color: #fff; }
+        &.o_mr_pick_bad.o_mr_pick_on { background: $mr-bad; border-color: $mr-bad; }
+        &:disabled { opacity: 0.75; cursor: default; } }
+    .o_mr_minutes { display: inline-flex; align-items: center; gap: 0.25rem; font-size: 0.82rem; color: $mr-muted;
+        input { width: 4.5rem; border: 1px solid $mr-line; border-radius: 4px; padding: 0.2rem 0.4rem; } }
+    .o_mr_note_in { width: 100%; border: 1px solid $mr-line; border-radius: 4px; padding: 0.3rem 0.5rem; }
+    .o_mr_add_name { margin: 0.5rem 0 0.7rem; font-size: 1rem; }
+
+    .o_mr_running { border-left: 4px solid $mr-run; background: $mr-soft; border-radius: 0 4px 4px 0; padding: 0.5rem 0.7rem;
+        &.o_mr_running_over { border-left-color: $mr-warn; .o_mr_progress span { background: $mr-warn; } } }
+    .o_mr_running_s { font-size: 0.82rem; color: $mr-muted; margin-top: 0.25rem; }
+    .o_mr_progress { height: 6px; background: #dfe5ea; border-radius: 3px; margin-top: 0.35rem;
+        span { display: block; height: 100%; background: $mr-run; border-radius: 3px; } }
+
+    .o_mr_error { margin-top: 0.6rem; padding: 0.45rem 0.65rem; background: #fde2e1; color: #9b1c1c; border-radius: 4px; }
+    .o_mr_foot { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; margin-top: 0.9rem; }
+    .o_mr_gap { flex: 1; }
+    .o_mr_go { background: $mr-run; border-color: $mr-run; font-weight: 700;
+        &:hover:not(:disabled) { background: #0b5f75; border-color: #0b5f75; } }
+    .o_mr_cancel { color: $mr-bad; padding-left: 0; }
+    @media (max-width: 575px) {
+        .o_mr_set { grid-template-columns: 1fr; gap: 0.2rem; }
+        .o_mr_grid { grid-template-columns: 1fr; max-height: 42vh; }
+        .o_mr_tally { margin-left: 0; }
+    }
+}

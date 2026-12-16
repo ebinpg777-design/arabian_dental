@@ -1,0 +1,211 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<templates xml:space="preserve">
+
+<!-- One job as a tile: the same words the board's card uses, in a third of the room. -->
+<t t-name="lab_machine_run.JobTile">
+    <span class="o_mr_job_tick"><i class="fa" t-att-class="icon" aria-hidden="true"/></span>
+    <span class="o_mr_job_body">
+        <span class="o_mr_job_l1">
+            <span class="o_mr_job_patient" t-out="job.patient or job.production"/>
+            <span t-if="job.urgent" class="o_mr_flag o_mr_flag_urgent"><i class="fa fa-bolt" aria-hidden="true"/>Urgent</span>
+            <span t-if="job.due_state === 'late'" class="o_mr_flag o_mr_flag_late" t-out="job.due_label"/>
+            <span t-if="job.again" class="o_mr_flag o_mr_flag_again"><i class="fa fa-refresh" aria-hidden="true"/>Again ×<t t-out="job.again"/></span>
+        </span>
+        <span class="o_mr_job_l2" t-out="job.product_name"/>
+        <span class="o_mr_job_l3">
+            <span class="o_mr_job_mo" t-out="job.production"/>
+            <span t-if="job.ul" class="o_mr_chip" t-out="job.ul"/>
+            <span t-if="job.colour" class="o_mr_chip" t-out="job.colour"/>
+            <span t-if="job.qty > 1" class="o_mr_chip">×<t t-out="job.qty"/></span>
+            <span class="o_mr_job_clinic" t-out="job.clinic"/>
+        </span>
+    </span>
+</t>
+
+<t t-name="lab_machine_run.RunDialog">
+    <Dialog title="this.title" size="'xl'" footer="false" contentClass="'o_mr_dlg'">
+        <t t-set="d" t-value="this.props.data"/>
+        <t t-set="m" t-value="this.machine"/>
+        <div class="o_mr">
+            <!-- ======================================================= LOAD -->
+            <t t-if="this.mode === 'load'">
+                <div class="o_mr_bar">
+                    <span class="o_mr_search">
+                        <i class="fa fa-search" aria-hidden="true"/>
+                        <input type="text" class="o_mr_search_in" t-model.proxy="this.state.query"
+                               t-on-keydown="(ev) => this.onQueryKey(ev)" autocomplete="off"
+                               placeholder="Find, or type a job number and press Enter"/>
+                    </span>
+                    <button t-if="this.props.scanCode" type="button" class="o_mr_btn o_mr_btn_scan"
+                            t-on-click="() => this.scanIn()" title="Scan job cards one after another onto the machine">
+                        <i class="fa fa-qrcode" aria-hidden="true"/>Scan them in
+                    </button>
+                    <button type="button" class="o_mr_btn" t-on-click="() => this.pickAll()">
+                        <i class="fa fa-check-square-o" aria-hidden="true"/>All <t t-out="this.shown.length"/>
+                    </button>
+                    <button t-if="this.state.picked.length" type="button" class="o_mr_btn" t-on-click="() => this.pickNone()">None</button>
+                    <span class="o_mr_tally" t-att-class="{ o_mr_tally_over: this.overCapacity }">
+                        <strong t-out="this.state.picked.length"/> job(s) ·
+                        <strong t-out="this.pickedUnits"/><t t-if="m.capacity"> / <t t-out="m.capacity"/></t> unit(s)
+                        <span t-if="m.capacity" class="o_mr_meter"><span t-attf-style="width: {{ this.capacityPct }}%"/></span>
+                    </span>
+                </div>
+                <div t-if="this.state.flash" class="o_mr_flash"><i class="fa fa-check me-1" aria-hidden="true"/><t t-out="this.state.flash"/></div>
+                <div t-if="!this.state.jobs.length" class="o_mr_empty">
+                    <i class="fa fa-inbox" aria-hidden="true"/>Nothing is waiting at <t t-out="d.bench.name"/>.
+                    A job still at an earlier bench can be scanned in.
+                </div>
+                <div class="o_mr_grid">
+                    <button t-foreach="this.shown" t-as="job" t-key="job.id" type="button" class="o_mr_job"
+                            t-att-class="{ o_mr_job_on: this.isPicked(job) }" t-on-click="() => this.toggle(job)">
+                        <t t-call="lab_machine_run.JobTile" job="job"
+                           icon="this.isPicked(job) ? 'fa-check-circle' : 'fa-circle-o'"/>
+                    </button>
+                </div>
+                <div t-if="d.candidate_total > this.state.jobs.length" class="o_mr_note">
+                    Showing the oldest <t t-out="this.state.jobs.length"/> of <t t-out="d.candidate_total"/>:
+                    type or scan a number to bring up any other.
+                </div>
+
+                <div class="o_mr_setup">
+                    <div class="o_mr_set">
+                        <span class="o_mr_set_k">Run by</span>
+                        <span class="o_mr_set_v">
+                            <button t-foreach="d.people" t-as="p" t-key="p.id" type="button" class="o_mr_pick"
+                                    t-att-class="{ o_mr_pick_on: this.state.users.includes(p.id) }"
+                                    t-att-disabled="!d.can_assign" t-on-click="() => this.toggleUser(p.id)"
+                                    t-out="p.name"/>
+                        </span>
+                    </div>
+                    <div class="o_mr_set">
+                        <span class="o_mr_set_k">Runs for</span>
+                        <span class="o_mr_set_v">
+                            <button t-foreach="this.durations" t-as="x" t-key="x.m" type="button" class="o_mr_pick"
+                                    t-att-class="{ o_mr_pick_on: this.state.minutes === x.m }"
+                                    t-on-click="() => this.setMinutes(x.m)" t-out="x.label"/>
+                            <span class="o_mr_minutes">
+                                <input type="number" min="0" inputmode="numeric" t-att-value="this.state.minutes or ''"
+                                       t-on-change="(ev) => this.onMinutes(ev)" placeholder="min"/> min
+                            </span>
+                        </span>
+                    </div>
+                    <div class="o_mr_set">
+                        <span class="o_mr_set_k">Note</span>
+                        <input type="text" class="o_mr_note_in" t-model.proxy="this.state.note"
+                               placeholder="Program, resin, tray… (optional)"/>
+                    </div>
+                </div>
+            </t>
+
+            <!-- ==================================================== RUNNING -->
+            <t t-elif="this.mode === 'running'">
+                <t t-set="c" t-value="this.clock"/>
+                <div class="o_mr_running" t-att-class="{ o_mr_running_over: c.over }">
+                    <div class="o_mr_running_t">
+                        <strong t-out="this.run.name"/> · <t t-out="this.run.kind"/> ·
+                        <t t-out="this.run.jobs"/> job(s), <t t-out="this.run.units"/> unit(s)
+                        <span t-if="this.run.by"> · <t t-out="this.run.by"/></span>
+                        <span t-if="this.run.note"> · <t t-out="this.run.note"/></span>
+                    </div>
+                    <div class="o_mr_progress"><span t-attf-style="width: {{ c.pct }}%"/></div>
+                    <div class="o_mr_running_s" t-out="c.text"/>
+                </div>
+                <div t-if="!this.run.here" class="o_mr_note">
+                    This run belongs to <strong t-out="this.run.bench"/>: it is taken off from that bench's board.
+                </div>
+                <div t-else="" class="o_mr_hint">
+                    <i class="fa fa-hand-pointer-o me-1" aria-hidden="true"/>Tap only what <strong>failed</strong>.
+                    Everything else is handed on in one go.
+                </div>
+                <div class="o_mr_grid">
+                    <button t-foreach="this.lines" t-as="job" t-key="job.id" type="button" class="o_mr_job"
+                            t-att-class="{ o_mr_job_bad: this.isFailed(job) or job.result === 'failed', o_mr_job_good: job.result === 'ok' }"
+                            t-att-disabled="job.result !== 'pending' or !this.run.here"
+                            t-on-click="() => this.toggleFailed(job)">
+                        <t t-call="lab_machine_run.JobTile" job="job"
+                           icon="(this.isFailed(job) or job.result === 'failed') ? 'fa-times-circle' : 'fa-check-circle'"/>
+                    </button>
+                </div>
+                <div t-if="this.state.failed.length" class="o_mr_setup">
+                    <div class="o_mr_set">
+                        <span class="o_mr_set_k">What went wrong</span>
+                        <span class="o_mr_set_v">
+                            <button t-foreach="d.reasons" t-as="r" t-key="r_index" type="button" class="o_mr_pick o_mr_pick_bad"
+                                    t-att-class="{ o_mr_pick_on: this.state.reason === r }"
+                                    t-on-click="() => this.state.reason = this.state.reason === r ? '' : r" t-out="r"/>
+                        </span>
+                    </div>
+                    <div class="o_mr_set">
+                        <span class="o_mr_set_k">Note</span>
+                        <input type="text" class="o_mr_note_in" t-model.proxy="this.state.reasonText"
+                               placeholder="What was seen (optional)"/>
+                    </div>
+                </div>
+            </t>
+
+            <!-- ==================================================== BLOCKED -->
+            <div t-else="" class="o_mr_empty">
+                <i class="fa fa-lock" aria-hidden="true"/><t t-out="m.status"/>.
+                It is taken off in the Scans app; this machine is free for the bench after that.
+            </div>
+
+            <div t-if="this.state.error" class="o_mr_error"><i class="fa fa-exclamation-triangle me-1" title="Problem"/><t t-out="this.state.error"/></div>
+            <div class="o_mr_foot">
+                <button t-if="this.mode === 'running' and this.run.here" type="button" class="btn btn-link o_mr_cancel"
+                        t-att-disabled="this.state.busy" t-on-click="() => this.cancelRun()">
+                    <i class="fa fa-undo me-1" aria-hidden="true"/>Nothing was made — put them all back
+                </button>
+                <span class="o_mr_gap"/>
+                <button type="button" class="btn btn-secondary" t-on-click="() => this.props.close()">Close</button>
+                <button t-if="this.mode === 'load'" type="button" class="btn btn-primary o_mr_go"
+                        t-att-disabled="!this.canStart" t-on-click="() => this.start()">
+                    <i class="fa fa-play me-1" aria-hidden="true"/>
+                    <t t-if="this.state.busy">Starting…</t>
+                    <t t-else="">Start on <t t-out="m.code or m.name"/> · <t t-out="this.state.picked.length"/> job(s)</t>
+                </button>
+                <button t-if="this.mode === 'running' and this.run.here and this.pending.length" type="button"
+                        class="btn btn-primary o_mr_go" t-att-disabled="this.state.busy" t-on-click="() => this.finish()">
+                    <i class="fa fa-share me-1" aria-hidden="true"/>
+                    <t t-if="this.state.busy">Saving…</t>
+                    <t t-else="">Take off · hand <t t-out="this.goodCount"/> on to <t t-out="this.nextStation"/>
+                        <t t-if="this.state.failed.length"> · <t t-out="this.state.failed.length"/> to run again</t></t>
+                </button>
+            </div>
+        </div>
+    </Dialog>
+</t>
+
+<t t-name="lab_machine_run.MachineAddDialog">
+    <Dialog title="'Add a machine'" size="'md'" footer="false" contentClass="'o_mr_dlg'">
+        <div class="o_mr o_mr_add">
+            <div class="o_mr_note">For <strong t-out="this.props.bench"/>. It gets a short code for its label.</div>
+            <input type="text" class="o_mr_note_in o_mr_add_name" t-model.proxy="this.state.name"
+                   placeholder="Its name, as the bench says it — e.g. Zirconia furnace 1"/>
+            <div class="o_mr_set"><span class="o_mr_set_k">It is a</span><span class="o_mr_set_v">
+                <button t-foreach="this.kinds" t-as="k" t-key="k.key" type="button" class="o_mr_pick"
+                        t-att-class="{ o_mr_pick_on: this.state.kind === k.key }"
+                        t-on-click="() => this.state.kind = k.key" t-out="k.label"/>
+            </span></div>
+            <div class="o_mr_set"><span class="o_mr_set_k">A run takes</span><span class="o_mr_set_v">
+                <button t-foreach="this.durations" t-as="x" t-key="x.m" type="button" class="o_mr_pick"
+                        t-att-class="{ o_mr_pick_on: this.state.minutes === x.m }"
+                        t-on-click="() => this.state.minutes = x.m" t-out="x.label"/>
+                <span class="o_mr_minutes"><input type="number" min="0" t-att-value="this.state.minutes or ''"
+                      t-on-change="(ev) => this.onNumber('minutes', ev)" placeholder="min"/> min</span>
+            </span></div>
+            <div class="o_mr_set"><span class="o_mr_set_k">Units per run</span><span class="o_mr_set_v">
+                <span class="o_mr_minutes"><input type="number" min="0" t-att-value="this.state.capacity or ''"
+                      t-on-change="(ev) => this.onNumber('capacity', ev)" placeholder="no limit"/></span>
+            </span></div>
+            <div t-if="this.state.error" class="o_mr_error" t-out="this.state.error"/>
+            <div class="o_mr_foot">
+                <span class="o_mr_gap"/>
+                <button type="button" class="btn btn-secondary" t-on-click="() => this.props.close()">Not now</button>
+                <button type="button" class="btn btn-primary o_mr_go" t-att-disabled="!this.state.name.trim() or this.state.busy"
+                        t-on-click="() => this.add()">Add the machine</button>
+            </div>
+        </div>
+    </Dialog>
+</t>
+
+</templates>

@@ -1,0 +1,43 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<templates xml:space="preserve">
+
+<t t-name="lab_machine_run.Station" t-inherit="lab_workcenter_scan.Station" t-inherit-mode="extension">
+    <xpath expr="//div[hasclass('o_sb_top')]" position="after">
+        <!-- THE MACHINES of a bench that works in runs: what is on each, and for
+             how long. A tile opens it - load and start, or take the run off. -->
+        <div t-if="this.runsOn" class="o_mr_strip">
+            <div class="o_mr_strip_h">
+                <i class="fa fa-cubes" aria-hidden="true"/>Machines
+                <span class="o_mr_strip_s">Load many jobs onto one, start them together, take them off together</span>
+            </div>
+            <div class="o_mr_tiles">
+                <button t-foreach="this.runMachines" t-as="mt" t-key="mt.key" type="button" class="o_mr_tile"
+                        t-att-class="this.machineClass(mt)" t-on-click="() => this.openMachine(mt.key)"
+                        t-att-title="mt.kind_label + ' ' + mt.name">
+                    <span class="o_mr_tile_code" t-out="mt.code or mt.name"/>
+                    <span class="o_mr_tile_name" t-out="mt.name"/>
+                    <span class="o_mr_tile_line" t-out="this.machineLine(mt)"/>
+                    <span t-if="mt.run" class="o_mr_tile_bar"><span t-attf-style="width: {{ this.machinePct(mt) }}%"/></span>
+                </button>
+                <button t-if="this.state.data.run_mode === 'machine' and this.state.data.can_assign" type="button"
+                        class="o_mr_tile o_mr_tile_add" t-on-click="() => this.addMachine()">
+                    <span class="o_mr_tile_code"><i class="fa fa-plus" aria-hidden="true"/></span>
+                    <span class="o_mr_tile_name">Add a machine</span>
+                    <span class="o_mr_tile_line" t-out="this.state.data.run_machine_label or 'A furnace, a metal printer…'"/>
+                </button>
+                <span t-if="!this.runMachines.length and !(this.state.data.run_mode === 'machine' and this.state.data.can_assign)"
+                      class="o_mr_strip_s">No machine yet: the bench's lead adds them here.</span>
+            </div>
+        </div>
+    </xpath>
+</t>
+
+<t t-name="lab_machine_run.StationCard" t-inherit="lab_workcenter_scan.StationCard" t-inherit-mode="extension">
+    <xpath expr="//span[hasclass('o_sb_pills')]" position="inside">
+        <span t-if="c.run" class="o_sb_tag o_mr_tag" t-att-title="c.run.name + ' on ' + c.run.machine">
+            <i class="fa fa-cube" aria-hidden="true"/>On <t t-out="c.run.machine.split(' · ')[0]"/>
+        </span>
+    </xpath>
+</t>
+
+</templates>
