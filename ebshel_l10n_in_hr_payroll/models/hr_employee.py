@@ -9,6 +9,10 @@ class HrEmployee(models.Model):
     # employee unreadable for people without HR rights.
     l10n_in_guardian_name = fields.Char(
         'Father / Husband Name', groups='hr.group_hr_user', tracking=True)
+    l10n_in_wps_designation = fields.Char(
+        'Designation in the Wage Register', groups='hr.group_hr_user',
+        help="The designation the WPS wage register shows, when it is not the job title "
+             "(\"Sales Representative\" for a Marketing Executive). Empty: the job title.")
     l10n_in_designation_code = fields.Char(
         'Designation Code / Grade', groups='hr.group_hr_user',
         help="The designation code or grade as in the Government Order, for the wage register.")

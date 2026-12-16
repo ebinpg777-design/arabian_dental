@@ -1,0 +1,46 @@
+// The payslip on the lab's stationery: the invoice's stylesheet (.lab-invoice, in
+// sale_custom/static/src/scss/invoice_report.scss) draws it; these are the pieces a
+// payslip has and an invoice has not.
+.lab-invoice.lab-payslip {
+    $muted: #6b7479;
+    $line: #e1e4e6;
+    $head: #474f54;
+    $ink: #2b3135;
+
+    .psl-sub { font-size: 12pt; font-weight: 700; color: $head; margin-top: 3px; }
+    .psl-ref { font-size: 9.4pt; color: $muted; margin-top: 2px; }
+    .psl-line { font-size: 11pt; color: $ink; margin-top: 2px; b { color: $head; } }
+
+    // the employee's numbers, right of the name: label then value, one per row
+    td.psl-idcell { width: 78mm; vertical-align: top; padding-left: 14px; border-left: 1px solid $line; }
+    table.psl-ids { width: 100%; font-size: 10pt; line-height: 1.35;
+        td { padding: 0 0 1px; vertical-align: baseline; }
+        td.k { color: $muted; font-size: 8.4pt; text-transform: uppercase; letter-spacing: .4px;
+            padding-right: 10px; white-space: nowrap; }
+        td.v { font-weight: 700; color: $ink; } }
+
+    // the days strip under the card: every cell the same width
+    .psl-days { margin-bottom: 2px;
+        table { table-layout: fixed; }
+        .oi-metaval { font-size: 15pt; } }
+
+    // earnings beside deductions: the line table, a rule between the two halves
+    table.psl-lines {
+        font-size: 11.5pt;
+        tbody td { padding: 7px 10px; font-weight: 400; }
+        tbody td.num { font-weight: 700; }
+        th.psl-split, td.psl-split { border-left: 2px solid $head; }
+        tfoot td { padding: 8px 10px; border: 1px solid $line; border-top: 2px solid $head;
+            background: #f3f4f5; font-weight: 700; color: $head; text-transform: uppercase;
+            letter-spacing: .3px; font-size: 10pt; }
+        tfoot td.num { text-align: right; white-space: nowrap; }
+        tfoot td.psl-split { border-left: 2px solid $head; }
+    }
+
+    .psl-note { font-size: 10pt; color: $ink; margin-top: 6px;
+        .oi-label { margin-right: 6px; } }
+    .psl-employer { font-size: 8.6pt; color: $muted; line-height: 1.3; margin-top: 4px;
+        b { color: $ink; } }
+    // room to sign by hand when the company has no signature image
+    .psl-signspace { height: 46px; }
+}

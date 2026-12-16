@@ -16,7 +16,7 @@ Payroll for Odoo 20 Community. No Enterprise module is needed.
 - **The Payroll desk** shows a month in three steps: prepare the payslips, check and confirm, pay and send. Beside it are the advances and loans waiting for approval, and the months before.
 - **Pay runs** make the payslips of everyone with a salary structure in one click.
   - Paid days come from the working schedule, approved time off (paid or unpaid), public holidays and, for employees paid from attendance, the attendance.
-  - The pay sheet lists one row per employee. You type loss of pay days in the row and the payslip is computed again at once.
+  - The pay sheet lists one row per employee. You type loss of pay days in the row and the payslip is computed again at once. The leave taken is counted from Time Off, or typed in the row beside it when leave is kept on paper; typed days stay when the payslip is computed again.
   - A row opens to show its lines, and the net pay shows the change from the previous payslip.
 - **Loss of pay** works in one of two ways, chosen per structure: each earning is reduced, or the earnings print whole and one Loss of Pay line takes the unpaid days off.
 - **Other earnings and deductions** (bonus, incentive, arrears, overtime, fine…) can be entered:

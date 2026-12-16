@@ -75,6 +75,12 @@ class HrPayslip(models.Model):
     days_manual = fields.Boolean(
         'Days Typed by Hand', copy=False,
         help="The loss of pay days were typed: computing the payslip again keeps them.")
+    # Leave taken in the month, paid or not. Counted from Time Off; typed when the
+    # leave was kept on paper (a monthly leave sheet), and then kept on computing again.
+    days_leave = fields.Float('Leave Taken', digits=(16, 2), tracking=True)
+    leave_manual = fields.Boolean(
+        'Leave Typed by Hand', copy=False,
+        help="The leave days were typed: computing the payslip again keeps them.")
     overtime_hours = fields.Float(digits=(16, 2))
     leave_summary = fields.Char(readonly=True)
 
@@ -149,6 +155,11 @@ class HrPayslip(models.Model):
         if self._origin.days_lop != self.days_lop:
             self.days_manual = True
             self.days_paid = max(0.0, self._paid_days(self.days_basis, self.days_month, self.days_out, self.days_lop))
+
+    @api.onchange('days_leave')
+    def _onchange_days_leave(self):
+        if self._origin.days_leave != self.days_leave:
+            self.leave_manual = True
 
     @api.onchange('days_paid')
     def _onchange_days_paid(self):
@@ -496,6 +507,7 @@ class HrPayslip(models.Model):
             'days_holiday': facts['holiday'], 'days_leave_paid': facts['leave_paid'],
             'days_leave_unpaid': facts['leave_unpaid'], 'days_absent': facts['absent'],
             'days_lop': facts['lop'], 'days_paid': facts['paid'],
+            'days_leave': self.days_leave if self.leave_manual else facts['leave_paid'] + facts['leave_unpaid'],
             'leave_summary': facts['leave_summary'],
             'gross_amount': totals['earning'], 'deduction_amount': totals['deduction'],
             'employer_amount': totals['employer'],
@@ -514,7 +526,7 @@ class HrPayslip(models.Model):
 
     def action_reset_days(self):
         """Forget the days typed by hand and count them again."""
-        self.write({'days_manual': False})
+        self.write({'days_manual': False, 'leave_manual': False})
         return self.action_compute()
 
     def _confirm(self):

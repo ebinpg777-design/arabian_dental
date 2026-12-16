@@ -108,6 +108,50 @@ class TestIndia(PayrollCommon):
         self.assertEqual(row[37], 100, "fine")
         self.assertAlmostEqual(row[41], slip.net_amount, places=2)
         self.assertEqual(row[40], slip.deduction_amount)
+        rows = run._kerala_wps_rows()
+        self.assertEqual(sheet.cell(len(rows) + 3, 42).value, sum(r[41] for r in rows), "net wages summed")
+
+    def test_kerala_wps_register_as_the_lab_keeps_it(self):
+        """The register's name and designation, the attendance it counts, the leave
+        typed from a paper sheet, only the structures it lists - and the .xls the
+        upload sheet is."""
+        employee = self._indian('Register Two', BASIC=15000, DA=3000)
+        employee.write({'legal_name': 'REGISTER T W O', 'l10n_in_wps_designation': 'Sales Representative',
+                        'job_title': 'Marketing Executive', 'private_phone': '+91 94470 00000'})
+        other = self.env['hr.payroll.structure'].create({'name': 'Trainees', 'code': 'TRN_TEST',
+                                                         'l10n_in_wps_register': False})
+        trainee = self.env['hr.employee'].create({
+            'name': 'Trainee Test', 'company_id': self.company.id, 'resource_calendar_id': self.calendar.id,
+            'contract_date_start': date(2024, 1, 1), 'date_version': date(2024, 1, 1), 'wage': 8000,
+            'payroll_structure_id': other.id, 'barcode': 'TRNTEST1'})
+        self.company.l10n_in_wps_attendance = 'month'
+        self.structure.l10n_in_wps_register = False
+        run = self.env['hr.payslip.run'].create({'date_from': date(2026, 11, 1), 'date_to': date(2026, 11, 30),
+                                                 'structure_ids': [(6, 0, (self.india | other).ids)]})
+        run.action_generate()
+        slip = run.slip_ids.filtered(lambda s: s.employee_id == employee)
+        self.assertTrue(run.slip_ids.filtered(lambda s: s.employee_id == trainee))
+        run.set_lop(slip.id, 1)
+        run.set_leave(slip.id, 3)
+        rows = run._kerala_wps_rows()
+        codes = [r[0] for r in rows]
+        self.assertIn(employee.barcode, codes)
+        self.assertNotIn('TRNTEST1', codes, "the trainee's structure is not in the register")
+        row = rows[codes.index(employee.barcode)]
+        self.assertEqual(row[1], 'REGISTER T W O')
+        self.assertEqual(row[5], 'SALES REPRESENTATIVE')
+        self.assertEqual(row[8], 9447000000)
+        self.assertEqual((row[13], row[14], row[16]), (30, 1, 3), "the month's days, 1 loss of pay, 3 leave")
+        if 'kerala_wps_xls' in dict(run._export_formats()):
+            import xlrd
+            name, content, _mime = run._export('kerala_wps_xls')
+            self.assertEqual(name, 'salaryNOV2026.xls')
+            sheet = xlrd.open_workbook(file_contents=content).sheet_by_index(0)
+            self.assertEqual(sheet.ncols, 44)
+            self.assertEqual(sheet.cell_value(0, 12), 'Bank \nAccount Number')
+            self.assertEqual(sheet.cell_value(2 + codes.index(employee.barcode), 1), 'REGISTER T W O')
+            self.assertAlmostEqual(sheet.cell_value(len(rows) + 2, 41), sum(r[41] for r in rows), places=2)
+            self.assertEqual(sheet.cell_value(len(rows) + 16, 1), '* Date format should be dd/mm/yyyy')
 
     def test_ecr_and_esic(self):
         helper = self._indian('Ecr Helper', BASIC=11000, DA=3000)

@@ -24,6 +24,7 @@
                         <field name="l10n_in_tds_amount" invisible="l10n_in_tds_exempt"/>
                         <field name="l10n_in_pt_amount"/>
                         <field name="l10n_in_guardian_name"/>
+                        <field name="l10n_in_wps_designation" placeholder="the job title"/>
                         <field name="l10n_in_designation_code"/>
                     </group>
                 </group>
@@ -50,6 +51,9 @@
             <xpath expr="//field[@name='rule_ids']/list/field[@name='amount_type']" position="after">
                 <field name="l10n_in_wps_column" optional="hide"/>
             </xpath>
+            <field name="lop_mode" position="after">
+                <field name="l10n_in_wps_register"/>
+            </field>
         </field>
     </record>
 
@@ -61,6 +65,22 @@
             <field name="kind" position="after">
                 <field name="l10n_in_wps_column" optional="show"/>
             </field>
+        </field>
+    </record>
+
+    <record id="res_config_settings_view_form" model="ir.ui.view">
+        <field name="name">res.config.settings.form.payroll.in</field>
+        <field name="model">res.config.settings</field>
+        <field name="inherit_id" ref="ebshel_hr_payroll.res_config_settings_view_form"/>
+        <field name="arch" type="xml">
+            <block name="payroll_wps" position="inside">
+                <setting string="Kerala WPS Wage Register" company_dependent="1"
+                         help="What the register's Days of attendance column counts. Which employees it lists: the In the WPS Wage Register box of each salary structure.">
+                    <div class="content-group">
+                        <div class="row"><label for="l10n_in_wps_attendance" class="col-lg-5 o_light_label"/><field name="l10n_in_wps_attendance" class="col-lg-7"/></div>
+                    </div>
+                </setting>
+            </block>
         </field>
     </record>
 

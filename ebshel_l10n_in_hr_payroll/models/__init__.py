@@ -3,3 +3,5 @@ from . import hr_employee
 from . import salary_structure
 from . import hr_payslip
 from . import exports
+from . import res_company
+from . import res_config_settings

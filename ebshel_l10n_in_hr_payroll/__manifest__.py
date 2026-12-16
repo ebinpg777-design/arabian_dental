@@ -1,7 +1,7 @@
 # Part of ebshel_l10n_in_hr_payroll. See LICENSE file for full copyright and licensing details.
 {
     "name": "Payroll - India",
-    "version": "20.0.1.0.0",
+    "version": "20.0.1.1.0",
     "category": "Human Resources/Payroll",
     "summary": "Indian payroll on Payroll for Community: PF, ESI, professional tax, "
     "welfare fund and TDS; the Kerala WPS wage register, the EPF ECR file and the "
@@ -23,8 +23,10 @@ Indian statutory payroll for the *Payroll* module (ebshel_hr_payroll).
 * **Employee data**: UAN, PF member ID, ESI IP number, PAN, father / husband name,
   regime, and who is in PF, ESI and the welfare fund.
 * **Files**: the Kerala Wage Protection System wage register (the 44 columns of the
-  Labour Commissionerate's sheet), the EPF electronic challan-cum-return (ECR) and
-  the ESIC monthly contribution sheet.
+  Labour Commissionerate's sheet, as .xls like the upload sheet or as .xlsx; one
+  register a month over every pay run, the structures it lists ticked; the legal name
+  and the register's own designation), the EPF electronic challan-cum-return (ECR)
+  and the ESIC monthly contribution sheet.
 * UAN, ESI number and PAN on the printed payslip.
     """,
     "author": "Ebshel Technologies",

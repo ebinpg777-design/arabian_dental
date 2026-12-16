@@ -12,6 +12,7 @@
                 <field name="date_to" optional="hide"/>
                 <field name="days_paid" string="Paid Days"/>
                 <field name="days_lop" string="LOP" optional="show"/>
+                <field name="days_leave" string="Leave" optional="hide"/>
                 <field name="gross_amount" sum="Earnings"/>
                 <field name="deduction_amount" sum="Deductions"/>
                 <field name="net_amount" sum="Net Pay"/>
@@ -80,6 +81,7 @@
                     <field name="currency_id" invisible="1"/>
                     <field name="company_id" invisible="1"/>
                     <field name="days_manual" invisible="1"/>
+                    <field name="leave_manual" invisible="1"/>
                     <field name="statement" widget="payslip_statement" nolabel="1"/>
                     <notebook>
                         <page string="Days" name="days">
@@ -87,11 +89,12 @@
                                 <group string="Paid On">
                                     <field name="days_paid" readonly="state != 'draft'"/>
                                     <field name="days_lop" readonly="state != 'draft'"/>
+                                    <field name="days_leave" readonly="state != 'draft'"/>
                                     <field name="days_basis"/>
                                     <field name="overtime_hours" readonly="state != 'draft'"/>
                                     <button name="action_reset_days" type="object" string="Count the Days Again" class="btn-link px-0"
-                                            invisible="not days_manual or state != 'draft'" colspan="2"
-                                            help="The loss of pay days were typed by hand. Count them again from the time off and the attendance."/>
+                                            invisible="not (days_manual or leave_manual) or state != 'draft'" colspan="2"
+                                            help="The loss of pay or the leave days were typed by hand. Count them again from the time off and the attendance."/>
                                 </group>
                                 <group string="The Period">
                                     <field name="days_month"/>

@@ -29,6 +29,12 @@ class TestPayRun(PayrollCommon):
         self.assertEqual(len(run.sheet['rows']), 2)
         run.set_lop(run.slip_ids[0].id, 2)
         self.assertEqual(run.slip_ids[0].days_lop, 2.0)
+        # the leave taken, typed from a paper leave sheet, stays through computing again
+        run.set_leave(run.slip_ids[0].id, 4)
+        run.slip_ids[0].action_compute()
+        self.assertEqual(run.slip_ids[0].days_leave, 4.0)
+        self.assertEqual(run.slip_ids[0].days_lop, 2.0, "typing the leave leaves the loss of pay alone")
+        self.assertEqual(run.sheet['rows'][0]['leave'] + run.sheet['rows'][1]['leave'], 4.0)
         run.action_confirm()
         self.assertEqual(set(run.slip_ids.mapped('state')), {'done'})
         pay = self.env['hr.payslip.pay'].browse(run.action_open_pay()['res_id'])

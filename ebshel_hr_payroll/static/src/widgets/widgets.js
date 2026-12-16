@@ -111,6 +111,24 @@ export class PaySheet extends PayrollField {
         });
     }
 
+    async setLeave(row, ev) {
+        const days = parseFloat(ev.target.value);
+        if (Number.isNaN(days) || days < 0) {
+            ev.target.value = row.leave;
+            return;
+        }
+        this.state.busy = true;
+        try {
+            if (this.props.record.isDirty) {
+                await this.props.record.save();
+            }
+            await this.orm.call("hr.payslip.run", "set_leave", [[this.props.record.resId], row.id, days]);
+            await this.props.record.load();
+        } finally {
+            this.state.busy = false;
+        }
+    }
+
     async setLop(row, ev) {
         const days = parseFloat(ev.target.value);
         if (Number.isNaN(days) || days < 0) {

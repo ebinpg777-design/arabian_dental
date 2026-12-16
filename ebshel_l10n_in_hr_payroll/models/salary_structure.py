@@ -40,3 +40,12 @@ class PayslipInputType(models.Model):
     _inherit = 'hr.payslip.input.type'
 
     l10n_in_wps_column = fields.Selection(WPS_COLUMNS, string='Wage Register Column')
+
+
+class PayrollStructure(models.Model):
+    _inherit = 'hr.payroll.structure'
+
+    l10n_in_wps_register = fields.Boolean(
+        'In the WPS Wage Register', default=True,
+        help="Employees paid on this structure are listed in the Kerala WPS wage register. "
+             "Off for those paid outside it (contract staff, trainees, daily wages).")

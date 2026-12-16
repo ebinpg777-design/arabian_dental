@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<odoo>
+    <!-- The lab's two monthly files, a button each, beside the general Export -->
+    <record id="payslip_run_view_form" model="ir.ui.view">
+        <field name="name">hr.payslip.run.form.lab</field>
+        <field name="model">hr.payslip.run</field>
+        <field name="inherit_id" ref="ebshel_hr_payroll.payslip_run_view_form"/>
+        <field name="arch" type="xml">
+            <button name="action_export" position="before">
+                <button name="action_export_wps_register" type="object" string="WPS Register" icon="download"
+                        invisible="not slip_count"
+                        help="The Kerala WPS wage register of the month, as the Labour Commissionerate's sheet: every pay run of the month, the structures that are in the register."/>
+                <button name="action_export_salary_sheet" type="object" string="Salary Sheet" icon="download"
+                        invisible="not slip_count"
+                        help="The lab's monthly salary sheet: permanent staff, contract staff, trainees and daily wages, executives' commission and the staff list, from every pay run of the month."/>
+            </button>
+        </field>
+    </record>
+
+    <record id="payroll_structure_view_form" model="ir.ui.view">
+        <field name="name">hr.payroll.structure.form.lab</field>
+        <field name="model">hr.payroll.structure</field>
+        <field name="inherit_id" ref="ebshel_hr_payroll.payroll_structure_view_form"/>
+        <field name="arch" type="xml">
+            <field name="lop_mode" position="after">
+                <field name="lab_sheet"/>
+                <field name="lab_sheet_title" placeholder="the structure's name"/>
+            </field>
+        </field>
+    </record>
+
+    <!-- the payslip prints on the invoice's paper: the letterhead in the body, no
+         header band, the page number alone in the footer -->
+    <record id="ebshel_hr_payroll.action_report_payslip" model="ir.actions.report">
+        <field name="paperformat_id" ref="sale_custom.paperformat_lab_invoice"/>
+    </record>
+</odoo>

@@ -158,7 +158,7 @@ $pay-green: #2f855a;
     }
     .o_pay_sheet_head, .o_ps_main {
         display: grid;
-        grid-template-columns: minmax(180px, 2.4fr) repeat(5, minmax(84px, 1fr));
+        grid-template-columns: minmax(180px, 2.4fr) repeat(6, minmax(84px, 1fr));
         gap: 8px;
         align-items: center;
         padding: 5px 10px;
@@ -190,7 +190,7 @@ $pay-green: #2f855a;
         background: #fdf3e1;
         color: $pay-amber;
     }
-    .o_ps_lop { width: 70px; height: 28px; margin-left: auto; text-align: right; padding: 2px 6px; }
+    .o_ps_lop, .o_ps_leave { width: 70px; height: 28px; margin-left: auto; text-align: right; padding: 2px 6px; }
     .o_ps_change {
         display: block;
         font-size: 0.72rem;
@@ -434,7 +434,7 @@ $pay-green: #2f855a;
         .o_ps_emp { grid-column: 1 / -1; }
         .o_ps_num { display: flex; justify-content: space-between; gap: 6px; text-align: left; }
         .o_ps_cap { display: inline; color: $pay-muted; font-size: 0.75rem; font-weight: 400; }
-        .o_ps_lop { margin-left: 0; }
+        .o_ps_lop, .o_ps_leave { margin-left: 0; }
     }
     .o_pay_hist { grid-template-columns: 70px minmax(40px, 1fr) auto; .o_pay_hist_count, .o_pay_badge { display: none; } }
 }

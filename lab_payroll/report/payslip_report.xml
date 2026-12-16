@@ -1,0 +1,245 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<odoo>
+    <!--
+        The payslip on the lab's stationery: the sheet of the tax invoice
+        (sale_custom/report/tax_invoice_report.xml) - the letterhead card, the title in
+        the brand red with the month on the right, the employee in a card, the days of
+        the month in a strip, earnings beside deductions in the line table, and at the
+        foot of the page the net pay in words and figures, how it was paid, the
+        authorised signatory and the closing bar. The invoice's stylesheet
+        (.lab-invoice) does the drawing; payslip_report.scss adds the few pieces a
+        payslip needs.
+    -->
+    <template id="report_payslip_document">
+        <t t-call="sale_custom.external_layout_lab"
+           footer_class="'lab-brand'"
+           footer_minimal="True"
+           hide_letterhead="True">
+            <t t-set="st" t-value="o.statement"/>
+            <t t-set="employee" t-value="o.employee_id.sudo()"/>
+            <t t-set="version" t-value="o.version_id.sudo()"/>
+            <t t-set="bank" t-value="o.bank_account_id.sudo()"/>
+            <t t-set="company" t-value="o.company_id"/>
+            <t t-set="num" t-value="{'widget': 'float', 'precision': 2}"/>
+            <t t-set="mo" t-value="{'widget': 'monetary', 'display_currency': o.currency_id}"/>
+            <t t-set="month" t-value="o.date_from.strftime('%B %Y')"/>
+            <t t-set="count" t-value="max(len(st['earnings']), len(st['deductions']), 1)"/>
+            <t t-set="ids" t-value="[(label, value) for label, value in [
+                ('Date of joining', version.contract_date_start and version.contract_date_start.strftime('%d/%m/%Y')),
+                ('UAN', employee.l10n_in_uan), ('ESI No.', employee.l10n_in_esic_number),
+                ('PAN', employee.l10n_in_pan)] if value]"/>
+            <style>
+                html, body, #wrapwrap, main, .article { margin: 0 !important; padding: 0 !important; }
+            </style>
+            <div class="page lab-invoice lab-payslip">
+                <!-- the invoice's sheet: the closing block sits at the foot of the page
+                     however few lines the payslip has (353 mm, probed for this paper
+                     format - see the tax invoice) -->
+                <table class="oi-sheet" t-attf-style="height:{{o.env.context.get('lab_sheet_h', 353)}}mm;">
+                    <tr><td class="oi-sheet-top">
+
+                <t t-call="sale_custom.invoice_letterhead" company="company"/>
+
+                <!-- ── title ── -->
+                <table style="width:100%;border-collapse:collapse;margin-bottom:6px;">
+                    <tr>
+                        <td style="border:none;padding:0;vertical-align:bottom;">
+                            <div class="oi-title">PAYSLIP</div>
+                            <div class="psl-sub">Salary for <t t-out="month"/></div>
+                        </td>
+                        <td style="border:none;padding:0;text-align:right;vertical-align:bottom;">
+                            <div class="oi-numlabel">Pay month</div>
+                            <div class="oi-number" t-out="o.date_from.strftime('%b %Y').upper()"/>
+                            <div t-if="o.number" class="psl-ref">No. <t t-out="o.number"/></div>
+                            <div t-if="o.state == 'draft'" class="oi-stamp draft">DRAFT</div>
+                            <div t-elif="o.state == 'cancel'" class="oi-stamp cancel">CANCELLED</div>
+                            <div t-elif="o.state == 'paid'" class="oi-stamp paid">PAID<t t-if="o.payment_date"> ON <t t-out="o.payment_date.strftime('%d/%m/%Y')"/></t></div>
+                        </td>
+                    </tr>
+                </table>
+
+                <!-- ── the employee ── -->
+                <table class="oi-headrow">
+                    <tr>
+                        <td class="oi-billcell">
+                            <div class="oi-billcard">
+                                <table>
+                                    <tr>
+                                        <td style="vertical-align:top;">
+                                            <div class="oi-label">Employee</div>
+                                            <div class="oi-partyname" t-out="employee.legal_name or employee.name"/>
+                                            <div class="psl-line">
+                                                <t t-if="employee.barcode">Code <b t-out="employee.barcode"/></t>
+                                                <t t-if="employee.barcode and o.job_title"> · </t>
+                                                <t t-out="o.job_title or ''"/>
+                                                <t t-if="o.department_id and (employee.barcode or o.job_title)"> · </t>
+                                                <t t-out="o.department_id.name or ''"/>
+                                            </div>
+                                        </td>
+                                        <td t-if="ids" class="psl-idcell">
+                                            <table class="psl-ids">
+                                                <tr t-foreach="ids" t-as="item">
+                                                    <td class="k" t-out="item[0]"/>
+                                                    <td class="v" t-out="item[1]"/>
+                                                </tr>
+                                            </table>
+                                        </td>
+                                    </tr>
+                                </table>
+                            </div>
+                        </td>
+                    </tr>
+                </table>
+
+                <!-- ── the days of the month ── -->
+                <div class="oi-metacard psl-days">
+                    <table>
+                        <tr>
+                            <td t-foreach="o._lab_days()" t-as="day">
+                                <div class="oi-label" t-out="day[0]"/>
+                                <div class="oi-metaval" t-out="day[1]"/>
+                            </td>
+                        </tr>
+                    </table>
+                </div>
+
+                <!-- ── earnings beside deductions ── -->
+                <table class="oi-lines psl-lines">
+                    <thead>
+                        <tr>
+                            <th style="width:32%;">Earnings</th>
+                            <th style="width:18%;" class="num">Amount</th>
+                            <th style="width:32%;" class="psl-split">Deductions</th>
+                            <th style="width:18%;" class="num">Amount</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr t-foreach="range(count)" t-as="index">
+                            <t t-set="earning" t-value="st['earnings'][index] if index &lt; len(st['earnings']) else None"/>
+                            <t t-set="deduction" t-value="st['deductions'][index] if index &lt; len(st['deductions']) else None"/>
+                            <td><t t-if="earning" t-out="earning['name']"/></td>
+                            <td class="num"><t t-if="earning" t-out="earning['amount']" t-options="num"/></td>
+                            <td class="psl-split"><t t-if="deduction" t-out="deduction['name']"/></td>
+                            <td class="num"><t t-if="deduction" t-out="deduction['amount']" t-options="num"/></td>
+                        </tr>
+                    </tbody>
+                    <tfoot>
+                        <tr>
+                            <td>Total earnings</td>
+                            <td class="num"><t t-out="o.gross_amount" t-options="num"/></td>
+                            <td class="psl-split">Total deductions</td>
+                            <td class="num"><t t-out="o.deduction_amount" t-options="num"/></td>
+                        </tr>
+                    </tfoot>
+                </table>
+
+                <div t-if="o.leave_summary" class="psl-note"><span class="oi-label">Time off</span> <t t-out="o.leave_summary"/></div>
+                <div t-if="o.note" class="psl-note"><span class="oi-label">Note</span> <span t-field="o.note"/></div>
+
+                    </td></tr>
+                    <tr><td class="oi-sheet-foot">
+
+                <!-- ── net pay, in words and figures ── -->
+                <table style="width:100%;border-collapse:collapse;margin-top:6px;page-break-inside:avoid;">
+                    <tr>
+                        <td style="width:52%;border:none;padding:0 22px 0 0;vertical-align:top;">
+                            <div class="oi-label">Net pay in words</div>
+                            <div class="oi-words" t-out="o._lab_words()"/>
+                        </td>
+                        <td style="border:none;padding:0;vertical-align:top;">
+                            <table class="oi-totals">
+                                <tr class="tax">
+                                    <td class="k">Total earnings</td>
+                                    <td class="v"><t t-out="o.gross_amount" t-options="num"/></td>
+                                </tr>
+                                <tr class="tax">
+                                    <td class="k">Total deductions</td>
+                                    <td class="v"><t t-out="o.deduction_amount" t-options="num"/></td>
+                                </tr>
+                                <tr class="total">
+                                    <td>Net pay</td>
+                                    <td class="v"><t t-out="o.net_amount" t-options="mo"/></td>
+                                </tr>
+                            </table>
+                        </td>
+                    </tr>
+                </table>
+
+                <!-- ── how it was paid, and who signs ── -->
+                <table style="width:100%;border-collapse:collapse;margin-top:6px;page-break-inside:avoid;">
+                    <tr>
+                        <td style="width:64%;border:none;padding:0;vertical-align:top;">
+                            <div class="oi-paycard">
+                                <div class="oi-qrtitle">Payment</div>
+                                <table class="oi-bankrows">
+                                    <tr>
+                                        <td class="k">Paid by</td>
+                                        <td class="v"><span t-field="o.pay_mode"/></td>
+                                    </tr>
+                                    <t t-if="o.pay_mode == 'bank' and bank">
+                                        <tr t-if="bank.bank_name">
+                                            <td class="k">Bank</td>
+                                            <td class="v" t-out="(bank.bank_name or '').upper()"/>
+                                        </tr>
+                                        <tr>
+                                            <td class="k">A/c No</td>
+                                            <td class="v" t-out="'XXXX' + (bank.account_number or '')[-4:]"/>
+                                        </tr>
+                                        <tr t-if="bank.bank_bic">
+                                            <td class="k">IFSC</td>
+                                            <td class="v" t-out="(bank.bank_bic or '').upper()"/>
+                                        </tr>
+                                    </t>
+                                    <tr t-if="o.payment_date">
+                                        <td class="k">Paid on</td>
+                                        <td class="v" t-out="o.payment_date.strftime('%d/%m/%Y')"/>
+                                    </tr>
+                                    <tr t-if="o.payment_ref">
+                                        <td class="k">Reference</td>
+                                        <td class="v" t-out="o.payment_ref"/>
+                                    </tr>
+                                </table>
+                                <!-- what the lab pays on top: not part of the net pay -->
+                                <div t-if="st['employer']" class="psl-employer">
+                                    Paid by the lab on top of the salary:
+                                    <t t-foreach="st['employer']" t-as="line">
+                                        <t t-out="line['name']"/> <b t-out="line['amount']" t-options="num"/><t t-if="not line_last"> · </t>
+                                    </t>
+                                </div>
+                            </div>
+                        </td>
+                        <td style="border:none;padding:0 0 0 10px;vertical-align:bottom;">
+                            <div class="oi-sign">
+                                <div class="oi-label">Authorised signatory</div>
+                                <img t-if="company.invoice_signature" t-att-src="image_data_uri(company.invoice_signature)"/>
+                                <div t-else="" class="psl-signspace"/>
+                                <div class="oi-signfor">For <span t-field="company.name"/></div>
+                            </div>
+                        </td>
+                    </tr>
+                </table>
+
+                <!-- the closing bar: a red rule, the note and the website -->
+                <div class="oi-foot">
+                    <table>
+                        <tr>
+                            <td class="oi-footnote">Salary statement for <t t-out="month"/> · confidential</td>
+                            <td class="oi-footsite"><t t-out="(company.website or '').replace('https://', '').replace('http://', '').rstrip('/')"/></td>
+                        </tr>
+                    </table>
+                </div>
+
+                    </td></tr>
+                </table>
+            </div>
+        </t>
+    </template>
+
+    <!-- Every payslip print - the Print button, a pay run's Print Payslips, the
+         e-mailed copy - comes out on the lab's stationery. -->
+    <template id="report_payslip" inherit_id="ebshel_hr_payroll.report_payslip">
+        <xpath expr="//t[@t-call='web.external_layout']" position="replace">
+            <t t-call="lab_payroll.report_payslip_document" o="o"/>
+        </xpath>
+    </template>
+</odoo>

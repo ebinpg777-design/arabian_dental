@@ -60,7 +60,7 @@ class HrPayslipRun(models.Model):
             run.net_amount = sum(slips.mapped('net_amount'))
             run.employer_amount = sum(slips.mapped('employer_amount'))
 
-    @api.depends('slip_ids.net_amount', 'slip_ids.state', 'slip_ids.days_lop', 'slip_ids.issue')
+    @api.depends('slip_ids.net_amount', 'slip_ids.state', 'slip_ids.days_lop', 'slip_ids.days_leave', 'slip_ids.issue')
     def _compute_sheet(self):
         """The pay sheet the form shows: one row per payslip, its lines as chips."""
         for run in self:
@@ -79,7 +79,8 @@ class HrPayslipRun(models.Model):
                 rows.append({
                     'id': slip.id, 'employee': slip.employee_id.name,
                     'department': slip.department_id.name or '', 'job': slip.job_title or '',
-                    'paid': slip.days_paid, 'lop': slip.days_lop, 'basis': slip.days_basis,
+                    'paid': slip.days_paid, 'lop': slip.days_lop, 'leave': slip.days_leave,
+                    'basis': slip.days_basis,
                     'gross': slip.gross_amount, 'deduction': slip.deduction_amount,
                     'net': slip.net_amount, 'previous': slip.previous_net,
                     'issue': slip.issue or '', 'state': slip.state, 'lines': lines,
@@ -240,6 +241,16 @@ class HrPayslipRun(models.Model):
             raise UserError(self.env._("Only a draft payslip of this pay run can be changed."))
         slip.write({'days_lop': max(0.0, float(days or 0.0)), 'days_manual': True})
         slip.action_compute()
+        return True
+
+    def set_leave(self, slip_id, days):
+        """The pay sheet typed the leave taken by one payslip's employee. Only the
+        count changes: what is unpaid is the loss of pay, typed beside it."""
+        self.ensure_one()
+        slip = self.slip_ids.filtered(lambda s: s.id == slip_id and s.state == 'draft')
+        if not slip:
+            raise UserError(self.env._("Only a draft payslip of this pay run can be changed."))
+        slip.write({'days_leave': max(0.0, float(days or 0.0)), 'leave_manual': True})
         return True
 
     # ------------------------------------------------------------------ the desk

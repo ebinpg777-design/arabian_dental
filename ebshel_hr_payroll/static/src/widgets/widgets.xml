@@ -110,6 +110,7 @@
             <div class="o_pay_sheet_head">
                 <span class="o_ps_emp">Employee</span>
                 <span class="o_ps_num">Paid days</span>
+                <span class="o_ps_num">Leave taken</span>
                 <span class="o_ps_num">Loss of pay</span>
                 <span class="o_ps_num">Earnings</span>
                 <span class="o_ps_num">Deductions</span>
@@ -125,6 +126,13 @@
                         </span>
                     </span>
                     <span class="o_ps_num"><span class="o_ps_cap">Paid days</span><t t-out="this.number(row.paid)"/></span>
+                    <span class="o_ps_num" t-on-click.stop="() => {}">
+                        <span class="o_ps_cap">Leave taken</span>
+                        <input t-if="this.data.editable and row.state === 'draft'" type="number" min="0" step="0.5"
+                               class="o_ps_leave form-control" t-att-value="row.leave"
+                               t-on-change="(ev) => this.setLeave(row, ev)" t-att-disabled="this.state.busy"/>
+                        <t t-else="" t-out="this.number(row.leave)"/>
+                    </span>
                     <span class="o_ps_num" t-on-click.stop="() => {}">
                         <span class="o_ps_cap">Loss of pay</span>
                         <input t-if="this.data.editable and row.state === 'draft'" type="number" min="0" step="0.5"
