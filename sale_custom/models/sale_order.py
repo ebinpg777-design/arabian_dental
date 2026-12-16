@@ -42,6 +42,11 @@ class SaleOrder(models.Model):
         string='Gender', tracking=True)
     modification = fields.Char(string='Modifications', tracking=True)
     instruction = fields.Char(string='Special Instructions', tracking=True)
+    # The rest of the case slip's "Anything special": the executive's notes for the
+    # lab and the photo of the case. They stopped at the slip; the order, the job
+    # sheet and the manufacturing order show them now. (client, 2026-12-16)
+    lab_note = fields.Text(string='Notes for the Lab', tracking=True)
+    case_photo = fields.Image(string='Case Photo', max_width=1400, max_height=1400)
     # Picked from Sales > Configuration > Dental Masters > Materials, as on Odoo 17
     # (dental_sale's material_name). Migrated orders carried it in the instructions.
     material_id = fields.Many2one('lab.material', string='Material', tracking=True,

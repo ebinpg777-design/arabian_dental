@@ -99,6 +99,17 @@
                                 </div>
                             </div>
 
+                            <!-- the case slip's "Anything special" (client, 2026-12-16) -->
+                            <div t-if="o.sale_id and (o.sale_id.modification or o.sale_id.instruction or o.sale_id.lab_note or o.sale_id.case_photo)"
+                                 style="font-size:13px;margin-top:4px;border:1px solid #999;padding:3px 6px;">
+                                <img t-if="o.sale_id.case_photo" t-att-src="image_data_uri(o.sale_id.case_photo)"
+                                     style="float:right;max-height:70px;max-width:90px;margin-left:6px;"/>
+                                <div t-if="o.sale_id.modification"><strong>Modifications:</strong> <span t-out="o.sale_id.modification"/></div>
+                                <div t-if="o.sale_id.instruction"><strong>Special instructions:</strong> <span t-out="o.sale_id.instruction"/></div>
+                                <div t-if="o.sale_id.lab_note"><strong>Notes for the lab:</strong> <span t-out="o.sale_id.lab_note"/></div>
+                                <div style="clear:both;"/>
+                            </div>
+
                             <!-- Where this job still has to go. A card that names the
                                  route is a card a bench can act on without asking, and
                                  the ticks are how a floor keeps its place between

@@ -140,8 +140,6 @@
                             <field name="age"/>
                             <field name="gender"/>
                             <field name="send_through"/>
-                            <field name="modification"/>
-                            <field name="instruction"/>
                             <field name="register_person_id"/>
                         </group>
                         <group string="Work">
@@ -181,6 +179,27 @@
                         <field name="wax_bite"/>
                     </group>
                 </group>
+            </xpath>
+
+            <!-- ANYTHING SPECIAL, where the counter and the floor look first: the top of
+                 the Order Lines tab, above the items it is about. Modifications and
+                 Special Instructions sat in the Registration Details tab, and the case
+                 slip's notes for the lab and its photo never reached the order at all.
+                 (client, 2026-12-16: "should show in SO form view visible in first tab") -->
+            <xpath expr="//page[@name='order_lines']/field[@name='order_line']" position="before">
+                <div class="o_lab_special">
+                    <div class="o_lab_special_h"><i class="fa fa-pencil me-1" title="Anything special"/>Anything special</div>
+                    <group name="lab_special" class="mt-0 mb-1">
+                        <group>
+                            <field name="modification" placeholder="e.g. extra clasp on 16"/>
+                            <field name="instruction" placeholder="e.g. deliver before Friday"/>
+                            <field name="lab_note" placeholder="Notes for the lab"/>
+                        </group>
+                        <group>
+                            <field name="case_photo" widget="image" options="{'size': [0, 110]}"/>
+                        </group>
+                    </group>
+                </div>
             </xpath>
 
             <!-- Once a case is confirmed its lines are frozen (client, 2026-08-17): the

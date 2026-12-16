@@ -71,6 +71,17 @@
                             <field name="lab_pre_cutting_model" widget="badges_selection" nolabel="1"/>
                         </div>
                     </div>
+                    <!-- the case slip's "Anything special", read off the order (client,
+                         2026-12-16: "also in job card and MO") -->
+                    <div class="o_lps_special" invisible="not (lab_modification or lab_instruction or lab_note or lab_case_photo)">
+                        <div class="o_lps_special_text">
+                            <div class="o_lps_label">Anything special</div>
+                            <div invisible="not lab_modification"><b>Modifications:</b> <field name="lab_modification" readonly="1" nolabel="1" class="oe_inline"/></div>
+                            <div invisible="not lab_instruction"><b>Special instructions:</b> <field name="lab_instruction" readonly="1" nolabel="1" class="oe_inline"/></div>
+                            <div invisible="not lab_note"><b>Notes for the lab:</b> <field name="lab_note" readonly="1" nolabel="1" class="oe_inline"/></div>
+                        </div>
+                        <field name="lab_case_photo" widget="image" readonly="1" nolabel="1" options="{'size': [0, 110]}" invisible="not lab_case_photo"/>
+                    </div>
                     <div class="o_lps_note">
                         <i class="fa fa-info-circle me-1" title="Saved on the order"/>
                         Saved on the order: every job of this case shows the same answers.

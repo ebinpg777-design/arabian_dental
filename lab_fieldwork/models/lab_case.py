@@ -536,6 +536,14 @@ class LabCase(models.Model):
         if ('line_ids' in vals or 'needs_doctor_call' in vals) \
                 and not self.env.context.get('fw_empty_checked'):
             self._ask_doctor_when_empty()
+        # Notes for the lab stay open on a submitted slip: a note added later is
+        # news for the bench, so it goes on the order straight away, whatever the
+        # order's stage. (client, 2026-12-16)
+        if 'note' in vals:
+            for case in self.filtered('sale_order_id'):
+                order = case.sudo().sale_order_id
+                if (order.lab_note or False) != (case.note or False):
+                    order.lab_note = case.note or False
         return result
 
     def unlink(self):
@@ -847,6 +855,10 @@ class LabCase(models.Model):
             'wax_bite': self.wax_bite,
             'send_through': self.send_through_id.id or False,
             'modification': self.modification,
+            # the rest of "Anything special" (client, 2026-12-16: the notes for the lab
+            # and the photo never reached the order)
+            'lab_note': self.note or False,
+            'case_photo': self.photo or False,
             # The question goes with the flag. A flag with no question is an instruction
             # to ring somebody about something.
             'instruction': ', '.join(filter(None, [

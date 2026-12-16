@@ -1,0 +1,12 @@
+// "Anything special" at the top of the order's Order Lines tab: the case slip's
+// modifications, instructions, notes for the lab and photo, set apart by a rule on
+// the left in the slip's own pink, so the bench sees it before the items.
+.o_form_view .o_lab_special {
+    border-left: 3px solid #d6336c;
+    background: #fdf2f6;
+    border-radius: 4px;
+    padding: 6px 12px 2px;
+    margin: 4px 0 10px;
+    .o_lab_special_h { font-weight: 700; color: #a61e4d; font-size: 0.9rem; }
+    .o_field_image img { border-radius: 4px; }
+}

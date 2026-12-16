@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 {
     'name': 'Sales Custom',
-    'version': '20.0.1.70.0',
+    'version': '20.0.1.71.0',
     'category': 'Sales',
     'summary': 'Dental lab customization: per-patient orders, MRP job cards, GST invoicing, daily sales',
     'description': """
@@ -78,6 +78,7 @@ Re-implemented for Odoo 19. Provides:
     'assets': {
         'web.assets_backend': [
             'sale_custom/static/src/scss/fdi_teeth_field.scss',
+            'sale_custom/static/src/scss/order_special.scss',
             'sale_custom/static/src/js/fdi_teeth_field.js',
             'sale_custom/static/src/xml/fdi_teeth_field.xml',
             'sale_custom/static/src/scss/auth_card_wizard.scss',

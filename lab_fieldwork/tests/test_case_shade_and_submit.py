@@ -271,3 +271,18 @@ class TestCaseShadeAndSubmit(TransactionCase):
         case.action_submit()
         self.assertTrue(case.sudo().sale_order_id, "both jaws hold both teeth")
 
+
+    # ------------------------------------------------------------ anything special
+    def test_anything_special_reaches_the_order(self):
+        """client, 2026-12-16: "The info entering in anything special not coming in SO
+        form view" - the notes for the lab and the photo went nowhere."""
+        photo = ('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==')
+        case = self._case(modification='Extra clasp', instruction='Before Friday', note='Buckal tube', photo=photo)
+        case.action_submit()
+        order = case.sudo().sale_order_id
+        self.assertEqual((order.modification, order.instruction, order.lab_note),
+                         ('Extra clasp', 'Before Friday', 'Buckal tube'))
+        self.assertTrue(order.case_photo)
+        # a note added to the submitted slip is on the order at once
+        case.write({'note': 'Buckal tube on 16 and 26'})
+        self.assertEqual(order.lab_note, 'Buckal tube on 16 and 26')

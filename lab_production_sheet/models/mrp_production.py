@@ -51,6 +51,11 @@ class MrpProduction(models.Model):
         string='Impression Tray', compute='_compute_lab_order_answers',
         inverse=lambda self: self._lab_write_order_answer('lab_impression_tray'))
     lab_teeth = fields.Char(related='sale_line_id.teeth', string='Teeth (FDI)')
+    # the case slip's "Anything special", as the order holds it (client, 2026-12-16)
+    lab_modification = fields.Char(related='sale_id.modification', string='Modifications')
+    lab_instruction = fields.Char(related='sale_id.instruction', string='Special Instructions')
+    lab_note = fields.Text(related='sale_id.lab_note', string='Notes for the Lab')
+    lab_case_photo = fields.Image(related='sale_id.case_photo', string='Case Photo')
     # every material that came, as the order holds them (client, 2026-12-14)
     lab_impression_material_ids = fields.Many2many(
         'lab.impression.material', string='Impression',
@@ -346,6 +351,8 @@ class MrpProduction(models.Model):
             'bag': ', '.join(bag),
             'modification': order.modification or '',
             'instruction': order.instruction or '',
+            'lab_note': order.lab_note or '',
+            'photo': order.case_photo or False,
             'model': named('model'),
             # every model preparation line: Wax Up's is Cutting, Scooping and Blocking
             # since 2026-11-27, each with its own technician

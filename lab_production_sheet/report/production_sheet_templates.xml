@@ -373,10 +373,29 @@
                              t-out="o.name"/>
                     </div>
 
+                    <!-- the case slip's "Anything special" (client, 2026-12-16): the
+                         instructions as before, the modifications and the notes for the
+                         lab when there are any, and the photo beside them -->
                     <table class="ps-box" style="margin:2mm 0;">
+                        <tr class="ps-row" t-if="s['modification']">
+                            <td class="ps-k">Modifications</td>
+                            <td class="ps-v" t-out="s['modification']"/>
+                            <td t-if="s['photo']" class="ps-photo" t-att-rowspan="2 + bool(s['lab_note'])"
+                                style="width:24mm;padding:.5mm;text-align:center;vertical-align:middle;">
+                                <img t-att-src="image_data_uri(s['photo'])" style="max-width:23mm;max-height:20mm;"/>
+                            </td>
+                        </tr>
                         <tr class="ps-row">
                             <td class="ps-k">Special instructions</td>
                             <td class="ps-v" t-out="s['instruction']"/>
+                            <td t-if="s['photo'] and not s['modification']" class="ps-photo" t-att-rowspan="1 + bool(s['lab_note'])"
+                                style="width:24mm;padding:.5mm;text-align:center;vertical-align:middle;">
+                                <img t-att-src="image_data_uri(s['photo'])" style="max-width:23mm;max-height:20mm;"/>
+                            </td>
+                        </tr>
+                        <tr class="ps-row" t-if="s['lab_note']">
+                            <td class="ps-k">Notes for the lab</td>
+                            <td class="ps-v" t-out="s['lab_note']"/>
                         </tr>
                     </table>
                 </td>
