@@ -69,10 +69,15 @@ class SaleOrder(models.Model):
     trial_state = fields.Selection(
         TRIAL_STATES, 'Trial Stage', compute='_compute_trial_state', store=True,
         index='btree_not_null', group_expand='_expand_trial_states')
+    # INDEXED, both: the trial's stage follows its job's steps, so every step that
+    # changes state anywhere on the floor asks "which trial is this job the work
+    # of?". Without an index that was a full read of sale_order per change -
+    # and once per job on a run of many.
     trial_job_id = fields.Many2one('mrp.production', 'Trial Work', copy=False, readonly=True,
+                                   index='btree_not_null',
                                    help="The job sent to the clinic: the bench's job sheet.")
     trial_final_job_id = fields.Many2one(
-        'mrp.production', 'Final Work', copy=False, readonly=True,
+        'mrp.production', 'Final Work', copy=False, readonly=True, index='btree_not_null',
         help="The case's own job, made when the trial was sent. It waits for the "
              "doctor's word and goes on from the step the department chooses.")
     trial_cut_step_ids = fields.Many2many(

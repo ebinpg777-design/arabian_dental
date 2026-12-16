@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 {
     'name': 'Lab Trials',
-    'version': '20.0.1.0.1',
+    'version': '20.0.1.0.2',
     'summary': "Resin, metal and bisque trials: sent from the bench, decided by the department",
     'description': """
 A trial is the work in hand sent to the clinic before it is finished - a resin

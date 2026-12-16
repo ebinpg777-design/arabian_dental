@@ -268,6 +268,17 @@ class TestTrial(TransactionCase):
         piece = job.move_finished_ids.filtered(lambda m: m.product_id == self.product and m.state != 'cancel')
         self.assertEqual(piece.move_dest_ids.picking_id.sale_id, order)
 
+    def test_the_floor_is_not_slowed_by_trials(self):
+        """Every step that changes state asks which trial its job belongs to: that
+        look-up reads an index, never the whole of sale_order."""
+        Order = self.env['sale.order']
+        for name in ('trial_job_id', 'trial_final_job_id', 'trial_of_id'):
+            self.assertTrue(Order._fields[name].index, name)
+        self.env.cr.execute(
+            "SELECT count(*) FROM pg_indexes WHERE tablename = 'sale_order' "
+            "AND indexdef LIKE '%(trial_job_id)%'")
+        self.assertTrue(self.env.cr.fetchone()[0], "the index exists in the database")
+
     def test_a_trial_stays_a_trial(self):
         order, job = self._order()
         trial, _result = self._send(job)
