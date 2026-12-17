@@ -270,6 +270,12 @@ class TestApprovingExpenses(ExpenseDeskCommon):
     def test_the_employee_reads_who_it_waits_for(self):
         _expense, data = self._add(submit=True)
         self.assertEqual(data['mine']['days'][0]['rows'][0]['waits_for'], 'Desk Boss')
+        # a manager with no right to approve expenses is not who it waits for
+        plain = self.env['hr.employee'].create({'name': 'Desk Lead', 'user_id': self.loner.id})
+        self.other_employee.write({'parent_id': plain.id, 'expense_manager_id': False})
+        expense, data = self._add(user=self.other, submit=True)
+        self.assertEqual(expense.state, 'submitted')
+        self.assertNotEqual(data['mine']['days'][0]['rows'][0]['waits_for'], 'Desk No Employee')
 
     def test_a_possible_duplicate_is_marked(self):
         self._add(amount=75, submit=True)

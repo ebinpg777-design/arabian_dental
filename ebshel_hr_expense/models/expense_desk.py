@@ -49,10 +49,14 @@ class HrExpense(models.Model):
         self.ensure_one()
         if self.state != 'submitted':
             return ''
-        manager = self.sudo().manager_id
-        if not manager:
-            manager = self.sudo()._get_default_responsible_for_approval()
-        return manager.name or _("the expenses approver")
+        expense = self.sudo()
+        manager = expense.manager_id or expense._get_default_responsible_for_approval()
+        # Odoo names the employee's manager even when that manager has no right to
+        # approve expenses: then it is not them the expense waits for
+        if manager and (manager == expense.employee_id.expense_manager_id
+                        or manager.has_group('hr_expense.group_hr_expense_team_approver')):
+            return manager.name
+        return _("the expenses approver")
 
     # ------------------------------------------------------------------ pieces
     @api.model
