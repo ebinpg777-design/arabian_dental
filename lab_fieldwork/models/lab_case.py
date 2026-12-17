@@ -522,13 +522,24 @@ class LabCase(models.Model):
     # when a NEW form opens, with no lines yet, so every case opened with the call
     # switched on. The save does it; the empty items box says so beforehand.
 
+    @api.model
+    def _drop_unsaved_deletes(self, vals):
+        """A phone may ask to delete an item that was never saved (the bin tapped twice):
+        its id is the browser's own ("virtual_392"), and there is nothing to delete."""
+        if not any(len(c) > 1 and c[0] in (2, 3) and isinstance(c[1], str) for c in vals.get('line_ids') or []
+                   if isinstance(c, (list, tuple))):
+            return vals
+        return dict(vals, line_ids=[c for c in vals['line_ids']
+                                    if not (c[0] in (2, 3) and isinstance(c[1], str))])
+
     @api.model_create_multi
     def create(self, vals_list):
-        cases = super().create(vals_list)
+        cases = super().create([self._drop_unsaved_deletes(vals) for vals in vals_list])
         cases._ask_doctor_when_empty()
         return cases
 
     def write(self, vals):
+        vals = self._drop_unsaved_deletes(vals)
         # The shade of the case, before it changes: the items that carry it follow
         # the new one; an item given a shade of its own keeps it.
         shade_before = {case.id: case.colour_id for case in self} \

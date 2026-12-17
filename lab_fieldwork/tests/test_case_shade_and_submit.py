@@ -47,6 +47,14 @@ class TestCaseShadeAndSubmit(TransactionCase):
                          (0, 0, {'product_id': self.bridge.id, 'ul': 'lower', 'quantity': 3})],
         }, **vals))
 
+    # ---------------------------------------------------------- the bin tapped twice
+    def test_a_delete_of_an_item_never_saved_does_not_stop_the_case(self):
+        items = [(0, 0, {'product_id': self.crown.id, 'ul': 'upper', 'quantity': 1})]
+        case = self._case(line_ids=items + [[2, 'virtual_392'], [2, 'virtual_393', 0]])
+        self.assertEqual(case.line_ids.product_id, self.crown)
+        case.write({'line_ids': [[2, 'virtual_400'], [2, case.line_ids.id]]})
+        self.assertFalse(case.line_ids, "a real item is still deleted")
+
     # ---------------------------------------------------------- order on submit
     def test_a_case_on_an_open_visit_is_an_order_as_soon_as_it_is_submitted(self):
         visit = self._visit()

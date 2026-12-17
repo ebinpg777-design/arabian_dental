@@ -161,11 +161,24 @@ export class FwCaseItems extends Component {
     onNote(line, ev) {
         line.record.update({ note: ev.target.value || false });
     }
+    /**
+     * Off the list, once. A second tap on the bin of an item not saved yet, before the
+     * first has gone through, left a delete for a line that does not exist, and the case
+     * could not be saved any more. (2026-12-17)
+     */
+    async takeOff(record) {
+        this.goneRecords = this.goneRecords || new Set();
+        if (this.goneRecords.has(record.id)) {
+            return;
+        }
+        this.goneRecords.add(record.id);
+        await this.list.delete(record);
+    }
     async remove(line) {
         if (this.readonly) {
             return;
         }
-        await this.list.delete(line.record);
+        await this.takeOff(line.record);
     }
     async duplicate(line) {
         if (this.readonly || !line.productId) {
@@ -354,7 +367,7 @@ export class FwCaseItems extends Component {
         if (line.qty > 1) {
             line.record.update({ quantity: line.qty - 1 });
         } else {
-            await this.list.delete(line.record);
+            await this.takeOff(line.record);
         }
         this.state.added = Math.max(0, this.state.added - 1);
     }
