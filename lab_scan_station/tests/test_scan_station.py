@@ -6,7 +6,7 @@ scan and MO process and 3D printing machines together")
 """
 from odoo.exceptions import AccessError
 from odoo.service.model import call_kw
-from odoo.tests import TransactionCase, tagged
+from odoo.tests import Form, TransactionCase, tagged
 
 
 @tagged('post_install', '-at_install')
@@ -27,8 +27,10 @@ class TestScanStation(TransactionCase):
 
         cls.lead = user('SS Lead', floor)
         cls.tech = user('SS Tech', floor)
-        cls.desk = user('SS Desk', floor + [ref('lab_scan_register.group_scan_user').id,
-                                            ref('sales_team.group_sale_salesman').id])
+        # like the lab's own: registers scans, and has no Sales right
+        cls.desk = user('SS Desk', floor + [ref('lab_scan_register.group_scan_user').id])
+        # ...and one from the office, who may not even read an order
+        cls.clerk = user('SS Clerk', [ref('base.group_user').id, ref('lab_scan_register.group_scan_user').id])
         cls.office = user('SS Office', [ref('base.group_user').id])
         people = cls.lead | cls.tech | cls.desk
         Bench = cls.env['mrp.workcenter']
@@ -159,6 +161,60 @@ class TestScanStation(TransactionCase):
         self.assertTrue(lab[ready.id]['quotation'], "its order still waits to be confirmed")
 
     # ------------------------------------------------------------------ at the bench
+    def test_whoever_registers_scans_makes_the_order(self):
+        """No Sales right: "You are not allowed to create 'Sales Order'" on the desk
+        (client, 2026-12-17). The order is made under the person's own name."""
+        Order = self.env['sale.order']
+        self.assertFalse(Order.with_user(self.desk).has_access('create'))
+        self.assertFalse(Order.with_user(self.clerk).has_access('read'))
+        for confirm_order in (False, True):
+            self.env.company.lab_scan_confirm_order = confirm_order
+            for person in (self.desk, self.clerk):
+                with self.subTest(person=person.name, confirm_order=confirm_order):
+                    scan = self.env['lab.scan'].with_user(person).create({
+                        'partner_id': self.clinic.id,
+                        'line_ids': [(0, 0, {'patient_name': 'Sakeena', 'product_id': self.product.id})]})
+                    self.env['ir.attachment'].with_user(person).create({
+                        'name': 'upper.stl', 'raw': b'solid', 'res_model': 'lab.scan', 'res_id': scan.id})
+                    scan.action_confirm()
+                    order = scan.sudo().sale_order_id
+                    self.assertTrue(order)
+                    self.assertEqual(scan.name, order.name)
+                    self.assertEqual(order.create_uid, person, "under their own name")
+                    self.assertEqual(order.user_id & person, self.env['res.users'], "not its salesperson")
+                    # a file that arrives afterwards reaches the order too
+                    scan.write({'attachment_ids': [(0, 0, {'name': 'lower.stl', 'raw': b'solid 2'})]})
+                    self.assertIn('lower.stl', self.env['ir.attachment'].search(
+                        [('res_model', '=', 'sale.order'), ('res_id', '=', order.id)]).mapped('name'))
+                    self.assertTrue(scan.action_view_orders())
+                    # what the form reads back after the button
+                    self.assertTrue(scan.web_read({'name': {}, 'sale_order_id': {'fields': {'display_name': {}}},
+                                                   'order_state': {}, 'order_count': {}}))
+                    desk = self.env['lab.station'].with_user(person).scan_desk()
+                    self.assertIn(order.name, [r['name'] for r in desk['lab']])
+
+    def test_the_register_is_filled_in_with_no_right_on_orders(self):
+        for view in ('lab_scan_register.view_scan_form', 'lab_scan_station.view_scan_form_desk'):
+            with self.subTest(view=view):
+                form = Form(self.env['lab.scan'].with_user(self.clerk), view=view)
+                form.partner_id = self.clinic
+                with form.line_ids.new() as line:
+                    line.patient_name = 'Sakeena'
+                    line.product_id = self.product
+                scan = form.save()
+                scan.action_confirm()
+                Form(scan, view=view)        # opens again, with its order
+                self.assertTrue(scan.sudo().sale_order_id)
+
+    def test_making_the_order_gives_no_other_right(self):
+        Order = self.env['sale.order']
+        scan = self._scan(confirm=False)
+        with self.assertRaises(AccessError):
+            Order.with_user(self.desk).create({'partner_id': self.clinic.id})
+        with self.assertRaises(AccessError):
+            scan.with_user(self.office).action_confirm()
+        self.assertFalse(scan.sale_order_id)
+
     def test_a_scan_with_no_group_becomes_its_order(self):
         """"Arrived From" is optional on the desk's New scan too."""
         for source in ('whatsapp', 'email', 'transfer'):

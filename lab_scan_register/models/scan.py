@@ -121,8 +121,9 @@ class Scan(models.Model):
     date_delivery = fields.Date('Delivery Date', compute='_compute_lines', store=True,
                                 help="The earliest delivery date asked for on any patient.")
     priority = fields.Selection(PRIORITIES, string='Priority', compute='_compute_lines', store=True)
-    order_ids = fields.Many2many('sale.order', compute='_compute_orders', string='Orders')
-    order_count = fields.Integer('Order Count', compute='_compute_orders')
+    # elevated: a register is read by people with no right on orders at all
+    order_ids = fields.Many2many('sale.order', compute='_compute_orders', compute_sudo=True, string='Orders')
+    order_count = fields.Integer('Order Count', compute='_compute_orders', compute_sudo=True)
     delivery_at_risk = fields.Boolean('Delivery at Risk', compute='_compute_delivery_at_risk',
                                       search='_search_delivery_at_risk')
     duplicate_count = fields.Integer('Duplicates', compute='_compute_duplicate_count')

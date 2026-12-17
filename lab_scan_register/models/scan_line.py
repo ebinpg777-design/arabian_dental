@@ -228,9 +228,11 @@ class ScanLine(models.Model):
         """Earlier orders for the same patient at the same clinic: a rescan, a remake
         or a second appliance - the order to look at before making this one."""
         SaleOrder = self.env['sale.order']
+        # nothing to count for somebody who may not open the orders it would lead to
+        may_look = SaleOrder.has_access('read')
         for line in self:
             line.history_count = SaleOrder.search_count(line._history_domain()) \
-                if line.scan_id.partner_id and (line.patient_name or '').strip() else 0
+                if may_look and line.scan_id.partner_id and (line.patient_name or '').strip() else 0
 
     @api.depends('patient_name', 'scan_id.name')
     def _compute_display_name(self):

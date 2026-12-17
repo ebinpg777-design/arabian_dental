@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 {
     'name': 'Scans on the Station Board',
-    'version': '20.0.1.0.1',
+    'version': '20.0.1.0.2',
     'category': 'Manufacturing',
     'summary': "Where the scan is the order: the register follows its job through the benches "
                "and onto the 3D printer, and the Station Board gets a Scans desk",

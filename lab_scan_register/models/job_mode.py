@@ -143,6 +143,8 @@ class Scan(models.Model):
 
     def _job_copy_files(self, order):
         self.ensure_one()
+        # on the order's side the person may have no rights of their own (see _job_make_order)
+        self, order = self.sudo(), order.sudo()
         Attachment = self.env['ir.attachment']
         have = set(Attachment.search([('res_model', '=', 'sale.order'), ('res_id', '=', order.id)]).mapped('checksum'))
         for att in self.attachment_ids | self.line_ids.attachment_ids:
@@ -174,6 +176,12 @@ class Scan(models.Model):
         if self.sale_order_id:
             return self.sale_order_id
         self._job_check()
+        # Here the order IS the register, so whoever may register a scan may make its
+        # order: a technician on the Scans desk has no Sales right and needs none.
+        # Elevated for this one order only, under the person's own name; the lab's checks
+        # at confirmation (verification, credit limit) are kept. (client, 2026-12-17)
+        self.check_access('write')
+        self = self.sudo()
         order = self.env['sale.order'].create(self._job_order_values())
         order.write({'scan_id': self.id, 'scan_line_id': self.line_ids.sorted(lambda l: (l.sequence, l.id))[:1].id})
         self._job_take_order(order, made=True)
@@ -243,6 +251,20 @@ class Scan(models.Model):
             self._job_make_order()
             return self.action_view_orders()
         return super().action_create_orders()
+
+    def action_view_orders(self):
+        """Somebody who registers scans but has no right to open orders is told the
+        order's number instead of meeting an access error."""
+        if self.env['sale.order'].has_access('read'):
+            return super().action_view_orders()
+        return {
+            'type': 'ir.actions.client', 'tag': 'display_notification',
+            'params': {
+                'type': 'success',
+                'message': _("The order is %s.", ', '.join(self.sudo().line_ids.sale_order_id.mapped('name'))),
+                'next': {'type': 'ir.actions.client', 'tag': 'soft_reload'},
+            },
+        }
 
     def _job_order_cancelled(self):
         """The order was cancelled: so is the case, and the register says so."""
