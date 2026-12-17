@@ -1,0 +1,333 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Part of ebshel_hr_expense. See LICENSE file for full copyright and licensing details. -->
+<templates xml:space="preserve">
+
+<!-- One expense in a list: used for my month, the approvals and a report's rows. -->
+<t t-name="ebshel_hr_expense.Row">
+    <button t-if="row.receipt" type="button" class="o_exd_thumb" title="See the bill" t-on-click="() => this.view(row)">
+        <img t-if="row.receipt_image" t-attf-src="/web/image/{{ row.receipt }}/96x96" alt="Bill" loading="lazy"/>
+        <i t-else="" class="fa fa-file-pdf-o" aria-hidden="true"/>
+    </button>
+    <span t-else="" class="o_exd_thumb o_exd_thumb_none" title="No bill attached"><i class="fa" t-att-class="row.icon" aria-hidden="true"/></span>
+    <span class="o_exd_what">
+        <span class="o_exd_name" t-out="row.name"/>
+        <span class="o_exd_sub">
+            <t t-out="row.category"/>
+            <t t-if="row.quantity"> · <t t-out="row.quantity"/> <t t-out="row.uom"/></t>
+            <t t-if="row.company_paid"> · paid by the company</t>
+            <t t-if="showDate"> · <t t-out="row.date_label"/></t>
+            <t t-if="showEmployee"> · <t t-out="row.employee"/></t>
+            <t t-if="row.waits_for and !showEmployee and !forApprover"> · waits for <t t-out="row.waits_for"/></t>
+        </span>
+    </span>
+</t>
+
+<t t-name="ebshel_hr_expense.Desk">
+    <div class="o_exd" t-att-class="{ o_exd_busy: this.state.busy }">
+        <t t-if="this.state.data">
+            <t t-set="d" t-value="this.state.data"/>
+
+            <div class="o_exd_tabs" role="tablist">
+                <button type="button" class="o_exd_tab" t-att-class="{ o_exd_tab_on: this.state.tab === 'mine' }"
+                        t-on-click="() => this.setTab('mine')"><i class="fa fa-user me-1" aria-hidden="true"/>My expenses</button>
+                <button t-if="d.approve" type="button" class="o_exd_tab" t-att-class="{ o_exd_tab_on: this.state.tab === 'approve' }"
+                        t-on-click="() => this.setTab('approve')">
+                    <i class="fa fa-check-square-o me-1" aria-hidden="true"/>To approve
+                    <span t-if="this.approveCount" class="o_exd_count" t-out="this.approveCount"/>
+                </button>
+                <button type="button" class="o_exd_tab" t-att-class="{ o_exd_tab_on: this.state.tab === 'report' }"
+                        t-on-click="() => this.setTab('report')"><i class="fa fa-bar-chart me-1" aria-hidden="true"/>Reports</button>
+                <span t-if="this.state.busy" class="o_exd_working"><i class="fa fa-circle-o-notch fa-spin" title="Working"/></span>
+            </div>
+
+            <!-- ============================================================ mine -->
+            <t t-if="this.state.tab === 'mine'">
+                <div t-if="!d.employee" class="o_exd_empty">
+                    No employee is linked to your user: ask HR to link one, then your expenses can be entered here.
+                </div>
+                <t t-else="">
+                    <t t-set="w" t-value="d.mine.waiting"/>
+
+                    <!-- a category is a button -->
+                    <div class="o_exd_cats">
+                        <button t-foreach="d.categories" t-as="c" t-key="c.id" type="button" class="o_exd_cat"
+                                t-att-class="{ o_exd_cat_on: this.state.pick === c.id }" t-on-click="() => this.pickCategory(c)">
+                            <i class="fa" t-att-class="c.icon" aria-hidden="true"/>
+                            <span t-out="c.name"/>
+                        </button>
+                        <div t-if="!d.categories.length" class="o_exd_empty">No expense category yet: one is added under Configuration &gt; Expense Categories.</div>
+                    </div>
+
+                    <!-- the expense being entered -->
+                    <div t-if="this.picked" class="o_exd_entry">
+                        <t t-set="p" t-value="this.picked"/>
+                        <div class="o_exd_f o_exd_f_amount">
+                            <label for="o_exd_amount" t-out="p.has_cost ? p.uom + ' at ' + this.money(p.price) : 'Amount'"/>
+                            <span class="o_exd_amount_box">
+                                <span t-if="!p.has_cost" class="o_exd_cur" t-out="d.currency.symbol"/>
+                                <input t-if="p.has_cost" id="o_exd_amount" type="text" inputmode="decimal" class="o_exd_amount" placeholder="0"
+                                       autocomplete="off" t-model.proxy="this.state.quantity" t-on-keydown="(ev) => this.onEntryKey(ev)"/>
+                                <input t-else="" id="o_exd_amount" type="text" inputmode="decimal" class="o_exd_amount" placeholder="0"
+                                       autocomplete="off" t-model.proxy="this.state.amount" t-on-keydown="(ev) => this.onEntryKey(ev)"/>
+                            </span>
+                            <span t-if="p.has_cost and this.quantityTotal" class="o_exd_eq">= <t t-out="this.money(this.quantityTotal)"/></span>
+                        </div>
+                        <div class="o_exd_f">
+                            <label for="o_exd_day">Date</label>
+                            <span class="o_exd_days">
+                                <button type="button" class="o_exd_seg" t-att-class="{ o_exd_seg_on: this.state.day === d.today }"
+                                        t-on-click="() => this.state.day = d.today">Today</button>
+                                <button type="button" class="o_exd_seg" t-att-class="{ o_exd_seg_on: this.state.day === d.yesterday }"
+                                        t-on-click="() => this.state.day = d.yesterday">Yesterday</button>
+                                <input id="o_exd_day" type="date" class="o_exd_date" t-att-max="d.today" t-model.proxy="this.state.day"/>
+                            </span>
+                        </div>
+                        <div class="o_exd_f o_exd_f_name">
+                            <label for="o_exd_name">What for</label>
+                            <input id="o_exd_name" type="text" class="form-control form-control-sm" maxlength="120"
+                                   t-att-placeholder="p.name" t-model.proxy="this.state.name" t-on-keydown="(ev) => this.onEntryKey(ev)"/>
+                        </div>
+                        <div class="o_exd_f">
+                            <label>Paid by</label>
+                            <span class="o_exd_days">
+                                <button type="button" class="o_exd_seg" t-att-class="{ o_exd_seg_on: !this.state.companyPaid }"
+                                        t-on-click="() => this.state.companyPaid = false">Me</button>
+                                <button type="button" class="o_exd_seg" t-att-class="{ o_exd_seg_on: this.state.companyPaid }"
+                                        t-on-click="() => this.state.companyPaid = true">Company</button>
+                            </span>
+                        </div>
+                        <div class="o_exd_f">
+                            <label>Bill</label>
+                            <span class="o_exd_bill">
+                                <img t-if="this.state.receipt and this.state.receipt.preview" t-att-src="this.state.receipt.preview" alt="The bill" class="o_exd_bill_img"/>
+                                <span t-elif="this.state.receipt" class="o_exd_bill_file"><i class="fa fa-file-pdf-o me-1" aria-hidden="true"/><t t-out="this.state.receipt.name"/></span>
+                                <label class="o_exd_attach">
+                                    <i class="fa fa-camera me-1" aria-hidden="true"/><t t-if="this.state.receipt">Change</t><t t-else="">Photo or file</t>
+                                    <input type="file" accept="image/*,application/pdf" class="d-none" t-on-change="(ev) => this.onReceipt(ev)"/>
+                                </label>
+                                <button t-if="this.state.receipt" type="button" class="o_exd_x" title="Remove the bill" t-on-click="() => this.state.receipt = null">
+                                    <i class="fa fa-times" aria-hidden="true"/></button>
+                            </span>
+                        </div>
+                        <div class="o_exd_f o_exd_f_go">
+                            <button type="button" class="btn btn-primary" t-att-disabled="!this.canSave" t-on-click="() => this.save(true)">Save and submit</button>
+                            <button type="button" class="btn btn-light" t-att-disabled="!this.canSave" t-on-click="() => this.save(false)">Save for later</button>
+                            <span t-if="this.state.saved" class="o_exd_saved"><i class="fa fa-check me-1" aria-hidden="true"/><t t-out="this.state.saved"/></span>
+                        </div>
+                    </div>
+
+                    <!-- what is open now -->
+                    <div class="o_exd_strip">
+                        <div class="o_exd_fig" t-att-class="{ o_exd_fig_warn: w.draft.count }">
+                            <span class="o_exd_fig_l">To submit</span>
+                            <span class="o_exd_fig_v" t-out="this.money(w.draft.amount)"/>
+                            <span class="o_exd_fig_s"><t t-out="w.draft.count"/> expense(s)
+                                <button t-if="w.draft.count" type="button" class="o_exd_link" t-att-disabled="this.state.busy" t-on-click="() => this.submitAll()">Submit all</button>
+                            </span>
+                        </div>
+                        <div class="o_exd_fig">
+                            <span class="o_exd_fig_l">Waiting for approval</span>
+                            <span class="o_exd_fig_v" t-out="this.money(w.submitted.amount)"/>
+                            <span class="o_exd_fig_s"><t t-out="w.submitted.count"/> expense(s)</span>
+                        </div>
+                        <div class="o_exd_fig o_exd_fig_ok">
+                            <span class="o_exd_fig_l">To be paid back to me</span>
+                            <span class="o_exd_fig_v" t-out="this.money(w.reimburse.amount)"/>
+                            <span class="o_exd_fig_s"><t t-out="w.reimburse.count"/> approved</span>
+                        </div>
+                    </div>
+
+                    <!-- the month -->
+                    <div class="o_exd_month_bar">
+                        <button type="button" class="o_exd_step" title="Previous month" t-att-disabled="this.state.busy" t-on-click="() => this.go(d.previous)">
+                            <i class="fa fa-chevron-left" aria-hidden="true"/></button>
+                        <span class="o_exd_month" t-out="d.month"/>
+                        <button type="button" class="o_exd_step" title="Next month" t-att-disabled="this.state.busy or d.running" t-on-click="() => this.go(d.next)">
+                            <i class="fa fa-chevron-right" aria-hidden="true"/></button>
+                        <span class="o_exd_month_total"><b t-out="this.money(d.mine.total)"/> in <t t-out="d.mine.count"/> expense(s)<t t-if="d.mine.refused.count"> · <span class="o_exd_bad"><t t-out="d.mine.refused.count"/> refused</span></t></span>
+                    </div>
+                    <div t-if="d.mine.split.length > 1" class="o_exd_split">
+                        <span t-foreach="d.mine.split" t-as="s" t-key="s.id" class="o_exd_split_i" t-att-title="s.count + ' expense(s)'">
+                            <i class="fa me-1" t-att-class="s.icon" aria-hidden="true"/><t t-out="s.name"/> <b t-out="this.amount(s.amount)"/>
+                            <span class="o_exd_split_bar" aria-hidden="true"><span t-attf-style="width: {{ s.share }}%"/></span>
+                        </span>
+                    </div>
+                    <div t-if="!d.mine.days.length" class="o_exd_empty">Nothing entered for <t t-out="d.month"/>.</div>
+                    <div t-foreach="d.mine.days" t-as="day" t-key="day.date" class="o_exd_day">
+                        <div class="o_exd_day_h">
+                            <span class="o_exd_day_n" t-att-class="{ o_exd_day_today: day.today }" t-out="day.day"/>
+                            <span class="o_exd_day_l" t-out="day.label"/>
+                            <span class="o_exd_day_t" t-out="this.money(day.total)"/>
+                        </div>
+                        <div t-foreach="day.rows" t-as="row" t-key="row.id" class="o_exd_row" t-attf-class="o_exd_st_{{ row.state }}">
+                            <t t-call="ebshel_hr_expense.Row" row="row" showDate="false" showEmployee="false" forApprover="false"/>
+                            <span class="o_exd_amt" t-out="this.amount(row.amount)"/>
+                            <span class="o_exd_state" t-attf-class="o_exd_b_{{ row.state }}" t-out="row.state_label"/>
+                            <span class="o_exd_acts">
+                                <t t-if="row.state === 'draft'">
+                                    <button type="button" class="o_exd_act o_exd_act_go" title="Submit for approval" t-att-disabled="this.state.busy"
+                                            t-on-click="() => this.act([row.id], 'submit')"><i class="fa fa-paper-plane" aria-hidden="true"/></button>
+                                    <label t-if="!row.receipt" class="o_exd_act" title="Attach the bill">
+                                        <i class="fa fa-camera" aria-hidden="true"/>
+                                        <input type="file" accept="image/*,application/pdf" class="d-none" t-on-change="(ev) => this.onRowReceipt(row, ev)"/>
+                                    </label>
+                                    <button type="button" class="o_exd_act" title="Open to change it" t-on-click="() => this.openForm(row)"><i class="fa fa-pencil" aria-hidden="true"/></button>
+                                    <button type="button" class="o_exd_act" title="Delete" t-att-disabled="this.state.busy"
+                                            t-on-click="() => this.act([row.id], 'delete')"><i class="fa fa-trash-o" aria-hidden="true"/></button>
+                                </t>
+                                <t t-elif="row.state === 'submitted' or row.state === 'refused'">
+                                    <button type="button" class="o_exd_act" title="Take back to change it" t-att-disabled="this.state.busy"
+                                            t-on-click="() => this.act([row.id], 'reset')"><i class="fa fa-undo" aria-hidden="true"/></button>
+                                    <button type="button" class="o_exd_act" title="Open" t-on-click="() => this.openForm(row)"><i class="fa fa-external-link" aria-hidden="true"/></button>
+                                </t>
+                                <button t-else="" type="button" class="o_exd_act" title="Open" t-on-click="() => this.openForm(row)"><i class="fa fa-external-link" aria-hidden="true"/></button>
+                            </span>
+                        </div>
+                    </div>
+                </t>
+            </t>
+
+            <!-- ============================================================ to approve -->
+            <t t-if="this.state.tab === 'approve' and d.approve">
+                <div class="o_exd_strip">
+                    <div class="o_exd_fig" t-att-class="{ o_exd_fig_warn: d.approve.count }">
+                        <span class="o_exd_fig_l">Waiting for you</span>
+                        <span class="o_exd_fig_v" t-out="this.money(d.approve.amount)"/>
+                        <span class="o_exd_fig_s"><t t-out="d.approve.count"/> expense(s) of <t t-out="d.approve.people.length"/> employee(s)</span>
+                    </div>
+                </div>
+                <div t-if="!d.approve.count" class="o_exd_empty">Nothing is waiting for your approval.</div>
+                <div t-foreach="d.approve.people" t-as="person" t-key="person.employee_id" class="o_exd_day">
+                    <div class="o_exd_day_h">
+                        <span class="o_exd_person" t-out="person.name"/>
+                        <span class="o_exd_day_l" t-out="person.department"/>
+                        <span class="o_exd_day_t" t-out="this.money(person.amount)"/>
+                        <button type="button" class="btn btn-sm btn-primary o_exd_all" t-att-disabled="this.state.busy" t-on-click="() => this.approvePerson(person)">
+                            <i class="fa fa-check me-1" aria-hidden="true"/>Approve all <t t-out="person.rows.length"/>
+                        </button>
+                    </div>
+                    <t t-foreach="person.rows" t-as="row" t-key="row.id">
+                        <div class="o_exd_row o_exd_row_ap">
+                            <t t-call="ebshel_hr_expense.Row" row="row" showDate="true" showEmployee="false" forApprover="true"/>
+                            <span class="o_exd_flags">
+                                <span t-if="!row.receipt" class="o_exd_flag">no bill</span>
+                                <span t-if="row.duplicate" class="o_exd_flag o_exd_flag_bad" title="Another expense of the same employee has the same date, category and amount">possible duplicate</span>
+                                <span t-if="row.over_limit" class="o_exd_flag o_exd_flag_bad">over the limit</span>
+                            </span>
+                            <span class="o_exd_amt" t-out="this.amount(row.amount)"/>
+                            <span class="o_exd_acts">
+                                <button type="button" class="o_exd_act o_exd_act_ok" title="Approve" t-att-disabled="this.state.busy"
+                                        t-on-click="() => this.act([row.id], 'approve')"><i class="fa fa-check" aria-hidden="true"/></button>
+                                <button type="button" class="o_exd_act o_exd_act_no" title="Refuse" t-att-disabled="this.state.busy"
+                                        t-on-click="() => this.startRefuse(row)"><i class="fa fa-times" aria-hidden="true"/></button>
+                                <button type="button" class="o_exd_act" title="Open" t-on-click="() => this.openForm(row)"><i class="fa fa-external-link" aria-hidden="true"/></button>
+                            </span>
+                        </div>
+                        <div t-if="this.state.refusing === row.id" class="o_exd_refuse">
+                            <input type="text" class="form-control form-control-sm" placeholder="Why it is refused - the employee reads this" maxlength="200"
+                                   t-model.proxy="this.state.reason" t-on-keydown="(ev) => ev.key === 'Enter' and this.confirmRefuse(row)"/>
+                            <button type="button" class="btn btn-sm btn-danger" t-att-disabled="this.state.busy or !this.state.reason.trim()"
+                                    t-on-click="() => this.confirmRefuse(row)">Refuse</button>
+                            <button type="button" class="btn btn-sm btn-light" t-on-click="() => this.state.refusing = null">Cancel</button>
+                        </div>
+                    </t>
+                </div>
+            </t>
+
+            <!-- ============================================================ reports -->
+            <t t-if="this.state.tab === 'report' and this.state.report">
+                <t t-set="r" t-value="this.state.report"/>
+                <div class="o_exd_rbar">
+                    <span class="o_exd_days">
+                        <button t-foreach="r.periods" t-as="p" t-key="p.key" type="button" class="o_exd_seg"
+                                t-att-class="{ o_exd_seg_on: this.state.preset === p.key }" t-att-disabled="this.state.busy"
+                                t-on-click="() => this.setPreset(p)" t-out="p.label"/>
+                    </span>
+                    <span class="o_exd_range">
+                        <input type="date" class="o_exd_date" aria-label="From" t-att-value="r.date_from" t-on-change="(ev) => this.setDate('date_from', ev.target.value)"/>
+                        <span>to</span>
+                        <input type="date" class="o_exd_date" aria-label="To" t-att-value="r.date_to" t-on-change="(ev) => this.setDate('date_to', ev.target.value)"/>
+                    </span>
+                    <span class="o_exd_days">
+                        <button type="button" class="o_exd_seg" t-att-class="{ o_exd_seg_on: this.state.options.scope === 'all' }"
+                                t-att-disabled="this.state.busy" t-on-click="() => this.setScope('all')">Everyone I can see</button>
+                        <button type="button" class="o_exd_seg" t-att-class="{ o_exd_seg_on: this.state.options.scope === 'mine' }"
+                                t-att-disabled="this.state.busy" t-on-click="() => this.setScope('mine')">Mine</button>
+                    </span>
+                    <span class="o_exd_rtools">
+                        <button type="button" class="btn btn-sm btn-light" t-att-disabled="!r.count" t-on-click="() => this.exportXlsx()"><i class="fa fa-file-excel-o me-1" aria-hidden="true"/>Excel</button>
+                        <button type="button" class="btn btn-sm btn-light" t-att-disabled="!r.count or this.state.busy" t-on-click="() => this.print()"><i class="fa fa-print me-1" aria-hidden="true"/>PDF</button>
+                        <button type="button" class="btn btn-sm btn-light" t-att-disabled="!r.count" t-on-click="() => this.openList(null)"><i class="fa fa-list me-1" aria-hidden="true"/>List</button>
+                    </span>
+                </div>
+                <div class="o_exd_strip">
+                    <div class="o_exd_fig o_exd_fig_main">
+                        <span class="o_exd_fig_l" t-out="r.period_label"/>
+                        <span class="o_exd_fig_v" t-out="this.money(r.total)"/>
+                        <span class="o_exd_fig_s"><t t-out="r.count"/> expense(s) · <t t-out="r.people"/> employee(s) · <t t-out="this.money(r.average)"/> on average</span>
+                    </div>
+                    <div class="o_exd_chips" role="group" aria-label="Status">
+                        <button t-foreach="r.states" t-as="s" t-key="s.key" type="button" class="o_exd_chip"
+                                t-att-class="{ o_exd_chip_on: s.on, o_exd_chip_zero: !s.count }" t-att-disabled="this.state.busy"
+                                t-on-click="() => this.toggleState(s)">
+                            <span class="o_exd_chip_l"><i class="fa me-1" t-att-class="s.on ? 'fa-check-square-o' : 'fa-square-o'" aria-hidden="true"/><t t-out="s.label"/> <t t-out="s.count"/></span>
+                            <span class="o_exd_chip_v" t-out="this.amount(s.amount)"/>
+                        </button>
+                    </div>
+                </div>
+                <div class="o_exd_groupby">
+                    <span class="o_exd_groupby_l">By</span>
+                    <span class="o_exd_days">
+                        <button t-foreach="r.groups" t-as="g" t-key="g.key" type="button" class="o_exd_seg"
+                                t-att-class="{ o_exd_seg_on: r.group === g.key }" t-att-disabled="this.state.busy"
+                                t-on-click="() => this.setGroup(g.key)" t-out="g.label"/>
+                    </span>
+                </div>
+                <div t-if="!r.rows.length" class="o_exd_empty">No expense in this period.</div>
+                <div t-else="" class="o_exd_rtable">
+                    <t t-foreach="r.rows" t-as="row" t-key="row.key">
+                        <button type="button" class="o_exd_rrow" t-att-class="{ o_exd_rrow_open: this.state.openKey === row.key }" t-on-click="() => this.toggleRow(row)">
+                            <i class="fa o_exd_caret" t-att-class="this.state.openKey === row.key ? 'fa-caret-down' : 'fa-caret-right'" aria-hidden="true"/>
+                            <span class="o_exd_rlabel"><i t-if="row.icon" class="fa me-1" t-att-class="row.icon" aria-hidden="true"/><t t-out="row.label"/></span>
+                            <span class="o_exd_rbarcell" aria-hidden="true"><span t-attf-style="width: {{ row.bar }}%"/></span>
+                            <span class="o_exd_rcount"><t t-out="row.count"/></span>
+                            <span class="o_exd_rshare"><t t-out="row.share"/>%</span>
+                            <span class="o_exd_ramount" t-out="this.amount(row.amount)"/>
+                        </button>
+                        <div t-if="this.state.openKey === row.key and this.state.lines" class="o_exd_rlines">
+                            <div t-foreach="this.state.lines.rows" t-as="line" t-key="line.id" class="o_exd_row">
+                                <t t-call="ebshel_hr_expense.Row" row="line" showDate="true" showEmployee="true" forApprover="false"/>
+                                <span class="o_exd_amt" t-out="this.amount(line.amount)"/>
+                                <span class="o_exd_state" t-attf-class="o_exd_b_{{ line.state }}" t-out="line.state_label"/>
+                                <span class="o_exd_acts"><button type="button" class="o_exd_act" title="Open" t-on-click="() => this.openForm(line)"><i class="fa fa-external-link" aria-hidden="true"/></button></span>
+                            </div>
+                            <button type="button" class="o_exd_link o_exd_more" t-on-click="() => this.openList(row)">
+                                <t t-if="this.state.lines.more">and <t t-out="this.state.lines.more"/> more - </t>open these in a list
+                            </button>
+                        </div>
+                    </t>
+                    <div class="o_exd_rrow o_exd_rtotal">
+                        <span class="o_exd_caret"/>
+                        <span class="o_exd_rlabel">Total</span>
+                        <span class="o_exd_rbarcell"/>
+                        <span class="o_exd_rcount" t-out="r.count"/>
+                        <span class="o_exd_rshare"/>
+                        <span class="o_exd_ramount" t-out="this.amount(r.total)"/>
+                    </div>
+                </div>
+            </t>
+
+            <!-- a bill, looked at -->
+            <div t-if="this.state.viewing" class="o_exd_viewer" t-on-click="() => this.state.viewing = null">
+                <div class="o_exd_viewer_h">
+                    <span><t t-out="this.state.viewing.name"/> · <b t-out="this.money(this.state.viewing.amount)"/></span>
+                    <a t-attf-href="/web/content/{{ this.state.viewing.id }}?download=true" class="o_exd_viewer_a" t-on-click.stop="() => {}"><i class="fa fa-download me-1" aria-hidden="true"/>Download</a>
+                    <button type="button" class="o_exd_viewer_x" title="Close"><i class="fa fa-times" aria-hidden="true"/></button>
+                </div>
+                <img t-attf-src="/web/image/{{ this.state.viewing.id }}" alt="The bill"/>
+            </div>
+        </t>
+    </div>
+</t>
+
+</templates>

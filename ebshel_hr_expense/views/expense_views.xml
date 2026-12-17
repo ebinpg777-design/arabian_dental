@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Part of ebshel_hr_expense. See LICENSE file for full copyright and licensing details. -->
+<odoo>
+    <!-- The desk is where the Expenses app opens: enter, approve, report. -->
+    <record id="action_expense_desk" model="ir.actions.client">
+        <field name="name">Expense Desk</field>
+        <field name="tag">ebshel_hr_expense.desk</field>
+    </record>
+
+    <menuitem id="menu_expense_desk" name="Expense Desk"
+              parent="hr_expense.menu_hr_expense_root" sequence="0"
+              action="action_expense_desk" groups="base.group_user"/>
+
+    <!-- The picture a category carries on the desk. -->
+    <record id="product_product_expense_form_view_desk" model="ir.ui.view">
+        <field name="name">product.product.expense.form.desk</field>
+        <field name="model">product.product</field>
+        <field name="inherit_id" ref="hr_expense.product_product_expense_form_view"/>
+        <field name="arch" type="xml">
+            <field name="default_code" position="after">
+                <field name="expense_desk_icon" placeholder="Chosen from the name"/>
+            </field>
+        </field>
+    </record>
+</odoo>

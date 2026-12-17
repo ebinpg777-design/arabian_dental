@@ -1,0 +1,202 @@
+// Part of ebshel_hr_expense. See LICENSE file for full copyright and licensing details.
+// The Expense Desk. Flat: ink on white, hairlines, one accent; a state is a word in
+// its colour, not a coloured block.
+$exd-ink: #1f2933;
+$exd-muted: #6b7785;
+$exd-line: #d9dee4;
+$exd-soft: #f4f6f8;
+$exd-accent: #0e7490;
+$exd-ok: #0e7a4a;
+$exd-bad: #b42318;
+$exd-warn: #b7791f;
+
+.o_exd {
+    height: 100%;
+    overflow: auto;
+    padding: 0.6rem 0.9rem 3rem;
+    background: #fff;
+    color: $exd-ink;
+    font-size: 0.9rem;
+    &.o_exd_busy { cursor: progress; }
+
+    .o_exd_empty { padding: 1.6rem 0; color: $exd-muted; text-align: center; }
+    .o_exd_link { border: 0; background: transparent; padding: 0; color: $exd-accent; font-weight: 600;
+        &:hover:not(:disabled) { text-decoration: underline; } }
+    .o_exd_bad { color: $exd-bad; }
+
+    // ---- tabs
+    .o_exd_tabs { display: flex; align-items: stretch; gap: 0; border-bottom: 2px solid $exd-ink; margin-bottom: 0.7rem; }
+    .o_exd_tab { border: 0; background: transparent; padding: 0.45rem 0.9rem; font-weight: 700; color: $exd-muted; white-space: nowrap;
+        &:hover { color: $exd-ink; }
+        &.o_exd_tab_on { background: $exd-ink; color: #fff; border-radius: 4px 4px 0 0; } }
+    .o_exd_count { display: inline-block; min-width: 1.3rem; margin-left: 0.3rem; padding: 0 0.3rem; border-radius: 0.65rem; background: $exd-bad;
+                   color: #fff; font-size: 0.72rem; line-height: 1.3rem; text-align: center; }
+    .o_exd_working { margin-left: auto; align-self: center; color: $exd-muted; }
+
+    // ---- a category is a button
+    .o_exd_cats { display: grid; grid-template-columns: repeat(auto-fill, minmax(6.6rem, 1fr)); gap: 0.4rem; margin-bottom: 0.6rem; }
+    .o_exd_cat { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 0.25rem; min-height: 4.4rem;
+                 padding: 0.45rem 0.3rem; border: 1px solid $exd-line; border-radius: 6px; background: #fff; color: $exd-ink;
+                 font-size: 0.8rem; font-weight: 600; line-height: 1.15; text-align: center;
+        .fa { font-size: 1.35rem; color: $exd-accent; }
+        &:hover { border-color: $exd-accent; }
+        &.o_exd_cat_on { background: $exd-ink; border-color: $exd-ink; color: #fff; .fa { color: #fff; } } }
+
+    // ---- the expense being entered
+    .o_exd_entry { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 0.6rem 1rem; padding: 0.7rem 0.8rem; margin-bottom: 0.7rem;
+                   border: 1px solid $exd-ink; border-radius: 6px; }
+    .o_exd_f { display: flex; flex-direction: column; gap: 0.15rem; min-width: 0;
+        > label { margin: 0; font-size: 0.68rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.04em; color: $exd-muted; } }
+    .o_exd_f_name { flex: 1 1 12rem; }
+    .o_exd_f_go { flex-direction: row; align-items: center; gap: 0.4rem; margin-left: auto; }
+    .o_exd_amount_box { display: inline-flex; align-items: baseline; gap: 0.25rem; border-bottom: 2px solid $exd-accent; }
+    .o_exd_cur { font-size: 1.1rem; color: $exd-muted; }
+    .o_exd_amount { width: 8.5rem; border: 0; outline: 0; background: transparent; padding: 0; font-size: 1.7rem; font-weight: 700;
+                    font-variant-numeric: tabular-nums; color: $exd-ink; }
+    .o_exd_eq { font-size: 0.82rem; font-weight: 700; color: $exd-ok; }
+    .o_exd_days { display: inline-flex; align-items: stretch; flex-wrap: wrap; }
+    .o_exd_seg { border: 1px solid $exd-line; border-left-width: 0; background: #fff; padding: 0.25rem 0.65rem; font-weight: 600; color: $exd-ink;
+                 white-space: nowrap;
+        &:first-child { border-left-width: 1px; border-radius: 4px 0 0 4px; }
+        &:last-child { border-radius: 0 4px 4px 0; }
+        &.o_exd_seg_on { background: $exd-ink; border-color: $exd-ink; color: #fff; }
+        &:disabled { opacity: 0.6; } }
+    .o_exd_date { border: 1px solid $exd-line; border-radius: 4px; padding: 0.2rem 0.4rem; color: $exd-ink; background: #fff; }
+    .o_exd_days .o_exd_date { border-left-width: 0; border-radius: 0 4px 4px 0; }
+    .o_exd_bill { display: inline-flex; align-items: center; gap: 0.4rem; }
+    .o_exd_bill_img { width: 2.4rem; height: 2.4rem; object-fit: cover; border: 1px solid $exd-line; border-radius: 4px; }
+    .o_exd_bill_file { max-width: 9rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 0.8rem; }
+    .o_exd_attach { margin: 0; border: 1px dashed $exd-accent; border-radius: 4px; padding: 0.25rem 0.65rem; color: $exd-accent; font-weight: 600; cursor: pointer;
+        &:hover { background: #f0f9fb; } }
+    .o_exd_x { border: 0; background: transparent; color: $exd-muted; padding: 0 0.2rem; }
+    .o_exd_saved { color: $exd-ok; font-weight: 600; font-size: 0.85rem; }
+
+    // ---- figures
+    .o_exd_strip { display: flex; flex-wrap: wrap; align-items: stretch; gap: 0.4rem; margin-bottom: 0.7rem; }
+    .o_exd_fig { display: flex; flex-direction: column; min-width: 11rem; padding: 0.4rem 0.7rem; border: 1px solid $exd-line; border-radius: 4px;
+                 border-left: 3px solid $exd-line; line-height: 1.25; }
+    .o_exd_fig_l { font-size: 0.68rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.04em; color: $exd-muted; }
+    .o_exd_fig_v { font-size: 1.15rem; font-weight: 700; font-variant-numeric: tabular-nums; white-space: nowrap; }
+    .o_exd_fig_s { font-size: 0.76rem; color: $exd-muted; .o_exd_link { margin-left: 0.4rem; } }
+    .o_exd_fig_warn { border-left-color: $exd-warn; }
+    .o_exd_fig_ok { border-left-color: $exd-ok; }
+    .o_exd_fig_main { border-left-color: $exd-ink; }
+
+    // ---- the month
+    .o_exd_month_bar { display: flex; flex-wrap: wrap; align-items: center; gap: 0.3rem; margin-bottom: 0.4rem; }
+    .o_exd_month { min-width: 9rem; padding: 0.1rem 0.7rem; border-radius: 4px; background: $exd-ink; color: #fff; font-size: 1.05rem; font-weight: 700;
+                   text-align: center; }
+    .o_exd_step { width: 1.9rem; height: 1.9rem; border: 1px solid $exd-line; border-radius: 4px; background: #fff; color: $exd-ink;
+        &:hover:not(:disabled) { background: $exd-soft; } &:disabled { opacity: 0.4; } }
+    .o_exd_month_total { margin-left: 0.5rem; color: $exd-muted; b { color: $exd-ink; } }
+    .o_exd_split { display: flex; flex-wrap: wrap; gap: 0.3rem 1.1rem; margin-bottom: 0.5rem; font-size: 0.8rem; color: $exd-muted; }
+    .o_exd_split_i { min-width: 8rem; b { color: $exd-ink; font-variant-numeric: tabular-nums; } }
+    .o_exd_split_bar { display: block; height: 3px; margin-top: 2px; background: #e6eaee; span { display: block; height: 100%; background: $exd-accent; } }
+
+    // ---- a day, or a person, and the rows under it
+    .o_exd_day { margin-bottom: 0.6rem; }
+    .o_exd_day_h { display: flex; align-items: center; gap: 0.5rem; padding: 0.25rem 0; border-bottom: 1px solid $exd-line; }
+    .o_exd_day_n { min-width: 1.9rem; padding: 0 0.3rem; border-radius: 4px; background: $exd-soft; border: 1px solid $exd-line; font-weight: 700;
+                   text-align: center; &.o_exd_day_today { background: $exd-ink; border-color: $exd-ink; color: #fff; } }
+    .o_exd_day_l { color: $exd-muted; font-size: 0.82rem; }
+    .o_exd_person { font-weight: 700; }
+    .o_exd_day_t { margin-left: auto; font-weight: 700; font-variant-numeric: tabular-nums; }
+    .o_exd_all { margin-left: 0.4rem; }
+    .o_exd_row { display: flex; align-items: center; gap: 0.6rem; padding: 0.3rem 0; border-bottom: 1px solid #eceff2; }
+    .o_exd_thumb { flex: 0 0 2.4rem; width: 2.4rem; height: 2.4rem; display: inline-flex; align-items: center; justify-content: center; padding: 0;
+                   border: 1px solid $exd-line; border-radius: 4px; background: $exd-soft; color: $exd-accent; overflow: hidden;
+        img { width: 100%; height: 100%; object-fit: cover; }
+        &.o_exd_thumb_none { border-style: dashed; color: $exd-muted; background: #fff; } }
+    .o_exd_what { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; line-height: 1.25; }
+    .o_exd_name { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .o_exd_sub { font-size: 0.76rem; color: $exd-muted; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .o_exd_amt { flex: 0 0 auto; min-width: 5.5rem; text-align: right; font-weight: 700; font-variant-numeric: tabular-nums; }
+    .o_exd_state { flex: 0 0 5.6rem; text-align: center; font-size: 0.72rem; font-weight: 700; border: 1px solid $exd-line; border-radius: 3px; color: $exd-muted; }
+    .o_exd_b_draft { color: $exd-warn; border-color: $exd-warn; }
+    .o_exd_b_submitted { color: $exd-accent; border-color: $exd-accent; }
+    .o_exd_b_approved, .o_exd_b_posted, .o_exd_b_in_payment { color: $exd-ok; border-color: $exd-ok; }
+    .o_exd_b_paid { color: #fff; background: $exd-ok; border-color: $exd-ok; }
+    .o_exd_b_refused { color: $exd-bad; border-color: $exd-bad; }
+    .o_exd_st_refused .o_exd_amt { text-decoration: line-through; color: $exd-muted; }
+    .o_exd_acts { flex: 0 0 auto; display: inline-flex; gap: 0.2rem; min-width: 6.4rem; justify-content: flex-end; }
+    .o_exd_act { display: inline-flex; align-items: center; justify-content: center; width: 1.9rem; height: 1.8rem; margin: 0; border: 1px solid $exd-line;
+                 border-radius: 3px; background: #fff; color: $exd-muted; cursor: pointer;
+        &:hover:not(:disabled) { background: $exd-soft; color: $exd-ink; } }
+    .o_exd_act_go { color: $exd-accent; border-color: $exd-accent; }
+    .o_exd_act_ok { color: #fff; background: $exd-ok; border-color: $exd-ok; &:hover:not(:disabled) { background: darken($exd-ok, 5%); color: #fff; } }
+    .o_exd_act_no { color: $exd-bad; border-color: $exd-bad; }
+    .o_exd_flags { flex: 0 0 auto; display: inline-flex; gap: 0.25rem; }
+    .o_exd_flag { font-size: 0.7rem; font-weight: 700; color: $exd-warn; border: 1px solid $exd-warn; border-radius: 3px; padding: 0 0.3rem; white-space: nowrap; }
+    .o_exd_flag_bad { color: $exd-bad; border-color: $exd-bad; }
+    .o_exd_refuse { display: flex; gap: 0.4rem; padding: 0.35rem 0 0.35rem 3rem; border-bottom: 1px solid #eceff2; input { flex: 1 1 auto; } }
+
+    // ---- reports
+    .o_exd_rbar { display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem 0.8rem; margin-bottom: 0.6rem; }
+    .o_exd_range { display: inline-flex; align-items: center; gap: 0.35rem; color: $exd-muted; }
+    .o_exd_rtools { display: inline-flex; gap: 0.3rem; margin-left: auto; }
+    .o_exd_chips { display: flex; flex-wrap: wrap; gap: 0.3rem; align-items: stretch; }
+    .o_exd_chip { display: flex; flex-direction: column; align-items: flex-start; padding: 0.3rem 0.6rem; border: 1px solid $exd-line; border-radius: 4px;
+                  background: #fff; color: $exd-muted; line-height: 1.25;
+        &.o_exd_chip_on { color: $exd-ink; border-color: $exd-ink; }
+        &.o_exd_chip_zero { opacity: 0.55; } }
+    .o_exd_chip_l { font-size: 0.74rem; font-weight: 700; white-space: nowrap; }
+    .o_exd_chip_v { font-weight: 700; font-variant-numeric: tabular-nums; }
+    .o_exd_groupby { display: flex; align-items: center; gap: 0.5rem; margin-bottom: 0.4rem; }
+    .o_exd_groupby_l { font-size: 0.68rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.04em; color: $exd-muted; }
+    .o_exd_rtable { border-top: 2px solid $exd-ink; }
+    .o_exd_rrow { display: flex; align-items: center; gap: 0.6rem; width: 100%; padding: 0.4rem 0.3rem; border: 0; border-bottom: 1px solid #eceff2;
+                  background: #fff; color: $exd-ink; text-align: left;
+        &:hover { background: $exd-soft; } &.o_exd_rrow_open { background: $exd-soft; font-weight: 700; } }
+    .o_exd_caret { flex: 0 0 0.8rem; color: $exd-muted; }
+    .o_exd_rlabel { flex: 0 0 16rem; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; .fa { color: $exd-accent; } }
+    .o_exd_rbarcell { flex: 1 1 auto; height: 0.55rem; background: transparent; span { display: block; height: 100%; background: $exd-accent; border-radius: 1px; } }
+    .o_exd_rcount { flex: 0 0 3rem; text-align: right; color: $exd-muted; font-variant-numeric: tabular-nums; }
+    .o_exd_rshare { flex: 0 0 3.6rem; text-align: right; color: $exd-muted; font-variant-numeric: tabular-nums; }
+    .o_exd_ramount { flex: 0 0 7.5rem; text-align: right; font-weight: 700; font-variant-numeric: tabular-nums; }
+    .o_exd_rtotal { background: $exd-soft; font-weight: 700; border-bottom: 0; border-top: 1px solid $exd-line; &:hover { background: $exd-soft; } }
+    .o_exd_rlines { padding: 0 0 0.3rem 1.4rem; border-bottom: 1px solid $exd-line; }
+    .o_exd_more { display: block; padding: 0.35rem 0; font-size: 0.82rem; }
+
+    // ---- a bill, looked at
+    .o_exd_viewer { position: fixed; inset: 0; z-index: 1060; display: flex; flex-direction: column; align-items: center; background: rgba(20, 26, 32, 0.92);
+        img { max-width: 96vw; max-height: calc(100vh - 3.5rem); margin: auto; object-fit: contain; background: #fff; } }
+    .o_exd_viewer_h { display: flex; align-items: center; gap: 1rem; width: 100%; padding: 0.6rem 1rem; color: #fff; }
+    .o_exd_viewer_a { margin-left: auto; color: #fff; font-weight: 600; }
+    .o_exd_viewer_x { border: 0; background: transparent; color: #fff; font-size: 1.2rem; }
+
+    @include media-breakpoint-down(md) {
+        padding: 0.5rem 0.55rem 3rem;
+        .o_exd_tab { flex: 1 1 0; padding: 0.5rem 0.3rem; font-size: 0.85rem; }
+        .o_exd_cats { grid-template-columns: repeat(3, 1fr); }
+        .o_exd_entry { flex-direction: column; align-items: stretch; }
+        .o_exd_f_name { flex: 0 0 auto; }
+        .o_exd_f_go { margin-left: 0; flex-wrap: wrap; .btn { flex: 1 1 0; padding-top: 0.6rem; padding-bottom: 0.6rem; white-space: nowrap; }
+            .o_exd_saved { flex: 1 0 100%; } }
+        .o_exd_amount { width: 100%; }
+        .o_exd_amount_box { width: 100%; }
+        .o_exd_seg { padding: 0.45rem 0.8rem; }
+        .o_exd_fig { flex: 1 1 calc(50% - 0.4rem); min-width: 0; }
+        .o_exd_state { flex-basis: 4.6rem; font-size: 0.66rem; }
+        .o_exd_amt { min-width: 4.2rem; }
+        .o_exd_acts { min-width: 0; }
+        .o_exd_row { flex-wrap: wrap; gap: 0.4rem; }
+        .o_exd_what { flex-basis: calc(100% - 9rem); }
+        .o_exd_row .o_exd_acts { margin-left: auto; }
+        .o_exd_act { width: 2.2rem; height: 2.1rem; }
+        .o_exd_rtools { margin-left: 0; }
+        .o_exd_rlabel { flex-basis: 8.5rem; }
+        .o_exd_rshare { display: none; }
+        .o_exd_ramount { flex-basis: 5.8rem; }
+        .o_exd_refuse { padding-left: 0; flex-wrap: wrap; }
+        // an expense to approve: what and how much on the first line, the flags and the buttons under it
+        .o_exd_row_ap { .o_exd_amt { order: 1; } .o_exd_flags { order: 2; flex: 1 1 auto; padding-left: 2.8rem; flex-wrap: wrap; }
+            .o_exd_acts { order: 3; } }
+        .o_exd_person { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+        .o_exd_person + .o_exd_day_l { display: none; }
+        .o_exd_all { white-space: nowrap; }
+        // segments that wrap keep whole borders
+        .o_exd_seg, .o_exd_seg:first-child, .o_exd_seg:last-child { border-left-width: 1px; border-radius: 0; margin: 0 -1px -1px 0; }
+        .o_exd_days .o_exd_date { border-left-width: 1px; border-radius: 0; margin: 0 -1px -1px 0; }
+        .o_exd_groupby { flex-direction: column; align-items: flex-start; gap: 0.15rem; }
+    }
+}
