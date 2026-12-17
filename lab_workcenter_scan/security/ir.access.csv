@@ -19,4 +19,4 @@ rule_workcenter_own_bench,Work centre: bench users see only their own,mrp.workce
 access_lab_workorder_reassign_mrp_user,lab.workorder.reassign group_mrp_user,lab.workorder.reassign,mrp.group_mrp_user,r,
 access_lab_pending_wizard_mrp_user,lab.pending.wizard group_mrp_user,lab.pending.wizard,mrp.group_mrp_user,crud,
 access_lab_finished_work_user,lab.finished.work user,lab.finished.work,mrp.group_mrp_user,r,
-rule_finished_work_own_bench,Finished work: bench users see their benches and their own work,lab.finished.work,,r,"[(1, '=', 1)] if not user.has_group('lab_workcenter_scan.group_workcenter_bound') else ['|', '|', ('technician_id', '=', user.id), ('workcenter_id.head_user_ids', 'in', user.id), ('workcenter_id.users', 'in', user.id)]"
+rule_finished_work_own_bench,"Finished work: bench users see their benches, their own work and their team's",lab.finished.work,,r,"[(1, '=', 1)] if not user.has_group('lab_workcenter_scan.group_workcenter_bound') else ['|', '|', '|', ('technician_id', '=', user.id), ('workcenter_id.head_user_ids', 'in', user.id), ('workcenter_id.users', 'in', user.id), ('technician_id.workcenters.head_user_ids', 'in', user.id)]"

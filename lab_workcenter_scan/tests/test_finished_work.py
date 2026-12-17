@@ -242,6 +242,30 @@ class TestFinishedWork(TransactionCase):
         self.assertFalse(data['month'], "a month is one person's")
 
     @freeze_time(NOW)
+    def test_a_lead_sees_the_whole_team_wherever_they_worked(self):
+        """A lead's team is everybody posted at the benches they lead; their work at
+        another bench is the team's work too. (client, 2026-12-17: "Everyone of the
+        team is not showing in the login technician lead")"""
+        self.ceramic.head_user_ids = [(6, 0, self.asha.ids)]
+        away = self._step(self.hawley, self.ortho, bench_user_id=self.ben.id,
+                          handed_over_at=datetime(2026, 12, 10, 6, 0))
+        stranger = self._step(self.hawley, self.ortho, bench_user_id=self.dev.id,
+                              handed_over_at=datetime(2026, 12, 10, 6, 0))
+        self.assertEqual(self._rows(away, self.asha).technician_id, self.ben,
+                         "her technician's work at a bench she is not posted to")
+        self.assertFalse(self._rows(stranger, self.asha), "not that bench's own people")
+        self.assertFalse(self._rows(away, self.cara), "a colleague who leads nobody is not shown it")
+        # the office and the technician themselves are unchanged
+        self.assertTrue(self._rows(away, self.ben))
+        self.assertTrue(self._rows(away))
+
+    def test_a_leads_ranking_names_the_people_they_lead(self):
+        self.ceramic.head_user_ids = [(6, 0, self.asha.ids)]
+        self.ortho.users = [(4, self.asha.id)]          # posted there too, leading nobody
+        team = self.Work.with_user(self.asha)._board_team()
+        self.assertEqual(team, self.asha | self.ben | self.cara, "the bench she leads, not every bench she is at")
+        self.assertFalse(self.Work._board_team(), "the office's everyone is the whole floor: nobody is added")
+
     def test_the_day_screen_shows_a_bench_user_what_the_list_shows_them(self):
         today = self._today()
         self._step(self.crown, self.ceramic, bench_user_id=self.asha.id,
@@ -252,8 +276,12 @@ class TestFinishedWork(TransactionCase):
                    handed_over_at=self._at(today))
         bench = self._board(self.asha, who='all')
         self.assertTrue(bench['bound'])
-        self.assertEqual({p['id'] for p in bench['people']}, {self.asha.id, self.ben.id},
-                         "her bench, not the bench she is not posted to")
+        self.assertEqual({p['id'] for p in bench['people']}, {self.asha.id, self.ben.id, self.cara.id},
+                         "her bench - all of it - and not the bench she is not posted to")
+        cara = next(p for p in bench['people'] if p['id'] == self.cara.id)
+        self.assertEqual((cara['works'], cara['units']), (0, 0),
+                         "a colleague with nothing finished yet is named all the same")
+        self.assertEqual([p['id'] for p in bench['people']][-1], self.cara.id, "after those with work")
         self.assertEqual(bench['kpi']['works'], 2)
         # Asking for somebody at another bench by number shows nothing of theirs.
         other = self._board(self.asha, who=self.dev.id)

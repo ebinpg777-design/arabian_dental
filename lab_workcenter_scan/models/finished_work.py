@@ -231,7 +231,7 @@ class LabFinishedWork(models.Model):
             'categories': split('categ_id'),
             'benches': split('workcenter_id'),
             # ranked only where more than one person is being read
-            'people': [] if person else split('technician_id', BOARD_PEOPLE),
+            'people': [] if person else self._board_with_team(split('technician_id', BOARD_PEOPLE)),
             'categ_id': categ_id,
             'rows': [self._board_row(work) for work in works.sudo()],
             'row_total': self.search_count(listed) if len(works) == BOARD_ROWS else len(works),
@@ -243,6 +243,32 @@ class LabFinishedWork(models.Model):
                 data['day_target'] = self._board_target(day, person)
             data['month'] = self._board_month(day, today, person)
         return data
+
+    @api.model
+    def _board_team(self):
+        """A bench user's team: everybody posted at the benches they lead - or, for
+        somebody who leads none, at the benches they are posted to. Nobody for the
+        office, whose "everyone" is the whole floor."""
+        user = self.env.user
+        Users = self.env['res.users'].sudo()
+        if self.env.su or not user.has_group('lab_workcenter_scan.group_workcenter_bound'):
+            return Users
+        benches = self.env['mrp.workcenter'].sudo().search(
+            ['|', ('head_user_ids', 'in', user.id), ('users', 'in', user.id)])
+        led = benches.filtered(lambda b: user in b.head_user_ids)
+        mine = led or benches
+        return (mine.users | mine.head_user_ids).filtered(lambda u: u.active and not u.share)
+
+    @api.model
+    def _board_with_team(self, rows):
+        """The ranking names the whole team, not only who has finished something:
+        a lead looking for a technician who is missing from the list could not tell
+        "nothing finished yet" from "not on my team". (client, 2026-12-17)"""
+        listed = {row['id'] for row in rows}
+        rest = [{'id': u.id, 'name': u.name or '', 'works': 0, 'units': 0}
+                for u in self._board_team() if u.id not in listed]
+        rest.sort(key=lambda r: r['name'])
+        return rows + rest
 
     @api.model
     def _board_sees_target_of(self, person):
