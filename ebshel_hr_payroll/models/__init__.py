@@ -10,3 +10,4 @@ from . import hr_payslip_run
 from . import pay_grid
 from . import hr_loan
 from . import payroll_export
+from . import res_users

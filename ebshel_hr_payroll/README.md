@@ -37,6 +37,8 @@ Payroll for Odoo 20 Community. No Enterprise module is needed.
 
 ## Rights
 
+Only a Payroll administrator can give someone the Officer or Administrator right below. The Settings right alone cannot.
+
 - **Own Payslips**: an employee's own confirmed payslips and their own requests.
 - **Officer**: pay runs, payslips, advances and loans.
 - **Administrator**: structures, components, parameters and settings.
