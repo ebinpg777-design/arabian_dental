@@ -147,6 +147,45 @@ class TestAmendKeepsProduction(TransactionCase):
         self.assertEqual(steps[2].blocked_by_workorder_ids, steps[1], "the chain is whole")
         self.assertEqual(len(set(steps.mapped('sequence'))), 3, "no two steps share a number")
 
+    def _after_a_jump(self, new_benches):
+        """A job that jumped its first bench, its order amended to another product."""
+        made = {}
+        for name, benches in (('AK Long', [self.model, self.cast, self.mill, self.finish]), ('AK Short', new_benches)):
+            made[name] = self.env['product.product'].create({
+                'name': name, 'type': 'consu', 'is_storable': True, 'taxes_id': [(5, 0, 0)],
+                'route_ids': [(6, 0, self.routes.ids)]})
+            self.env['mrp.bom'].create({
+                'product_tmpl_id': made[name].product_tmpl_id.id, 'product_qty': 1, 'type': 'normal',
+                'operation_ids': [(0, 0, {'name': b.name, 'workcenter_id': b.id, 'sequence': 10 * i})
+                                  for i, b in enumerate(benches, start=1)]})
+        order = self._order(made['AK Long'])
+        job = self._jobs(order)
+        if job.state == 'draft':
+            job.action_confirm()
+        for step in self._steps(job)[1:3]:
+            step.button_start()
+            step.button_finish()
+        self._amend_and_confirm(order, lambda o: o.order_line.write({'product_id': made['AK Short'].id}))
+        self.assertEqual(order.state, 'sale')
+        self.assertEqual(self._jobs(order), job)
+        return self._steps(job)
+
+    def test_a_job_that_jumped_a_bench_is_amended_too(self):
+        """"You cannot create cyclic dependency": the order could not be confirmed, so it
+        was cancelled and confirmed again, and the sheet on the floor was dead.
+        (live, 2026-12-17)"""
+        steps = self._after_a_jump([self.model, self.mill, self.finish])
+        self.assertEqual(steps.mapped('workcenter_id.name'), ['AK Model', 'AK Casting', 'AK Milling', 'AK Finishing'])
+        self.assertEqual(steps.mapped('state')[1:3], ['done', 'done'])
+        self.assertFalse(steps[0].blocked_by_workorder_ids)
+        self.assertEqual(steps[3].blocked_by_workorder_ids, steps[2], "the finishing is next, not the model")
+        self.assertEqual(steps[3].state, 'ready')
+
+    def test_benches_that_change_places(self):
+        steps = self._after_a_jump([self.mill, self.finish, self.model])
+        self.assertEqual(steps.mapped('workcenter_id.name'), ['AK Casting', 'AK Milling', 'AK Finishing', 'AK Model'])
+        self.assertEqual(steps[3].blocked_by_workorder_ids, steps[2])
+
     # ------------------------------------------- quantity, lines off, lines on
     def test_the_quantity_follows(self):
         order = self._order(qty=2)

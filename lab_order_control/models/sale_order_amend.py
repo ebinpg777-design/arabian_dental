@@ -473,10 +473,18 @@ class MrpProduction(models.Model):
         # a job may share a number (core renumbers the whole job when they do)
         base = max((touched | keep).mapped('sequence'), default=0)
         added = []
+        # a bench the job jumped over stands before the work done since, and stays
+        # there when the new route has it first as well: it is not next
+        place = {operation.workcenter_id.id: i for i, operation in reversed(list(enumerate(operations)))}
+        last = touched[-1:]
+        furthest = max((place.get(bench, -1) for bench in been), default=-1)
         for index, operation in enumerate(plan, start=1):
             standing = slot.get(operation.id)
             if standing:
-                standing.write({'sequence': base + index, 'operation_id': operation.id})
+                jumped = last and order_of(standing) < order_of(last) \
+                    and place[operation.workcenter_id.id] < furthest
+                standing.write({'operation_id': operation.id,
+                                'sequence': standing.sequence if jumped else base + index})
         for index, operation in enumerate(plan, start=1):
             if operation.id in slot:
                 continue
@@ -489,7 +497,11 @@ class MrpProduction(models.Model):
         point(touched)
         job.bom_id = bom
         if job.state != 'draft':
-            # each step waits for the one before it, by number, again
+            # each step waits for the one before it, by number, again. Core sets these
+            # one step at a time: with the old ones still there, two steps that changed
+            # places wait for each other on the way, and the order could not be
+            # confirmed ("You cannot create cyclic dependency")
+            job.workorder_ids.write({'blocked_by_workorder_ids': [(5, 0, 0)]})
             job.workorder_ids._action_confirm()
         if 'is_outdated_bom' in job._fields:
             job.is_outdated_bom = False
