@@ -9,7 +9,8 @@ An AI assistant answers live chat visitors from its knowledge sources and hands
 the conversation over to a human operator when it cannot help, when the visitor
 asks for a person, or after a configurable number of answers.
 """,
-    'author': 'Ebshel Technologies',
+    'author': 'Ebshel Technologies LLP',
+    'maintainer': 'Ebshel Technologies LLP',
     'website': 'https://ebshel.com',
     'license': 'LGPL-3',
     'depends': ['ebshel_ai_suite', 'im_livechat'],

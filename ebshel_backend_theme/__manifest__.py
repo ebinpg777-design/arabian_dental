@@ -31,7 +31,9 @@ the colour scheme switch come from.
 Do not install together with Odoo Enterprise ``web_enterprise`` (conflicting web client).
     """,
 
-    'author': 'Ebshel Technologies, Zarixsol',
+    'author': 'Ebshel Technologies LLP',
+
+    'maintainer': 'Ebshel Technologies LLP',
     'website': 'https://ebshel.com',
 
     'version': '20.0.1.2.1',

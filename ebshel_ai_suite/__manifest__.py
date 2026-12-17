@@ -16,7 +16,8 @@ An independently engineered AI framework for Odoo Community:
 * natural-language search, AI-assisted fields, AI automations
 * usage tracking, limits and privacy-first defaults
 """,
-    'author': 'Ebshel Technologies',
+    'author': 'Ebshel Technologies LLP',
+    'maintainer': 'Ebshel Technologies LLP',
     'website': 'https://ebshel.com',
     'license': 'LGPL-3',
     'depends': ['base', 'web', 'mail'],

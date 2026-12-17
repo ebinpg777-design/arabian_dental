@@ -29,8 +29,8 @@ deserves an exception.
   with (they are marked *Weekly days off not counted*), and only new requests
   are counted in calendar days.
     """,
-    "author": "Ebshel Technologies",
-    "maintainer": "Ebshel Technologies",
+    "author": "Ebshel Technologies LLP",
+    "maintainer": "Ebshel Technologies LLP",
     "website": "https://ebshel.com",
     "support": "ebinpg777@gmail.com",
     "license": "OPL-1",

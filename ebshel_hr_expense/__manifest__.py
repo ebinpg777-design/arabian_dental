@@ -33,8 +33,8 @@ One rule is tightened. Odoo approves an expense by itself when its employee has 
 approver set; here it waits for someone who approves everyone's expenses, so nobody
 approves their own claim for want of a manager.
     """,
-    "author": "Ebshel Technologies",
-    "maintainer": "Ebshel Technologies",
+    "author": "Ebshel Technologies LLP",
+    "maintainer": "Ebshel Technologies LLP",
     "website": "https://ebshel.com",
     "support": "ebinpg777@gmail.com",
     "license": "OPL-1",

@@ -78,8 +78,8 @@ Compatibility
   Python package, no external JavaScript library.
     """,
     'category': 'Productivity',
-    'author': 'Ebshel Technologies',
-    'maintainer': 'Ebshel Technologies',
+    'author': 'Ebshel Technologies LLP',
+    'maintainer': 'Ebshel Technologies LLP',
     'website': 'https://ebshel.com',
     'support': 'ebinpg777@gmail.com',
     'license': 'OPL-1',

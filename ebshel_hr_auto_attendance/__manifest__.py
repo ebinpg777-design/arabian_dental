@@ -16,8 +16,8 @@ time off and pending time-off requests get no entry, and a day on which the
 employee recorded any attendance of their own is left alone. An entry that
 somebody deletes is not made again.
     """,
-    "author": "Ebshel Technologies",
-    "maintainer": "Ebshel Technologies",
+    "author": "Ebshel Technologies LLP",
+    "maintainer": "Ebshel Technologies LLP",
     "website": "https://ebshel.com",
     "support": "ebinpg777@gmail.com",
     "license": "OPL-1",

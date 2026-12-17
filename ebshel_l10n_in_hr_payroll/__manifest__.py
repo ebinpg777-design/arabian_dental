@@ -29,8 +29,8 @@ Indian statutory payroll for the *Payroll* module (ebshel_hr_payroll).
   and the ESIC monthly contribution sheet.
 * UAN, ESI number and PAN on the printed payslip.
     """,
-    "author": "Ebshel Technologies",
-    "maintainer": "Ebshel Technologies",
+    "author": "Ebshel Technologies LLP",
+    "maintainer": "Ebshel Technologies LLP",
     "website": "https://ebshel.com",
     "support": "ebinpg777@gmail.com",
     "license": "OPL-1",

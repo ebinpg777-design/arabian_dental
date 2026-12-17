@@ -27,7 +27,8 @@ land in inboxes on a schedule.
 A report designer builds new statements from account prefixes, account types,
 tags or formulas over other lines - no code.
 """,
-    'author': 'Ebshel Technologies',
+    'author': 'Ebshel Technologies LLP',
+    'maintainer': 'Ebshel Technologies LLP',
     'website': 'https://ebshel.com',
     'support': 'ebinpg777@gmail.com',
     'license': 'OPL-1',

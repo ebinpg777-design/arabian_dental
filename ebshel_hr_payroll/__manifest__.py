@@ -31,8 +31,8 @@ Pay your employees from Odoo Community: no Enterprise module needed.
 * **Payslips** printed or e-mailed; employees read their own.
 * **Accounting** (optional): one entry per pay run, the payment, advances and loans.
     """,
-    "author": "Ebshel Technologies",
-    "maintainer": "Ebshel Technologies",
+    "author": "Ebshel Technologies LLP",
+    "maintainer": "Ebshel Technologies LLP",
     "website": "https://ebshel.com",
     "support": "ebinpg777@gmail.com",
     "license": "OPL-1",
