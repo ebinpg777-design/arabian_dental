@@ -109,6 +109,11 @@ class SaleOrder(models.Model):
                 if fresh:
                     fresh.write({'question': order.call_doctor_note or False,
                                  'reason': order.call_doctor_reason or fresh[0].reason})
+        if not mine and vals.get('call_doctor_phone'):
+            # a doctor's number added on the order is the number the open ticket rings
+            for order in self.sudo():
+                order.doctor_ticket_ids.filtered(lambda t: t.state in OPEN).write(
+                    {'phone': order.call_doctor_phone})
         return res
 
     # ------------------------------------------------------------------ the gate

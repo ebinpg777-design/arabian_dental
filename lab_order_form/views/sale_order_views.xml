@@ -120,6 +120,7 @@
             </xpath>
             <xpath expr="//group[@name='lab_call_reason']" position="inside">
                 <xpath expr="//group[@name='order_details']/field[@name='call_doctor_reason']" position="move"/>
+                <xpath expr="//group[@name='order_details']/field[@name='call_doctor_phone']" position="move"/>
             </xpath>
             <xpath expr="//group[@name='lab_call_resolved']" position="inside">
                 <xpath expr="//group[@name='order_details']/field[@name='call_doctor_resolved']" position="move"/>

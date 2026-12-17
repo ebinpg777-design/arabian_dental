@@ -1,6 +1,6 @@
 {
     'name': 'Lab Order Form Layout',
-    'version': '20.0.1.0.1',
+    'version': '20.0.1.0.2',
     'summary': "The order's header in three columns, its flags as chips, what came with the case as tap answers",
     'description': """
 Lab Order Form Layout

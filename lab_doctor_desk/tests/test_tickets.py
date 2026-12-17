@@ -129,6 +129,12 @@ class TestDoctorDesk(TransactionCase):
         self.assertAlmostEqual(hours, 24.0, 1)
         self.assertIn(ticket.name, ' '.join(order.message_ids.mapped('body')))
 
+    def test_the_doctors_own_number_is_the_one_the_desk_rings(self):
+        order, ticket = self._ticket(call_doctor_phone='+91 98460 22222')
+        self.assertEqual(ticket.phone, '+91 98460 22222', "not the clinic's reception")
+        order.write({'call_doctor_phone': '+91 98460 44444'})
+        self.assertEqual(ticket.phone, '+91 98460 44444', 'a number added later reaches the open ticket')
+
     def test_a_rush_case_is_given_less_time(self):
         for priority, expected, mark in (('urgent', 4.0, '1'), ('emergency', 2.0, '2'), ('normal', 24.0, '0')):
             with self.subTest(priority=priority):

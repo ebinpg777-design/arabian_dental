@@ -37,6 +37,13 @@ class SaleOrder(models.Model):
              "before the case can be verified.")
     call_doctor_reason = fields.Selection(CALL_REASONS, tracking=True, copy=False)
     call_doctor_note = fields.Text('What to ask', copy=False)
+    # The doctor's own number, when the executive was given one: the clinic's phone is
+    # often a reception desk or a landline, and the question is for the doctor.
+    # (client, 2026-12-17)
+    call_doctor_phone = fields.Char(
+        "Doctor's number", copy=False, tracking=True,
+        help="The number to ring for this call, when it is not the clinic's own. "
+             "Shown on the order, its jobs and the job card, and dialled by the Doctor Call Desk.")
     call_doctor_resolved = fields.Boolean(readonly=True, copy=False, tracking=True)
     call_log_ids = fields.One2many('lab.doctor.call.log', 'order_id',
                                    string='Call Attempts')

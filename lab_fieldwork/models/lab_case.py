@@ -201,6 +201,12 @@ class LabCase(models.Model):
         'What to ask',
         help="What the lab needs to settle on that call. Without it the message reaches "
              "production as 'ring the doctor' and nobody knows what about.")
+    # The doctor's own number, when it is not the clinic's: optional, and only asked once
+    # the call is switched on. Goes to the order, its jobs and the job card. (client,
+    # 2026-12-17)
+    doctor_call_phone = fields.Char(
+        "Doctor's number",
+        help="Only when the lab should ring the doctor directly rather than the clinic.")
 
     # Some doctors deal with one person at the lab and nobody else. Which person, and
     # why, is written on the case, so the office rings through the right one rather than
@@ -849,6 +855,7 @@ class LabCase(models.Model):
             'call_doctor_required': self.needs_doctor_call,
             'call_doctor_reason': 'unclear_prescription' if self.needs_doctor_call else False,
             'call_doctor_note': self.doctor_call_note or False,
+            'call_doctor_phone': (self.doctor_call_phone or '').strip() or False if self.needs_doctor_call else False,
             'impression_material_ids': [(6, 0, self.impression_material_ids.ids)],
             'impression_tray': self.impression_tray,
             'scanned_impression': self.scanned_impression,

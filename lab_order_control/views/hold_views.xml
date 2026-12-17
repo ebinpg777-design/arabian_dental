@@ -48,6 +48,10 @@
                     <strong>⚠ Doctor call pending</strong>
                     — <field name="call_doctor_reason" nolabel="1" readonly="1"
                              class="oe_inline"/>.
+                    <span invisible="not call_doctor_phone">
+                        <i class="fa fa-phone ms-1" title="Doctor's number"/>
+                        <field name="call_doctor_phone" nolabel="1" readonly="1" widget="phone" class="oe_inline"/>.
+                    </span>
                     Do not proceed until this is resolved.
                     <field name="doctor_call_count" nolabel="1" readonly="1"
                            class="oe_inline"/> attempt(s) logged.
@@ -71,6 +75,8 @@
                        decoration-muted="call_status == 'none'"/>
                 <field name="call_doctor_reason" invisible="not call_doctor_required"
                        required="call_doctor_required"/>
+                <field name="call_doctor_phone" widget="phone" invisible="not call_doctor_required"
+                       placeholder="Doctor's own number, if not the clinic's"/>
                 <field name="call_doctor_resolved" invisible="not call_doctor_required"
                        readonly="1"/>
                 <field name="call_pending" invisible="1"/>

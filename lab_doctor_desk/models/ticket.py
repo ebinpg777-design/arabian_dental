@@ -212,7 +212,9 @@ class DoctorTicket(models.Model):
             'doctor_id': partner.commercial_partner_id.id,
             'salesperson_id': order.user_id.id,
             'patient': order.patient if 'patient' in order._fields else False,
-            'phone': partner.phone or partner.commercial_partner_id.phone or False,
+            # the doctor's own number from the order first, then the clinic's
+            'phone': (order.call_doctor_phone if 'call_doctor_phone' in order._fields else False)
+            or partner.phone or partner.commercial_partner_id.phone or False,
             'whatsapp': (partner.whatsapp_number or partner.commercial_partner_id.whatsapp_number or False)
             if 'whatsapp_number' in partner._fields else False,
             'reason': order.call_doctor_reason or 'other',

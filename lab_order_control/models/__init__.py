@@ -9,3 +9,4 @@ from . import doctor_call
 from . import res_config_settings
 from . import crm_team_tiles
 from . import order_confirm_desk
+from . import mrp_production

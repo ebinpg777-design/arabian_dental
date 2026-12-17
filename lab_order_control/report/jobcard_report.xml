@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <!-- The job card: the doctor's number beside CALL DOCTOR, so the bench rings the
+         right person without going back to the order. (client, 2026-12-17) -->
+    <template id="report_dental_jobcard_doctor_phone" inherit_id="sale_custom.report_dental_jobcard">
+        <xpath expr="//span[@t-if='o.sale_id.is_pending_work']" position="after">
+            <span t-if="o.sale_id.call_doctor_phone and (o.sale_id.is_pending_work or o.sale_id.call_pending)"
+                  style="border:1px solid #b45309;color:#b45309;padding:0 6px;font-weight:bold;font-size:11px;">&#9742; <t t-out="o.sale_id.call_doctor_phone"/></span>
+        </xpath>
+    </template>
+</odoo>

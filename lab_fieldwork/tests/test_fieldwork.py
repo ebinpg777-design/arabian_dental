@@ -1935,6 +1935,34 @@ class TestFieldwork(TransactionCase):
         self.assertIn('Confirm the shade on 21', order.instruction,
                       "a flag with no question is 'ring somebody about something'")
 
+    def test_the_doctors_own_number_reaches_the_order_job_and_job_card(self):
+        """When the clinic's phone is a reception desk, the executive can give the
+        doctor's own number with the call. (client, 2026-12-17)"""
+        v = self._open_visit()
+        case = self._case(v, 'Call The Doctor Direct', submit=False,
+                          needs_doctor_call=True, doctor_call_note='Which clasp design',
+                          doctor_call_phone=' +91 98460 22222 ')
+        case.action_submit()
+        v.do_check_out(LAT, LON)
+        case.invalidate_recordset()
+        order = case.sale_order_id
+        self.assertEqual(order.call_doctor_phone, '+91 98460 22222')
+        self.assertTrue(order.call_doctor_required)
+        if 'lab_call_doctor_phone' in self.env['mrp.production']._fields:
+            job = self.env['mrp.production'].new({'sale_line_id': order.order_line[:1].id})
+            self.assertEqual(job.lab_call_doctor_phone, '+91 98460 22222')
+        piece = self.env.ref('lab_order_control.report_dental_jobcard_doctor_phone', raise_if_not_found=False)
+        if piece:
+            self.assertIn('call_doctor_phone', piece.arch, 'the job card prints the number')
+
+    def test_no_call_no_number_on_the_order(self):
+        v = self._open_visit()
+        case = self._case(v, 'No Call', doctor_call_phone='+91 98460 33333')
+        v.do_check_out(LAT, LON)
+        case.invalidate_recordset()
+        self.assertFalse(case.sale_order_id.call_doctor_phone,
+                         "a number left behind after the call was switched off is not a call")
+
     def test_the_flag_is_off_unless_it_is_set(self):
         v = self._open_visit()
         case = self._case(v, 'Ordinary Case')

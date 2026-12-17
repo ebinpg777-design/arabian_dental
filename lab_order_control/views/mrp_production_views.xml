@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <!-- The job: while the doctor call is open, say so above the sheet, with the number
+         to ring when the executive gave one. (client, 2026-12-17) -->
+    <record id="mrp_production_form_doctor_call" model="ir.ui.view">
+        <field name="name">mrp.production.form.doctor.call</field>
+        <field name="model">mrp.production</field>
+        <field name="inherit_id" ref="mrp.mrp_production_form_view"/>
+        <field name="arch" type="xml">
+            <xpath expr="//sheet" position="before">
+                <field name="lab_call_pending" invisible="1"/>
+                <div class="alert alert-danger m-0 rounded-0" role="alert" invisible="not lab_call_pending">
+                    <strong><i class="fa fa-phone me-1" title="Doctor call"/>Call the doctor before starting</strong>
+                    <span invisible="not lab_call_doctor_phone">
+                        on <field name="lab_call_doctor_phone" nolabel="1" readonly="1" widget="phone" class="oe_inline fw-bold"/>
+                    </span>
+                    <span invisible="not lab_call_doctor_note">
+                        — <field name="lab_call_doctor_note" nolabel="1" readonly="1" class="oe_inline"/>
+                    </span>
+                </div>
+            </xpath>
+        </field>
+    </record>
+</odoo>

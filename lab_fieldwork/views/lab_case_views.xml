@@ -250,6 +250,9 @@
                         <field name="doctor_call_note" nolabel="1" colspan="2"
                                readonly="state != 'draft'"
                                placeholder="What does the lab need to ask? e.g. confirm shade on 21, or which clasp design"/>
+                        <field name="doctor_call_phone" widget="phone" colspan="2"
+                               readonly="state != 'draft'"
+                               placeholder="Optional: the doctor's own number"/>
                     </group>
 
                     <!-- 4b. Who at the lab deals with this doctor, when it has to be one
