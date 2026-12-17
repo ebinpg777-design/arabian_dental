@@ -108,16 +108,16 @@
                 </section>
 
                 <!-- ============================================== ON INSTAGRAM -->
-                <section class="o_lab_sec">
+                <section class="o_lab_sec o_lab_sec_tight">
                     <div class="container">
-                        <div class="o_lab_sec_head o_lab_sec_head_row o_lab_reveal">
-                            <div>
-                                <span class="o_lab_kicker">On Instagram</span>
-                                <h2 class="o_lab_h2">Inside the academy</h2>
-                            </div>
-                            <a t-att-href="lab['academy_instagram']" target="_blank" rel="noopener" class="o_lab_link"><i class="fa fa-instagram me-1"/>Follow <t t-out="lab['academy_instagram_handle']"/></a>
-                        </div>
-                        <t t-call="lab_website.reels" posts="content['academy_posts']"/>
+                        <a t-att-href="lab['academy_instagram']" target="_blank" rel="noopener" class="o_lab_follow o_lab_reveal">
+                            <span class="o_lab_follow_icon"><i class="fa fa-instagram"/></span>
+                            <span class="o_lab_follow_text">
+                                <strong>Inside the academy</strong>
+                                <small>Batches, demonstrations and the hall, on <t t-out="lab['academy_instagram_handle']"/></small>
+                            </span>
+                            <span class="btn o_lab_btn">Follow<i class="fa fa-external-link ms-2"/></span>
+                        </a>
                     </div>
                 </section>
 

@@ -104,15 +104,19 @@ STORY = ['front-desk-bridge', 'bridge-heliconia', 'anterior-crown-flower', 'cast
 HOME_MORE = ['molar-crown', 'anterior-bridge-leaf', 'full-arch-heliconia', 'bridge-violet-2',
              'anterior-bridge-fern', 'smile-forever-mug', 'bridge-dark-leaves', 'packed-for-dispatch']
 
-# Reels on the lab's and the academy's Instagram (public posts, newest first). Shown with
-# Instagram's own embed, loaded only when the visitor scrolls to them.
+# Reels on the lab's Instagram (public posts, newest first), with the date each went up.
+# Each shows its own cover (img/reels/<code>.jpg, taken from the post's public embed);
+# Instagram's player goes in only when the visitor taps play, and the card always links
+# to the post - some browsers' privacy settings refuse Instagram inside another site.
+# The academy account's posts have embedding switched off, so the academy page links to
+# the account instead.
 REELS = [
-    ('reel', 'Dg-dpWRSIzV'), ('reel', 'Dg1vyXEyVMC'), ('reel', 'DgvEAzWyMdE'), ('reel', 'Dgra__axUCc'),
-    ('reel', 'DgpVyw1S0Vs'), ('reel', 'DglFC1EyMVz'), ('reel', 'DghVxpCxFTW'), ('reel', 'DgbUkgNyU-3'),
+    ('reel', 'Dg-dpWRSIzV', '15 Dec 2026'), ('reel', 'Dg1vyXEyVMC', '11 Dec 2026'),
+    ('reel', 'DgvEAzWyMdE', '9 Dec 2026'), ('reel', 'Dgra__axUCc', '7 Dec 2026'),
+    ('reel', 'DgpVyw1S0Vs', '7 Dec 2026'), ('reel', 'DglFC1EyMVz', '5 Dec 2026'),
+    ('reel', 'DghVxpCxFTW', '4 Dec 2026'), ('reel', 'DgbUkgNyU-3', '1 Dec 2026'),
 ]
-ACADEMY_POSTS = [
-    ('reel', 'DaBEfouhfFE'), ('p', 'DaAd1heh77q'), ('reel', 'DaAXd31hhXe'), ('reel', 'DZrCRvjh-jO'),
-]
+REEL_IMG = IMG + 'reels/'
 
 # Clario Aligners - the lab's own clear-aligner line; artwork from the lab's door poster.
 CLARIO = {
@@ -365,8 +369,7 @@ class Website(models.Model):
         return {
             'work': work, 'categories': CATEGORIES, 'story': [by_key[k] for k in STORY],
             'home_more': [by_key[k] for k in HOME_MORE],
-            'reels': [self._lab_post(kind, code) for kind, code in REELS],
-            'academy_posts': [self._lab_post(kind, code) for kind, code in ACADEMY_POSTS],
+            'reels': [self._lab_post(kind, code, date) for kind, code, date in REELS],
             'clario': CLARIO, 'technology': technology, 'process': PROCESS, 'reasons': REASONS,
             'courses': COURSES, 'audience': AUDIENCE, 'faq': FAQ, 'roles': ROLES,
             'gallery': work, 'testimonials': TESTIMONIALS, 'years': self._lab_years(),
@@ -377,9 +380,10 @@ class Website(models.Model):
         return max(1, fields.Date.context_today(self).year - LAB['since'])
 
     @api.model
-    def _lab_post(self, kind, code):
+    def _lab_post(self, kind, code, date=None):
         url = 'https://www.instagram.com/%s/%s/' % (kind, code)
-        return {'kind': kind, 'code': code, 'url': url, 'embed': url + 'embed/'}
+        return {'kind': kind, 'code': code, 'url': url, 'embed': url + 'embed/', 'date': date,
+                'cover': REEL_IMG + code + '.jpg'}
 
     @api.model
     def lab_services(self):

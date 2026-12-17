@@ -482,40 +482,33 @@ export class LabWall extends Interaction {
     }
 }
 
-/* Instagram embeds go in only when the visitor scrolls near them, so nothing is
-   fetched from Instagram for a visitor who never gets that far. */
+/* A reel card shows its own cover; a tap puts Instagram's player in its place. Nothing
+   is fetched from Instagram before that tap, and the link under the card always opens
+   the reel on Instagram - for a browser that refuses Instagram inside another site. */
 export class LabReels extends Interaction {
     static selector = ".o_lab_reel";
 
-    setup() {
-        const load = () => {
-            if (this.loaded || !this.el.dataset.src) {
-                return;
-            }
-            this.loaded = true;
-            const frame = document.createElement("iframe");
-            frame.src = this.el.dataset.src;
-            frame.title = "Instagram post from the lab";
-            frame.loading = "lazy";
-            frame.setAttribute("scrolling", "no");
-            frame.setAttribute("allowtransparency", "true");
-            frame.setAttribute("allow", "encrypted-media; picture-in-picture; clipboard-write");
-            frame.addEventListener("load", () => this.el.classList.add("is-loaded"));
-            this.insert(frame, this.el, "beforeend");
-            this.registerCleanup(() => this.el.classList.remove("is-loaded"));
-        };
-        if (!("IntersectionObserver" in window)) {
-            load();
+    start() {
+        const media = this.el.querySelector(".o_lab_reel_media");
+        if (!media || !this.el.dataset.src) {
             return;
         }
-        const observer = new IntersectionObserver((entries) => {
-            if (entries.some((e) => e.isIntersecting)) {
-                observer.disconnect();
-                load();
-            }
-        }, { rootMargin: "300px 0px" });
-        observer.observe(this.el);
-        this.registerCleanup(() => observer.disconnect());
+        this.addListener(media, "click", () => this.play(media));
+    }
+
+    play(media) {
+        if (this.el.classList.contains("is-playing")) {
+            return;
+        }
+        this.el.classList.add("is-playing");
+        const frame = document.createElement("iframe");
+        frame.src = this.el.dataset.src;
+        frame.title = "Reel from the lab, on Instagram";
+        frame.setAttribute("scrolling", "no");
+        frame.setAttribute("allowtransparency", "true");
+        frame.setAttribute("allow", "autoplay; encrypted-media; picture-in-picture; clipboard-write");
+        this.insert(frame, media, "beforeend");
+        this.registerCleanup(() => this.el.classList.remove("is-playing"));
     }
 }
 

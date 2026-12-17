@@ -234,18 +234,22 @@
         </div>
     </template>
 
-    <!-- Instagram posts with Instagram's own embed. The embed is put in only when the
-         visitor scrolls near it (nothing is fetched from Instagram before that), and the
-         card underneath is a link to the post, for when the embed cannot load. -->
-    <template id="reels" name="Instagram posts">
+    <!-- The lab's reels: each card shows the reel's own cover and date. Tapping play puts
+         Instagram's player in its place (nothing is fetched from Instagram before that);
+         the link under it always opens the reel on Instagram, for a browser that will not
+         show Instagram inside another site. -->
+    <template id="reels" name="Instagram reels">
         <div class="o_lab_reels">
-            <div t-foreach="posts" t-as="r" class="o_lab_reel" t-att-data-src="r['embed']">
-                <a t-att-href="r['url']" target="_blank" rel="noopener" class="o_lab_reel_ph">
-                    <i class="fa fa-instagram"/>
-                    <span t-out="'Watch the reel' if r['kind'] == 'reel' else 'See the post'"/>
-                    <small>on Instagram</small>
-                </a>
-            </div>
+            <figure t-foreach="posts" t-as="r" class="o_lab_reel" t-att-data-src="r['embed']">
+                <button type="button" class="o_lab_reel_media" t-attf-aria-label="Play the reel of #{r['date']}">
+                    <img t-att-src="r['cover']" alt="" loading="lazy"/>
+                    <span class="o_lab_reel_play" aria-hidden="true"><i class="fa fa-play"/></span>
+                    <span class="o_lab_reel_date" t-out="r['date']"/>
+                </button>
+                <figcaption>
+                    <a t-att-href="r['url']" target="_blank" rel="noopener"><i class="fa fa-instagram me-2"/>Open on Instagram<i class="fa fa-external-link ms-2"/></a>
+                </figcaption>
+            </figure>
         </div>
     </template>
 

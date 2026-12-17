@@ -506,17 +506,10 @@ class TestTheTwoAppsAreDistinct(HttpCase):
 
 
 @tagged('post_install', '-at_install')
-class TestInstallUiFollowsTheSpec(TransactionCase):
-    """The install entry is back, built so it can never be a dead button.
-
-    It was removed on 2026-09-05 because, shown always, most taps arrived with
-    no offer in hand and it could only print a line of text. The written spec
-    (2026-09-08) asks for it back with a real fallback: a help sheet whose
-    words match the browser in use. Chrome withholds `beforeinstallprompt`
-    when the app is installed, when it was dismissed recently, before its
-    engagement heuristic is met, inside a WebView, and always on iOS — none of
-    which a page can override, which is why the fallback is the feature.
-    """
+class TestNoInstallUiOnTheWebsite(TransactionCase):
+    """The lab asked for no install button on the website (2026-12-17). Until then a
+    menu entry, a footer entry and a bottom bar offered to install the site; the
+    worker and the manifest stay, so the browser's own menu can still install it."""
 
     def _source(self):
         import odoo.modules.module as module
@@ -524,68 +517,22 @@ class TestInstallUiFollowsTheSpec(TransactionCase):
         return (Path(module.get_module_path('lab_pwa'))
                 / 'static' / 'src' / 'js' / 'pwa.js').read_text()
 
-    def test_the_prompt_is_only_ever_called_from_a_click(self):
-        """spec §6: never automatically."""
+    def test_nothing_offers_to_install(self):
         source = self._source()
-        self.assertIn('deferred.prompt()', source)
-        # The only call site sits inside the click handler.
-        before = source.split('deferred.prompt()')[0]
-        self.assertIn('const onClick', before)
+        for gone in ('Install App', 'o_pwa_install', 'o_pwa_bar', 'deferred.prompt()', 'appendChild'):
+            self.assertNotIn(gone, source, gone)
+
+    def test_chromes_own_infobar_is_held_back(self):
+        source = self._source()
+        self.assertIn('beforeinstallprompt', source)
         self.assertIn('ev.preventDefault()', source)
 
-    def test_a_tap_without_an_offer_shows_instructions(self):
-        source = self._source()
-        self.assertIn('if (!deferred)', source)
-        self.assertIn('showSheet()', source)
-
-    def test_each_platform_gets_its_own_words(self):
-        source = self._source()
-        for phrase in ('Add to Home Screen', 'Install app',
-                       'Open in Chrome', 'address bar'):
-            self.assertIn(phrase, source, phrase)
-
-    def test_embedded_browsers_are_detected(self):
-        """spec §9: WhatsApp, Facebook, Instagram, WebViews."""
-        source = self._source()
-        for token in ('FBAN', 'Instagram', 'WhatsApp', 'wv'):
-            self.assertIn(token, source, token)
-
-    def test_an_installed_app_shows_no_install_ui(self):
-        """spec §7: detect standalone and stop."""
-        source = self._source()
-        self.assertIn('display-mode: standalone', source)
-        self.assertIn('navigator.standalone', source)
-        self.assertIn('if (standalone())', source)
-
-    def test_appinstalled_takes_the_offer_away(self):
-        source = self._source()
-        self.assertIn("appinstalled", source)
-        self.assertIn('hideEntries()', source)
-
     def test_diagnostics_are_quiet_unless_asked_for(self):
-        """spec §14: no noisy production logging."""
         source = self._source()
         self.assertIn('pwa-debug', source)
         self.assertIn('window.odoo.debug', source)
-        # Every log goes through the gate, so none can leak.
         self.assertNotIn('console.log(', source)
         self.assertEqual(source.count('console.info'), 1)
-
-    def test_android_is_told_about_the_miui_shortcut_permission(self):
-        """Reported from a Redmi on Android 15 where the web side was sound.
-        MIUI refuses the shortcut unless Chrome may create one, and Chrome
-        does not report the refusal — the install looks like it worked and no
-        icon appears.
-
-        Shown to every Android visitor because the phone cannot be identified:
-        Chrome's UA on a Redmi carries a model code (23129RAA4G) and never the
-        brand, so sniffing for "redmi" matches nothing. Verified against a real
-        Redmi UA. (client, 2026-09-08)"""
-        source = self._source()
-        self.assertIn('Home screen shortcuts', source)
-        self.assertIn('Xiaomi, Redmi and POCO', source)
-        self.assertNotIn('function xiaomi()', source,
-                         "brand sniffing cannot work and must not come back")
 
     def test_the_worker_is_registered_at_the_root(self):
         source = self._source()

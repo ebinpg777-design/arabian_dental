@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 {
     'name': 'Lab Website App (PWA)',
-    'version': '20.0.1.2.0',
+    'version': '20.0.1.3.0',
     'summary': "Install the public site on a phone like an app",
     'description': """
 Lab Website App
@@ -19,9 +19,8 @@ open straight into their case tracking.
 * **The icon follows the site.** It is generated from the website's own favicon or the
   company logo at the sizes a phone asks for, rather than shipped as a picture that goes
   stale the day the branding changes.
-* **A polite install prompt** that appears only where installing is possible, and stays
-  dismissed once dismissed. iPhone users, whose browser refuses to offer this, are told
-  the two taps that do it instead.
+* **No install button or banner on the website** (the lab asked for none, 2026-12-17):
+  a phone can still install the site from the browser's own menu.
 * **Offline** shows the site's own page saying so, not the browser's dinosaur.
 """,
     'author': 'Ebin P G',
@@ -36,7 +35,6 @@ open straight into their case tracking.
     'assets': {
         'web.assets_frontend': [
             'lab_pwa/static/src/js/pwa.js',
-            'lab_pwa/static/src/scss/pwa.scss',
         ],
     },
     'post_init_hook': 'set_default_icon',

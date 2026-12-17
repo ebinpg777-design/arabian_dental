@@ -9,7 +9,7 @@ from odoo.tools import file_open
 from odoo.tools.binary import BinaryBytes
 
 from ..hooks import _set_favicon, post_init_hook
-from ..models.website import ACADEMY_POSTS, LAB, REELS, SERVICES, STORY, WORK
+from ..models.website import LAB, REELS, SERVICES, STORY, WORK
 
 PAGES = ('/', '/services', '/technology', '/gallery', '/academy', '/about-us',
          '/send-a-case', '/careers', '/faq', '/contactus', '/contactus-thank-you')
@@ -59,15 +59,18 @@ class TestPublicPages(HttpCase):
             twice = sorted({p for p in srcs if srcs.count(p) > 1})
             self.assertFalse(twice, '%s shows twice: %s' % (url, twice))
 
-    def test_instagram_waits_until_the_visitor_scrolls(self):
-        """The reels are Instagram's own embeds, put in by the script only when they
-        are near; the page itself carries a link to each post and no iframe."""
-        for url, posts in (('/', REELS[:4]), ('/academy', ACADEMY_POSTS), ('/gallery', REELS)):
+    def test_instagram_waits_until_the_visitor_taps_play(self):
+        """Each reel card carries its own cover and a link to the post; Instagram's
+        player goes in only on a tap, so the page itself has no Instagram iframe."""
+        for url, posts in (('/', REELS[:4]), ('/gallery', REELS)):
             html = self.url_open(url).text
             self.assertNotIn('<iframe src="https://www.instagram.com', html, url)
-            for kind, code in posts:
+            for kind, code, _date in posts:
                 self.assertIn('data-src="https://www.instagram.com/%s/%s/embed/"' % (kind, code), html, url)
                 self.assertIn('href="https://www.instagram.com/%s/%s/"' % (kind, code), html, url)
+                with file_open('lab_website/static/src/img/reels/%s.jpg' % code, 'rb') as fh:
+                    self.assertTrue(fh.read(16), code)
+        self.assertIn(LAB['academy_instagram'], self.url_open('/academy').text)
 
     def test_whatsapp_is_one_tap_away_on_every_page(self):
         for url in PAGES:
