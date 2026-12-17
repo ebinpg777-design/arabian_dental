@@ -59,14 +59,13 @@ class TestPublicPages(HttpCase):
             twice = sorted({p for p in srcs if srcs.count(p) > 1})
             self.assertFalse(twice, '%s shows twice: %s' % (url, twice))
 
-    def test_instagram_waits_until_the_visitor_taps_play(self):
-        """Each reel card carries its own cover and a link to the post; Instagram's
-        player goes in only on a tap, so the page itself has no Instagram iframe."""
+    def test_a_reel_plays_on_instagram_itself(self):
+        """Each reel card is its own cover linking to the post: Instagram's in-page
+        player is refused by some browsers, so none is used. (client, 2026-12-17)"""
         for url, posts in (('/', REELS[:4]), ('/gallery', REELS)):
             html = self.url_open(url).text
-            self.assertNotIn('<iframe src="https://www.instagram.com', html, url)
+            self.assertNotIn('/embed/', html, url)
             for kind, code, _date in posts:
-                self.assertIn('data-src="https://www.instagram.com/%s/%s/embed/"' % (kind, code), html, url)
                 self.assertIn('href="https://www.instagram.com/%s/%s/"' % (kind, code), html, url)
                 with file_open('lab_website/static/src/img/reels/%s.jpg' % code, 'rb') as fh:
                     self.assertTrue(fh.read(16), code)

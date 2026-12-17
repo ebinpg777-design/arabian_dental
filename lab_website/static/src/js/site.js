@@ -482,36 +482,6 @@ export class LabWall extends Interaction {
     }
 }
 
-/* A reel card shows its own cover; a tap puts Instagram's player in its place. Nothing
-   is fetched from Instagram before that tap, and the link under the card always opens
-   the reel on Instagram - for a browser that refuses Instagram inside another site. */
-export class LabReels extends Interaction {
-    static selector = ".o_lab_reel";
-
-    start() {
-        const media = this.el.querySelector(".o_lab_reel_media");
-        if (!media || !this.el.dataset.src) {
-            return;
-        }
-        this.addListener(media, "click", () => this.play(media));
-    }
-
-    play(media) {
-        if (this.el.classList.contains("is-playing")) {
-            return;
-        }
-        this.el.classList.add("is-playing");
-        const frame = document.createElement("iframe");
-        frame.src = this.el.dataset.src;
-        frame.title = "Reel from the lab, on Instagram";
-        frame.setAttribute("scrolling", "no");
-        frame.setAttribute("allowtransparency", "true");
-        frame.setAttribute("allow", "autoplay; encrypted-media; picture-in-picture; clipboard-write");
-        this.insert(frame, media, "beforeend");
-        this.registerCleanup(() => this.el.classList.remove("is-playing"));
-    }
-}
-
 /* The academy's programme picker: a tab shows its programme; "Enquire about this
    programme" picks it in the enquiry form and takes the visitor there. */
 export class LabProgrammes extends Interaction {
@@ -578,5 +548,4 @@ category.add("lab_website.journey", LabJourney);
 category.add("lab_website.steps", LabSteps);
 category.add("lab_website.svc_panels", LabSvcPanels);
 category.add("lab_website.wall", LabWall);
-category.add("lab_website.reels", LabReels);
 category.add("lab_website.programmes", LabProgrammes);

@@ -234,20 +234,21 @@
         </div>
     </template>
 
-    <!-- The lab's reels: each card shows the reel's own cover and date. Tapping play puts
-         Instagram's player in its place (nothing is fetched from Instagram before that);
-         the link under it always opens the reel on Instagram, for a browser that will not
-         show Instagram inside another site. -->
+    <!-- The lab's reels: each card shows the reel's own cover and date, and a tap plays
+         it on Instagram itself - in the Instagram app on a phone, a new tab on a
+         computer. Instagram's in-page player is not used: some browsers refuse it
+         inside another site and showed a broken frame instead. (client, 2026-12-17) -->
     <template id="reels" name="Instagram reels">
         <div class="o_lab_reels">
-            <figure t-foreach="posts" t-as="r" class="o_lab_reel" t-att-data-src="r['embed']">
-                <button type="button" class="o_lab_reel_media" t-attf-aria-label="Play the reel of #{r['date']}">
+            <figure t-foreach="posts" t-as="r" class="o_lab_reel">
+                <a t-att-href="r['url']" target="_blank" rel="noopener" class="o_lab_reel_media"
+                   t-attf-aria-label="Watch the reel of #{r['date']} on Instagram">
                     <img t-att-src="r['cover']" alt="" loading="lazy"/>
                     <span class="o_lab_reel_play" aria-hidden="true"><i class="fa fa-play"/></span>
                     <span class="o_lab_reel_date" t-out="r['date']"/>
-                </button>
+                </a>
                 <figcaption>
-                    <a t-att-href="r['url']" target="_blank" rel="noopener"><i class="fa fa-instagram me-2"/>Open on Instagram<i class="fa fa-external-link ms-2"/></a>
+                    <a t-att-href="r['url']" target="_blank" rel="noopener"><i class="fa fa-instagram me-2"/>Watch on Instagram<i class="fa fa-external-link ms-2"/></a>
                 </figcaption>
             </figure>
         </div>
