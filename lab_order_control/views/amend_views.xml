@@ -22,6 +22,14 @@
                 <attribute name="confirm"/>
                 <attribute name="confirm-title"/>
             </xpath>
+            <!-- Confirming an amendment that takes work off the order asks before its
+                 job is stopped. (client, 2026-12-17) -->
+            <xpath expr="//button[@name='action_confirm'][1]" position="attributes">
+                <attribute name="context">{'validate_analytic': True, 'lab_ask_stop': True}</attribute>
+            </xpath>
+            <xpath expr="//button[@name='action_confirm'][2]" position="attributes">
+                <attribute name="context">{'validate_analytic': True, 'lab_ask_stop': True}</attribute>
+            </xpath>
             <!-- While the order is amended its unit prices can be changed, even on
                  a line already invoiced (core locks them once an invoice exists); the
                  draft invoice follows when the order is confirmed again.
@@ -58,6 +66,25 @@
                     </div>
                 </div>
             </xpath>
+        </field>
+    </record>
+
+    <record id="view_amend_stop_jobs" model="ir.ui.view">
+        <field name="name">lab.amend.stop.jobs.form</field>
+        <field name="model">lab.amend.stop.jobs</field>
+        <field name="arch" type="xml">
+            <form string="Stop this work?">
+                <field name="nothing_left" invisible="1"/>
+                <field name="order_id" invisible="1"/>
+                <p>This was taken off the order. Confirming stops it, and its job sheet will no longer scan:</p>
+                <field name="jobs" nolabel="1" class="fw-bold"/>
+                <p class="text-danger fw-bold" invisible="not nothing_left">Nothing is left on this order to make or to bill.</p>
+                <p class="mb-0">If it was only to be changed, go back and add the new item: the same job goes on with the same sheet.</p>
+                <footer>
+                    <button string="Back to the Order" special="cancel" class="btn-primary"/>
+                    <button string="Stop the Work and Confirm" name="action_stop" type="object" class="btn-secondary"/>
+                </footer>
+            </form>
         </field>
     </record>
 

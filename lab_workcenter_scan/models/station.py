@@ -2110,23 +2110,116 @@ class LabStation(models.AbstractModel):
         has that number.
         """
         Workorder = self.env['mrp.workorder'].sudo()
-        digits = (code or '').strip()
-        if not digits.isdigit():
-            return Workorder
-        pattern = '%' + digits
-        orders = self.env['sale.order'].sudo().search(
-            [('name', '=ilike', pattern)], limit=50).filtered(
-                lambda o: re.sub(r'\D', '', o.name or '') == digits)
+        orders, jobs = self._cases_by_number(code)
         if orders:
             leaf = [('production_id.sale_id', 'in', orders.ids)]
-        else:
-            jobs = self.env['mrp.production'].sudo().search(
-                [('name', '=ilike', pattern)], limit=50).filtered(
-                    lambda m: re.sub(r'\D', '', m.name or '') == digits)
-            if not jobs:
-                return Workorder
+        elif jobs:
             leaf = [('production_id', 'in', jobs.ids)]
+        else:
+            return Workorder
         return Workorder.search(leaf + open_only, order='sequence, id')
+
+    @api.model
+    def _cases_by_number(self, code):
+        """(orders, jobs) a loosely typed number names: at most one of them is filled.
+
+        What the floor really keys in, off the live log: "MO8639" for MO08639, "S 84326",
+        "SMO08618" (an S typed before the card was scanned), "MO08593]". The letters say
+        order or job; with none, the order is tried first. Zeros in front do not count,
+        every other digit does. (2026-12-17)
+        """
+        Order, Job = self.env['sale.order'].sudo(), self.env['mrp.production'].sudo()
+        match = re.fullmatch(r'([A-Z]*?)0*([1-9]\d*)', re.sub(r'[^0-9A-Z]', '', (code or '').upper()))
+        if not match:
+            return Order, Job
+        letters, digits = match.groups()
+
+        def named(Model):
+            return Model.search([('name', '=ilike', '%' + digits)], limit=50).filtered(
+                lambda r: re.sub(r'\D', '', r.name or '').lstrip('0') == digits)
+
+        # only the lab's plain orders and jobs: "S 193" is not the rework RE193
+        if letters in ('', 'S', 'SO'):
+            orders = named(Order)
+            if letters:
+                orders = orders.filtered(lambda o: (o.name or '').upper().startswith('S'))
+            if orders or letters:
+                return orders, Job
+        if letters and not letters.endswith('MO'):
+            return Order, Job
+        return Order, named(Job)
+
+    @api.model
+    def _stopped_job(self, code):
+        """The job a code names when nothing open does: cancelled or finished."""
+        code = (code or '').strip()
+        Job = self.env['mrp.production'].sudo()
+        return Job.search([('name', '=', code)], limit=1) \
+            or Job.search([('name', '=', code.upper())], limit=1) \
+            or self._cases_by_number(code)[1][:1]
+
+    @api.model
+    def _order_of_job(self, job):
+        """A job whose line was taken off its order keeps only the order's number."""
+        return job.sale_id or (self.env['sale.order'].sudo().search(
+            [('name', '=', job.origin)], limit=1) if job.origin else self.env['sale.order'].sudo())
+
+    @api.model
+    def _replacement_of(self, job):
+        """The one job that took a cancelled job's place: the same product on the same
+        order, when it is the only one running and this the only one cancelled - so the
+        old sheet can only mean that piece."""
+        order = self._order_of_job(job)
+        Job = self.env['mrp.production'].sudo()
+        if job.state != 'cancel' or not order or order.state == 'cancel':
+            return Job
+        same = Job.search(['|', ('sale_id', '=', order.id), ('origin', '=', order.name),
+                           ('product_id', '=', job.product_id.id)])
+        running = same.filtered(lambda j: j.state not in ('done', 'cancel'))
+        if len(running) == 1 and not same.filtered(lambda j: j.state == 'done') \
+                and same.filtered(lambda j: j.state == 'cancel') == job:
+            return running
+        return Job
+
+    @api.model
+    def _why_not_open(self, job):
+        """Why a job sheet no longer scans, and what to do with the work in hand."""
+        order = self._order_of_job(job)
+        what = '%s (%s)' % (job.name, (job.product_id.name or '').strip())
+        if job.state != 'cancel':
+            last = job.workorder_ids.filtered('date_finished').sorted('date_finished')[-1:]
+            if not last:
+                return _("%s is finished.", what)
+            return _("%(job)s is finished: %(step)s on %(when)s.", job=what,
+                     step=last.workcenter_id.display_name,
+                     when=self._lab_time(last.date_finished).strftime('%d %b %H:%M'))
+        # the change of status in the job's own history says who and when
+        word = dict(job._fields['state']._description_selection(self.env))['cancel']
+        note = job.message_ids.filtered(lambda m: word in (m.body or '')).sorted('id')[-1:]
+        when = self._lab_time(note.date or job.write_date).strftime('%d %b %H:%M')
+        who = note.author_id.name or job.write_uid.name
+        if not order:
+            return _("%(job)s was cancelled on %(when)s by %(who)s. Keep the work and ask the office.",
+                     job=what, when=when, who=who)
+        if order.state == 'cancel':
+            return _("%(job)s: order %(order)s was cancelled. Keep the work and ask the office.",
+                     job=what, order=order.name)
+        said = _("%(job)s was taken off order %(order)s on %(when)s by %(who)s, so it is no longer made.",
+                 job=what, order=order.name, when=when, who=who)
+        others = self.env['mrp.production'].sudo().search([
+            '|', ('sale_id', '=', order.id), ('origin', '=', order.name),
+            ('state', 'not in', ('done', 'cancel'))], order='id')
+        if not others:
+            return said + '\n\n' + _("Nothing else is being made for %s. Keep the work and ask the office.", order.name)
+        rows = []
+        for other in others:
+            step = other.workorder_ids.filtered(lambda w: w.state not in ('done', 'cancel')).sorted(
+                lambda w: (w.sequence, w.id))[:1]
+            rows.append('%s · %s · %s' % (other.name, (other.product_id.name or '').strip(),
+                                          step.workcenter_id.display_name or ''))
+        return said + '\n\n' + _(
+            "%(order)s is now made as:\n%(jobs)s\n\nIf that is the work in your hand, use that number. "
+            "If not, keep the work and ask the office.", order=order.name, jobs='\n'.join(rows))
 
     @api.model
     def _workorder_from_code(self, code, workcenter, finished_here=False):
@@ -2200,6 +2293,16 @@ class LabStation(models.AbstractModel):
                 raise UserError(_(
                     "%s is a STATION label. Scan the job card instead — the station "
                     "label is for moving a job you already have open.", code))
+            stopped = self._stopped_job(code)
+            if stopped and not finished_here:
+                running = self._replacement_of(stopped)
+                if running:
+                    return self._workorder_from_code(running.name, workcenter)
+                raise UserError(self._why_not_open(stopped))
+            empty = self.env['sale.order'].sudo().search([('name', '=', (code or '').strip().upper())], limit=1)
+            if empty and not empty.order_line.filtered(lambda l: l.product_id and not l.display_type):
+                raise UserError(_("Order %s has no item on it, so there is nothing to make. Keep the "
+                                  "work and ask the office.", empty.name))
             if finished_here:
                 raise UserError(_("Nothing finished at %(wc)s matches %(code)s.",
                                   wc=workcenter.display_name, code=code))

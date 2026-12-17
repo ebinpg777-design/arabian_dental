@@ -21,7 +21,7 @@ class TestAmendKeepsProduction(TransactionCase):
             Bench.create({'name': 'AK %s' % name}) for name in ('Model', 'Casting', 'Milling', 'Finishing'))
         manufacture = cls.env.ref('mrp.route_warehouse0_manufacture')
         mto = cls.env.ref('stock.route_warehouse0_mto')
-        mto.active = True
+        mto.write({'active': True, 'product_selectable': True})
         cls.routes = manufacture | mto
 
         def made(name, benches):
@@ -169,6 +169,65 @@ class TestAmendKeepsProduction(TransactionCase):
         new = self._jobs(order) - job
         self.assertEqual(len(new), 1)
         self.assertEqual(new.product_id, self.zirconia)
+
+    # ---------------------------------------- a line deleted and typed in again
+    def _retype(self, product, qty=1):
+        def change(order):
+            order.order_line.unlink()
+            order.write({'order_line': [(0, 0, {'product_id': product.id, 'product_uom_qty': qty})]})
+        return change
+
+    def test_the_same_item_typed_in_again_keeps_its_job(self):
+        """Deleting the line and adding it again left the lab with a cancelled number on
+        the sheet: "Nothing open matches MO08306". (client, 2026-12-17)"""
+        order = self._order()
+        job = self._jobs(order)
+        self._work(job, 2)
+        self._amend_and_confirm(order, self._retype(self.metal))
+        self.assertEqual(self._jobs(order), job, "one job, the one whose sheet is on the floor")
+        self.assertNotEqual(job.state, 'cancel')
+        self.assertEqual(job.sale_line_id, order.order_line)
+        self.assertEqual(job.sale_id, order)
+        self.assertEqual(self._steps(job).mapped('state')[:2], ['done', 'done'])
+        moves = order.picking_ids.move_ids.filtered(lambda m: m.state != 'cancel')
+        self.assertEqual(moves.filtered(lambda m: m.location_dest_usage == 'customer').sale_line_id, order.order_line)
+
+    def test_another_item_of_its_kind_takes_over_the_job(self):
+        kind = self.env['product.category'].create({'name': 'AK Metal'})
+        (self.metal | self.metal_bridge).categ_id = kind
+        order = self._order()
+        job = self._jobs(order)
+        self._work(job, 1)
+        self._amend_and_confirm(order, self._retype(self.metal_bridge))
+        self.assertEqual(self._jobs(order), job)
+        self.assertEqual(job.product_id, self.metal_bridge)
+
+    def test_taking_work_off_is_asked_about_on_the_screen(self):
+        order = self._order()
+        job = self._jobs(order)
+        self._work(job, 1)
+        order.action_amend()
+        order.order_line.unlink()
+        ask = order.with_context(lab_ask_stop=True)
+        answer = ask.action_confirm()
+        self.assertEqual(answer['res_model'], 'lab.amend.stop.jobs')
+        self.assertEqual((order.state, job.state), ('draft', 'progress'), "nothing happened yet")
+        wizard = self.env['lab.amend.stop.jobs'].create({'order_id': order.id})
+        self.assertIn(job.name, wizard.jobs)
+        self.assertIn('AK Model', wizard.jobs, "how far it is")
+        self.assertTrue(wizard.nothing_left)
+        # going back and typing it in again: no question, the same job
+        order.write({'order_line': [(0, 0, {'product_id': self.metal.id, 'product_uom_qty': 1})]})
+        self.assertNotIsInstance(ask.action_confirm(), dict)
+        self.assertEqual((order.state, self._jobs(order), job.state), ('sale', job, 'progress'))
+
+    def test_the_answer_stops_the_work_and_confirms(self):
+        order = self._order()
+        job = self._jobs(order)
+        order.action_amend()
+        order.order_line.unlink()
+        self.env['lab.amend.stop.jobs'].create({'order_id': order.id}).with_context(lab_ask_stop=True).action_stop()
+        self.assertEqual((order.state, job.state), ('sale', 'cancel'))
 
     # -------------------------------------------------------- the Cancel button
     def test_the_cancel_button_offers_the_amendment(self):

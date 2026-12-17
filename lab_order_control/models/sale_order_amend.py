@@ -18,7 +18,11 @@ line that already has a job keeps it:
   nobody has touched are re-laid on the new product's route;
 * the quantity changed - a job still being made takes it;
 * a finished job is history, and is left as it is whatever the line says now;
-* a line taken off the order - its job, if still being made, is stopped;
+* a line taken off and typed in again (the same product, or the one other of its
+  kind) - the new line takes over the job, so the sheet on the floor goes on
+  scanning (client, 2026-12-17: "Unable to scan these works in workstations");
+* a line taken off for good - its job, if still being made, is stopped, and whoever
+  confirms on the screen is asked first;
 * a line added - a job is raised for it, as for any confirmed line.
 
 (client, 2026-11-26: "When doing Set to draft of a SO with MOs done or in
@@ -139,6 +143,10 @@ class SaleOrder(models.Model):
 
     def action_confirm(self):
         amended = self.filtered('lab_amending')
+        if amended and len(self) == 1 and self.env.context.get('lab_ask_stop'):
+            question = self._lab_ask_before_stopping()
+            if question:
+                return question
         # what the order had before anybody confirms anything: a line deleted in
         # the amendment has left its job with only the order number on it
         for order in amended:
@@ -192,26 +200,94 @@ class SaleOrder(models.Model):
                 "The invoice is already posted and keeps its prices - %s. Issue a credit "
                 "note or a new invoice for the difference.", '; '.join(differs)))
 
+    def _lab_removed_jobs(self):
+        """(taken over, to stop): the unfinished jobs whose line is no longer on the
+        order. `taken over` is {job: line} - a line typed in again for the same work:
+        the same product first, then the only job and the only new line left of one
+        category. A two-piece job goes to an Upper & Lower line and to no other."""
+        self.ensure_one()
+        jobs = self._lab_live_productions()
+        if not jobs:
+            return {}, jobs
+        lines = self.order_line
+        stray = jobs.filtered(lambda j: j.state != 'done' and j.sale_line_id not in lines)
+        free = lines.filtered(lambda l: l.product_id and not l.display_type
+                              and not l.is_downpayment) if stray else lines.browse()
+        free = free.filtered(lambda l: not l._lab_live_jobs())
+
+        def fits(job, line):
+            if 'ul' not in line._fields or 'arch' not in job.workorder_ids._fields:
+                return True
+            return any(job.workorder_ids.mapped('arch')) == (line.ul == 'ul')
+
+        taken = {}
+        for job in stray:
+            line = free.filtered(lambda l, j=job: l.product_id == j.product_id and fits(j, l))[:1]
+            if line:
+                taken[job] = line
+                free -= line
+        left = stray.filtered(lambda j: j not in taken)
+        for category in left.product_id.categ_id:
+            job = left.filtered(lambda j, c=category: j.product_id.categ_id == c)
+            line = free.filtered(lambda l, c=category: l.product_id.categ_id == c)
+            if len(job) == 1 and len(line) == 1 and fits(job, line):
+                taken[job] = line
+        return taken, stray.filtered(lambda j: j not in taken)
+
+    def _lab_ask_before_stopping(self):
+        """The dialog naming the jobs this confirmation would stop, or None."""
+        self.ensure_one()
+        _taken, stop = self._lab_removed_jobs()
+        if not stop:
+            return None
+        return {
+            'type': 'ir.actions.act_window', 'name': _('Stop this work?'),
+            'res_model': 'lab.amend.stop.jobs', 'view_mode': 'form', 'target': 'new',
+            'context': {'default_order_id': self.id},
+        }
+
+    def _lab_stray_moves(self):
+        """What was still to be delivered for lines no longer on the order. A delivery
+        whose every line is gone is not among the order's any more: only its origin
+        says whose it was."""
+        self.ensure_one()
+        order = self.sudo()
+        pickings = order.picking_ids | self.env['stock.picking'].sudo().search([
+            ('origin', '=', order.name), ('state', 'not in', ('done', 'cancel')),
+            ('company_id', '=', order.company_id.id), ('sale_id', '=', False)])
+        return pickings.move_ids.filtered(
+            lambda m: not m.sale_line_id and m.state not in ('done', 'cancel'))
+
+    def _lab_hand_jobs_to_lines(self, taken):
+        """The lines typed in again take over their jobs, and the delivery not made
+        yet with them; the job then follows its line like any amended one."""
+        self.ensure_one()
+        for job, line in taken.items():
+            moves = self._lab_stray_moves().filtered(
+                lambda m, j=job: m.product_id == j.product_id and m.location_dest_usage == 'customer')
+            moves = (moves & job.sudo().move_dest_ids) or moves
+            moves[:1].sale_line_id = line
+            job.sudo().sale_line_id = line
+            self.message_post(body=_(
+                "Amendment: %(job)s goes on for the line typed in again (%(product)s). Its "
+                "job sheet goes on scanning.", job=job.name, product=line.product_id.display_name))
+
     def _lab_stop_jobs_of_removed_lines(self):
         """A line taken off the order in the amendment: its job, if still being
         made, is stopped - the lab is not to go on making what was taken off. A
         finished one is history. The delivery line of it goes the same way."""
         self.ensure_one()
-        jobs = self._lab_live_productions()
-        if not jobs:
+        if not self._lab_live_productions():
             return
-        lines = self.order_line
-        stray = jobs.filtered(lambda j: j.state != 'done' and j.sale_line_id not in lines)
+        taken, stray = self._lab_removed_jobs()
+        self._lab_hand_jobs_to_lines(taken)
         if stray:
             names = ', '.join(stray.mapped('name'))
             stray.with_context(skip_activity=True).action_cancel()
             self.message_post(body=_(
                 "Taken off the order in the amendment, so production of it was "
                 "stopped: %s.", names))
-        moves = self.sudo().picking_ids.move_ids.filtered(
-            lambda m: not m.sale_line_id and m.state not in ('done', 'cancel'))
-        if moves:
-            moves._action_cancel()
+        self._lab_stray_moves()._action_cancel()
 
 
 class SaleOrderLine(models.Model):

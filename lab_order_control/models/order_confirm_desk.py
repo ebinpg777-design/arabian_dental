@@ -91,7 +91,7 @@ class LabOrderConfirmDesk(models.AbstractModel):
             return {'error': self._not_confirmable(order), 'card': self._card(order)}
         try:
             with self.env.cr.savepoint():
-                result = order.action_confirm()
+                result = order.with_context(lab_ask_stop=True).action_confirm()
         except (UserError, ValidationError, AccessError) as error:
             return {'error': str(error.args[0]) if error.args else str(error),
                     'card': self._card(order)}

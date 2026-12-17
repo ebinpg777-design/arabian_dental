@@ -483,12 +483,14 @@ class TestBenchUserMenus(TransactionCase):
         """The rule is about grants, not about hiding: give them the group and the app
         comes back. Otherwise this would be a lock rather than a tidy-up."""
         # Odoo 20: the Contacts app is its own module, not installed with this
-        # one, so the granted app here is Invoicing (account.group_account_invoice).
-        self.assertNotIn('Invoicing', self._apps(self.bench))
+        # one, so the granted app here is Invoicing (account.group_account_invoice),
+        # under the name the accounting suite gives it where that is installed.
+        app = self.env.ref('account.menu_finance').name
+        self.assertNotIn(app, self._apps(self.bench))
         self.bench.write({'group_ids': [
             (4, self.env.ref('account.group_account_invoice').id)]})
         self.env.transaction.invalidate_ormcache()
-        self.assertIn('Invoicing', self._apps(self.bench))
+        self.assertIn(app, self._apps(self.bench))
 
     def test_an_administrator_keeps_the_whole_switcher(self):
         boss = self.env['res.users'].create({

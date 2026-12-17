@@ -22,3 +22,4 @@ from . import test_reassign_pending
 from . import test_finished_work
 from . import test_station_bench_view
 from . import test_draft_job
+from . import test_stopped_sheet
