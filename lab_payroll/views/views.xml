@@ -34,4 +34,16 @@
     <record id="ebshel_hr_payroll.action_report_payslip" model="ir.actions.report">
         <field name="paperformat_id" ref="sale_custom.paperformat_lab_invoice"/>
     </record>
+
+    <!-- the payslip's own signature, beside the invoice's -->
+    <record id="view_company_form_payslip_signature" model="ir.ui.view">
+        <field name="name">res.company.form.payslip.signature</field>
+        <field name="model">res.company</field>
+        <field name="inherit_id" ref="sale_custom.view_company_form_sale_custom"/>
+        <field name="arch" type="xml">
+            <field name="invoice_signature" position="after">
+                <field name="payslip_signature" widget="image"/>
+            </field>
+        </field>
+    </record>
 </odoo>

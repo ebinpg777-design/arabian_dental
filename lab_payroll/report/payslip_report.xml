@@ -211,7 +211,8 @@
                         <td style="border:none;padding:0 0 0 10px;vertical-align:bottom;">
                             <div class="oi-sign">
                                 <div class="oi-label">Authorised signatory</div>
-                                <img t-if="company.invoice_signature" t-att-src="image_data_uri(company.invoice_signature)"/>
+                                <t t-set="signature" t-value="company.sudo().payslip_signature or company.invoice_signature"/>
+                                <img t-if="signature" t-att-src="image_data_uri(signature)" style="max-height:56px;max-width:220px;"/>
                                 <div t-else="" class="psl-signspace"/>
                                 <div class="oi-signfor">For <span t-field="company.name"/></div>
                             </div>

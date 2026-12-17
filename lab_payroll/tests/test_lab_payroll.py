@@ -86,6 +86,24 @@ class TestLabPayroll(PayrollCommon):
         report = self.env.ref('ebshel_hr_payroll.action_report_payslip')
         self.assertEqual(report.paperformat_id, self.env.ref('sale_custom.paperformat_lab_invoice'))
 
+    def test_the_payslip_has_its_own_signature(self):
+        one, _two = self._runs()
+        slip = one.slip_ids.filtered(lambda s: s.employee_id == self.permanent)
+        company = slip.company_id
+        invoice_sign = 'aW52b2ljZQ=='
+        payslip_sign = 'cGF5c2xpcA=='
+        company.write({'invoice_signature': invoice_sign, 'payslip_signature': False})
+
+        def printed():
+            return self.env['ir.actions.report']._render_qweb_html('ebshel_hr_payroll.report_payslip', slip.ids)[0].decode()
+        self.assertIn(invoice_sign, printed(), "with none of its own, the payslip keeps the invoice's")
+        company.payslip_signature = payslip_sign
+        html = printed()
+        self.assertIn(payslip_sign, html)
+        self.assertNotIn(invoice_sign, html)
+        company.payslip_signature = False
+        self.assertIn(invoice_sign, printed(), "the invoice signature itself is untouched")
+
     def test_the_desk_hands_over_the_months_files(self):
         """The WPS register, those paid outside it and the lab's salary sheet, one tap
         each on the Payroll desk - with nothing to set up first. (client, 2026-12-16:
