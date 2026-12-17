@@ -133,11 +133,19 @@
         <field name="arch" type="xml">
             <form>
                 <header>
+                    <field name="scan_mode" invisible="1"/>
+                    <field name="sale_order_id" invisible="1"/>
                     <button name="action_confirm" type="object" string="Confirm" class="btn-primary"
-                            invisible="state != 'draft'" data-hotkey="v"/>
+                            invisible="state != 'draft' or scan_mode == 'job'" data-hotkey="v"/>
+                    <!-- where the scan is the order: one step, and the register takes the order's number -->
+                    <button name="action_confirm" type="object" string="Confirm &amp; Create Order" class="btn-primary"
+                            icon="fa-shopping-cart" invisible="state != 'draft' or scan_mode != 'job'" data-hotkey="v"/>
+                    <button name="action_job_make_order" type="object" string="Create Order" class="btn-primary"
+                            icon="fa-shopping-cart"
+                            invisible="scan_mode != 'job' or sale_order_id or state in ('draft', 'cancel')"/>
                     <button name="action_create_orders" type="object" string="Create Orders"
                             class="btn-primary" icon="fa-shopping-cart" data-hotkey="o"
-                            invisible="not (state == 'printed' or (state == 'confirmed' and already_printed))"/>
+                            invisible="scan_mode == 'job' or not (state == 'printed' or (state == 'confirmed' and already_printed))"/>
                     <button name="action_open_whatsapp" type="object" string="WhatsApp Message"
                             icon="fa-whatsapp" invisible="state == 'cancel'"/>
                     <button name="action_open_link" type="object" string="Open Download Link"
@@ -147,7 +155,11 @@
                     <button name="action_cancel" type="object" string="Cancel"
                             invisible="state in ('done', 'cancel') or order_count"
                             confirm="Cancel this register? No orders will be made from it."/>
-                    <field name="state" widget="statusbar" statusbar_visible="draft,confirmed,printing,in_progress,printed,done"/>
+                    <field name="state" widget="statusbar" statusbar_visible="draft,confirmed,printing,in_progress,printed,done"
+                           invisible="scan_mode == 'job'"/>
+                    <!-- the order exists from Confirm on: there is no "Ordered" to reach -->
+                    <field name="state" widget="statusbar" statusbar_visible="draft,confirmed,printing,in_progress,printed"
+                           invisible="scan_mode != 'job'"/>
                 </header>
                 <sheet>
                     <div class="oe_button_box" name="button_box">
@@ -227,7 +239,7 @@
                     </div>
                     <!-- printed already: no printing room - the orders straight away (client, 2026-10-15) -->
                     <div class="alert alert-info d-flex align-items-center gap-3 mb-3" role="status"
-                         invisible="state != 'confirmed'">
+                         invisible="state != 'confirmed' or scan_mode == 'job'">
                         <field name="already_printed" widget="boolean_toggle" nolabel="1" class="oe_inline mb-0"/>
                         <div>
                             <b>Already printed</b>

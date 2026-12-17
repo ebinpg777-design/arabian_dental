@@ -8,6 +8,18 @@
         <field name="arch" type="xml">
             <xpath expr="//form" position="inside">
                 <app data-string="Scans" string="Scans" name="lab_scan_register" groups="base.group_system">
+                    <!-- (client, 2026-12-17: "a configured workflow for companies") -->
+                    <block title="Workflow" name="scan_workflow_block">
+                        <setting id="scan_mode" string="How scans become orders" company_dependent="1"
+                                 help="Order after printing: a register has its own number, is printed plate by plate, and its orders are made afterwards - one per patient. The scan is the order: confirming a register makes its one sale order at once and the register takes that order's number; its printing is followed from the order's job on the work stations.">
+                            <field name="lab_scan_mode" widget="radio"/>
+                        </setting>
+                        <setting id="scan_confirm_order" string="Confirm the order with the scan" company_dependent="1"
+                                 invisible="lab_scan_mode != 'job'"
+                                 help="The order is confirmed in the same step, so its jobs start at once. An order the lab's own checks hold back - verification, the credit limit - stays a quotation and says why.">
+                            <field name="lab_scan_confirm_order"/>
+                        </setting>
+                    </block>
                     <block title="Housekeeping" name="scan_retention_block">
                         <!-- (client, 2026-10-14: "remove attachments and chatter of scan registers
                              and print orders after three months - the 3 months can be configurable") -->

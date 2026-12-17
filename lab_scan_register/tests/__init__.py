@@ -18,3 +18,4 @@ from . import test_link_orders
 from . import test_clinic_at_orders
 from . import test_doctor_name
 from . import test_partial_failures
+from . import test_job_mode

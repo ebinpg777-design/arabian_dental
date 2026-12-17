@@ -1,0 +1,111 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<templates xml:space="preserve">
+
+<t t-name="lab_scan_station.ScanDeskDialog">
+    <Dialog title="'Scans'" size="'lg'" footer="false" contentClass="'o_ss_dlg'">
+        <div class="o_ss_tabs" role="tablist">
+            <button role="tab" t-att-class="{ o_ss_tab: true, o_ss_tab_on: this.state.tab === 'todo' }"
+                    t-on-click="() => this.state.tab = 'todo'">
+                To register <b t-out="this.state.todo.length"/>
+            </button>
+            <button role="tab" t-att-class="{ o_ss_tab: true, o_ss_tab_on: this.state.tab === 'lab' }"
+                    t-on-click="() => this.state.tab = 'lab'">
+                In the lab <b t-out="this.state.lab.length"/>
+            </button>
+            <button class="o_ss_new" t-on-click="() => this.openForm(false)">
+                <i class="fa fa-plus me-1" aria-hidden="true"/>New scan
+            </button>
+            <button class="o_ss_reload" t-on-click="() => this.load()" t-att-disabled="this.state.busy" aria-label="Refresh">
+                <i t-attf-class="fa fa-refresh {{ this.state.busy ? 'fa-spin' : '' }}" aria-hidden="true"/>
+            </button>
+        </div>
+
+        <!-- ================================================ to register -->
+        <t t-if="this.state.tab === 'todo'">
+            <div t-if="!this.state.todo.length and !this.state.busy" class="o_ss_empty">
+                Nothing is waiting. A scan that arrives by e-mail appears here by itself.
+            </div>
+            <div t-foreach="this.state.todo" t-as="r" t-key="r.id" class="o_ss_card">
+                <div class="o_ss_card_main" t-on-click="() => this.openForm(r.id)">
+                    <div class="o_ss_card_top">
+                        <strong t-out="r.patient or 'No patient yet'"/>
+                        <span class="o_ss_src" t-out="r.channel or r.source"/>
+                    </div>
+                    <div class="o_ss_card_sub">
+                        <span t-att-class="r.clinic_known ? '' : 'o_ss_warn'" t-out="r.clinic or 'Clinic not chosen'"/>
+                        <t t-if="r.products"> · <t t-out="r.products"/></t>
+                    </div>
+                    <div class="o_ss_card_meta">
+                        <span><i class="fa fa-clock-o me-1" aria-hidden="true"/><t t-out="r.received"/></span>
+                        <span t-if="r.files"><i class="fa fa-paperclip me-1" aria-hidden="true"/><t t-out="r.files"/> file(s)</span>
+                        <span t-if="r.link"><i class="fa fa-link me-1" aria-hidden="true"/>link</span>
+                        <span t-if="r.missing.length" class="o_ss_warn">needs <t t-out="r.missing.join(', ')"/></span>
+                    </div>
+                </div>
+                <button t-if="!r.missing.length" class="btn o_ss_go" t-on-click="() => this.confirm(r)"
+                        t-att-disabled="this.state.working === r.id">
+                    <i t-attf-class="fa {{ this.state.working === r.id ? 'fa-circle-o-notch fa-spin' : 'fa-check' }} me-1" aria-hidden="true"/>Confirm &amp; create order
+                </button>
+                <button t-else="" class="btn o_ss_fill" t-on-click="() => this.openForm(r.id)">
+                    <i class="fa fa-pencil me-1" aria-hidden="true"/>Fill in
+                </button>
+            </div>
+        </t>
+
+        <!-- ================================================ in the lab -->
+        <t t-else="">
+            <div class="o_ss_search" t-if="this.state.lab.length > 6">
+                <i class="fa fa-search" aria-hidden="true"/>
+                <input type="search" placeholder="Order, patient, clinic, bench or machine" t-model.proxy="this.state.term"/>
+            </div>
+            <div t-if="!this.state.lab.length and !this.state.busy" class="o_ss_empty">No registered scan is in the lab.</div>
+            <div t-foreach="this.labRows" t-as="r" t-key="r.id" class="o_ss_card o_ss_card_lab">
+                <div class="o_ss_card_main" t-on-click="() => this.openForm(r.id)">
+                    <div class="o_ss_card_top">
+                        <strong><t t-out="r.name"/> · <t t-out="r.patient"/></strong>
+                        <span t-att-class="'o_ss_state ' + this.stateClass(r)" t-out="r.state_label"/>
+                    </div>
+                    <div class="o_ss_card_sub" t-out="r.clinic"/>
+                    <div t-if="r.quotation" class="o_ss_card_meta"><span class="o_ss_warn"><i class="fa fa-clock-o me-1" aria-hidden="true"/>The order is not confirmed yet - its jobs start when it is.</span></div>
+                    <div t-else="" class="o_ss_card_meta">
+                        <span t-if="r.where"><i class="fa fa-map-marker me-1" aria-hidden="true"/><t t-out="r.where"/></span>
+                        <span t-if="r.machine" class="o_ss_machine"><i class="fa fa-cube me-1" aria-hidden="true"/><t t-out="r.machine"/><t t-if="r.expected_end"> · off about <t t-out="r.expected_end"/></t></span>
+                        <span t-if="!r.jobs">No job yet</span>
+                    </div>
+                    <div t-if="r.jobs" class="o_ss_bar" t-att-title="r.progress + '% of the steps done'"><i t-attf-style="width: {{ r.progress }}%"/></div>
+                </div>
+                <button t-if="this.props.onTrack and r.jobs" class="btn o_ss_fill" t-on-click="() => this.track(r)">
+                    <i class="fa fa-map-marker me-1" aria-hidden="true"/>Track
+                </button>
+            </div>
+        </t>
+    </Dialog>
+</t>
+
+<t t-name="lab_scan_station.ScanFilesDialog">
+    <Dialog title="'Scan files'" size="'md'" footer="false" contentClass="'o_ss_dlg'">
+        <t t-set="d" t-value="this.state.data"/>
+        <div t-if="!d or !d.found" class="o_ss_empty">No scan is linked to this job.</div>
+        <t t-else="">
+            <div class="o_ss_files_head">
+                <strong><t t-out="d.name"/> · <t t-out="d.patient"/></strong>
+                <small>Received <t t-out="d.received"/><t t-if="d.channel"> · <t t-out="d.channel"/></t></small>
+            </div>
+            <div t-if="d.asked" class="o_ss_files_note"><b>Asked for:</b> <t t-out="d.asked"/></div>
+            <div t-if="d.note" class="o_ss_files_note" t-out="d.note"/>
+            <a t-if="d.link" t-att-href="d.link" target="_blank" rel="noopener noreferrer" class="btn o_ss_go o_ss_files_link">
+                <i class="fa fa-external-link me-2" aria-hidden="true"/>Open the download link
+                <small t-if="d.link_expires"> · until <t t-out="d.link_expires"/></small>
+            </a>
+            <a t-foreach="d.files" t-as="f" t-key="f_index" t-att-href="f.url" class="o_ss_file">
+                <i class="fa fa-file-o" aria-hidden="true"/>
+                <span t-out="f.name"/>
+                <small t-out="f.size"/>
+                <i class="fa fa-download" aria-hidden="true"/>
+            </a>
+            <div t-if="!d.link and !d.files.length" class="o_ss_empty">No file or link has been added to this scan yet.</div>
+        </t>
+    </Dialog>
+</t>
+
+</templates>

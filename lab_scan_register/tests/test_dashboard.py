@@ -19,6 +19,7 @@ class TestDashboard(PrintingSteps, TransactionCase):
     @classmethod
     def setUpClass(cls):
         super().setUpClass()
+        cls.env.company.lab_scan_mode = 'separate'    # the way these tests describe
         cls.company = cls.env['res.company'].create({'name': 'Scan Dashboard Lab'})
         cls.env.user.write({'company_ids': [(4, cls.company.id)], 'tz': 'Asia/Kolkata'})
         cls.env = cls.env(context=dict(cls.env.context, allowed_company_ids=[cls.company.id]))

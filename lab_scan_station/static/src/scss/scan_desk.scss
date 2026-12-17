@@ -1,0 +1,60 @@
+// The Scans desk and the scan-files dialog on the Station Board. One column, big
+// rows; flat fills and 1px lines.
+$ss-ink: #111614;
+$ss-muted: #5b6661;
+$ss-line: rgba(17, 22, 20, .12);
+$ss-paper: #f3f4f1;
+$ss-teal: #0f6e7a;
+$ss-red: #b42318;
+$ss-green: #1f8a4c;
+$ss-amber: #8a5200;
+
+.o_ss_act.o_ss_act_todo { border-color: $ss-teal; }
+.o_ss_act_count {
+    display: inline-block; min-width: 1.3rem; padding: 0 .35rem; margin-left: .3rem; border-radius: 999px;
+    background: $ss-teal; color: #fff; font-size: .75rem; font-weight: 700; text-align: center;
+}
+.o_sb_tag.o_ss_tag { border: 1px solid #b9dde2; background: #e8f5f7; color: $ss-teal; cursor: pointer; i { margin-right: .25rem; } }
+
+.o_ss_dlg .modal-body { padding: .75rem; }
+.o_ss_tabs { display: flex; align-items: center; gap: .4rem; margin-bottom: .75rem; flex-wrap: wrap; }
+.o_ss_tab {
+    border: 1px solid $ss-line; background: #fff; color: $ss-ink; border-radius: 999px; padding: .45rem .95rem; font-weight: 600;
+    b { margin-left: .3rem; color: $ss-muted; }
+    &.o_ss_tab_on { background: $ss-ink; border-color: $ss-ink; color: #fff; b { color: rgba(255, 255, 255, .75); } }
+}
+.o_ss_new { margin-left: auto; border: 1px solid $ss-teal; background: $ss-teal; color: #fff; border-radius: 10px; padding: .45rem .9rem; font-weight: 700; }
+.o_ss_reload { width: 40px; height: 40px; border-radius: 10px; border: 1px solid $ss-line; background: #fff; color: $ss-ink; }
+.o_ss_empty { padding: 1.5rem .5rem; color: $ss-muted; text-align: center; }
+.o_ss_card {
+    display: flex; align-items: center; gap: .75rem; padding: .75rem .9rem; margin-bottom: .5rem;
+    border: 1px solid $ss-line; border-radius: 12px; background: #fff;
+    @media (max-width: 575.98px) { flex-wrap: wrap; .btn { flex: 1 0 100%; } }
+}
+.o_ss_card_main { flex: 1; min-width: 0; cursor: pointer; }
+.o_ss_card_top { display: flex; align-items: baseline; gap: .6rem; strong { font-size: 1.02rem; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } }
+.o_ss_src, .o_ss_state { margin-left: auto; flex: 0 0 auto; font-size: .74rem; font-weight: 700; padding: .12rem .55rem; border-radius: 999px; background: $ss-paper; color: $ss-muted; white-space: nowrap; }
+.o_ss_st_arrived { background: #fff4e0; color: $ss-amber; }
+.o_ss_st_run { background: #e8f0fb; color: #1d5fbf; }
+.o_ss_st_done { background: #ecf7f0; color: $ss-green; }
+.o_ss_card_sub { color: $ss-muted; font-size: .88rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.o_ss_card_meta { display: flex; flex-wrap: wrap; gap: .15rem .9rem; margin-top: .2rem; font-size: .8rem; color: $ss-muted; }
+.o_ss_machine { color: #1d5fbf; font-weight: 600; }
+.o_ss_warn { color: $ss-red; font-weight: 600; }
+.o_ss_bar { height: 5px; border-radius: 5px; background: $ss-paper; overflow: hidden; margin-top: .4rem; i { display: block; height: 100%; background: $ss-green; } }
+.o_ss_dlg .btn.o_ss_go { background: $ss-teal; border-color: $ss-teal; color: #fff; font-weight: 700; border-radius: 10px; white-space: nowrap; &:hover { background: darken($ss-teal, 5%); color: #fff; } }
+.o_ss_dlg .btn.o_ss_fill { background: #fff; border: 1px solid $ss-line; color: $ss-ink; font-weight: 600; border-radius: 10px; white-space: nowrap; &:hover { border-color: $ss-teal; color: $ss-teal; } }
+.o_ss_search {
+    display: flex; align-items: center; gap: .5rem; border: 1px solid $ss-line; border-radius: 10px; padding: 0 .8rem; margin-bottom: .6rem;
+    i { color: $ss-muted; } input { flex: 1; border: 0; outline: 0; padding: .6rem 0; background: transparent; min-width: 0; }
+}
+.o_ss_files_head { display: grid; margin-bottom: .6rem; strong { font-size: 1.1rem; } small { color: $ss-muted; } }
+.o_ss_files_note { background: $ss-paper; border-radius: 10px; padding: .5rem .7rem; margin-bottom: .5rem; font-size: .9rem; }
+.o_ss_files_link { display: block; width: 100%; margin-bottom: .6rem; padding: .7rem; text-align: center; small { font-weight: 400; opacity: .85; } }
+.o_ss_file {
+    display: flex; align-items: center; gap: .7rem; padding: .7rem .8rem; margin-bottom: .4rem; border: 1px solid $ss-line; border-radius: 10px;
+    color: $ss-ink; text-decoration: none; background: #fff;
+    span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
+    small { color: $ss-muted; } i { color: $ss-muted; }
+    &:hover { border-color: $ss-teal; color: $ss-teal; }
+}

@@ -1,0 +1,99 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+
+    <!-- The register's form, where the scan is the order: where its job stands now, who
+         has it and which machine it is on - read off the floor, never typed. -->
+    <record id="view_scan_form_job" model="ir.ui.view">
+        <field name="name">lab.scan.form.job</field>
+        <field name="model">lab.scan</field>
+        <field name="inherit_id" ref="lab_scan_register.view_scan_form"/>
+        <field name="arch" type="xml">
+            <xpath expr="//div[@name='button_box']" position="inside">
+                <button name="action_view_jobs" type="object" class="oe_stat_button" icon="fa-cogs"
+                        invisible="job_count == 0" groups="mrp.group_mrp_user">
+                    <field name="job_count" widget="statinfo" string="Jobs"/>
+                </button>
+            </xpath>
+            <xpath expr="//sheet/group[1]" position="before">
+                <div class="o_ss_job alert alert-light border d-flex flex-wrap align-items-center gap-3 mb-3" role="status"
+                     invisible="scan_mode != 'job' or not sale_order_id">
+                    <div invisible="order_state not in ('draft', 'sent')">
+                        <i class="fa fa-clock-o me-1" title="Order"/>
+                        <b>The order is not confirmed yet</b> - its jobs start when it is.
+                    </div>
+                    <div invisible="not job_where">
+                        <span class="text-muted me-1">Now at</span>
+                        <i class="fa fa-map-marker text-danger me-1" title="Bench"/><b><field name="job_where" class="oe_inline"/></b>
+                    </div>
+                    <div invisible="not job_machine">
+                        <span class="text-muted me-1">On</span>
+                        <i class="fa fa-cube me-1" title="Machine"/><b><field name="job_machine" class="oe_inline"/></b>
+                        <span invisible="not job_expected_end" class="ms-2 text-muted">off about
+                            <field name="job_expected_end" class="oe_inline" widget="datetime"/></span>
+                    </div>
+                    <div invisible="job_count == 0" class="ms-auto" style="min-width: 9rem;">
+                        <field name="job_progress" widget="progressbar" class="mb-0"/>
+                    </div>
+                </div>
+            </xpath>
+        </field>
+    </record>
+
+    <!-- The desk's own form, opened from the Station Board: only what a register needs to
+         become an order, in the order it is typed. -->
+    <record id="view_scan_form_desk" model="ir.ui.view">
+        <field name="name">lab.scan.form.desk</field>
+        <field name="model">lab.scan</field>
+        <field name="priority">99</field>
+        <field name="arch" type="xml">
+            <form string="Scan">
+                <field name="state" invisible="1"/>
+                <field name="scan_mode" invisible="1"/>
+                <field name="sale_order_id" invisible="1"/>
+                <field name="id" invisible="1"/>
+                <sheet>
+                    <div class="oe_title mb-2">
+                        <h2 class="mb-0"><field name="name" readonly="1" class="oe_inline"/>
+                            <span class="badge rounded-pill text-bg-light ms-2"><field name="state" readonly="1" class="oe_inline"/></span></h2>
+                    </div>
+                    <group>
+                        <group>
+                            <field name="partner_id" readonly="state != 'draft'"
+                                   placeholder="The clinic or doctor the order is for" options="{'no_quick_create': True}"/>
+                            <field name="doctor_name" readonly="state != 'draft'" invisible="partner_id and not doctor_name"
+                                   placeholder="The doctor's name as given"/>
+                            <field name="clinic_name" readonly="1" invisible="not clinic_name"/>
+                        </group>
+                        <group>
+                            <field name="source" widget="badges_selection" readonly="state != 'draft'"/>
+                            <field name="channel_id" readonly="state != 'draft'" context="{'default_kind': source}"
+                                   options="{'no_quick_create': True}" string="Arrived From"/>
+                            <field name="download_url" widget="url" placeholder="Paste the download link"/>
+                        </group>
+                    </group>
+                    <field name="line_ids" readonly="state != 'draft'" context="{'default_scan_id': id}">
+                        <list editable="bottom">
+                            <field name="sequence" widget="handle"/>
+                            <field name="patient_name" placeholder="Patient"/>
+                            <field name="product_id" placeholder="What is to be made" options="{'no_quick_create': True}"/>
+                            <field name="arch"/>
+                            <field name="description" placeholder="What the doctor asked for" optional="show"/>
+                            <field name="date_delivery" optional="show"/>
+                        </list>
+                    </field>
+                    <group>
+                        <field name="attachment_ids" widget="many2many_binary" string="Scan Files"/>
+                        <field name="note" placeholder="Anything the lab should know"/>
+                    </group>
+                </sheet>
+                <footer>
+                    <button name="action_confirm" type="object" string="Confirm &amp; Create Order" class="btn-primary"
+                            icon="fa-shopping-cart" invisible="state != 'draft'" data-hotkey="v"/>
+                    <button special="save" string="Save" class="btn-secondary" invisible="state != 'draft'" data-hotkey="s"/>
+                    <button special="cancel" string="Close" class="btn-secondary" data-hotkey="x"/>
+                </footer>
+            </form>
+        </field>
+    </record>
+
+</odoo>

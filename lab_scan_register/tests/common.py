@@ -58,6 +58,9 @@ class ScanCase(PrintingSteps, TransactionCase):
     def setUpClass(cls):
         super().setUpClass()
         cls.env.user.tz = 'Asia/Kolkata'
+        # these are the tests of "order after printing", whatever the database's own
+        # company is set to; test_job_mode sets the other way for itself
+        cls.env.company.lab_scan_mode = 'separate'
         cls.Scan = cls.env['lab.scan']
         cls.clinic = cls.env['res.partner'].create({
             'name': 'Smile Point Dental Care Feroke', 'is_company': True, 'email': 'feroke@example.com'})

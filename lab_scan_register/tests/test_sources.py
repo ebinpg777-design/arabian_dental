@@ -16,6 +16,7 @@ class TestSources(TransactionCase):
     @classmethod
     def setUpClass(cls):
         super().setUpClass()
+        cls.env.company.lab_scan_mode = 'separate'    # the way these tests describe
         cls.env.user.tz = 'Asia/Kolkata'
         cls.Scan = cls.env['lab.scan']
         cls.Channel = cls.env['lab.scan.channel']
@@ -136,6 +137,7 @@ class TestPasteMessages(TransactionCase):
     @classmethod
     def setUpClass(cls):
         super().setUpClass()
+        cls.env.company.lab_scan_mode = 'separate'    # the way these tests describe
         cls.env.user.tz = 'Asia/Kolkata'
         cls.clinic = cls.env['res.partner'].create({'name': 'Malappuram Ortho Clinic', 'is_company': True})
         cls.group = cls.env['lab.scan.channel'].create({'name': 'ARABIAN DENTAL CALICUT', 'kind': 'whatsapp',

@@ -16,6 +16,7 @@ class TestEmailIn(TransactionCase):
     @classmethod
     def setUpClass(cls):
         super().setUpClass()
+        cls.env.company.lab_scan_mode = 'separate'    # the way these tests describe
         cls.Scan = cls.env['lab.scan']
         cls.arun = cls.env['res.partner'].create({
             'name': 'Dr Arun K R', 'is_company': True, 'email': 'arun.pm.dentist@example.com'})
@@ -115,6 +116,7 @@ class TestMailServerRules(TransactionCase):
     @classmethod
     def setUpClass(cls):
         super().setUpClass()
+        cls.env.company.lab_scan_mode = 'separate'    # the way these tests describe
         cls.Scan = cls.env['lab.scan']
         cls.server = cls.env['fetchmail.server'].create({
             'name': 'Scans mailbox', 'server_type': 'imap', 'server': 'imap.example.com',
