@@ -1294,7 +1294,7 @@ $fw-teal:        #0d7c8a;
         padding: .2rem .4rem; }
     .o_fw_track_note { padding: .7rem; color: var(--muted, #6c757d); font-size: .85rem; }
     .o_fw_track_row {
-        display: flex; align-items: center; justify-content: space-between;
+        display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between;
         gap: .6rem; padding: .55rem .7rem;
         border-bottom: 1px solid rgba(0, 0, 0, .05);
         &:last-child { border-bottom: 0; }
@@ -1403,6 +1403,35 @@ html .o_web_client > .o_action_manager > .o_action {
 // Track order: the journey behind a row (client, 2026-08-25)
 .o_fw_day {
     .o_fw_track_row { cursor: pointer; &:hover { background: #f6f8fa; } }
+    // The tracker's chips, the row's where-now line and the "show more" button.
+    // (client, 2026-12-17)
+    .o_fw_track_filters {
+        display: flex; gap: .35rem; padding: .45rem .6rem; overflow-x: auto; scrollbar-width: none;
+        border-bottom: 1px solid rgba(0, 0, 0, .06);
+        &::-webkit-scrollbar { display: none; }
+    }
+    .o_fw_tchip {
+        flex: 0 0 auto; border: 1px solid #d7dce2; background: #fff; color: #333; border-radius: 999px;
+        padding: .28rem .7rem; font-size: .8rem; font-weight: 600; white-space: nowrap;
+        b { margin-left: .25rem; color: #6c757d; }
+        &.o_fw_tchip_on { background: #6d28d9; border-color: #6d28d9; color: #fff; b { color: rgba(255, 255, 255, .8); } }
+        &.o_fw_tchip_warn:not(.o_fw_tchip_on) { color: #b42318; border-color: #f2c4c0; }
+        &.o_fw_tchip_sort { margin-left: auto; color: #6c757d; }
+    }
+    .o_fw_track_where {
+        flex: 1 0 100%; display: flex; align-items: center; gap: .6rem; margin-top: .25rem;
+        font-size: .78rem; color: #b42318;
+    }
+    .o_fw_track_where_t { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .o_fw_track_bar_p {
+        flex: 0 0 72px; height: 6px; border-radius: 6px; background: #e9ecef; overflow: hidden; margin-left: auto;
+        i { display: block; height: 100%; background: #067647; }
+    }
+    .o_fw_track_more_wrap { padding: .5rem; text-align: center; }
+    .o_fw_track_more_btn {
+        border: 1px solid #d7dce2; background: #fff; border-radius: 10px; padding: .45rem 1rem; font-weight: 600; font-size: .85rem;
+        &:hover { border-color: #6d28d9; color: #6d28d9; }
+    }
     .o_fw_track_old { color: #b42318; font-weight: 600; }
     .o_fw_track_detail { padding: .1rem .7rem .7rem; background: #fbfcfd;
         border-bottom: 1px solid rgba(0, 0, 0, .05); }
@@ -1441,6 +1470,18 @@ html .o_web_client > .o_action_manager > .o_action {
     }
 
     .o_fw_track_who_op { color: var(--muted, #6c757d); min-width: 0; }
+    // Where each job is now: the current bench, its status, who has it.
+    // (client, 2026-12-17)
+    .o_fw_track_now {
+        margin: .1rem 0 .5rem; padding: .45rem .6rem; border-radius: .5rem;
+        background: rgba(237, 28, 36, .06); border: 1px solid rgba(237, 28, 36, .18);
+    }
+    .o_fw_track_now_row { padding: .2rem 0; & + & { border-top: 1px solid rgba(0, 0, 0, .06); } }
+    .o_fw_track_now_top { display: flex; align-items: baseline; gap: .4rem; font-size: .86rem;
+        > i { color: #ed1c24; width: 1rem; text-align: center; } }
+    .o_fw_track_now_status { margin-left: auto; font-weight: 700; font-size: .76rem; color: #ed1c24; white-space: nowrap; }
+    .o_fw_track_now_fin { .o_fw_track_now_top > i, .o_fw_track_now_status { color: #067647; } }
+    .o_fw_track_now_sub { font-size: .76rem; color: var(--muted, #6c757d); padding-left: 1.4rem; }
     .o_fw_track_who_n { font-weight: 600; text-align: right; }
 
     // "as of 11:02   Refresh" - the reading and the way to take it again,

@@ -57,7 +57,10 @@ export class LabMyDay extends Component {
         this.state = proxy({
             track: { open: false, rows: [], busy: false, query: "", more: false,
                      openId: null, details: {}, here: null, partnerId: null,
-                     refreshing: null },
+                     refreshing: null,
+                     // what is in the box (kept in step with the list), the chip,
+                     // the order and how many rows are shown (client, 2026-12-17)
+                     typed: "", stage: "all", sort: "oldest", limit: 25, counts: null },
             clinics: { open: false, rows: [], busy: false, query: "",
                        more: false, favouritesOnly: false, favourites: 0,
                        noRoute: false, loaded: false,
@@ -1095,7 +1098,11 @@ export class LabMyDay extends Component {
     toggleTrack() {
         this.state.track.open = !this.state.track.open;
         if (this.state.track.open) {
-            if (!this.state.track.rows.length) {
+            // the box shows what the list was searched for, so the two never
+            // disagree: reopened, it starts again from everything open
+            // (client, 2026-12-17: "after search the filter not cleared")
+            if (!this.state.track.rows.length || this.state.track.typed || this.state.track.query) {
+                this.state.track.typed = "";
                 this.searchTrack("");
             }
             this._scrollToTrack = true;
@@ -1107,8 +1114,53 @@ export class LabMyDay extends Component {
         // rather than firing a query per keystroke, and ignore an answer that arrives
         // after a newer one (the token), or the list flickers back to a stale result.
         const value = ev.target.value;
+        this.state.track.typed = value;
+        this.state.track.limit = 25;
         clearTimeout(this._trackTimer);
-        this._trackTimer = setTimeout(() => this.searchTrack(value), 350);
+        // an emptied box goes back to everything at once
+        this._trackTimer = setTimeout(() => this.searchTrack(value), value.trim() ? 350 : 0);
+    }
+
+    /** The cross in the box: clears the search first, closes only an empty box. */
+    clearOrCloseTrack() {
+        if (this.state.track.typed || this.state.track.query) {
+            this.state.track.typed = "";
+            this.state.track.limit = 25;
+            clearTimeout(this._trackTimer);
+            this.searchTrack("");
+            this.trackInput()?.focus({ preventScroll: true });
+            return;
+        }
+        this.toggleTrack();
+    }
+
+    setTrackStage(stage) {
+        this.state.track.stage = this.state.track.stage === stage ? "all" : stage;
+        this.state.track.limit = 25;
+        this.searchTrack(this.state.track.typed);
+    }
+
+    toggleTrackSort() {
+        this.state.track.sort = this.state.track.sort === "newest" ? "oldest" : "newest";
+        this.searchTrack(this.state.track.typed);
+    }
+
+    moreTrack() {
+        this.state.track.limit += 25;
+        this.searchTrack(this.state.track.typed);
+    }
+
+    get trackChips() {
+        const c = this.state.track.counts || {};
+        return [
+            { key: "all", label: "All", n: c.all },
+            { key: "lab", label: "In the lab", n: c.lab },
+            { key: "ready", label: "Ready", n: c.ready },
+            { key: "out", label: "Out for delivery", n: c.out },
+            { key: "waiting", label: "Not started", n: c.waiting },
+            { key: "late", label: "Past promise", n: c.late, warn: true },
+            { key: "old", label: "Over 2 weeks", n: c.old, warn: true },
+        ].filter((chip) => chip.key === "all" || chip.n || this.state.track.stage === chip.key);
     }
 
     /** Tap a result: the job's journey, fetched once and kept. */
@@ -1195,7 +1247,9 @@ export class LabMyDay extends Component {
         this.state.track.busy = true;
         try {
             const res = await this.orm.call("lab.my.day", "track_search", [], {
-                query, partner_id: this.state.track.partnerId || false });
+                query, partner_id: this.state.track.partnerId || false,
+                stage: this.state.track.stage, sort: this.state.track.sort,
+                limit: this.state.track.limit });
             if (token !== this._trackToken) {
                 return;
             }
@@ -1204,6 +1258,7 @@ export class LabMyDay extends Component {
             this.state.track.more = !!res.more;
             this.state.track.no_route = !!res.no_route;
             this.state.track.here = res.here || null;
+            this.state.track.counts = res.counts || null;
         } finally {
             if (token === this._trackToken) {
                 this.state.track.busy = false;

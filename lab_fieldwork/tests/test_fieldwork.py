@@ -3105,6 +3105,30 @@ class TestTrackRefresh(TransactionCase):
             'order_line': [(0, 0, {'product_id': product.id, 'product_uom_qty': 1})]})
         cls.order.action_confirm()
 
+    def test_the_chips_count_and_filter_what_is_open(self):
+        """Counts over everything matching; a chip shows only its kind; an empty
+        search is everything again. (client, 2026-12-17)"""
+        me = self.env['lab.my.day'].with_user(self.executive)
+        res = me.track_search('Track Patient')
+        self.assertEqual(res['counts']['all'], 1)
+        key = res['rows'][0] and self.env['lab.my.day'].TRACK_STAGE_KEYS.get(res['rows'][0]['stage'], 'waiting')
+        self.assertEqual(res['counts'][key], 1)
+        self.assertEqual([r['id'] for r in me.track_search('Track Patient', stage=key)['rows']], [self.order.id])
+        other = 'delivered' if key != 'delivered' else 'lab'
+        self.assertEqual(me.track_search('Track Patient', stage=other)['rows'], [])
+        self.assertIn(self.order.id, [r['id'] for r in me.track_search('')['rows']])
+        newest = me.track_search('', sort='newest')
+        self.assertEqual(newest['sort'], 'newest')
+        for row in newest['rows']:
+            self.assertIn('where', row)
+            self.assertIn('progress', row)
+
+    def test_an_order_with_no_lab_job_says_so(self):
+        detail = self.env['lab.my.day'].with_user(self.executive).track_detail(self.order.id)
+        if not self.order.mrp_production_ids:
+            self.assertTrue(detail['no_jobs'])
+            self.assertEqual(detail['now'], [])
+
     def test_the_detail_carries_the_list_line_and_the_moment_it_was_read(self):
         me = self.env['lab.my.day'].with_user(self.executive)
         rows = me.track_search('Track Patient')['rows']

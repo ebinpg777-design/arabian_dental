@@ -584,10 +584,26 @@
                 <div class="o_fw_track_bar">
                     <i class="fa fa-search"/>
                     <input type="text" t-ref="this.trackInput"
-                           placeholder="Patient, clinic or order number"
+                           placeholder="Patient, clinic, work or order number"
+                           t-att-value="this.state.track.typed"
                            t-on-input="(ev) => this.onTrackInput(ev)"/>
-                    <button class="o_fw_track_close" t-on-click="() => this.toggleTrack()">
+                    <button class="o_fw_track_close" t-on-click="() => this.clearOrCloseTrack()"
+                            t-att-title="this.state.track.typed ? 'Clear the search' : 'Close'">
                         <i class="fa fa-times"/>
+                    </button>
+                </div>
+                <!-- Where the open work stands, at a glance, and a tap to show only
+                     that. (client, 2026-12-17) -->
+                <div class="o_fw_track_filters" t-if="this.state.track.counts and this.state.track.counts.all">
+                    <button t-foreach="this.trackChips" t-as="c" t-key="c.key"
+                            t-att-class="'o_fw_tchip' + (this.state.track.stage === c.key ? ' o_fw_tchip_on' : '') + (c.warn ? ' o_fw_tchip_warn' : '')"
+                            t-on-click="() => this.setTrackStage(c.key)">
+                        <t t-out="c.label"/> <b t-out="c.n || 0"/>
+                    </button>
+                    <button class="o_fw_tchip o_fw_tchip_sort" t-on-click="() => this.toggleTrackSort()"
+                            title="Which end of the list comes first">
+                        <i t-att-class="'fa me-1 ' + (this.state.track.sort === 'newest' ? 'fa-sort-amount-desc' : 'fa-sort-amount-asc')"/>
+                        <t t-out="this.state.track.sort === 'newest' ? 'Newest first' : 'Oldest first'"/>
                     </button>
                 </div>
                 <!-- Standing in a clinic? One tap for everything pending there. -->
@@ -632,6 +648,13 @@
                                     <t t-if="r.late"> · <span class="o_fw_track_old">past promise</span></t>
                                 </small>
                             </div>
+                            <!-- where it is now, and how far through the lab -->
+                            <div t-if="r.where or r.progress" class="o_fw_track_where">
+                                <span t-if="r.where" class="o_fw_track_where_t"><i class="fa fa-map-marker me-1"/><t t-out="r.where"/></span>
+                                <span t-if="r.progress" class="o_fw_track_bar_p" t-att-title="r.progress + '% of the steps done'">
+                                    <i t-attf-style="width: {{ r.progress }}%"/>
+                                </span>
+                            </div>
                         </div>
 
                         <div class="o_fw_track_detail" t-if="this.state.track.openId === r.id">
@@ -648,6 +671,27 @@
                                         <span class="o_fw_step_label" t-out="s.label"/>
                                         <small t-out="s.when"/>
                                     </div>
+                                </div>
+                                <!-- Where each job is right now: its step, the step's
+                                     status and who has it. (client, 2026-12-17) -->
+                                <div t-if="d.now and d.now.length" class="o_fw_track_now">
+                                    <div class="o_fw_track_who_h">Where it is now</div>
+                                    <div t-foreach="d.now" t-as="n" t-key="n_index"
+                                         t-att-class="'o_fw_track_now_row' + (n.finished ? ' o_fw_track_now_fin' : '')">
+                                        <div class="o_fw_track_now_top">
+                                            <i t-att-class="n.finished ? 'fa fa-check-circle' : 'fa fa-map-marker'"/>
+                                            <b t-out="n.station or n.operation"/>
+                                            <span t-if="n.operation and n.operation !== n.station"> · <t t-out="n.operation"/></span>
+                                            <span class="o_fw_track_now_status" t-out="n.status"/>
+                                        </div>
+                                        <div class="o_fw_track_now_sub">
+                                            <t t-if="n.technician"><i class="fa fa-user me-1" title="Technician"/><t t-out="n.technician"/> · </t>
+                                            <t t-out="n.job"/> · step <t t-out="n.done"/> of <t t-out="n.total"/>
+                                        </div>
+                                    </div>
+                                </div>
+                                <div t-elif="d.no_jobs" class="o_fw_track_note">
+                                    No lab job is recorded for this order, so there is no bench or technician to show.
                                 </div>
                                 <!-- Who made it, and who finished it. The question a
                                      doctor asks at the door about a case they are
@@ -711,8 +755,10 @@
                             </t>
                         </div>
                     </t>
-                    <div t-if="this.state.track.more" class="o_fw_track_note">
-                        Showing the newest 25 — type a name to narrow it.
+                    <div t-if="this.state.track.more" class="o_fw_track_more_wrap">
+                        <button class="o_fw_track_more_btn" t-on-click="() => this.moreTrack()" t-att-disabled="this.state.track.busy">
+                            Show more (<t t-out="this.state.track.rows.length"/> shown)
+                        </button>
                     </div>
                 </t>
             </div>

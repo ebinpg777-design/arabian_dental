@@ -285,7 +285,7 @@ class LabMyDay(models.AbstractModel):
     TRACK_LIMIT = 25
 
     @api.model
-    def track_search(self, query='', partner_id=None):
+    def track_search(self, query='', partner_id=None, stage=None, sort='oldest', limit=None):
         """Uninvoiced work on this person's routes.
 
         Searchable by order number, patient, clinic AND the work itself: a doctor
@@ -321,21 +321,52 @@ class LabMyDay(models.AbstractModel):
                        ('patient', 'ilike', query),
                        ('partner_id.name', 'ilike', query),
                        ('product_names', 'ilike', query)]
-        # Oldest first, not newest: the job somebody is about to be asked about is
-        # the one that has been waiting longest, and a phone shows five rows.
-        # (client, 2026-08-25)
-        orders = self.env['sale.order'].sudo().search(
-            domain, order='date_order asc', limit=self.TRACK_LIMIT)
+        # Oldest first by default, not newest: the job somebody is about to be asked
+        # about is the one that has been waiting longest, and a phone shows five
+        # rows. (client, 2026-08-25) Newest first on request (client, 2026-12-17).
+        order_by = 'date_order desc, id desc' if sort == 'newest' else 'date_order asc, id asc'
+        orders = self.env['sale.order'].sudo().search(domain, order=order_by, limit=self.TRACK_SCAN)
+        # The chips: how many of these stand at each stage, and which are late or
+        # waiting long - counted over everything that matches, not only the page.
+        today = fields.Date.context_today(self)
+        now = fields.Datetime.now()
+        keyed = []
+        counts = dict.fromkeys(('all', 'waiting', 'lab', 'ready', 'out', 'delivered', 'late', 'old'), 0)
+        for o in orders:
+            key = self.TRACK_STAGE_KEYS.get(self._track_stage(o)[0], 'waiting')
+            late = bool(o.commitment_date and o.commitment_date < now and key != 'delivered')
+            old = bool(o.date_order and (today - o.date_order.date()).days > 14 and key != 'delivered')
+            keyed.append((o, key, late, old))
+            counts['all'] += 1
+            counts[key] += 1
+            counts['late'] += late
+            counts['old'] += old
+        if stage in ('late', 'old'):
+            keyed = [k for k in keyed if k[2 if stage == 'late' else 3]]
+        elif stage and stage != 'all':
+            keyed = [k for k in keyed if k[1] == stage]
+        size = max(self.TRACK_LIMIT, min(int(limit or self.TRACK_LIMIT), self.TRACK_SCAN))
+        page = [k[0] for k in keyed[:size]]
         return {
-            'rows': [self._track_row(o) for o in orders],
+            'rows': [self._track_row(o, with_now=True) for o in page],
             'query': query,
-            'more': len(orders) == self.TRACK_LIMIT,
+            'more': len(keyed) > size,
+            'limit': size,
+            'counts': counts,
+            'capped': len(orders) == self.TRACK_SCAN,
+            'stage': stage or 'all',
+            'sort': 'newest' if sort == 'newest' else 'oldest',
             'partner_id': int(partner_id) if partner_id else False,
             # The clinic the executive is actually standing in, if they are checked
             # into a visit right now. One tap then answers "what is pending for
             # THIS doctor" - the question that is really being asked.
             'here': self._track_here(),
         }
+
+    # Orders read for the chips' counts; a route has a few hundred open at most.
+    TRACK_SCAN = 400
+    TRACK_STAGE_KEYS = {'Confirmed': 'waiting', 'In the lab': 'lab', 'Ready': 'ready',
+                        'Out for delivery': 'out', 'Delivered': 'delivered'}
 
     @api.model
     def _track_carried_ids(self):
@@ -431,11 +462,18 @@ class LabMyDay(models.AbstractModel):
             'steps': steps,
             # Who made it and who finished it, per operation.
             'people': self._track_people(productions),
+            # Where each job is right now: its current step, that step's status and
+            # who has it. (client, 2026-12-17: "Latest manufacturing workorder status
+            # also not showing")
+            'now': self._track_now(productions),
+            # A confirmed order with no lab job on record (orders brought over from
+            # the old system) says so, rather than showing nothing.
+            'no_jobs': productions is not None and not productions and order.state in ('sale', 'done'),
             # For a refresh: the list line as it stands NOW, so the row can be
             # patched in place instead of re-running a search that blanks the
             # list and drops the open panel - and the moment it was read, so
             # "as of 10:42" is a fact on the screen. (client, 2026-09-09)
-            'row': self._track_row(order),
+            'row': self._track_row(order, with_now=True),
             'read_at': fields.Datetime.context_timestamp(
                 self, fields.Datetime.now()).strftime('%H:%M'),
             # The one line an executive reads out at the door or sends on.
@@ -454,6 +492,47 @@ class LabMyDay(models.AbstractModel):
         if 'mrp_production_ids' not in order._fields:
             return None
         return order.mrp_production_ids.filtered(lambda m: m.state != 'cancel')
+
+    @api.model
+    def _track_now(self, productions):
+        """Each job still in the lab: the step it stands at, that step's status and
+        the technician on it - or, for a finished job, its last step and who did it."""
+        if not productions or 'workorder_ids' not in productions._fields:
+            return []
+        Workorder = self.env['mrp.workorder']
+        labels = dict(Workorder._fields['state']._description_selection(self.env))
+        has_people = 'bench_user_id' in Workorder._fields
+        rows = []
+        for mo in productions.sorted('id'):
+            steps = mo.workorder_ids.filtered(lambda w: w.state != 'cancel').sorted(lambda w: (w.sequence, w.id))
+            if not steps:
+                continue
+            open_steps = steps.filtered(lambda w: w.state != 'done')
+            finished = not open_steps
+            # the step being worked first, else the first one still to do
+            wo = open_steps.filtered(lambda w: w.state == 'progress')[:1] or open_steps[:1] or steps[-1:]
+            people = ''
+            if has_people:
+                crew = wo.bench_user_id | (wo.bench_helper_ids if 'bench_helper_ids' in wo._fields else wo.bench_user_id.browse())
+                people = ', '.join(crew.mapped('name'))
+            if finished:
+                status = _('Finished')
+            elif wo.state == 'progress':
+                status = _('On the bench')
+            else:
+                status = _('Waiting') if wo.state in ('ready', 'pending', 'waiting') else labels.get(wo.state, '')
+            rows.append({
+                'job': mo.name,
+                'product': (mo.product_id.name or '').strip(),
+                'operation': wo.name or '',
+                'station': wo.workcenter_id.display_name or '',
+                'status': status,
+                'finished': finished,
+                'technician': people,
+                'done': len(steps) - len(open_steps),
+                'total': len(steps),
+            })
+        return rows
 
     # How many operations are worth naming on a phone. A case with thirty steps is
     # a scroll, not an answer.
@@ -531,9 +610,21 @@ class LabMyDay(models.AbstractModel):
         return ' - '.join(bits)
 
     @api.model
-    def _track_row(self, order):
+    def _track_row(self, order, with_now=False):
         """One line of the answer: what it is, and where it has got to."""
         stage, tone = self._track_stage(order)
+        where = progress = False
+        if with_now:
+            productions = self._track_productions(order)
+            live = [n for n in self._track_now(productions) if not n['finished']]
+            if live:
+                n = live[0]
+                where = ' · '.join(filter(None, [n['station'] or n['operation'], n['technician']]))
+                if len(live) > 1:
+                    where += _(' (+%s more)', len(live) - 1)
+            jobs = self._track_now(productions) if productions else []
+            total = sum(n['total'] for n in jobs)
+            progress = int(round(100.0 * sum(n['done'] for n in jobs) / total)) if total else False
         today = fields.Date.context_today(self)
         waiting = (today - order.date_order.date()).days if order.date_order else 0
         return {
@@ -557,6 +648,10 @@ class LabMyDay(models.AbstractModel):
             'invoice_status': dict(
                 order._fields['invoice_status']._description_selection(self.env)
             ).get(order.invoice_status, order.invoice_status or ''),
+            # where it is now and how far through the lab, for the list line
+            # (client, 2026-12-17)
+            'where': where,
+            'progress': progress,
         }
 
     @api.model
