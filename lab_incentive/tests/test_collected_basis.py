@@ -52,8 +52,15 @@ class CollectedCommon(IncentiveCommon):
         cls.before = cls.month - relativedelta(months=1)
 
     # ------------------------------------------------------------------ helpers
-    def _invoice(self, product=None, qty=1, user=None):
-        return self._order(product or self.plain, qty=qty, user=user).invoice_ids
+    def _invoice(self, product=None, qty=1, user=None, day=None):
+        """Billed before the months under test unless `day` says otherwise: money
+        counts on its own date only when its invoice was already there - a receipt
+        that came first counts on the invoice's date (client, 2026-12-17)."""
+        order = self._order(product or self.plain, qty=qty, user=user, bill=False)
+        invoice = order._create_invoices()
+        invoice.invoice_date = day or self.before
+        invoice.action_post()
+        return invoice
 
     def _cheque(self, invoice, amount, received, deposit=None, clear=None, number=None):
         cheque = self.env['lab.cheque'].create({
@@ -152,6 +159,7 @@ class TestCollectedBasis(CollectedCommon):
         mine = self._order(taxed, qty=1, bill=False)
         theirs = self._order(taxed, qty=3, user=self.seller, bill=False)
         invoice = (mine | theirs)._create_invoices()
+        invoice.invoice_date = self.before
         invoice.action_post()
         self.assertEqual(len(invoice), 1, "fixture: one invoice for both orders")
         self.assertEqual(invoice.amount_total, 4400.0)
@@ -193,8 +201,8 @@ class TestCollectedBasis(CollectedCommon):
 
     def test_the_paid_basis_does_not_count_an_uncleared_cheque_either(self):
         self.params.set_str('lab_incentive.basis', 'paid')
-        invoice = self._invoice()
         today = fields.Date.context_today(self.env['lab.incentive.sheet'])
+        invoice = self._invoice(day=today)
         cheque = self._cheque(invoice, 1000.0, received=today, deposit=today)
         sheet = self._sheet()
         sheet.action_compute()
@@ -221,7 +229,7 @@ class TestCollectedBasis(CollectedCommon):
         self.assertGreater(kinds['cleared']['pos'], 0.0)
 
     def test_month_end_previews_and_generates_for_whoever_collected(self):
-        invoice = self._invoice(user=self.seller, qty=3)    # billed this month
+        invoice = self._invoice(user=self.seller, qty=3)    # billed the month before
         self._cash(invoice, 3000.0, self.month + relativedelta(days=5))
         wizard = self.env['lab.incentive.generate.wizard'].create(
             {'period': self.month, 'basis': 'collected'})

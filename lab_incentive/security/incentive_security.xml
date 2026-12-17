@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <!--
+      One right of its own: who approves an incentive sheet and may pay a month at a
+      rate other than the rule's. It used to be "any field-work manager"; changing a
+      percentage on a sheet is a decision about money, so the lab can now give it to
+      fewer people than run the field. Every field-work manager still has it until
+      the lab says otherwise, so nothing changes on the day this is installed.
+      (client, 2026-12-17)
+    -->
+    <record id="privilege_incentive" model="res.groups.privilege">
+        <field name="name">Incentives</field>
+        <field name="category_id" ref="base.module_category_sales"/>
+        <field name="sequence">60</field>
+    </record>
+
+    <record id="group_incentive_manager" model="res.groups">
+        <field name="name">Approve and set rates</field>
+        <field name="privilege_id" ref="privilege_incentive"/>
+        <field name="comment">Approves incentive sheets, and may change the rate of a slab on a sheet.</field>
+        <field name="implied_ids" eval="[(4, ref('base.group_user'))]"/>
+    </record>
+
+    <record id="lab_fieldwork.group_fieldwork_manager" model="res.groups">
+        <field name="implied_ids" eval="[(4, ref('group_incentive_manager'))]"/>
+    </record>
+
+    <record id="base.user_admin" model="res.users">
+        <field name="group_ids" eval="[(4, ref('group_incentive_manager'))]"/>
+    </record>
+</odoo>

@@ -10,21 +10,21 @@
                          from its own menu); approving stays with field work -->
                     <button name="action_compute" type="object" string="Compute"
                             class="btn-primary" invisible="state != 'draft'"
-                            groups="lab_fieldwork.group_fieldwork_manager,account.group_account_manager"/>
+                            groups="lab_incentive.group_incentive_manager,account.group_account_manager"/>
                     <!-- after marking a clinic as a new lead, or a late invoice: read the
                          month again. An approved sheet is Reset first. -->
                     <button name="action_compute" type="object" string="Recompute"
                             invisible="state != 'computed'"
-                            groups="lab_fieldwork.group_fieldwork_manager,account.group_account_manager"/>
+                            groups="lab_incentive.group_incentive_manager,account.group_account_manager"/>
                     <button name="action_approve" type="object" string="Approve"
                             class="btn-primary" invisible="state != 'computed'"
-                            groups="lab_fieldwork.group_fieldwork_manager"/>
+                            groups="lab_incentive.group_incentive_manager"/>
                     <button name="action_disburse" type="object" string="Disburse"
                             class="btn-primary" invisible="state != 'approved'"
-                            groups="lab_fieldwork.group_fieldwork_manager"/>
+                            groups="lab_incentive.group_incentive_manager"/>
                     <button name="action_reset_to_draft" type="object" string="Reset"
                             invisible="state not in ('computed','approved')"
-                            groups="lab_fieldwork.group_fieldwork_manager"/>
+                            groups="lab_incentive.group_incentive_manager"/>
                     <field name="state" widget="statusbar"
                            statusbar_visible="draft,computed,approved,paid"/>
                 </header>
@@ -34,6 +34,11 @@
                                 class="oe_stat_button" icon="fa-money"
                                 invisible="basis != 'collected'">
                             <field name="total_collected" widget="statinfo" string="Collected"/>
+                        </button>
+                        <button name="action_view_reworks" type="object"
+                                class="oe_stat_button" icon="fa-repeat"
+                                invisible="state == 'draft' or not deduct_rework">
+                            <field name="rework_count" widget="statinfo" string="Rework Orders"/>
                         </button>
                         <button name="action_view_new_clinics" type="object"
                                 class="oe_stat_button" icon="fa-user-plus"
@@ -53,9 +58,18 @@
                         </group>
                         <group>
                             <field name="total_sales" readonly="1" invisible="basis == 'collected'"/>
-                            <field name="total_collected" readonly="1" invisible="basis != 'collected'"
-                                   string="Collected (before tax)"/>
-                            <field name="total_base" readonly="1"/>
+                            <field name="collected_gross" readonly="1" invisible="basis != 'collected'"/>
+                            <field name="collected_tax_amount" readonly="1"
+                                   invisible="basis != 'collected'"/>
+                            <field name="total_collected" readonly="1"
+                                   invisible="basis != 'collected' or tax_included"
+                                   string="Collected (before GST)"/>
+                            <!-- typed in the calculation below, by accounts -->
+                            <field name="rework_amount" readonly="1"
+                                   invisible="state == 'draft' or not deduct_rework"/>
+                            <field name="total_base" readonly="1" string="Base"/>
+                            <field name="deduct_rework" invisible="1"/>
+                            <field name="tax_included" invisible="1"/>
                             <field name="slab_amount" readonly="1"/>
                             <field name="new_clinic_amount" readonly="1"
                                    string="New Clinic Bonus"/>
@@ -119,7 +133,8 @@
                             <field name="collection_ids" readonly="1">
                                 <list decoration-success="status == 'counted'"
                                       decoration-warning="status in ('pending', 'later')"
-                                      decoration-danger="status in ('bounced', 'taken_back')">
+                                      decoration-danger="status in ('bounced', 'taken_back')"
+                                      decoration-muted="status == 'adjustment'">
                                     <field name="status" widget="badge"
                                            decoration-success="status == 'counted'"
                                            decoration-warning="status in ('pending', 'later')"
@@ -137,6 +152,7 @@
                                     <field name="partner_id" optional="show"/>
                                     <field name="amount" sum="Total" optional="show"/>
                                     <field name="executive_amount" optional="show"/>
+                                    <field name="tax_amount" sum="Total" optional="show"/>
                                     <field name="counted_amount" sum="Total"/>
                                     <field name="note"/>
                                     <field name="cheque_id" column_invisible="1"/>
@@ -161,11 +177,15 @@
                 <field name="name"/>
                 <field name="executive_id"/>
                 <field name="period"/>
+                <field name="rule_id" optional="show"/>
                 <field name="basis" optional="hide"/>
                 <field name="total_sales" sum="Total"/>
+                <field name="rework_amount" sum="Total" optional="show"/>
+                <field name="total_base" sum="Total" string="Base" optional="show"/>
                 <field name="collected_cheques" sum="Total" optional="hide"/>
                 <field name="cheques_waiting_amount" sum="Total" optional="hide"/>
                 <field name="incentive_amount" sum="Total"/>
+                <field name="rates_edited" string="Rates Changed" optional="show"/>
                 <field name="state" widget="badge"
                        decoration-success="state == 'paid'"
                        decoration-warning="state == 'computed'"
@@ -185,11 +205,18 @@
                         domain="[('state','=','computed')]"/>
                 <filter name="to_pay" string="Approved — To Pay"
                         domain="[('state','=','approved')]"/>
+                <separator/>
+                <filter name="rates_changed" string="Rates Changed on the Sheet"
+                        domain="[('rates_edited','=',True)]"/>
+                <filter name="with_rework" string="With Reworks"
+                        domain="[('rework_amount','>',0)]"/>
                 <group>
                     <filter name="by_executive" string="Executive"
                             context="{'group_by':'executive_id'}"/>
                     <filter name="by_period" string="Month"
                             context="{'group_by':'period:month'}"/>
+                    <filter name="by_rule" string="Rule"
+                            context="{'group_by':'rule_id'}"/>
                 </group>
             </search>
         </field>
@@ -225,6 +252,7 @@
                 <field name="partner_id"/>
                 <field name="amount" sum="Total"/>
                 <field name="executive_amount" sum="Total" optional="show"/>
+                <field name="tax_amount" sum="Total" optional="show"/>
                 <field name="counted_amount" sum="Total"/>
                 <field name="from_earlier_month" optional="hide"/>
                 <field name="note"/>

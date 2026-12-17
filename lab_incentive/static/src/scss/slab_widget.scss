@@ -1,61 +1,75 @@
-.o_incentive_slab_widget {
-    max-width: 760px;
+// The calculation on the sheet. Flat: ink on white, one accent for what is typed,
+// amber for a rate that is not the rule's.
+$inc-ink: #1f2933;
+$inc-muted: #6b7785;
+$inc-line: #d9dee4;
+$inc-soft: #f4f6f8;
+$inc-accent: #0e7490;
+$inc-plus: #0e7a4a;
+$inc-minus: #b42318;
+$inc-typed: #b7791f;
 
-    .o_incentive_slab_summary {
-        display: flex;
-        justify-content: space-between;
-        font-size: 0.95rem;
-    }
-    .o_incentive_slab_amount { color: #0e7c86; }
+.o_inc_calc {
+    max-width: 860px;
+    color: $inc-ink;
+    &.o_inc_busy { opacity: 0.6; }
 
-    .o_incentive_slab_row {
-        display: grid;
-        grid-template-columns: 140px 1fr;
-        align-items: center;
-        gap: .6rem;
-        padding: .2rem 0;
-        opacity: .55;
+    // ---- the strip: Received − GST = Collected − Reworks = Base
+    .o_inc_chain { display: flex; flex-wrap: wrap; align-items: stretch; gap: 0.35rem; margin-bottom: 0.4rem; }
+    .o_inc_chain_sign { align-self: center; font-size: 1.1rem; font-weight: 700; color: $inc-muted; min-width: 0.8rem; text-align: center; }
+    .o_inc_box { display: flex; flex-direction: column; min-width: 8.2rem; padding: 0.35rem 0.6rem; border: 1px solid $inc-line;
+                 border-radius: 4px; background: #fff; }
+    .o_inc_box_l { font-size: 0.7rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.04em; color: $inc-muted; }
+    .o_inc_box_v { font-size: 1.05rem; font-weight: 700; font-variant-numeric: tabular-nums; white-space: nowrap; }
+    .o_inc_box_s { font-size: 0.72rem; color: $inc-muted; }
+    .o_inc_box_gst .o_inc_box_v, .o_inc_box_rework .o_inc_box_v { color: $inc-minus; }
+    .o_inc_box_base { background: $inc-ink; border-color: $inc-ink;
+        .o_inc_box_l, .o_inc_box_s { color: #c9d1d9; } .o_inc_box_v { color: #fff; } }
+    .o_inc_box_rework { border-color: $inc-accent; }
+    .o_inc_box_in { display: flex; align-items: baseline; gap: 0.2rem; }
+    .o_inc_cur { color: $inc-muted; font-size: 0.85rem; }
+    .o_inc_input { width: 6.5rem; border: 0; border-bottom: 2px solid $inc-accent; outline: 0; background: transparent; padding: 0 0.1rem;
+        font-size: 1.05rem; font-weight: 700; font-variant-numeric: tabular-nums; color: $inc-ink; text-align: right;
+        &:focus { background: #f0f9fb; } &:disabled { color: $inc-muted; } }
+    .o_inc_note { width: 100%; margin-top: 0.15rem; border: 0; border-bottom: 1px dotted $inc-line; outline: 0; background: transparent;
+        font-size: 0.72rem; color: $inc-muted; padding: 0; &:focus { border-bottom-color: $inc-accent; color: $inc-ink; } }
+    .o_inc_hint { font-size: 0.8rem; color: $inc-muted; margin-bottom: 0.5rem; }
+    .o_inc_link { border: 0; background: transparent; padding: 0 0 0 0.4rem; color: $inc-accent; font-weight: 600; font-size: inherit;
+        &:hover { text-decoration: underline; } }
 
-        &.o_reached { opacity: 1; }
-        &.o_current .o_incentive_slab_label { font-weight: 700; }
-    }
-    .o_incentive_slab_label {
-        font-size: .82rem;
-        white-space: nowrap;
-    }
-    .o_incentive_slab_pct {
-        margin-left: .4rem;
-        color: #0e7c86;
-    }
-    .o_incentive_slab_bar {
-        height: 8px;
-        border-radius: 999px;
-        background: rgba(0, 0, 0, .08);
-        overflow: hidden;
-    }
-    .o_incentive_slab_fill {
-        height: 100%;
-        border-radius: 999px;
-        background: linear-gradient(90deg, #0e7c86, #4f46e5);
-    }
-    .o_incentive_slab_row.o_current .o_incentive_slab_fill {
-        background: linear-gradient(90deg, #0f9d58, #0e7c86);
-    }
-}
+    // ---- the slabs
+    .o_inc_ladder_wrap { overflow-x: auto; }
+    .o_inc_ladder { width: 100%; border-collapse: collapse; font-size: 0.88rem;
+        th { font-size: 0.7rem; text-transform: uppercase; letter-spacing: 0.04em; color: $inc-muted; font-weight: 700;
+             padding: 0.25rem 0.5rem; border-bottom: 1px solid $inc-line; white-space: nowrap; }
+        td { padding: 0.3rem 0.5rem; border-bottom: 1px solid #eceff2; vertical-align: middle; white-space: nowrap; }
+        tfoot td { border-bottom: 0; padding-top: 0.25rem; padding-bottom: 0.1rem; }
+        .o_inc_total td { border-top: 2px solid $inc-ink; font-weight: 700; font-size: 1rem; } }
+    .o_inc_num { font-variant-numeric: tabular-nums; }
+    .o_inc_dim { color: #c3cad2; }
+    .o_inc_band { min-width: 11rem; }
+    .o_inc_meter { display: block; height: 4px; margin-top: 3px; background: #e6eaee; border-radius: 2px; overflow: hidden;
+        span { display: block; height: 100%; background: $inc-plus; } }
+    .o_inc_in_m { display: block; font-size: 0.74rem; font-weight: 400; color: $inc-muted; }
+    .o_inc_off { color: $inc-muted; .o_inc_meter span { background: #c3cad2; } }
+    .o_inc_now .o_inc_band { font-weight: 700; }
+    .o_inc_rate_in { display: inline-flex; align-items: baseline; gap: 0.15rem;
+        .o_inc_input { width: 3.6rem; font-size: 0.95rem; } }
+    .o_inc_edited { background: #fdf6e8; td:first-child { box-shadow: inset 3px 0 0 $inc-typed; }
+        .o_inc_input { border-bottom-color: $inc-typed; } }
+    .o_inc_was { margin-right: 0.5rem; font-size: 0.78rem; color: $inc-muted; }
+    .o_inc_undo { border: 0; background: transparent; color: $inc-typed; padding: 0 0.2rem; font-size: 0.78rem; }
 
-// the working table: scrolls on its own on a phone rather than widening the page
-.o_incentive_calc {
-    overflow-x: auto;
+    .o_inc_foot { display: flex; flex-direction: column; gap: 0.1rem; margin-top: 0.35rem; font-size: 0.78rem; color: $inc-muted; }
+    .o_inc_flag { color: $inc-typed; font-weight: 600; }
 
-    .o_incentive_calc_table {
-        font-size: .85rem;
-        white-space: nowrap;
-
-        @include media-breakpoint-down(md) {
-            white-space: normal;    // the slab names wrap rather than push the figures off
-        }
-
-        tfoot td { border-bottom: 0; }
-        .o_incentive_calc_total td { border-top: 2px solid currentColor; }
+    @include media-breakpoint-down(md) {
+        .o_inc_box { min-width: calc(50% - 1rem); flex: 1 1 calc(50% - 1rem); }
+        .o_inc_chain_sign { display: none; }
+        .o_inc_ladder td, .o_inc_ladder th { padding-left: 0.3rem; padding-right: 0.3rem; }
+        .o_inc_band { min-width: 0; white-space: normal !important; }
+        .o_inc_rate_in .o_inc_input { width: 2.9rem; }
+        .o_inc_was { display: block; margin-right: 0; }
+        .o_inc_ladder .o_inc_total td { font-size: 0.95rem; }
     }
 }

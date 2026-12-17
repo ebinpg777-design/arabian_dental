@@ -1,0 +1,134 @@
+// The incentive desk. Flat and dense: ink on white, hairlines, one accent for a box
+// that is typed in, amber for a rate that is not the rule's.
+$incd-ink: #1f2933;
+$incd-muted: #6b7785;
+$incd-line: #d9dee4;
+$incd-soft: #f4f6f8;
+$incd-accent: #0e7490;
+$incd-plus: #0e7a4a;
+$incd-minus: #b42318;
+$incd-typed: #b7791f;
+
+.o_incd {
+    height: 100%;
+    overflow: auto;
+    padding: 0.6rem 0.9rem 2rem;
+    background: #fff;
+    color: $incd-ink;
+    font-size: 0.86rem;
+    &.o_incd_busy { cursor: progress; }
+
+    // ---- the bar
+    .o_incd_bar { display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem 0.7rem; margin-bottom: 0.5rem; }
+    .o_incd_month { display: inline-flex; align-items: center; gap: 0.25rem; }
+    .o_incd_month_name { font-size: 1.15rem; font-weight: 700; min-width: 9.5rem; text-align: center; background: $incd-ink; color: #fff;
+                         border-radius: 4px; padding: 0.1rem 0.7rem; }
+    .o_incd_step { border: 1px solid $incd-line; background: #fff; border-radius: 4px; width: 1.9rem; height: 1.9rem; color: $incd-ink;
+        &:hover:not(:disabled) { background: $incd-soft; } &:disabled { opacity: 0.4; } }
+    .o_incd_tag { font-size: 0.7rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.03em; color: $incd-typed;
+                  border: 1px solid $incd-typed; border-radius: 3px; padding: 0 0.3rem; }
+    .o_incd_filters { display: inline-flex; }
+    .o_incd_seg { border: 1px solid $incd-line; border-left-width: 0; background: #fff; padding: 0.2rem 0.6rem; font-weight: 600; color: $incd-ink;
+        &:first-child { border-left-width: 1px; border-radius: 4px 0 0 4px; } &:last-child { border-radius: 0 4px 4px 0; }
+        &.o_incd_seg_on { background: $incd-ink; border-color: $incd-ink; color: #fff; } }
+    .o_incd_seg_n { font-weight: 400; opacity: 0.75; }
+    .o_incd_search { width: 13rem; max-width: 100%; }
+    .o_incd_actions { display: flex; flex-wrap: wrap; align-items: center; gap: 0.35rem; margin-left: auto; }
+    .o_incd_basis { width: auto; max-width: 15rem; }
+    .o_incd_working { color: $incd-muted; font-size: 0.8rem; }
+    .o_incd_empty { padding: 2rem 0; color: $incd-muted; text-align: center; }
+    .o_incd_link { border: 0; background: transparent; color: $incd-accent; font-weight: 600; padding: 0;
+        &:hover { text-decoration: underline; } }
+
+    // ---- the month in one line
+    .o_incd_sum { display: flex; flex-wrap: wrap; align-items: center; gap: 0.3rem 0.6rem; padding: 0.4rem 0.7rem; margin-bottom: 0.5rem;
+                  border: 1px solid $incd-line; border-radius: 4px; background: $incd-soft; }
+    .o_incd_fig { display: flex; flex-direction: column; line-height: 1.2; }
+    .o_incd_fig_l { font-size: 0.68rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.04em; color: $incd-muted; }
+    .o_incd_fig_v { font-size: 1.02rem; font-weight: 700; font-variant-numeric: tabular-nums; white-space: nowrap; }
+    .o_incd_fig_minus .o_incd_fig_v { color: $incd-minus; }
+    .o_incd_fig_main .o_incd_fig_v { color: $incd-plus; }
+    .o_incd_fig_wait { margin-left: 1rem; .o_incd_fig_v { color: $incd-typed; } }
+    .o_incd_op { font-weight: 700; color: $incd-muted; }
+
+    // ---- what counted for nobody
+    .o_incd_left { border: 1px solid $incd-line; border-radius: 4px; margin-bottom: 0.6rem; }
+    .o_incd_left_none { padding: 0.5rem 0.7rem; color: $incd-muted; }
+    .o_incd_block + .o_incd_block { border-top: 1px solid $incd-line; }
+    .o_incd_block_h { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.2rem 0.6rem; width: 100%; border: 0; background: transparent;
+        padding: 0.35rem 0.7rem; text-align: left; color: $incd-ink; &:hover { background: $incd-soft; } }
+    .o_incd_block_why { color: $incd-muted; font-size: 0.8rem; }
+    .o_incd_block_n { margin-left: auto; font-variant-numeric: tabular-nums; }
+    .o_incd_block_t { width: 100%; font-size: 0.82rem;
+        td { padding: 0.15rem 0.7rem; border-top: 1px solid #eceff2; white-space: nowrap; } }
+
+    // ---- a rule's table
+    .o_incd_group { margin-bottom: 0.9rem; }
+    .o_incd_group_h { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.2rem 0.7rem; padding: 0.2rem 0; border-bottom: 2px solid $incd-ink; }
+    .o_incd_group_m { color: $incd-muted; font-size: 0.8rem; }
+    .o_incd_wrap { overflow-x: auto; }
+    .o_incd_table { border-collapse: separate; border-spacing: 0; width: 100%;
+        th, td { padding: 0.28rem 0.5rem; border-bottom: 1px solid #eceff2; white-space: nowrap; vertical-align: middle; }
+        thead th { font-size: 0.68rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.04em; color: $incd-muted;
+                   background: #fff; border-bottom: 1px solid $incd-line; vertical-align: bottom; }
+        tfoot td { font-weight: 700; border-bottom: 0; border-top: 1px solid $incd-line; background: $incd-soft; } }
+    .o_incd_n { text-align: right; font-variant-numeric: tabular-nums; }
+    .o_incd_who { position: sticky; left: 0; z-index: 1; background: #fff; text-align: left; min-width: 11rem; border-right: 1px solid $incd-line; }
+    tfoot .o_incd_who { background: $incd-soft; }
+    .o_incd_name { display: block; border: 0; background: transparent; padding: 0; font-weight: 700; color: $incd-ink; text-align: left;
+        &:hover { color: $incd-accent; text-decoration: underline; } }
+    .o_incd_sub { display: block; font-size: 0.72rem; color: $incd-muted; }
+    .o_incd_wait { color: $incd-typed; }
+    .o_incd_dim { color: #b6bec7; }
+    .o_incd_minus { color: $incd-minus; }
+    .o_incd_base { font-weight: 700; background: #fafbfc; }
+    .o_incd_total { font-weight: 700; color: $incd-plus; font-size: 0.95rem; }
+    .o_incd_typed_h { color: $incd-accent !important; }
+    .o_incd_band_h { border-left: 1px solid $incd-line; }
+    .o_incd_band_name { display: block; text-transform: none; letter-spacing: 0; font-size: 0.74rem; color: $incd-ink; }
+    .o_incd_band_rate { display: block; font-weight: 400; text-transform: none; letter-spacing: 0; }
+
+    // boxes
+    .o_incd_in { width: 6.2rem; border: 0; border-bottom: 2px solid $incd-accent; outline: 0; background: transparent; text-align: right;
+        padding: 0 0.15rem; font-weight: 700; font-variant-numeric: tabular-nums; color: $incd-ink;
+        &:focus { background: #f0f9fb; } &:disabled { color: $incd-muted; border-bottom-color: $incd-line; } }
+    .o_incd_ro { display: inline-block; min-width: 3rem; }
+    .o_incd_has .o_incd_in, .o_incd_has .o_incd_ro { color: $incd-minus; }
+    .o_incd_ref { display: block; margin-left: auto; border: 0; background: transparent; padding: 0; font-size: 0.7rem; color: $incd-muted;
+        &:hover:not(:disabled) { color: $incd-accent; text-decoration: underline; } &:disabled { cursor: default; } }
+
+    // a slab's cell: what fell in it, the rate, what it gave
+    .o_incd_slab { border-left: 1px solid #eceff2; line-height: 1.25; }
+    .o_incd_in_slab { display: block; font-size: 0.74rem; color: $incd-muted; }
+    .o_incd_rate { display: inline-flex; align-items: baseline; justify-content: flex-end; gap: 0.1rem; }
+    .o_incd_in_rate { width: 2.9rem; }
+    .o_incd_unit { color: $incd-muted; min-width: 0.7rem; text-align: left; }
+    .o_incd_ro_rate { font-weight: 700; }
+    .o_incd_gives { display: block; font-size: 0.78rem; min-height: 1em; }
+    .o_incd_off { .o_incd_in_slab, .o_incd_ro_rate, .o_incd_in_rate { color: #b6bec7; } .o_incd_in_rate { border-bottom-color: $incd-line; } }
+    .o_incd_edited { background: #fdf6e8; box-shadow: inset 0 2px 0 $incd-typed;
+        .o_incd_in_rate { border-bottom-color: $incd-typed; color: $incd-ink; } .o_incd_ro_rate { color: $incd-typed; } }
+    .o_incd_undo { border: 0; background: transparent; color: $incd-typed; padding: 0 0.2rem 0 0; font-size: 0.72rem; }
+
+    // the sheet's state and what can be done to it
+    .o_incd_state { text-align: left; }
+    .o_incd_badge { display: inline-block; min-width: 4.6rem; text-align: center; border-radius: 3px; padding: 0 0.35rem; font-size: 0.72rem;
+                    font-weight: 700; border: 1px solid $incd-line; color: $incd-muted; margin-right: 0.3rem; }
+    .o_incd_b_computed { color: $incd-typed; border-color: $incd-typed; }
+    .o_incd_b_approved { color: $incd-accent; border-color: $incd-accent; }
+    .o_incd_b_paid { color: #fff; background: $incd-plus; border-color: $incd-plus; }
+    .o_incd_act { border: 1px solid $incd-line; background: #fff; border-radius: 3px; width: 1.7rem; height: 1.55rem; color: $incd-muted; margin-right: 0.15rem;
+        &:hover:not(:disabled) { background: $incd-soft; color: $incd-ink; } }
+    .o_incd_act_ok { color: #fff; background: $incd-plus; border-color: $incd-plus; &:hover:not(:disabled) { background: darken($incd-plus, 5%); color: #fff; } }
+    .o_incd_approved td, .o_incd_paid td { background: #fbfcfd; }
+    .o_incd_approved .o_incd_who, .o_incd_paid .o_incd_who { background: #fbfcfd; }
+
+    @include media-breakpoint-down(md) {
+        padding: 0.5rem 0.5rem 2rem;
+        .o_incd_actions { margin-left: 0; }
+        .o_incd_who { min-width: 9rem; }
+        .o_incd_op { display: none; }
+        .o_incd_fig { min-width: 45%; }
+        .o_incd_fig_wait { margin-left: 0; }
+    }
+}

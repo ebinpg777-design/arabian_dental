@@ -10,6 +10,18 @@
               action="action_incentive_sheet_my"
               groups="lab_fieldwork.group_fieldwork_executive"/>
 
+    <!-- The month on one screen: reworks typed by accounts, rates changed by a
+         manager, sheets approved in the row. (client, 2026-12-17) -->
+    <record id="action_incentive_desk" model="ir.actions.client">
+        <field name="name">Incentive Desk</field>
+        <field name="tag">lab_incentive.desk</field>
+    </record>
+
+    <menuitem id="menu_incentive_desk" name="Incentive Desk"
+              parent="lab_ceo_dashboard.menu_lab_ceo_root" sequence="19"
+              action="action_incentive_desk"
+              groups="lab_incentive.group_incentive_manager"/>
+
     <menuitem id="menu_incentive_sheets" name="Incentive Sheets"
               parent="lab_ceo_dashboard.menu_lab_ceo_root" sequence="20"
               action="action_incentive_sheet"
@@ -39,6 +51,11 @@
     -->
     <menuitem id="menu_incentive_account_root" name="Incentives"
               parent="account.menu_finance" sequence="15"
+              groups="account.group_account_manager"/>
+
+    <menuitem id="menu_incentive_account_desk" name="Incentive Desk"
+              parent="menu_incentive_account_root" sequence="5"
+              action="action_incentive_desk"
               groups="account.group_account_manager"/>
 
     <menuitem id="menu_incentive_account_sheets" name="Incentives"

@@ -29,5 +29,7 @@
         <field name="res_model">lab.incentive.generate.wizard</field>
         <field name="view_mode">form</field>
         <field name="target">new</field>
+        <!-- on to the month's desk: the reworks and the rates are entered there -->
+        <field name="context">{'incentive_open_desk': 1}</field>
     </record>
 </odoo>

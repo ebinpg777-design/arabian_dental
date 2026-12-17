@@ -15,3 +15,12 @@ access_incentive_generate_wizard_acct,generate wizard (accounting),lab.incentive
 rule_incentive_collection_own,Executives see only the receipts of their own sheets,lab.incentive.collection,lab_fieldwork.group_fieldwork_executive,r,"[('sheet_id.executive_id','=',user.id)]"
 rule_incentive_collection_mgr,Managers see every sheet's receipts,lab.incentive.collection,lab_fieldwork.group_fieldwork_manager,crud,
 rule_incentive_collection_acct,Accounting sees every sheet's receipts,lab.incentive.collection,account.group_account_manager,crud,
+rule_incentive_sheet_slab_own,Executives see only the slabs of their own sheets,lab.incentive.sheet.slab,lab_fieldwork.group_fieldwork_executive,r,"[('sheet_id.executive_id','=',user.id)]"
+rule_incentive_sheet_slab_mgr,Incentive managers set a sheet's rates,lab.incentive.sheet.slab,lab_incentive.group_incentive_manager,ru,
+rule_incentive_sheet_slab_acct,Accounting sees every sheet's slabs,lab.incentive.sheet.slab,account.group_account_manager,r,
+rule_incentive_sheet_imgr,Incentive managers see every sheet,lab.incentive.sheet,lab_incentive.group_incentive_manager,crud,
+rule_incentive_sheet_line_imgr,Incentive managers see every sheet line,lab.incentive.sheet.line,lab_incentive.group_incentive_manager,crud,
+rule_incentive_collection_imgr,Incentive managers see every sheet's receipts,lab.incentive.collection,lab_incentive.group_incentive_manager,crud,
+access_incentive_rule_imgr,rule read (incentive manager),lab.incentive.rule,lab_incentive.group_incentive_manager,r,
+access_incentive_rule_slab_imgr,slab read (incentive manager),lab.incentive.rule.slab,lab_incentive.group_incentive_manager,r,
+access_incentive_generate_wizard_imgr,generate wizard (incentive manager),lab.incentive.generate.wizard,lab_incentive.group_incentive_manager,crud,

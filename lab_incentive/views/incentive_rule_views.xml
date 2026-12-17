@@ -9,6 +9,10 @@
                     <group>
                         <group>
                             <field name="name"/>
+                            <!-- whose rule: empty = everyone without one of their own -->
+                            <field name="executive_ids" widget="many2many_tags"
+                                   options="{'no_create': True}"
+                                   placeholder="Everyone without a rule of their own"/>
                             <field name="date_from"/>
                             <field name="date_to"/>
                         </group>
@@ -20,11 +24,20 @@
                             <field name="active"/>
                         </group>
                     </group>
-                    <!-- Opening a door is the other half of the job; the slabs only
-                         reward what was sold. Zero by default. (client, 2026-08-27) -->
-                    <group>
-                        <field name="new_clinic_bonus"
-                               help="Paid for each clinic the executive opened on their own route that month, on top of the slabs."/>
+                    <!-- What the rule counts, chosen on the rule (client, 2026-12-17) -->
+                    <group string="What counts">
+                        <group>
+                            <field name="basis"/>
+                            <field name="collected_tax" widget="radio" options="{'horizontal': true}"
+                                   invisible="basis in ('invoiced', 'paid')"/>
+                        </group>
+                        <group>
+                            <field name="deduct_rework"/>
+                            <!-- Opening a door is the other half of the job; the slabs only
+                                 reward what was sold. Zero by default. (client, 2026-08-27) -->
+                            <field name="new_clinic_bonus"
+                                   help="Paid for each clinic the executive opened on their own route that month, on top of the slabs."/>
+                        </group>
                     </group>
                     <!-- Reaching for Flat gives 5% of the whole base instead. -->
                     <div class="alert alert-info" role="alert"
@@ -51,9 +64,12 @@
         <field name="arch" type="xml">
             <list>
                 <field name="name"/>
+                <field name="executive_ids" widget="many2many_tags" string="For"/>
+                <field name="basis"/>
                 <field name="date_from"/>
                 <field name="date_to"/>
                 <field name="slab_mode"/>
+                <field name="deduct_rework" optional="show"/>
                 <field name="active" widget="boolean_toggle"/>
             </list>
         </field>

@@ -21,8 +21,10 @@ export class LabIncentivePreview extends Component {
         return this.data.rows || [];
     }
 
+    /** Somebody in the month is paid on money collected: by month-end's choice or
+     *  by their own rule. */
     get collected() {
-        return this.data.basis === "collected";
+        return !!this.data.collected;
     }
 
     /** Width of each part of a row's money bar, against the busiest executive. */

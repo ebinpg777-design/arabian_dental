@@ -44,8 +44,18 @@
                                         <td><strong>Cheques bounced</strong> (<t t-out="o.cheques_bounced_count"/>)</td>
                                         <td class="text-end"><span t-field="o.cheques_bounced_amount"/></td>
                                     </tr>
+                                    <tr t-if="o.collected_gross">
+                                        <td><strong>Received for the executive's invoices</strong><br/><small class="text-muted">GST in it included</small></td>
+                                        <td class="text-end"><span t-field="o.collected_gross"/></td>
+                                        <td><strong>GST in it</strong><br/><small class="text-muted"><t t-if="o.tax_included">counted by this rule</t><t t-else="">taken out</t></small></td>
+                                        <td class="text-end"><span t-field="o.collected_tax_amount"/></td>
+                                    </tr>
+                                    <tr t-if="o.adjustment_amount">
+                                        <td colspan="3"><strong>Discounts and write-offs booked as receipts</strong><br/><small class="text-muted">not money: not counted</small></td>
+                                        <td class="text-end"><span t-field="o.adjustment_amount"/></td>
+                                    </tr>
                                     <tr class="fw-bold">
-                                        <td colspan="3">Counted this month (the executive's part, before tax)</td>
+                                        <td colspan="3">Counted this month (the executive's part<t t-if="not o.tax_included">, before GST</t>)</td>
                                         <td class="text-end"><span t-field="o.total_sales"/></td>
                                     </tr>
                                 </tbody>
@@ -158,6 +168,21 @@
                         <t t-set="calc" t-value="o.slab_widget_data or {}"/>
                         <div t-if="calc.get('steps')" style="page-break-inside: avoid;">
                             <h5 class="mt-3">How this was calculated</h5>
+                            <!-- from the month's money to the base the slabs pay on:
+                                 received, the GST in it, the reworks (client, 2026-12-17) -->
+                            <table t-if="calc.get('chain')" class="table table-sm table-bordered mb-2">
+                                <tbody>
+                                    <tr>
+                                        <t t-foreach="calc['chain']" t-as="box">
+                                            <td t-att-class="'fw-bold' if box['key'] == 'base' else None">
+                                                <small class="text-muted"><t t-out="box.get('sign') or ''"/> <t t-out="box['label']"/></small><br/>
+                                                <span t-out="box['text']"/>
+                                                <t t-if="box.get('sub')"><br/><small class="text-muted" t-out="box['sub']"/></t>
+                                            </td>
+                                        </t>
+                                    </tr>
+                                </tbody>
+                            </table>
                             <p class="text-muted small" t-out="calc.get('mode_note')"/>
                             <p t-if="calc.get('base_note')" class="text-muted small"
                                t-out="calc.get('base_note')"/>
@@ -173,7 +198,10 @@
                                     <tr t-foreach="calc['steps']" t-as="step"
                                         t-att-class="None if step['applied'] else 'text-muted'">
                                         <td t-out="step['band']"/>
-                                        <td class="text-end" t-out="step['rate']"/>
+                                        <td class="text-end">
+                                            <t t-out="step['rate']"/>
+                                            <small t-if="step.get('rule_rate')" class="text-muted"> (rule: <t t-out="step['rule_rate']"/>)</small>
+                                        </td>
                                         <td class="text-end" t-out="step['amount']"/>
                                         <td t-out="step['working']"/>
                                         <td class="text-end" t-out="step['result']"/>

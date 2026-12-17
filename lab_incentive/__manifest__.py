@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 {
     'name': 'Lab Incentive',
-    'version': '20.0.1.8.0',
+    'version': '20.0.2.0.0',
     'summary': "Monthly executive incentives: calculate, approve, disburse (R19/R20)",
     'author': 'Ebin P G',
     'maintainer': 'Ebin P G',
@@ -19,6 +19,7 @@
     'depends': ['account', 'lab_fieldwork', 'lab_delivery', 'ebshel_dynamic_filter',
                 'lab_collections', 'lab_ceo_dashboard', 'lab_finance_ops'],
     'data': [
+        'security/incentive_security.xml',
         'data/ir_sequence.xml',
         'data/ir_cron.xml',
         'views/product_views.xml',
@@ -44,6 +45,9 @@
             'lab_incentive/static/src/js/preview_widget.js',
             'lab_incentive/static/src/xml/preview_widget.xml',
             'lab_incentive/static/src/scss/collection_widget.scss',
+            'lab_incentive/static/src/js/incentive_desk.js',
+            'lab_incentive/static/src/xml/incentive_desk.xml',
+            'lab_incentive/static/src/scss/incentive_desk.scss',
         ],
     },
     'installable': True,

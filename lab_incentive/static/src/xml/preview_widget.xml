@@ -3,7 +3,12 @@
     <t t-name="lab_incentive.IncentivePreview">
         <div class="o_inc_preview">
             <div class="text-muted small mb-2">
-                <t t-if="this.collected">
+                <t t-if="this.data.mixed">
+                    Each executive is counted as their rule says - shown under the name.
+                    Collected is the money received, a cheque in the month it clears; discounts,
+                    credit notes and write-offs are never money.
+                </t>
+                <t t-elif="this.collected">
                     <b>Collected:</b> the money received in <t t-out="this.data.month"/> for each
                     executive's invoices, before tax. A cheque counts in the month it clears -
                     also one received in an earlier month; one not cleared is shown, not counted.
@@ -15,8 +20,9 @@
                 <t t-else="">
                     <b>Billed:</b> what was invoiced in <t t-out="this.data.month"/>, less credit notes.
                 </t>
-                <span t-if="this.data.rule"> Rule: <t t-out="this.data.rule"/>.</span>
-                <span t-else="" class="text-danger"> No incentive rule is active for this month.</span>
+                <span t-if="this.data.rules > 1"> <t t-out="this.data.rules"/> rules pay this month.</span>
+                <span t-elif="this.data.rule"> Rule: <t t-out="this.data.rule"/>.</span>
+                <span t-elif="!this.data.rules" class="text-danger"> No incentive rule is active for this month.</span>
             </div>
             <div t-if="!this.rows.length" class="text-muted">Nobody billed, collected or opened a clinic in this month.</div>
             <div t-else="" class="table-responsive">
@@ -30,7 +36,9 @@
                                 <th class="text-end">Cheques cleared</th>
                                 <th class="text-end">Not cleared</th>
                                 <th class="text-end">Bounced</th>
+                                <th class="text-end">GST in it</th>
                             </t>
+                            <th t-if="this.data.any_rework" class="text-end">Reworks</th>
                             <th class="text-end">Base</th>
                             <th class="text-end">Incentive</th>
                             <th>Sheet</th>
@@ -40,6 +48,11 @@
                         <tr t-foreach="this.rows" t-as="row" t-key="row.id">
                             <td>
                                 <div class="fw-bold" t-out="row.name"/>
+                                <div t-if="row.own_rule or this.data.mixed" class="small text-muted">
+                                    <t t-if="row.own_rule" t-out="row.rule"/>
+                                    <t t-if="row.own_rule and this.data.mixed"> · </t>
+                                    <t t-if="this.data.mixed" t-out="row.basis_label"/>
+                                </div>
                                 <div t-if="this.collected" class="o_inc_minibar" title="Cash &amp; bank · cheques cleared · cheques not cleared">
                                     <span t-if="row.cash" class="o_inc_mb_cash" t-att-style="this.part(row, 'cash')"/>
                                     <span t-if="row.cheques" class="o_inc_mb_cheque" t-att-style="this.part(row, 'cheques')"/>
@@ -58,11 +71,14 @@
                                     <div t-if="row.waiting_count" class="small text-muted"><t t-out="row.waiting_count"/> cheque(s)</div>
                                 </td>
                                 <td t-attf-class="text-end #{row.bounced ? 'o_inc_bad_text' : 'text-muted'}" t-out="row.bounced_text"/>
+                                <td t-attf-class="text-end #{row.gst ? '' : 'text-muted'}" t-out="row.gst_text"/>
                             </t>
+                            <td t-if="this.data.any_rework" t-attf-class="text-end #{row.rework ? 'o_inc_bad_text' : 'text-muted'}" t-out="row.rework_text"/>
                             <td class="text-end" t-out="row.base_text"/>
                             <td class="text-end fw-bold">
                                 <t t-out="row.incentive_text"/>
                                 <div t-if="row.clinics" class="small text-muted fw-normal">incl. <t t-out="row.clinics"/> new clinic(s)</div>
+                                <div t-if="row.rates_edited" class="small fw-normal o_inc_wait_text">rate changed on the sheet</div>
                             </td>
                             <td>
                                 <span t-out="row.sheet_state"/>
@@ -79,7 +95,9 @@
                                 <td class="text-end" t-out="this.data.totals.cheques_text"/>
                                 <td class="text-end" t-out="this.data.totals.waiting_text"/>
                                 <td class="text-end" t-out="this.data.totals.bounced_text"/>
+                                <td class="text-end" t-out="this.data.totals.gst_text"/>
                             </t>
+                            <td t-if="this.data.any_rework" class="text-end" t-out="this.data.totals.rework_text"/>
                             <td class="text-end" t-out="this.data.totals.base_text"/>
                             <td class="text-end" t-out="this.data.totals.incentive_text"/>
                             <td/>

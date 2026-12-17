@@ -20,6 +20,18 @@ What a receipt paid is read from the matching (the payment reconciled with the i
 as the lab's receipts are since 2026-10-27), not guessed by date. Only the executive's
 share of an invoice counts - its product lines sold by them - and before tax, so the
 figure is comparable with the billed amounts the slabs were written for.
+
+Client, 2026-12-17: "Total collection ... excludes the discounts, credit notes and other
+writeoff. only payments should be considered for the executives. The GST should be
+reduced from the payment."
+
+* Only money counts. A credit note or a discount entry matched to an invoice is not a
+  receipt and was never read here. A "receipt" booked in a discount journal - its other
+  side an expense account, as discounts were once entered - is listed and not counted,
+  and so is the written-off part of a receipt that carries one.
+* The GST in the money is taken out, invoice line by line; a rule may count it instead.
+* A receipt that came before its invoice counts on the invoice's date: until then it
+  paid nothing an executive sold.
 """
 from collections import defaultdict
 
@@ -36,9 +48,11 @@ COLLECTION_STATUSES = [
     ('pending', 'Cheque not cleared'),
     ('later', 'Clears in a later month'),
     ('bounced', 'Bounced'),
+    ('adjustment', 'Discount or write-off'),
 ]
 # the order the sheet lists them in: what counts first, then what does not and why
-STATUS_SEQUENCE = {'counted': 1, 'taken_back': 2, 'pending': 3, 'later': 4, 'bounced': 5}
+STATUS_SEQUENCE = {'counted': 1, 'taken_back': 2, 'pending': 3, 'later': 4, 'bounced': 5,
+                   'adjustment': 6}
 COLLECTION_MODES = [('cash', 'Cash'), ('bank', 'Bank'), ('cheque', 'Cheque')]
 
 
@@ -86,6 +100,12 @@ class LabIncentiveCollection(models.Model):
         "Executive's Part", currency_field='currency_id', readonly=True,
         help="Of that, the part for this executive's lines on the invoice, before tax - "
              "what counts once the money is in.")
+    tax_amount = fields.Monetary(
+        'GST', currency_field='currency_id', readonly=True,
+        help="The GST in the executive's part of this receipt.")
+    gross_amount = fields.Monetary(
+        'With GST', currency_field='currency_id', readonly=True,
+        help="The executive's part of this receipt with its GST.")
     counted_amount = fields.Monetary(
         'Counted', currency_field='currency_id', readonly=True,
         help="What this month's incentive is calculated on from this receipt: the "
@@ -144,13 +164,46 @@ class LabIncentiveSheet(models.Model):
         return bool(cheque.clear_date and cheque.payment_id)
 
     @api.model
-    def _collection_rows(self, company, period, executives=None):
+    def _money_ratios(self, moves):
+        """{payment entry id: the part of it that is money, 0 to 1}.
+
+        A receipt's entry credits the clinic and debits where the money went: a cash or
+        bank account, the cheques-in-hand account, an overdraft. Whatever it debits to
+        an income or expense account instead is no money at all - a discount booked as
+        a receipt, a write-off added to one.
+        """
+        ratios = {}
+        if not moves:
+            return ratios
+        self.env['account.move.line'].flush_model(['balance', 'account_id', 'move_id'])
+        self.env.cr.execute("""
+            SELECT l.move_id,
+                   COALESCE(SUM(l.balance) FILTER (
+                       WHERE a.account_type NOT IN ('asset_receivable', 'liability_payable')), 0),
+                   COALESCE(SUM(l.balance) FILTER (
+                       WHERE a.account_type LIKE 'income%%' OR a.account_type LIKE 'expense%%'), 0)
+              FROM account_move_line l
+              JOIN account_account a ON a.id = l.account_id
+             WHERE l.move_id IN %s
+             GROUP BY l.move_id""", [tuple(moves.ids)])
+        for move_id, paid, written_off in self.env.cr.fetchall():
+            if paid <= 0:
+                ratios[move_id] = 0.0 if written_off > 0 else 1.0
+            else:
+                ratios[move_id] = max(0.0, min(1.0, 1.0 - written_off / paid))
+        return ratios
+
+    @api.model
+    def _collection_rows(self, company, period, executives=None, unowned=None):
         """{executive id: [row, ...]}: every receipt that reached an executive's invoices
         and matters to the month holding `period` - counted in it, or still waiting at its
         end, or bounced in it. `executives` (res.users) narrows it; None reads everyone.
 
         A row is the values of a lab.incentive.collection plus 'lines': [(invoice line,
-        amount, quantity)] - the executive's lines' share of what was counted, signed.
+        amount, quantity, GST)] - the executive's lines' share of what was counted, signed.
+
+        `unowned`, a list, receives the receipts that reached an invoice no executive
+        sold - no order behind it, or an order without a salesperson.
         """
         first = fields.Date.to_date(period).replace(day=1)
         after = first + relativedelta(months=1)
@@ -167,9 +220,9 @@ class LabIncentiveSheet(models.Model):
             ('credit_move_id.move_id.origin_payment_id', '!=', False),
             ('credit_move_id.move_id.state', '=', 'posted'),
             '|', '|', '|',
-            # cash and bank: on their own date
+            # cash and bank: on their own date - or their invoice's, when they came first
             '&', '&', (receipt + 'cheque_id', '=', False),
-            ('credit_move_id.date', '>=', first), ('credit_move_id.date', '<', after),
+            ('max_date', '>=', first), ('max_date', '<', after),
             # a cheque that cleared in the month, received whenever
             '&', '&', (receipt + 'cheque_id.state', '=', 'cleared'),
             (receipt + 'cheque_id.clear_date', '>=', first),
@@ -186,14 +239,28 @@ class LabIncentiveSheet(models.Model):
             domain.append(('debit_move_id.move_id.invoice_line_ids.sale_line_ids.order_id.user_id',
                            'in', executives.ids))
         partials = self.env['account.partial.reconcile'].sudo().search(domain)
+        money = self._money_ratios(partials.credit_move_id.move_id)
         for partial in partials:
             invoice = partial.debit_move_id.move_id
             payment = partial.credit_move_id.move_id.origin_payment_id
             cheque = payment.cheque_id
             received = partial.credit_move_id.date
             vals = self._receipt_vals(payment, received, cheque)
+            ratio = money.get(partial.credit_move_id.move_id.id, 1.0)
+            if not ratio:
+                # booked as a receipt, but no money came: a discount or a write-off
+                vals.update(status='adjustment', note=_(
+                    "Booked in %s to an income or expense account: a discount or a "
+                    "write-off, not money.", vals['journal_name'] or _("its journal")))
+                self._add_rows(rows, vals, invoice, partial.amount, currency, executives)
+                continue
             if not cheque:
-                vals.update(status='counted', counted_date=received)
+                counted = partial.max_date or received
+                vals.update(status='counted', counted_date=counted)
+                if counted > received:
+                    vals['note'] = _("Received %(received)s, before its invoice: counted on "
+                                     "the invoice's date, %(counted)s.",
+                                     received=fmt(received), counted=fmt(counted))
             elif cheque.state == 'cleared' and cheque.clear_date and cheque.clear_date < after:
                 earlier = received < first
                 vals.update(status='counted', counted_date=cheque.clear_date,
@@ -214,7 +281,12 @@ class LabIncentiveSheet(models.Model):
                 vals.update(status='pending', note=_(
                     "Received %(received)s, %(where)s, not cleared yet: counted in the month "
                     "it clears.", received=fmt(received), where=where))
-            self._add_rows(rows, vals, invoice, partial.amount, currency, executives)
+            if ratio < 1.0:
+                vals['note'] = ' '.join(filter(None, [vals.get('note'), _(
+                    "%s of this receipt was written off: not counted.",
+                    currency.format(partial.amount * (1.0 - ratio)))]))
+            self._add_rows(rows, vals, invoice, partial.amount * ratio, currency, executives,
+                           unowned=unowned)
 
         # -- bounced cheques: their matching is undone, so read what they were allocated to
         cheques = self.env['lab.cheque'].sudo().search([
@@ -283,41 +355,67 @@ class LabIncentiveSheet(models.Model):
         return vals
 
     @api.model
-    def _add_rows(self, rows, vals, invoice, amount, currency, executives):
+    def _add_rows(self, rows, vals, invoice, amount, currency, executives, unowned=None):
         """One row per executive with lines on `invoice`, for `amount` of it received."""
         total = invoice.amount_total_signed
         if currency.is_zero(total) or currency.is_zero(amount):
             return
         ratio = amount / total
         sign = {'counted': 1, 'taken_back': -1}.get(vals['status'], 0)
-        for user, lines in self._invoice_parts(invoice, executives).items():
-            parts = [(line, currency.round(-line.balance * ratio), line.quantity * ratio)
-                     for line in lines]
-            share = sum(part for _line, part, _qty in parts)
+        owned = self._invoice_parts(invoice, executives)
+        if not owned and unowned is not None and executives is None:
+            unowned.append(dict(vals, invoice_id=invoice.id, invoice_ref=invoice.name,
+                                partner_id=invoice.partner_id.id,
+                                amount=currency.round(amount)))
+        for user, lines in owned.items():
+            parts = []
+            for line in lines:
+                net = currency.round(-line.balance * ratio)
+                # the line's own GST: what it adds to its untaxed amount
+                tax = currency.round(net * (line.price_total / line.price_subtotal - 1.0)) \
+                    if line.price_subtotal else 0.0
+                parts.append((line, net, line.quantity * ratio, tax))
+            share = sum(part[1] for part in parts)
+            tax = sum(part[3] for part in parts)
             row = dict(vals, sequence=STATUS_SEQUENCE[vals['status']],
                        invoice_id=invoice.id, invoice_ref=invoice.name,
                        invoice_date=invoice.invoice_date,
                        partner_id=invoice.partner_id.id,
                        amount=currency.round(amount), executive_amount=share,
+                       tax_amount=tax, gross_amount=share + tax,
                        counted_amount=sign * share)
-            row['lines'] = [(line, sign * part, sign * qty) for line, part, qty in parts] \
-                if sign else []
+            row['lines'] = [(line, sign * net, sign * qty, sign * line_tax)
+                            for line, net, qty, line_tax in parts] if sign else []
             rows[user.id].append(row)
 
     # ------------------------------------------------------------------ the sheet's part
-    def _collected_values(self, default_margin, rows=None):
-        """[(collection vals, [line vals])] of this sheet on the Collected basis."""
+    def _collected_values(self, default_margin, rows=None, with_tax=False):
+        """[(collection vals, [line vals])] of this sheet on the Collected basis.
+        `with_tax`: the rule counts the GST in the money instead of taking it out."""
         self.ensure_one()
         if rows is None:
             rows = self._collection_rows(self.company_id, self.period,
                                          self.executive_id)[self.executive_id.id]
+        # Every invoice line of the month in one read. The sheet's old rows were just
+        # deleted, which empties the cache: read one by one, each invoice then came
+        # back in five queries of its own - most of the time month-end took.
+        ids = list({aml.id for row in rows for aml, _part, _qty, _tax in row['lines']})
+        warm = {}
+        if ids:
+            lines = next(aml for row in rows for aml, _p, _q, _t in row['lines']).browse(ids)
+            lines.mapped('sale_line_ids.order_id')
+            lines.mapped('move_id.invoice_date')
+            lines.mapped('product_id.incentive_basis')
+            warm = {line.id: line for line in lines}
         result = []
         for row in rows:
             row = dict(row)
             line_vals = []
-            for aml, part, qty in row.pop('lines'):
+            for aml, part, qty, tax in row.pop('lines'):
+                aml = warm[aml.id]
+                amount = part + tax if with_tax else part
                 product = aml.product_id
-                base = product._incentive_base(part, qty, default_margin) if product else part
+                base = product._incentive_base(amount, qty, default_margin) if product else amount
                 line_vals.append({
                     'sale_order_id': aml.sale_line_ids.order_id[:1].id,
                     'invoice_id': aml.move_id.id,
@@ -325,21 +423,31 @@ class LabIncentiveSheet(models.Model):
                     'counted_date': row.get('counted_date'),
                     'product_id': product.id,
                     'quantity': qty,
-                    'sale_amount': part,
+                    'sale_amount': amount,
                     'incentive_base': base,
                     'incentive_basis': product.incentive_basis or 'sale',
                     'used_incentive_price': bool(product) and product._uses_own_incentive_base(),
                 })
+            if with_tax:
+                sign = {'counted': 1, 'taken_back': -1}.get(row['status'], 0)
+                row['executive_amount'] = row['gross_amount']
+                row['counted_amount'] = sign * row['gross_amount']
             result.append((row, line_vals))
         return result
 
     @api.depends('collection_ids.status', 'collection_ids.counted_amount',
                  'collection_ids.executive_amount', 'collection_ids.mode',
-                 'collection_ids.from_earlier_month', 'collection_ids.cheque_id')
+                 'collection_ids.from_earlier_month', 'collection_ids.cheque_id',
+                 'collection_ids.gross_amount', 'collection_ids.tax_amount')
     def _compute_collection_totals(self):
         for sheet in self:
             rows = sheet.collection_ids
             counted = rows.filtered(lambda r: r.status == 'counted')
+            back = rows.filtered(lambda r: r.status == 'taken_back')
+            sheet.collected_gross = sum(counted.mapped('gross_amount')) - sum(back.mapped('gross_amount'))
+            sheet.collected_tax_amount = sum(counted.mapped('tax_amount')) - sum(back.mapped('tax_amount'))
+            sheet.adjustment_amount = sum(
+                rows.filtered(lambda r: r.status == 'adjustment').mapped('executive_amount'))
             cheques = counted.filtered(lambda r: r.mode == 'cheque')
             waiting = rows.filtered(lambda r: r.status in ('pending', 'later'))
             bounced = rows.filtered(lambda r: r.status in ('bounced', 'taken_back'))

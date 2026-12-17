@@ -9,7 +9,7 @@ calculator, a window into the one the sheet already ran.
 from dateutil.relativedelta import relativedelta
 
 from odoo import _, api, fields, models
-from odoo.tools.misc import format_date
+from odoo.tools.misc import format_date, formatLang
 
 
 class LabIncentiveSheet(models.Model):
@@ -18,49 +18,102 @@ class LabIncentiveSheet(models.Model):
     slab_widget_data = fields.Json(compute='_compute_slab_widget_data')
 
     @api.depends('rule_id', 'total_base', 'total_sales', 'slab_amount', 'new_clinic_count',
-                 'new_clinic_amount', 'incentive_amount', 'line_ids.incentive_basis')
+                 'new_clinic_amount', 'incentive_amount', 'line_ids.incentive_basis',
+                 'slab_ids.value', 'slab_ids.amount', 'slab_ids.incentive', 'state',
+                 'rework_amount', 'rework_note', 'rework_count', 'rework_reference',
+                 'deduct_rework', 'base_before_rework', 'collected_gross',
+                 'collected_tax_amount', 'basis', 'tax_included')
+    @api.depends_context('uid')
     def _compute_slab_widget_data(self):
+        manager = self._is_incentive_manager()
+        accounts = manager or self.env.user.has_group('account.group_account_manager')
         for sheet in self:
             # The slabs are read elevated: an executive may read the rule but not
             # the slab model (manager-only ACL). On Odoo 20 an unreadable one2many
             # reads back EMPTY, so the executive's own sheet said "No incentive
             # rule is active" while showing the amount that rule produced.
             rule = sheet.rule_id.sudo()
-            if not rule or not rule.slab_ids:
+            own = sheet.sudo().slab_ids.sorted('amount_from')
+            if not rule or not (own or rule.slab_ids):
                 sheet.slab_widget_data = {'slabs': [], 'base': 0.0, 'currency': ''}
                 continue
             # elevated like the rule: how a currency is written is no secret, and an
             # executive without the accounting groups may not read res.currency
             money = sheet.currency_id.sudo().format
-            slabs = rule.slab_ids.sorted('amount_from')
             base = sheet.total_base
+            mode = sheet.slab_mode or rule.slab_mode
+            # what the sheet itself applied - or, for a sheet computed before sheets
+            # carried their slabs, the rule read again
+            if own:
+                plan = [dict(slab._as_row(), id=slab.id, rule_value=slab.rule_value,
+                             amount=slab.amount, incentive=slab.incentive,
+                             applied=slab.applied) for slab in own]
+            else:
+                plan = self.env['lab.incentive.rule']._slab_rows(
+                    mode, [dict(slab._as_row(), id=False, rule_value=slab.value)
+                           for slab in rule.slab_ids.sorted('amount_from')], base)
+            open_sheet = sheet.state in ('draft', 'computed') and bool(sheet.id)
+            mine = sheet.executive_id == self.env.user and not self.env.su
             rows = []
-            for slab in slabs:
-                top = slab.amount_to or None
-                reached = base >= slab.amount_from
+            for row in plan:
+                top = row['amount_to'] or None
+                reached = base >= row['amount_from'] and base > 0
                 current = reached and (top is None or base <= top)
+                if base <= row['amount_from']:
+                    fill = 0.0
+                elif top is None or base >= top:
+                    fill = 100.0
+                else:
+                    fill = (base - row['amount_from']) * 100.0 / (top - row['amount_from'])
+                percent = row['incentive_type'] == 'percent'
                 rows.append({
-                    'from': slab.amount_from,
-                    'to': top,
-                    'label': sheet._slab_rate_label(slab),
-                    'reached': reached,
-                    'current': current,
+                    'id': row['id'], 'from': row['amount_from'], 'to': top,
+                    'band': sheet._band_text(row, money),
+                    'label': sheet._rate_text(row, row['value']),
+                    'rule_label': sheet._rate_text(row, row['rule_value']),
+                    'type': row['incentive_type'], 'percent': percent,
+                    'value': row['value'], 'rule_value': row['rule_value'],
+                    'edited': abs(row['value'] - row['rule_value']) > 1e-9,
+                    'reached': reached, 'current': current, 'fill': round(fill, 1),
+                    'applied': row['applied'],
+                    'amount': row['amount'] if row['applied'] else 0.0,
+                    'amount_text': money(row['amount']) if row['applied'] else '',
+                    'incentive_text': money(row['incentive']) if row['applied'] else '',
                 })
             next_slab = next((r for r in rows if not r['reached']), None)
+            collected = sheet.basis == 'collected'
             sheet.slab_widget_data = {
+                'sheet_id': sheet.id or False,
+                'state': sheet.state,
+                'can': {
+                    'rework': bool(accounts and open_sheet and not mine and sheet.deduct_rework),
+                    'rates': bool(manager and open_sheet and not mine and own),
+                },
                 'slabs': rows,
                 'base': base,
                 'amount': sheet.incentive_amount,
                 'currency_symbol': sheet.currency_id.sudo().symbol or '',
                 'next_gap': (next_slab['from'] - base) if next_slab else None,
-                'mode': rule.slab_mode,
+                'mode': mode,
                 # The working, line by line (client, 2026-10-08: a telescopic figure
                 # with only its slabs beside it "makes confusion")
-                'steps': sheet._calculation_steps(rule, base),
-                'mode_note': sheet._calculation_note(rule),
+                'steps': sheet._calculation_steps(rows, base, money),
+                'mode_note': sheet._calculation_note(mode),
                 'base_text': money(base),
                 'base_note': sheet._base_note(money),
                 'slab_text': money(sheet.slab_amount or 0.0),
+                'rates_edited': any(r['edited'] for r in rows),
+                # the way from the month's money to the base the slabs are applied to
+                'chain': sheet._calculation_chain(money, collected),
+                'rework': {
+                    'deduct': sheet.deduct_rework,
+                    'amount': sheet.rework_amount or 0.0,
+                    'text': money(sheet.rework_amount or 0.0),
+                    'note': sheet.rework_note or '',
+                    'count': sheet.rework_count,
+                    'reference': sheet.rework_reference or 0.0,
+                    'reference_text': money(sheet.rework_reference or 0.0),
+                },
                 'clinics': {
                     'count': sheet.new_clinic_count,
                     'each': money(rule.new_clinic_bonus or 0.0),
@@ -68,6 +121,64 @@ class LabIncentiveSheet(models.Model):
                 } if (sheet.new_clinic_count or rule.new_clinic_bonus) else None,
                 'total_text': money(sheet.incentive_amount or 0.0),
             }
+
+    def _band_text(self, row, money):
+        """A slab's band in words. Whole amounts are written without their paise: a
+        band is a threshold, and four of them head the columns of the desk."""
+        currency = (self.currency_id or self.env.company.currency_id).sudo()
+
+        def short(value):
+            if abs(value - round(value)) < 0.005:
+                # (elevated, like the currency: an executive may not read res.lang)
+                return formatLang(currency.env, value, currency_obj=currency,
+                                  rounding_unit='units')
+            return money(value)
+        if row['amount_to']:
+            return '%s – %s' % (short(row['amount_from']), short(row['amount_to']))
+        return _('%s and above', short(row['amount_from']))
+
+    def _rate_text(self, row, value):
+        if row['incentive_type'] == 'percent':
+            return '%s%%' % ('%g' % value)
+        return '%s fixed' % self.currency_id.sudo().format(value)
+
+    def _calculation_chain(self, money, collected):
+        """The boxes between the month's money and the base: what came in, the GST in
+        it, what was counted, the reworks taken off, the base."""
+        self.ensure_one()
+        chain = []
+        # (a sheet computed before the receipts carried their GST has no Received
+        # figure to show: it starts at what was collected)
+        if collected and not (self.collected_gross or not self.total_sales):
+            chain.append({'key': 'counted', 'label': _('Collected'),
+                          'text': money(self.total_sales), 'sub': _('before GST')})
+        elif collected:
+            chain.append({'key': 'received', 'label': _('Received'),
+                          'text': money(self.collected_gross),
+                          'sub': _('cash, bank and cheques cleared')})
+            chain.append({'key': 'gst', 'label': _('GST in it'),
+                          'text': money(self.collected_tax_amount),
+                          'sign': '' if self.tax_included else '−',
+                          'sub': _('counted') if self.tax_included else _('taken out')})
+            chain.append({'key': 'counted', 'label': _('Collected'),
+                          'text': money(self.total_sales), 'sign': '=',
+                          'sub': _('with GST') if self.tax_included else _('before GST')})
+        else:
+            chain.append({'key': 'counted', 'label': _('Billed'),
+                          'text': money(self.total_sales),
+                          'sub': _('paid invoices, less credit notes') if self.basis == 'paid'
+                          else _('less credit notes')})
+        if abs(self.base_before_rework - self.total_sales) > 0.005:
+            chain.append({'key': 'own', 'label': _('On own base'),
+                          'text': money(self.base_before_rework), 'sign': '→',
+                          'sub': _('incentive price or margin')})
+        if self.deduct_rework:
+            chain.append({'key': 'rework', 'label': _('Reworks'),
+                          'text': money(self.rework_amount or 0.0), 'sign': '−',
+                          'sub': self.rework_note or ''})
+        chain.append({'key': 'base', 'label': _('Base'), 'text': money(self.total_base),
+                      'sign': '=', 'sub': _('what the slabs pay on')})
+        return chain
 
     def _base_note(self, money):
         """Why the base is not the amount billed, when it is not: the lines whose
@@ -93,37 +204,28 @@ class LabIncentiveSheet(models.Model):
                  billed=money(self.total_sales), base=money(self.total_base),
                  count=len(own), parts=parts)
 
-    def _slab_rate_label(self, slab):
-        if slab.incentive_type == 'percent':
-            return '%s%%' % ('%g' % slab.value)
-        return '%s fixed' % self.currency_id.sudo().format(slab.value)
-
-    def _calculation_note(self, rule):
-        if rule.slab_mode == 'telescopic':
+    def _calculation_note(self, mode):
+        if mode == 'telescopic':
             return _("Telescopic: each band of the base is paid at its own rate, and the "
                      "results are added up.")
         return _("Flat: the slab the base reached is applied to the whole base.")
 
-    def _calculation_steps(self, rule, base):
+    def _calculation_steps(self, rows, base, money):
         """The rows of "How this was calculated": what each slab did to the base."""
-        money = self.currency_id.sudo().format
         steps = []
-        for step in rule.explain(base):
-            slab = step['slab']
-            band = '%s – %s' % (money(slab.amount_from), money(slab.amount_to)) \
-                if slab.amount_to else _('%s and above', money(slab.amount_from))
-            rate = self._slab_rate_label(slab)
-            if not step['applied']:
-                working = _('not reached') if base < slab.amount_from else _('not applied')
-            elif slab.incentive_type == 'percent':
-                working = '%s × %s' % (money(step['amount']), rate)
+        for row in rows:
+            if not row['applied']:
+                working = _('not reached') if base < row['from'] else _('not applied')
+            elif row['percent']:
+                working = '%s × %s' % (row['amount_text'], row['label'])
             else:
-                working = rate
+                working = row['label']
             steps.append({
-                'band': band, 'rate': rate, 'working': working,
-                'amount': money(step['amount']) if step['applied'] else '',
-                'result': money(step['result']) if step['applied'] else '',
-                'applied': step['applied'],
+                'band': row['band'], 'rate': row['label'], 'working': working,
+                'amount': row['amount_text'], 'result': row['incentive_text'],
+                'applied': row['applied'],
+                # paid at a rate set on the sheet: the rule's own, to say so
+                'rule_rate': row['rule_label'] if row['edited'] else '',
             })
         return steps
 

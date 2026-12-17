@@ -1,0 +1,230 @@
+<?xml version="1.0" encoding="utf-8"?>
+<templates xml:space="preserve">
+    <t t-name="lab_incentive.Desk">
+        <div class="o_incd" t-att-class="{ o_incd_busy: this.state.busy }">
+            <t t-if="this.state.data">
+                <t t-set="d" t-value="this.state.data"/>
+                <t t-set="tot" t-value="this.totals"/>
+
+                <!-- the month, and what can be done with all of it -->
+                <div class="o_incd_bar">
+                    <div class="o_incd_month">
+                        <button type="button" class="o_incd_step" title="Previous month" t-att-disabled="this.state.busy"
+                                t-on-click="() => this.go(d.previous)"><i class="fa fa-chevron-left" aria-hidden="true"/></button>
+                        <span class="o_incd_month_name" t-out="d.month"/>
+                        <button type="button" class="o_incd_step" title="Next month" t-att-disabled="this.state.busy or d.running or d.future"
+                                t-on-click="() => this.go(d.next)"><i class="fa fa-chevron-right" aria-hidden="true"/></button>
+                        <span t-if="d.running" class="o_incd_tag">month still running</span>
+                    </div>
+                    <div t-if="d.sheets" class="o_incd_filters" role="group" aria-label="Which sheets">
+                        <button t-foreach="this.filters" t-as="f" t-key="f.key" type="button" class="o_incd_seg"
+                                t-att-class="{ o_incd_seg_on: this.state.show === f.key }"
+                                t-on-click="() => this.state.show = f.key">
+                            <t t-out="f.label"/> <span class="o_incd_seg_n" t-out="f.count"/>
+                        </button>
+                    </div>
+                    <input t-if="d.sheets" type="text" class="form-control form-control-sm o_incd_search" placeholder="Find an executive..."
+                           t-model.proxy="this.state.search"/>
+                    <div class="o_incd_actions">
+                        <span t-if="this.state.busy" class="o_incd_working"><i class="fa fa-circle-o-notch fa-spin me-1" aria-hidden="true"/>Working...</span>
+                        <select t-if="d.ask_basis" class="form-select form-select-sm o_incd_basis" title="What the month counts on, for a rule that leaves it to month-end"
+                                t-att-disabled="this.state.busy"
+                                t-on-change="(ev) => this.state.basis = ev.target.value">
+                            <option t-foreach="d.bases" t-as="b" t-key="b.key" t-att-value="b.key"
+                                    t-att-selected="(this.state.basis or d.basis) === b.key" t-out="b.label"/>
+                        </select>
+                        <button type="button" class="btn btn-sm" t-att-class="d.sheets ? 'btn-light' : 'btn-primary'"
+                                t-att-disabled="this.state.busy or d.future" t-on-click="() => this.generate()">
+                            <i class="fa fa-refresh me-1" aria-hidden="true"/>
+                            <t t-if="d.sheets">Compute the month again</t><t t-else="">Generate the sheets</t>
+                        </button>
+                        <button t-if="d.can.approve and d.counts.computed" type="button" class="btn btn-sm btn-primary"
+                                t-att-disabled="this.state.busy" t-on-click="() => this.approveAll()">
+                            <i class="fa fa-check me-1" aria-hidden="true"/>Approve <t t-out="d.counts.computed"/>
+                        </button>
+                        <button t-if="d.sheets" type="button" class="btn btn-sm btn-light" t-att-disabled="this.state.busy"
+                                t-on-click="() => this.printAll()"><i class="fa fa-print me-1" aria-hidden="true"/>Statements</button>
+                        <button type="button" class="btn btn-sm btn-light" t-on-click="() => this.openSheets()">Sheets</button>
+                        <button type="button" class="btn btn-sm btn-light" t-on-click="() => this.openRules()">Rules</button>
+                    </div>
+                </div>
+
+                <div t-if="!d.sheets" class="o_incd_empty">
+                    No incentive sheets for <t t-out="d.month"/> yet.
+                </div>
+
+                <t t-else="">
+                    <!-- the month in one line -->
+                    <div class="o_incd_sum">
+                        <div class="o_incd_fig"><span class="o_incd_fig_l">Received / billed</span><span class="o_incd_fig_v" t-out="this.money(tot.received)"/></div>
+                        <span class="o_incd_op">−</span>
+                        <div class="o_incd_fig o_incd_fig_minus"><span class="o_incd_fig_l">GST in it</span><span class="o_incd_fig_v" t-out="this.money(tot.gst)"/></div>
+                        <span class="o_incd_op">−</span>
+                        <div class="o_incd_fig o_incd_fig_minus"><span class="o_incd_fig_l">Reworks</span><span class="o_incd_fig_v" t-out="this.money(tot.rework)"/></div>
+                        <span class="o_incd_op">=</span>
+                        <div class="o_incd_fig"><span class="o_incd_fig_l">Base</span><span class="o_incd_fig_v" t-out="this.money(tot.base)"/></div>
+                        <span class="o_incd_op">→</span>
+                        <div class="o_incd_fig o_incd_fig_main"><span class="o_incd_fig_l">Incentive</span><span class="o_incd_fig_v" t-out="this.money(tot.incentive)"/></div>
+                        <div t-if="tot.waiting" class="o_incd_fig o_incd_fig_wait"><span class="o_incd_fig_l">Cheques not cleared</span><span class="o_incd_fig_v" t-out="this.money(tot.waiting)"/></div>
+                        <button type="button" class="o_incd_link ms-auto" t-att-disabled="this.state.busy" t-on-click="() => this.toggleLeftOut()">
+                            <i class="fa me-1" t-att-class="this.state.leftOut ? 'fa-caret-down' : 'fa-caret-right'" aria-hidden="true"/>What counted for nobody
+                        </button>
+                    </div>
+
+                    <!-- the gap between the lab's collection and the executives' -->
+                    <div t-if="this.state.leftOut" class="o_incd_left">
+                        <div t-if="!this.state.leftOut.blocks.length" class="o_incd_left_none">
+                            Every receipt of <t t-out="this.state.leftOut.month"/> counted for an executive.
+                        </div>
+                        <div t-foreach="this.state.leftOut.blocks" t-as="block" t-key="block.key" class="o_incd_block">
+                            <button type="button" class="o_incd_block_h" t-on-click="() => this.toggleBlock(block.key)">
+                                <i class="fa me-1" t-att-class="this.state.leftOpen[block.key] ? 'fa-caret-down' : 'fa-caret-right'" aria-hidden="true"/>
+                                <b t-out="block.label"/>
+                                <span class="o_incd_block_why" t-out="block.why"/>
+                                <span class="o_incd_block_n"><t t-out="block.count"/> · <b t-out="block.amount"/></span>
+                            </button>
+                            <table t-if="this.state.leftOpen[block.key]" class="o_incd_block_t">
+                                <tbody>
+                                    <tr t-foreach="block.rows" t-as="line" t-key="line_index">
+                                        <td t-out="line.date"/>
+                                        <td t-out="line.receipt"/>
+                                        <td t-out="line.clinic"/>
+                                        <td t-out="line.invoice"/>
+                                        <td t-out="line.who"/>
+                                        <td class="text-end" t-out="line.amount"/>
+                                    </tr>
+                                    <tr t-if="block.count > block.rows.length">
+                                        <td colspan="6" class="o_incd_dim">and <t t-out="block.count - block.rows.length"/> more</td>
+                                    </tr>
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+
+                    <div t-if="!this.groups.length" class="o_incd_empty">Nothing matches.</div>
+
+                    <!-- a table per rule: its bands are the columns -->
+                    <div t-foreach="this.groups" t-as="group" t-key="group.key" class="o_incd_group">
+                        <div class="o_incd_group_h">
+                            <b t-out="group.rule or 'No rule'"/>
+                            <span t-if="group.own_rule" class="o_incd_tag">own rule</span>
+                            <span t-if="group.mode_label" class="o_incd_group_m" t-out="group.mode_label"/>
+                            <span t-if="group.basis_label" class="o_incd_group_m" t-out="group.basis_label"/>
+                            <span class="o_incd_group_m"><t t-out="group.rows.length"/> executive(s)</span>
+                        </div>
+                        <div class="o_incd_wrap">
+                            <table class="o_incd_table">
+                                <thead>
+                                    <tr>
+                                        <th class="o_incd_who">Executive</th>
+                                        <th class="o_incd_n"><t t-if="group.collected">Received</t><t t-else="">Billed</t></th>
+                                        <th t-if="group.collected" class="o_incd_n">GST in it</th>
+                                        <th class="o_incd_n">Counted</th>
+                                        <th class="o_incd_n o_incd_typed_h">Reworks</th>
+                                        <th class="o_incd_n">Base</th>
+                                        <th t-foreach="group.bands" t-as="band" t-key="band_index" class="o_incd_n o_incd_band_h">
+                                            <span class="o_incd_band_name" t-out="band.band"/>
+                                            <span class="o_incd_band_rate" t-out="band.rule_label"/>
+                                        </th>
+                                        <th class="o_incd_n">New clinics</th>
+                                        <th class="o_incd_n">Incentive</th>
+                                        <th class="o_incd_state_h">Sheet</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    <tr t-foreach="group.rows" t-as="row" t-key="row.id" t-attf-class="o_incd_row o_incd_{{ row.state }}">
+                                        <td class="o_incd_who">
+                                            <button type="button" class="o_incd_name" title="Open the sheet" t-on-click="() => this.openSheet(row)" t-out="row.executive"/>
+                                            <span class="o_incd_sub">
+                                                <t t-out="row.name"/>
+                                                <t t-if="row.waiting_count"> · <span class="o_incd_wait"><t t-out="row.waiting_count"/> cheque(s) not cleared</span></t>
+                                            </span>
+                                        </td>
+                                        <td class="o_incd_n" t-out="this.amount(row.received)"/>
+                                        <td t-if="group.collected" class="o_incd_n" t-att-class="{ o_incd_minus: row.gst and !row.tax_included }"
+                                            t-att-title="row.tax_included ? 'Counted: this rule pays on the full amount received' : ''"
+                                            t-out="this.amount(row.gst)"/>
+                                        <td class="o_incd_n" t-out="this.amount(row.counted)"/>
+                                        <td class="o_incd_n o_incd_cell" t-att-class="{ o_incd_has: row.rework }">
+                                            <t t-if="this.canRework(row)">
+                                                <input type="text" inputmode="decimal" class="o_incd_in" placeholder="0" data-col="rework"
+                                                       t-att-aria-label="'Rework amount of ' + row.executive"
+                                                       t-att-title="row.rework_note"
+                                                       t-att-value="this.plain(row.rework)" t-att-disabled="this.state.busy"
+                                                       t-on-change="(ev) => this.onRework(row, ev)" t-on-keydown="(ev) => this.onKey(ev)"/>
+                                            </t>
+                                            <t t-elif="row.deduct_rework"><span class="o_incd_ro" t-out="this.amount(row.rework)"/></t>
+                                            <t t-else=""><span class="o_incd_ro o_incd_dim" title="This rule does not deduct reworks">n/a</span></t>
+                                            <button t-if="row.rework_count and row.deduct_rework" type="button" class="o_incd_ref"
+                                                    t-att-disabled="!this.canRework(row) or this.state.busy or !row.rework_reference"
+                                                    t-att-title="'The month\'s rework orders at the clinics\' prices. Click to use this amount.'"
+                                                    t-on-click="() => this.useReference(row)">
+                                                <t t-out="row.rework_count"/> order(s) · <t t-out="this.amount(row.rework_reference)"/>
+                                            </button>
+                                        </td>
+                                        <td class="o_incd_n o_incd_base" t-out="this.amount(row.base)"/>
+                                        <td t-foreach="row.slabs" t-as="slab" t-key="slab.id" class="o_incd_n o_incd_cell o_incd_slab"
+                                            t-att-class="{ o_incd_edited: slab.edited, o_incd_off: !slab.applied }">
+                                            <span class="o_incd_in_slab" t-out="slab.applied ? this.amount(slab.amount) : '—'"/>
+                                            <span class="o_incd_rate">
+                                                <t t-if="this.canRate(row)">
+                                                    <button t-if="slab.edited" type="button" class="o_incd_undo" t-att-disabled="this.state.busy"
+                                                            t-att-title="'The rule says ' + slab.rule_label + '. Click to go back to it.'"
+                                                            t-on-click="() => this.resetRate(row, slab)"><i class="fa fa-undo" aria-hidden="true"/></button>
+                                                    <input type="text" inputmode="decimal" class="o_incd_in o_incd_in_rate" t-att-data-col="'rate' + slab_index"
+                                                           t-att-aria-label="'Rate of ' + slab.band + ' for ' + row.executive"
+                                                           t-att-value="this.plain(slab.value) || '0'" t-att-disabled="this.state.busy"
+                                                           t-on-change="(ev) => this.onRate(row, slab, ev)" t-on-keydown="(ev) => this.onKey(ev)"/>
+                                                    <span class="o_incd_unit" t-out="slab.percent ? '%' : ''"/>
+                                                </t>
+                                                <t t-else="">
+                                                    <span class="o_incd_ro_rate" t-att-title="slab.edited ? 'The rule says ' + slab.rule_label : ''">
+                                                        <t t-out="this.plain(slab.value) || '0'"/><t t-out="slab.percent ? '%' : ''"/>
+                                                    </span>
+                                                </t>
+                                            </span>
+                                            <span class="o_incd_gives" t-out="slab.applied ? this.amount(slab.incentive) : ''"/>
+                                        </td>
+                                        <!-- a sheet computed before sheets carried their slabs -->
+                                        <td t-if="!row.slabs.length and group.bands.length" t-att-colspan="group.bands.length" class="o_incd_dim">compute again</td>
+                                        <td class="o_incd_n">
+                                            <t t-if="row.clinics"><t t-out="row.clinics"/> · <t t-out="this.amount(row.clinic_amount)"/></t>
+                                            <span t-else="" class="o_incd_dim">—</span>
+                                        </td>
+                                        <td class="o_incd_n o_incd_total" t-out="this.amount(row.incentive)"/>
+                                        <td class="o_incd_state">
+                                            <span class="o_incd_badge" t-attf-class="o_incd_b_{{ row.state }}" t-out="row.state_label"/>
+                                            <button t-if="row.state === 'computed' and d.can.approve" type="button" class="o_incd_act o_incd_act_ok"
+                                                    title="Approve" t-att-disabled="this.state.busy" t-on-click="() => this.rowAction(row, 'approve')">
+                                                <i class="fa fa-check" aria-hidden="true"/></button>
+                                            <button t-if="row.state === 'draft' or row.state === 'computed'" type="button" class="o_incd_act"
+                                                    title="Compute this sheet again" t-att-disabled="this.state.busy" t-on-click="() => this.rowAction(row, 'compute')">
+                                                <i class="fa fa-refresh" aria-hidden="true"/></button>
+                                            <button t-if="row.state === 'approved' and d.can.approve" type="button" class="o_incd_act"
+                                                    title="Reset: reopen the sheet to change it" t-att-disabled="this.state.busy" t-on-click="() => this.rowAction(row, 'reset')">
+                                                <i class="fa fa-unlock-alt" aria-hidden="true"/></button>
+                                        </td>
+                                    </tr>
+                                </tbody>
+                                <tfoot t-if="group.rows.length > 1">
+                                    <tr>
+                                        <td class="o_incd_who">Total</td>
+                                        <td class="o_incd_n" t-out="this.amount(this.groupTotal(group, 'received'))"/>
+                                        <td t-if="group.collected" class="o_incd_n" t-out="this.amount(this.groupTotal(group, 'gst'))"/>
+                                        <td class="o_incd_n" t-out="this.amount(this.groupTotal(group, 'counted'))"/>
+                                        <td class="o_incd_n" t-out="this.amount(this.groupTotal(group, 'rework'))"/>
+                                        <td class="o_incd_n" t-out="this.amount(this.groupTotal(group, 'base'))"/>
+                                        <td t-att-colspan="group.bands.length"/>
+                                        <td class="o_incd_n" t-out="this.amount(this.groupTotal(group, 'clinic_amount'))"/>
+                                        <td class="o_incd_n o_incd_total" t-out="this.amount(this.groupTotal(group, 'incentive'))"/>
+                                        <td/>
+                                    </tr>
+                                </tfoot>
+                            </table>
+                        </div>
+                    </div>
+                </t>
+            </t>
+        </div>
+    </t>
+</templates>
