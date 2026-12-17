@@ -379,7 +379,11 @@ class LabMyDay(models.AbstractModel):
         pings = self.env['lab.location.ping']
         payload = self._attendance_payload()
         # An excused phone is never watched: the trail is a location too.
-        enabled = pings._tracking_enabled() and \
+        # Only somebody who works the field has a route: a technician who opens the app
+        # and checks in is not recorded, and is not asked for a field phone's settings
+        # ("Battery restriction on ADL Pro"). (client, 2026-12-17)
+        field = self.env.user.fw_is_field_person
+        enabled = field and pings._tracking_enabled() and \
             not self.env.user._fw_phone_exceptions()['location']
         try:
             interval = max(30, int(self.env['ir.config_parameter'].sudo().get_str(
@@ -388,6 +392,7 @@ class LabMyDay(models.AbstractModel):
             interval = 90
         return {
             'enabled': enabled,
+            'field': field,
             'on_duty': payload.get('state') == 'checked_in',
             'interval': interval,
             # The executive is told, in the card, that this is running. A trail nobody

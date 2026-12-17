@@ -50,6 +50,29 @@ class TestFieldApp(HttpCase):
             [('user_id', '=', self.exec_user.id)], order='ts')
 
     # ------------------------------------------------------------ provisioning
+    def test_a_technicians_phone_is_not_a_field_phone(self):
+        """A technician opens the app and checks in: nothing to record with, no device
+        id, nothing that makes the phone ask for a field phone's settings. (2026-12-17)"""
+        env = self.env(su=True)
+        tech = env['res.users'].create({
+            'login': 'field_app_tech', 'name': 'Field App Tech',
+            'group_ids': [(6, 0, [env.ref('base.group_user').id, env.ref('mrp.group_mrp_user').id])]})
+        person = env['hr.employee'].create({
+            'name': 'Field App Tech', 'user_id': tech.id, 'company_id': env.company.id})
+        env['hr.attendance'].create({
+            'employee_id': person.id, 'check_in': fields.Datetime.now() - timedelta(hours=1)})
+        Day = self.env['lab.my.day'].with_user(tech)
+        for kwargs in ({'client': 'app', 'app_version': '1.0.19'}, {}):
+            state = Day.tracking_state(**kwargs)
+            self.assertTrue(state['on_duty'])
+            self.assertFalse(state['field'])
+            self.assertFalse(state['enabled'])
+            self.assertIsNone(state['native'])
+        self.assertFalse(tech.fw_gps_device_id)
+        self.assertFalse(tech.fw_native_app)
+        self._on_duty()
+        self.assertTrue(self._state(client='app', app_version='1.0.19')['field'])
+
     def test_the_app_provisions_itself_and_its_page_stands_down(self):
         self._on_duty()
         state = self._state(client='app', app_version='1.0.0')

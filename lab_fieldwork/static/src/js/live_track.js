@@ -258,6 +258,10 @@ export class LiveTracker {
                     server_url: window.location.origin + state.native.path,
                 };
                 this.native.start(JSON.stringify(config));
+            } else if (state && state.field === false && typeof this.native.standDown === "function") {
+                // Not a field phone (a technician's, 1.0.20): the recorder stops and the
+                // app forgets its settings, so it never asks for a field phone's switches.
+                this.native.standDown();
             } else {
                 this.native.stop();
             }
