@@ -1,6 +1,6 @@
 /** @odoo-module **/
 
-import { Component, onWillStart, onWillUnmount, proxy, usePlugin, signal, useProps } from "@odoo/owl";
+import { Component, onWillDestroy, onWillStart, onWillUnmount, proxy, usePlugin, signal, useProps } from "@odoo/owl";
 import { _t } from "@web/core/l10n/translation";
 import { NotificationPlugin } from "@web/core/notifications/notification_plugin";
 import { registry } from "@web/core/registry";
@@ -128,25 +128,47 @@ export class LabStation extends Component {
         // screen spends battery and mobile data on a page nobody can see. Coming back
         // to the tab refreshes at once, so it is never stale when it matters.
         this.tick = () => {
+            // Not once the board is closed (see `stop` below).
+            if (this.closed) {
+                return;
+            }
             // Not while another day is on screen: the poll would replace it with
             // today's every few seconds. (client, 2026-09-09)
             // Nor while the bench is searching, which a refresh would wipe.
             if (!document.hidden && !this.state.query
                     && (this.state.data?.done_is_today ?? true)) {
-                this.load(true);
+                // A background refresh of a board that has just been closed has
+                // nothing to report: that one error is dropped, every other one
+                // still surfaces.
+                this.load(true).catch((error) => {
+                    if (!(this.closed || /Component is destroyed/.test(error?.message || ""))) {
+                        throw error;
+                    }
+                });
             }
         };
         this.timer = setInterval(this.tick, REFRESH_MS);
         document.addEventListener("visibilitychange", this.tick);
-        onWillUnmount(() => {
+        // Stopped on EVERY way out. Unmount alone missed a board closed before it
+        // had finished appearing - back pressed, the station changed, the page
+        // reloaded while it loaded: its five-second refresh kept firing and asked
+        // the server on behalf of a screen that no longer existed, which Odoo shows
+        // as "Component is destroyed". (client, 2026-12-17)
+        const stop = () => {
+            this.closed = true;
             clearTimeout(this.findTimer);
             clearInterval(this.timer);
             document.removeEventListener("visibilitychange", this.tick);
             document.removeEventListener("keydown", this.onKey);
-        });
+        };
+        onWillUnmount(stop);
+        onWillDestroy(stop);
     }
 
     async load(quiet, workcenterId) {
+        if (this.closed) {
+            return;
+        }
         // A slow connection must not let auto-refreshes stack up behind each other.
         // Only the quiet ones yield: a refresh the user actually asked for must never
         // be silently dropped because a background poll happened to be in flight.
@@ -177,13 +199,19 @@ export class LabStation extends Component {
                 this.state.query,
                 this.state.sort,
             ]);
+        } catch (error) {
+            // the board was closed while this was on its way: nothing to show it on
+            if (this.closed) {
+                return;
+            }
+            throw error;
         } finally {
             if (ticket === this.loadSeq) {
                 this.inFlight = false;
                 this.state.refreshing = false;
             }
         }
-        if (ticket !== this.loadSeq) {
+        if (ticket !== this.loadSeq || this.closed) {
             return;
         }
         this.state.data = data;

@@ -1,6 +1,6 @@
 /** @odoo-module **/
 
-import { Component, onWillStart, onWillUnmount, proxy, usePlugin, useProps } from "@odoo/owl";
+import { Component, onWillDestroy, onWillStart, onWillUnmount, proxy, usePlugin, useProps } from "@odoo/owl";
 import { registry } from "@web/core/registry";
 import { useService } from "@web/core/utils/hooks";
 import { _t } from "@web/core/l10n/translation";
@@ -37,16 +37,21 @@ export class LabFlow extends Component {
         // back tab refreshes for nobody, and one reading back last Tuesday must not
         // be dragged to today every ninety seconds.
         this.tick = () => {
-            if (!document.hidden && this.state.data?.day?.is_today) {
+            if (!this.closed && !document.hidden && this.state.data?.day?.is_today) {
                 this.load(true);
             }
         };
         this.timer = setInterval(this.tick, REFRESH_MS);
         document.addEventListener("visibilitychange", this.tick);
-        onWillUnmount(() => {
+        // on every way out, also a close before the board appeared (as on the
+        // Station Board, client 2026-12-17)
+        const stop = () => {
+            this.closed = true;
             clearInterval(this.timer);
             document.removeEventListener("visibilitychange", this.tick);
-        });
+        };
+        onWillUnmount(stop);
+        onWillDestroy(stop);
     }
 
     /** 21856 is a phone number; 21,856 is a count. */
