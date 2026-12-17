@@ -169,3 +169,35 @@ class TestIndia(PayrollCommon):
         sheet = openpyxl.load_workbook(io.BytesIO(content)).active
         self.assertEqual(sheet.cell(2, 1).value, '3100200300')
         self.assertEqual(sheet.cell(2, 4).value, 14000)
+
+
+@tagged('post_install', '-at_install')
+class TestStatutoryPrivacy(PayrollCommon):
+    """The statutory block is payroll set-up: an HR administrator without a payroll
+    right does not see it, and cannot read what is deducted for tax."""
+
+    @classmethod
+    def setUpClass(cls):
+        super().setUpClass()
+        from odoo.tests import new_test_user
+        cls.hr_admin = new_test_user(
+            cls.env, login='hr_admin_no_pay_in', groups='base.group_user,hr.group_hr_manager')
+        cls.pay_admin = new_test_user(
+            cls.env, login='pay_admin_in', groups='base.group_user,ebshel_hr_payroll.group_payroll_manager')
+        cls.form = cls.env.ref('hr.view_employee_form')
+
+    def test_the_tax_amounts_are_for_payroll_users(self):
+        from odoo.exceptions import AccessError
+        employee = self.emp_a.with_user(self.hr_admin)
+        for name in ('l10n_in_tds_amount', 'l10n_in_pt_amount'):
+            with self.assertRaises(AccessError):
+                employee.read([name])
+        self.assertEqual(self.emp_a.with_user(self.officer).l10n_in_tds_amount, 0.0)
+
+    def test_the_statutory_block_is_shown_to_payroll_users_only(self):
+        Employee = self.env['hr.employee']
+        seen = Employee.with_user(self.pay_admin).get_view(self.form.id, 'form')['arch']
+        hidden = Employee.with_user(self.hr_admin).get_view(self.form.id, 'form')['arch']
+        for mark in ('name="statutory_in"', 'name="statutory_in_title"', 'name="l10n_in_pt_amount"'):
+            self.assertIn(mark, seen)
+            self.assertNotIn(mark, hidden)

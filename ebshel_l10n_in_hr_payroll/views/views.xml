@@ -6,8 +6,9 @@
         <field name="inherit_id" ref="ebshel_hr_payroll.view_employee_form"/>
         <field name="arch" type="xml">
             <xpath expr="//div[@name='salary_setup']" position="after">
-                <div class="o_horizontal_separator text-uppercase fw-bolder small mt-3 mb-2">Statutory (India)</div>
-                <group name="statutory_in">
+                <div class="o_horizontal_separator text-uppercase fw-bolder small mt-3 mb-2"
+                     name="statutory_in_title" groups="ebshel_hr_payroll.group_payroll_user">Statutory (India)</div>
+                <group name="statutory_in" groups="ebshel_hr_payroll.group_payroll_user">
                     <group>
                         <field name="l10n_in_pf_member"/>
                         <field name="l10n_in_pf_above_ceiling" invisible="not l10n_in_pf_member"/>

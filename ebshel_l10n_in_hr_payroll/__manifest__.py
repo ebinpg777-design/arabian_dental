@@ -1,7 +1,7 @@
 # Part of ebshel_l10n_in_hr_payroll. See LICENSE file for full copyright and licensing details.
 {
     "name": "Payroll - India",
-    "version": "20.0.1.2.0",
+    "version": "20.0.1.3.0",
     "category": "Human Resources/Payroll",
     "summary": "Indian payroll on Payroll for Community: PF, ESI, professional tax, "
     "welfare fund and TDS; the Kerala WPS wage register, the EPF ECR file and the "

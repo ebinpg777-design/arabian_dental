@@ -20,7 +20,8 @@ class HrEmployee(models.Model):
     loan_balance = fields.Monetary(
         'Advances & Loans Outstanding', compute='_compute_payroll_counts',
         groups='ebshel_hr_payroll.group_payroll_user')
-    salary_preview = fields.Json(compute='_compute_salary_preview', groups='hr.group_hr_user')
+    salary_preview = fields.Json(compute='_compute_salary_preview',
+                                 groups='ebshel_hr_payroll.group_payroll_user')
 
     def _compute_payroll_counts(self):
         slips = dict(self.env['hr.payslip']._read_group(

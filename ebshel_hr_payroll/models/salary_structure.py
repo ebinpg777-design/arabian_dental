@@ -88,7 +88,8 @@ class PayrollStructure(models.Model):
     employee_count = fields.Integer(compute='_compute_employee_count')
 
     def _compute_employee_count(self):
-        counts = dict(self.env['hr.employee']._read_group(
+        # a head count, not anyone's pay: also for someone who may not read the field
+        counts = dict(self.env['hr.employee'].sudo()._read_group(
             [('payroll_structure_id', 'in', self.ids)], ['payroll_structure_id'], ['__count']))
         for structure in self:
             structure.employee_count = counts.get(structure, 0)

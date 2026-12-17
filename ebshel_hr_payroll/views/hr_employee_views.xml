@@ -15,9 +15,18 @@
                     <field name="loan_balance" widget="statinfo" string="Advances Due"/>
                 </button>
             </div>
+            <!-- Odoo's own Wage: its label and its row go with the figure -->
+            <xpath expr="//page[@name='payroll_information']//label[@for='wage']" position="attributes">
+                <attribute name="groups">ebshel_hr_payroll.group_payroll_user</attribute>
+            </xpath>
+            <xpath expr="//page[@name='payroll_information']//div[@name='wage']" position="attributes">
+                <attribute name="groups">ebshel_hr_payroll.group_payroll_user</attribute>
+            </xpath>
             <xpath expr="//page[@name='payroll_information']//group[@name='payroll_group']" position="after">
-                <div class="o_horizontal_separator text-uppercase fw-bolder small mt-3 mb-2">Salary</div>
-                <div class="row" name="salary_setup">
+                <!-- what a person is paid: for those who run the payroll only -->
+                <div class="o_horizontal_separator text-uppercase fw-bolder small mt-3 mb-2"
+                     name="salary_title" groups="ebshel_hr_payroll.group_payroll_user">Salary</div>
+                <div class="row" name="salary_setup" groups="ebshel_hr_payroll.group_payroll_user">
                     <div class="col-lg-6">
                         <group>
                             <field name="payroll_structure_id" options="{'no_create': True}"

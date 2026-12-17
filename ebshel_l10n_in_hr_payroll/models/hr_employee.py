@@ -33,12 +33,12 @@ class HrEmployee(models.Model):
     l10n_in_lwf_member = fields.Boolean(
         'Labour Welfare Fund', default=True, groups='hr.group_hr_user', tracking=True)
     l10n_in_pt_amount = fields.Float(
-        'Professional Tax a Half Year', groups='hr.group_hr_user', tracking=True,
+        'Professional Tax a Half Year', groups='ebshel_hr_payroll.group_payroll_user', tracking=True,
         help="What the local body assessed for a half year. Empty: worked out from the state's slab.")
     l10n_in_tax_regime = fields.Selection(
         [('new', 'New regime'), ('old', 'Old regime')], string='Income Tax Regime',
         default='new', groups='hr.group_hr_user', tracking=True)
     l10n_in_tds_amount = fields.Float(
-        'Income Tax a Month (TDS)', groups='hr.group_hr_user', tracking=True,
+        'Income Tax a Month (TDS)', groups='ebshel_hr_payroll.group_payroll_user', tracking=True,
         help="Deduct this every month. Empty: projected from the salary of the month.")
     l10n_in_tds_exempt = fields.Boolean('No TDS', groups='hr.group_hr_user')

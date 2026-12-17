@@ -15,8 +15,8 @@ access_rule_hr,Salary component: HR reads,hr.salary.rule,hr.group_hr_user,r,
 access_rule_manager,Salary component: administrators,hr.salary.rule,group_payroll_manager,crud,
 access_input_type_self,Payslip entry type: employees read,hr.payslip.input.type,group_payroll_self,r,
 access_input_type_manager,Payslip entry type: administrators,hr.payslip.input.type,group_payroll_manager,crud,
-access_salary_line_hr,Employee salary component: HR reads,hr.version.salary.line,hr.group_hr_user,r,
-access_salary_line_hr_manager,Employee salary component: HR managers,hr.version.salary.line,hr.group_hr_manager,crud,
+access_salary_line_hr,Employee salary component: officers read,hr.version.salary.line,group_payroll_user,r,
+access_salary_line_hr_manager,Employee salary component: administrators,hr.version.salary.line,group_payroll_manager,crud,
 access_payslip_self,Payslip: own once confirmed,hr.payslip,group_payroll_self,r,"[('employee_id.user_id', '=', user.id), ('state', 'in', ('done', 'paid'))]"
 access_payslip_user,Payslip: officers,hr.payslip,group_payroll_user,crud,
 rule_payslip_company,Payslip: multi-company,hr.payslip,,crud,"[('company_id', 'in', company_ids)]"
