@@ -83,7 +83,7 @@ class Scan(models.Model):
              "its orders straight from Confirmed.")
 
     # ------------------------------------------------------------- where from
-    source = fields.Selection(KINDS, string='Source', required=True, default='whatsapp',
+    source = fields.Selection(KINDS, string='Source', required=True, default='email',
                               tracking=True, index=True,
                               help="How the scans reached the lab. It decides which details the form asks for.")
     channel_id = fields.Many2one('lab.scan.channel', string='Channel', required=True, tracking=True,

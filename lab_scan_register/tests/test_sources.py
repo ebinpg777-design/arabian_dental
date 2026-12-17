@@ -37,6 +37,12 @@ class TestSources(TransactionCase):
         self.assertEqual(self.Scan.create({'channel_id': self.group.id}).source, 'whatsapp')
         self.assertEqual(self.Scan.create({'channel_id': self.wetransfer.id}).source, 'transfer')
 
+    def test_a_new_register_starts_as_received_by_email(self):
+        form = Form(self.Scan)
+        self.assertEqual(form.source, 'email')
+        form.channel_id = self.group
+        self.assertEqual(form.source, 'whatsapp', "a WhatsApp group still makes it WhatsApp")
+
     def test_a_channel_of_another_source_is_refused(self):
         with self.assertRaises(ValidationError):
             self.Scan.create({'source': 'email', 'channel_id': self.group.id})
