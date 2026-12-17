@@ -1,0 +1,58 @@
+// Part of ebshel_hr_expense. See LICENSE file for full copyright and licensing details.
+// The sheet for many employees: names stay at the left and the heads at the top while
+// the amounts scroll. No min()/max() here: mixed units break the whole stylesheet.
+.o_exd .o_exs {
+    .o_exs_saved { padding: 0.5rem 0.8rem; margin-bottom: 0.6rem; border: 1px solid $exd-ok; border-radius: 4px; color: $exd-ok; }
+    .o_exs_cats { display: flex; flex-wrap: wrap; gap: 0.35rem; margin-bottom: 0.6rem; }
+    .o_exs_cat { padding: 0.4rem 0.75rem; border: 1px solid $exd-line; border-radius: 4px; background: #fff; color: $exd-ink; font-weight: 600; white-space: nowrap;
+        .fa { color: $exd-accent; }
+        &:hover { border-color: $exd-accent; }
+        &.o_exs_cat_on { background: $exd-ink; border-color: $exd-ink; color: #fff; .fa { color: #fff; } } }
+    .o_exs_bar { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 0.5rem 1.2rem; margin-bottom: 0.5rem; }
+    .o_exs_over { outline: 2px dashed $exd-accent; outline-offset: 3px; }
+    .o_exs_find { flex: 1 1 20rem; }
+    .o_exs_find_b { display: flex; gap: 0.35rem; .form-control { flex: 1 1 7rem; min-width: 0; } .form-select { flex: 1 1 8rem; min-width: 0; } }
+    .o_exs_only { border-left-width: 1px; border-radius: 4px; }
+    .o_exs_unmatched { display: flex; flex-wrap: wrap; align-items: center; gap: 0.3rem 0.8rem; padding: 0.4rem 0.7rem; margin-bottom: 0.5rem;
+                       border: 1px solid $exd-warn; border-radius: 4px; font-size: 0.82rem; b { color: $exd-warn; } }
+
+    .o_exs_scroll { overflow: auto; max-height: calc(100vh - 21rem); min-height: 16rem; border: 1px solid $exd-line; border-radius: 4px; }
+    .o_exs_table { border-collapse: separate; border-spacing: 0; min-width: 100%; }
+    th, td { border-bottom: 1px solid #eceff2; padding: 0.25rem 0.5rem; background: #fff; vertical-align: middle; }
+    thead th { position: sticky; top: 0; z-index: 2; border-bottom: 0; box-shadow: inset 0 -2px $exd-ink; padding-bottom: 0.45rem; vertical-align: bottom; font-weight: 600; }
+    .o_exs_who { position: sticky; left: 0; z-index: 1; min-width: 13rem; border-right: 1px solid $exd-line; }
+    thead .o_exs_who { z-index: 3; }
+    .o_exs_tick { display: flex; align-items: center; gap: 0.5rem; margin: 0; cursor: pointer; font-weight: 600; line-height: 1.15;
+        input { width: 1.05rem; height: 1.05rem; flex: none; accent-color: $exd-accent; }
+        small { display: block; color: $exd-muted; font-weight: 400; } }
+    .o_exs_on td { background: #f0f9fb; }
+    .o_exs_col { width: 15rem; min-width: 14.5rem; }
+    .o_exs_col_n { display: flex; align-items: center; white-space: nowrap; .o_exd_x { margin-left: auto; } .fa { color: $exd-accent; } .o_exd_x .fa { color: $exd-muted; } }
+    .o_exs_note { width: 100%; margin: 0.15rem 0 0.3rem; padding: 0.1rem 0; border: 0; border-bottom: 1px solid $exd-line; outline: 0; font-size: 0.8rem; font-weight: 400;
+        &:focus { border-bottom-color: $exd-accent; } }
+    .o_exs_fill { display: flex;
+        input { flex: 1 1 3.4rem; width: 3.4rem; min-width: 0; padding: 0.15rem 0.35rem; border: 1px solid $exd-line; border-radius: 4px 0 0 4px; font-size: 0.82rem; }
+        button { padding: 0.15rem 0.45rem; border: 1px solid $exd-line; border-left-width: 0; background: $exd-soft; color: $exd-ink; font-size: 0.76rem; font-weight: 600;
+            &:last-child { border-radius: 0 4px 4px 0; }
+            &:hover:not(:disabled) { background: $exd-ink; color: #fff; }
+            &:disabled { opacity: 0.5; } } }
+    .o_exs_cell { white-space: nowrap;
+        input { width: 6.2rem; padding: 0.3rem 0.45rem; border: 1px solid $exd-line; border-radius: 4px; text-align: right; font-weight: 700; font-variant-numeric: tabular-nums; color: $exd-ink;
+            &:focus { outline: 2px solid $exd-accent; outline-offset: -1px; }
+            &.o_exs_has { border-color: $exd-accent; }
+            &.o_exs_bad { border-color: $exd-bad; color: $exd-bad; } }
+        small { margin-left: 0.45rem; color: $exd-muted; font-size: 0.74rem; } }
+    .o_exs_twice { color: $exd-warn !important; font-weight: 600; }
+    .o_exs_sum { text-align: right; white-space: nowrap; font-weight: 700; font-variant-numeric: tabular-nums; }
+    .o_exs_foot { position: sticky; bottom: -3rem; z-index: 4; display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; padding: 0.6rem 0; background: #fff; }
+    .o_exs_foot_t { display: inline-flex; flex-wrap: wrap; align-items: baseline; gap: 0.3rem 0.8rem; margin-right: auto; b { font-size: 1.3rem; font-variant-numeric: tabular-nums; } }
+
+    @media (max-width: 767.98px) {
+        .o_exs_who { min-width: 8.5rem; width: 8.5rem; font-size: 0.8rem; }
+        .o_exs_scroll { max-height: 60vh; }
+        .o_exs_cell { white-space: normal; input { width: 100%; min-height: 2.5rem; } small { display: block; margin: 0.1rem 0 0; } }
+        .o_exs_col { min-width: 14rem; }
+        .o_exs_fill button { min-height: 2.1rem; }
+        .o_exs_foot { bottom: -3rem; .btn { flex: 1 1 auto; } }
+    }
+}

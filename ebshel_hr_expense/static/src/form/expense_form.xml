@@ -1,0 +1,95 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Part of ebshel_hr_expense. See LICENSE file for full copyright and licensing details. -->
+<templates xml:space="preserve">
+<t t-name="ebshel_hr_expense.Tiles">
+    <div t-if="this.props.readonly" class="o_exf_now">
+        <i class="fa me-2" t-att-class="this.current ? this.current.icon : 'fa-file-text-o'" aria-hidden="true"/>
+        <t t-if="this.value" t-out="this.current ? this.current.name : this.value.display_name"/><t t-else="">No category</t>
+    </div>
+    <div t-else="" t-att-class="{ o_exf_bad: this.invalid }">
+        <input t-if="this.state.all and this.state.categories.length > 12" type="text" class="form-control form-control-sm mb-2" placeholder="Find a category" autocomplete="off"
+               t-att-value="this.state.query" t-on-input="(ev) => this.state.query = ev.target.value"/>
+        <div class="o_exf_tiles">
+            <button t-foreach="this.tiles" t-as="c" t-key="c.id" type="button" class="o_exf_tile" t-att-class="{ o_exf_tile_on: this.value and this.value.id === c.id }"
+                    t-att-aria-pressed="this.value and this.value.id === c.id ? 'true' : 'false'" t-on-click="() => this.pick(c)">
+                <i class="fa" t-att-class="c.icon" aria-hidden="true"/><span t-out="c.name"/>
+            </button>
+            <button t-if="!this.state.all and this.state.categories.length > 8" type="button" class="o_exf_tile o_exf_tile_more" t-on-click="() => this.state.all = true">
+                <i class="fa fa-ellipsis-h" aria-hidden="true"/><span><t t-out="this.state.categories.length - this.tiles.length"/> more</span>
+            </button>
+        </div>
+    </div>
+</t>
+
+<t t-name="ebshel_hr_expense.Amount">
+    <span t-if="this.props.readonly" class="o_exf_big"><t t-if="this.symbol"><t t-out="this.symbol"/> </t><t t-out="this.format(this.value)"/></span>
+    <div t-else="" class="o_exf_amount">
+        <span class="o_exf_amount_b">
+            <span t-if="this.symbol" class="o_exf_cur" t-out="this.symbol"/>
+            <input t-ref="this.input" t-att-id="this.props.id" type="text" inputmode="text" autocomplete="off" placeholder="0" class="o_exf_big"
+                   t-on-input="(ev) => this.onInput(ev)" t-on-change="() => this.onChange()"/>
+            <span t-if="this.state.sum" class="o_exf_eq">= <t t-out="this.state.sum"/></span>
+        </span>
+        <span t-if="this.props.add" class="o_exf_add">
+            <button t-foreach="this.props.add" t-as="step" t-key="step" type="button" t-on-click="() => this.more(step)">+<t t-out="step"/></button>
+        </span>
+    </div>
+</t>
+
+<t t-name="ebshel_hr_expense.Day">
+    <span t-if="this.props.readonly" t-out="this.label"/>
+    <div t-else="" class="o_exf_days">
+        <button t-foreach="this.days" t-as="d" t-key="d.iso" type="button" class="o_exf_day" t-att-class="{ o_exf_day_on: this.iso === d.iso }" t-on-click="() => this.set(d.iso)">
+            <small t-out="d.week"/><b t-out="d.day"/>
+        </button>
+        <input type="date" class="o_exf_date" aria-label="Another day" t-att-class="{ o_exf_late: this.late }" t-att-max="this.today" t-att-value="this.iso" t-on-change="(ev) => this.set(ev.target.value)"/>
+    </div>
+</t>
+
+<t t-name="ebshel_hr_expense.PaidBy">
+    <div class="o_exf_paid" t-att-class="{ o_exf_paid_ro: this.props.readonly }">
+        <button t-foreach="this.choices" t-as="c" t-key="c.key" type="button" t-att-disabled="this.props.readonly" t-att-class="{ o_exf_paid_on: this.value === c.key }"
+                t-att-aria-pressed="this.value === c.key ? 'true' : 'false'" t-on-click="() => this.set(c.key)">
+            <i class="fa" t-att-class="c.icon" aria-hidden="true"/><span><b t-out="c.name"/><small t-out="c.say"/></span>
+        </button>
+    </div>
+</t>
+
+<t t-name="ebshel_hr_expense.Bill">
+    <div class="o_exf_bill" t-att-class="{ o_exf_bill_over: this.state.over, o_exf_bill_none: !this.state.bills.length }"
+         t-on-dragover.prevent="() => this.state.over = this.editable" t-on-dragleave="() => this.state.over = false" t-on-drop.prevent="(ev) => this.onDrop(ev)">
+        <div t-foreach="this.state.bills" t-as="bill" t-key="bill.id" class="o_exf_bill_i">
+            <button type="button" class="o_exf_bill_open" t-att-title="bill.name" t-on-click="() => this.open(bill)">
+                <img t-if="this.isImage(bill)" t-att-src="'/web/image/' + bill.id" t-att-alt="bill.name"/>
+                <span t-else=""><i class="fa fa-file-pdf-o" aria-hidden="true"/><t t-out="bill.name"/></span>
+            </button>
+            <button t-if="this.removable" type="button" class="o_exf_bill_x" title="Remove the bill" t-on-click="() => this.remove(bill)"><i class="fa fa-times" aria-hidden="true"/></button>
+        </div>
+        <div t-if="!this.state.bills.length and !this.editable" class="text-muted">No bill</div>
+        <label t-if="this.editable" class="o_exf_bill_add">
+            <i class="fa" t-att-class="this.state.busy ? 'fa-circle-o-notch fa-spin' : 'fa-camera'" aria-hidden="true"/>
+            <span><b><t t-if="this.state.bills.length">Add another</t><t t-else="">Photo or file of the bill</t></b><small t-if="!this.state.bills.length">or drop it here, or paste it</small></span>
+            <input type="file" accept="image/*,application/pdf" class="d-none" t-on-change="(ev) => this.onFile(ev)"/>
+        </label>
+    </div>
+</t>
+
+<t t-name="ebshel_hr_expense.Habits">
+    <div t-if="this.state.info" class="o_exf_habits">
+        <div t-if="this.state.info.waits_for" class="o_exf_waits"><i class="fa fa-clock-o me-1" aria-hidden="true"/>Waits for <b t-out="this.state.info.waits_for"/></div>
+        <t t-if="this.editable and this.state.info.again.length">
+            <span class="o_exf_l">Same as before</span>
+            <button t-foreach="this.state.info.again" t-as="row" t-key="row.key" type="button" class="o_exf_again" t-on-click="() => this.again(row)">
+                <i class="fa" t-att-class="row.icon" aria-hidden="true"/>
+                <span class="o_exf_again_n" t-out="row.name"/>
+                <b><t t-if="row.has_cost"><t t-out="row.quantity"/> <t t-out="row.uom"/></t><t t-else="" t-out="this.money(row.amount)"/></b>
+            </button>
+        </t>
+        <div t-if="this.state.info.month" class="o_exf_month">
+            <span class="o_exf_l"><t t-out="this.state.info.month.label"/>, with this one</span>
+            <b t-out="this.money(this.monthWith)"/>
+            <small><t t-out="this.state.info.month.count"/> other expense(s)</small>
+        </div>
+    </div>
+</t>
+</templates>

@@ -1,0 +1,126 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Part of ebshel_hr_expense. See LICENSE file for full copyright and licensing details. -->
+<odoo>
+    <!-- The expense form, what is always filled in first and the rest behind a tab. The
+         fields are Odoo's own, moved: whatever another module hangs on them stays. -->
+    <record id="hr_expense_form_desk" model="ir.ui.view">
+        <field name="name">hr.expense.form.desk</field>
+        <field name="model">hr.expense</field>
+        <field name="inherit_id" ref="hr_expense.hr_expense_view_form"/>
+        <field name="priority">50</field>
+        <field name="arch" type="xml">
+            <xpath expr="/form" position="attributes">
+                <attribute name="js_class">ebshel_expense_form</attribute>
+            </xpath>
+            <!-- the bill has its own place on the form -->
+            <xpath expr="//header/widget[@name='attach_document']" position="replace"/>
+            <xpath expr="//header/button[@name='action_split_wizard'][1]" position="before">
+                <button name="action_submit_and_new" string="Submit and New" type="object" invisible="state != 'draft'"/>
+            </xpath>
+
+            <xpath expr="//sheet/div[hasclass('oe_title')]" position="after">
+                <div class="o_exf">
+                    <div class="o_exf_main">
+                        <div class="o_exf_f" name="exf_what"/>
+                        <div class="o_exf_row">
+                            <div class="o_exf_f" name="exf_amount"/>
+                            <div class="o_exf_f" name="exf_day"/>
+                        </div>
+                        <div class="o_exf_row">
+                            <div class="o_exf_f flex-grow-1" name="exf_name"/>
+                            <div class="o_exf_f" name="exf_employee"/>
+                        </div>
+                        <div class="o_exf_f" name="exf_paid"/>
+                        <div class="o_exf_f" name="exf_notes"/>
+                    </div>
+                    <div class="o_exf_side">
+                        <widget name="expense_bill"/>
+                        <widget name="expense_habits"/>
+                    </div>
+                </div>
+                <notebook>
+                    <page string="More details" name="more"/>
+                </notebook>
+            </xpath>
+
+            <xpath expr="//div[@name='exf_what']" position="inside">
+                <field name="product_id" position="move"/>
+                <div class="fst-italic mt-1" invisible="not is_editable or not product_description or not product_id" name="exf_about">
+                    <field name="product_description"/>
+                </div>
+            </xpath>
+            <xpath expr="//div[@name='exf_what']/field[@name='product_id']" position="attributes">
+                <attribute name="widget">expense_tiles</attribute>
+                <attribute name="class"/>
+            </xpath>
+
+            <xpath expr="//div[@name='exf_amount']" position="inside">
+                <label for="total_amount_currency" string="Amount" invisible="product_has_cost"/>
+                <field name="total_amount_currency" position="move"/>
+                <label for="quantity" string="Quantity" invisible="not product_has_cost"/>
+                <field name="quantity" widget="expense_amount" readonly="not is_editable" invisible="not product_has_cost"/>
+                <span class="text-muted" invisible="not product_has_cost" name="exf_comes_to">at
+                    <field name="price_unit" widget="monetary" class="oe_inline" options="{'currency_field': 'currency_id', 'field_digits': True}" readonly="1"/>
+                    = <field name="total_amount" widget="monetary" class="oe_inline fw-bold" options="{'currency_field': 'company_currency_id'}" readonly="1"/></span>
+            </xpath>
+            <xpath expr="//div[@name='exf_amount']/field[@name='total_amount_currency']" position="attributes">
+                <attribute name="widget">expense_amount</attribute>
+                <attribute name="options">{'add': [50, 100, 500]}</attribute>
+            </xpath>
+
+            <xpath expr="//div[@name='exf_day']" position="inside">
+                <label for="date"/>
+                <field name="date" position="move"/>
+            </xpath>
+            <xpath expr="//div[@name='exf_day']/field[@name='date']" position="attributes">
+                <attribute name="widget">expense_day</attribute>
+            </xpath>
+
+            <xpath expr="//div[@name='exf_name']" position="inside">
+                <label for="name" string="What for"/>
+                <field name="name" position="move"/>
+            </xpath>
+            <xpath expr="//sheet/div[hasclass('oe_title')]" position="replace"/>
+
+            <xpath expr="//div[@name='exf_employee']" position="inside">
+                <label for="employee_id"/>
+                <xpath expr="//sheet//group//field[@name='employee_id'][1]" position="move"/>
+                <xpath expr="//sheet//group//field[@name='employee_id'][1]" position="move"/>
+            </xpath>
+
+            <xpath expr="//div[@name='exf_paid']" position="inside">
+                <label for="payment_mode" string="Paid by"/>
+                <field name="payment_mode" position="move"/>
+                <div class="mt-2" invisible="payment_mode != 'company_account'" name="exf_method">
+                    <label for="payment_method_line_id" class="me-2"/>
+                </div>
+            </xpath>
+            <xpath expr="//div[@name='exf_method']" position="inside">
+                <field name="payment_method_line_id" position="move"/>
+            </xpath>
+            <xpath expr="//div[@name='exf_paid']/field[@name='payment_mode']" position="attributes">
+                <attribute name="widget">expense_paid_by</attribute>
+            </xpath>
+
+            <xpath expr="//div[@name='exf_notes']" position="inside">
+                <label for="description" string="Notes"/>
+                <field name="description" position="move"/>
+            </xpath>
+
+            <!-- what is left: taxes, currency, vendor, bill, account, approver -->
+            <xpath expr="//page[@name='more']" position="inside">
+                <xpath expr="//sheet/group" position="move"/>
+            </xpath>
+            <xpath expr="//page[@name='more']//label[@for='product_id']" position="replace"/>
+            <xpath expr="//page[@name='more']//field[@name='product_description']/../.." position="replace"/>
+            <xpath expr="//page[@name='more']//label[@for='quantity']" position="replace"/>
+            <xpath expr="//page[@name='more']//field[@name='product_uom_id']/../.." position="replace"/>
+            <xpath expr="//page[@name='more']//label[@id='lo']" position="replace"/>
+            <xpath expr="//page[@name='more']//div[@id='payment_mode']" position="replace"/>
+            <xpath expr="//page[@name='more']//field[@name='manager_id']" position="attributes">
+                <attribute name="string">Approved by</attribute>
+                <attribute name="placeholder">Whoever approves everyone's expenses</attribute>
+            </xpath>
+        </field>
+    </record>
+</odoo>

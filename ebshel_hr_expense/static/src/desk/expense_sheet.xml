@@ -1,0 +1,144 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Part of ebshel_hr_expense. See LICENSE file for full copyright and licensing details. -->
+<templates xml:space="preserve">
+<t t-name="ebshel_hr_expense.Sheet">
+    <t t-set="d" t-value="this.props.desk"/>
+    <t t-set="sum" t-value="this.entered"/>
+    <div class="o_exs" t-ref="this.root">
+        <div t-if="this.s.saved" class="o_exs_saved">
+            <i class="fa fa-check me-1" aria-hidden="true"/>
+            <b><t t-out="this.s.saved.count"/> expense(s) for <t t-out="this.s.saved.people"/> employee(s), <t t-out="this.money(this.s.saved.amount)"/></b>
+            <t t-if="this.s.saved.sent === this.s.saved.count"> saved and submitted.</t>
+            <t t-elif="this.s.saved.sent"> saved, <t t-out="this.s.saved.sent"/> of them submitted.</t>
+            <t t-else=""> saved, not yet submitted.</t>
+            <button type="button" class="o_exd_link ms-2" t-att-disabled="this.s.busy" t-on-click="() => this.undo()"><i class="fa fa-undo me-1" aria-hidden="true"/>Take all back</button>
+        </div>
+
+        <div class="o_exs_cats">
+            <button t-foreach="d.categories" t-as="c" t-key="c.id" type="button" class="o_exs_cat"
+                    t-att-class="{ o_exs_cat_on: this.hasColumn(c) }" t-att-aria-pressed="this.hasColumn(c) ? 'true' : 'false'"
+                    t-on-click="() => this.toggleColumn(c)">
+                <i class="fa me-1" t-att-class="this.hasColumn(c) ? 'fa-check' : c.icon" aria-hidden="true"/><t t-out="c.name"/>
+            </button>
+        </div>
+
+        <div t-if="!this.s.columns.length" class="o_exd_empty">Tap what the expenses are for: each one becomes a column.</div>
+        <t t-else="">
+            <div class="o_exs_bar">
+                <div class="o_exd_f">
+                    <label for="o_exs_day">Date</label>
+                    <span class="o_exd_days">
+                        <button type="button" class="o_exd_seg" t-att-class="{ o_exd_seg_on: this.s.day === d.today }" t-on-click="() => this.setDay(d.today)">Today</button>
+                        <button type="button" class="o_exd_seg" t-att-class="{ o_exd_seg_on: this.s.day === d.yesterday }" t-on-click="() => this.setDay(d.yesterday)">Yesterday</button>
+                        <input id="o_exs_day" type="date" class="o_exd_date" t-att-max="d.today" t-att-value="this.s.day" t-on-change="(ev) => this.setDay(ev.target.value)"/>
+                    </span>
+                </div>
+                <div class="o_exd_f">
+                    <label>Paid by</label>
+                    <span class="o_exd_days">
+                        <button type="button" class="o_exd_seg" t-att-class="{ o_exd_seg_on: !this.s.companyPaid }" t-on-click="() => this.s.companyPaid = false">Employees</button>
+                        <button type="button" class="o_exd_seg" t-att-class="{ o_exd_seg_on: this.s.companyPaid }" t-on-click="() => this.s.companyPaid = true">Company</button>
+                    </span>
+                </div>
+                <div class="o_exd_f">
+                    <label>One bill for all</label>
+                    <span class="o_exd_bill" t-att-class="{ o_exs_over: this.over.bill }" t-on-dragover.prevent="() => this.over.bill = true"
+                          t-on-dragleave="() => this.over.bill = false" t-on-drop.prevent="(ev) => this.onDropBill(ev)">
+                        <img t-if="this.s.bill and this.s.bill.preview" t-att-src="this.s.bill.preview" alt="The bill" class="o_exd_bill_img"/>
+                        <span t-elif="this.s.bill" class="o_exd_bill_file"><i class="fa fa-file-pdf-o me-1" aria-hidden="true"/><t t-out="this.s.bill.name"/></span>
+                        <label class="o_exd_attach">
+                            <i class="fa fa-camera me-1" aria-hidden="true"/><t t-if="this.s.bill">Change</t><t t-else="">Photo or file</t>
+                            <input type="file" accept="image/*,application/pdf" class="d-none" t-on-change="(ev) => this.onBill(ev)"/>
+                        </label>
+                        <button t-if="this.s.bill" type="button" class="o_exd_x" title="Remove the bill" t-on-click="() => this.s.bill = null"><i class="fa fa-times" aria-hidden="true"/></button>
+                    </span>
+                </div>
+                <div class="o_exd_f o_exs_find">
+                    <label for="o_exs_find">Employees</label>
+                    <span class="o_exs_find_b">
+                        <input id="o_exs_find" type="text" class="form-control form-control-sm" placeholder="Name" autocomplete="off"
+                               t-att-value="this.s.query" t-on-input="(ev) => this.s.query = ev.target.value"/>
+                        <select class="form-select form-select-sm" aria-label="Department" t-on-change="(ev) => this.s.department = ev.target.value">
+                            <option value="">All departments</option>
+                            <option t-foreach="this.departments" t-as="name" t-key="name" t-att-value="name" t-att-selected="this.s.department === name" t-out="name"/>
+                        </select>
+                        <button type="button" class="o_exd_seg o_exs_only" t-att-class="{ o_exd_seg_on: this.s.onlyFilled }" t-on-click="() => this.s.onlyFilled = !this.s.onlyFilled">Chosen only</button>
+                    </span>
+                </div>
+            </div>
+
+            <div t-if="this.s.unmatched.length" class="o_exs_unmatched">
+                <b>Pasted, but no single employee by that name:</b>
+                <span t-foreach="this.s.unmatched" t-as="line" t-key="line_index" t-out="line"/>
+                <button type="button" class="o_exd_x" title="Close" t-on-click="() => this.s.unmatched = []"><i class="fa fa-times" aria-hidden="true"/></button>
+            </div>
+
+            <div class="o_exs_scroll">
+                <table class="o_exs_table">
+                    <thead>
+                        <tr>
+                            <th class="o_exs_who">
+                                <label class="o_exs_tick">
+                                    <input type="checkbox" t-att-checked="this.listed.length and this.tickedCount === this.listed.length" t-on-change="() => this.toggleAll()"/>
+                                    <span><t t-if="this.tickedCount"><t t-out="this.tickedCount"/> ticked</t><t t-else="">All <t t-out="this.listed.length"/></t></span>
+                                </label>
+                            </th>
+                            <th t-foreach="this.s.columns" t-as="col" t-key="col.id" class="o_exs_col">
+                                <span class="o_exs_col_n"><i class="fa me-1" t-att-class="col.icon" aria-hidden="true"/><t t-out="col.name"/>
+                                    <button type="button" class="o_exd_x" title="Take this column off" t-on-click="() => this.toggleColumn(col)"><i class="fa fa-times" aria-hidden="true"/></button></span>
+                                <input type="text" class="o_exs_note" maxlength="120" placeholder="What for" t-att-aria-label="'What ' + col.name + ' is for'"
+                                       t-att-value="col.note" t-on-input="(ev) => col.note = ev.target.value"/>
+                                <span class="o_exs_fill">
+                                    <input type="text" inputmode="decimal" t-att-placeholder="col.has_cost ? col.uom : 'Amount'" t-att-aria-label="'Fill ' + col.name"
+                                           t-att-value="col.fill" t-on-input="(ev) => col.fill = ev.target.value"
+                                           t-on-keydown="(ev) => ev.key === 'Enter' and this.fillEach(col)"/>
+                                    <button type="button" t-att-disabled="!this.parse(col.fill)" t-on-click="() => this.fillEach(col)" title="This amount to each">Each</button>
+                                    <button t-if="!col.has_cost" type="button" t-att-disabled="!this.parse(col.fill)" t-on-click="() => this.fillSplit(col)" title="This total shared equally">Split</button>
+                                    <button t-if="this.hasLast(col)" type="button" t-on-click="() => this.fillLast(col)" title="What each had the last time">Last</button>
+                                    <button type="button" t-on-click="() => this.clearColumn(col)" title="Empty this column"><i class="fa fa-eraser" aria-hidden="true"/></button>
+                                </span>
+                            </th>
+                            <th class="o_exs_sum">Total</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr t-foreach="this.listed" t-as="p" t-key="p.id" t-att-class="{ o_exs_on: this.s.ticked[p.id] }">
+                            <td class="o_exs_who">
+                                <label class="o_exs_tick">
+                                    <input type="checkbox" t-att-checked="!!this.s.ticked[p.id]" t-on-change="(ev) => this.s.ticked[p.id] = ev.target.checked"/>
+                                    <span><t t-out="p.name"/><small t-out="p.department"/></span>
+                                </label>
+                            </td>
+                            <td t-foreach="this.s.columns" t-as="col" t-key="col.id" class="o_exs_cell">
+                                <input type="text" inputmode="decimal" autocomplete="off" t-att-data-cell="p_index + ':' + col_index" t-att-aria-label="p.name + ', ' + col.name"
+                                       t-att-class="{ o_exs_bad: this.isBad(p, col), o_exs_has: this.text(p, col) }" t-att-value="this.text(p, col)"
+                                       t-on-input="(ev) => this.set(p, col, ev.target.value)" t-on-keydown="(ev) => this.onCellKey(ev, p_index, col_index)"
+                                       t-on-paste="(ev) => this.onPaste(ev, p_index, col_index)"/>
+                                <small t-if="this.same(p, col)" class="o_exs_twice" title="Already entered for this day">has <t t-out="this.short(this.same(p, col))"/></small>
+                                <small t-elif="col.has_cost and this.worth(p, col)" t-out="this.money(this.worth(p, col))"/>
+                                <small t-elif="this.last(p, col)" title="The last time">
+                                    <t t-out="this.short(this.last(p, col).value)"/> · <t t-out="this.last(p, col).label"/></small>
+                            </td>
+                            <td class="o_exs_sum" t-out="this.rowTotal(p) ? this.money(this.rowTotal(p)) : ''"/>
+                        </tr>
+                        <tr t-if="!this.listed.length"><td t-att-colspan="this.s.columns.length + 2" class="o_exd_empty">Nobody here by that name.</td></tr>
+                    </tbody>
+                </table>
+            </div>
+
+            <div class="o_exs_foot">
+                <span t-if="this.s.progress" class="o_exs_foot_t"><i class="fa fa-circle-o-notch fa-spin" aria-hidden="true"/>
+                    <b><t t-out="this.s.progress.say"/> <t t-if="this.s.progress.done"><t t-out="this.s.progress.done"/> of </t><t t-out="this.s.progress.total"/></b></span>
+                <span t-else="" class="o_exs_foot_t">
+                    <b t-out="this.money(sum.amount)"/>
+                    <span class="o_exd_sub"><t t-out="sum.lines.length"/> expense(s) · <t t-out="sum.people"/> employee(s)</span>
+                    <span t-if="sum.bad" class="o_exd_bad"><t t-out="sum.bad"/> amount(s) cannot be read</span>
+                    <span t-elif="sum.twice" class="o_exs_twice"><t t-out="sum.twice"/> already have one for this day</span>
+                </span>
+                <button type="button" class="btn btn-primary" t-att-disabled="this.s.busy or sum.bad or !sum.lines.length" t-on-click="() => this.save(true)">Save and submit</button>
+                <button type="button" class="btn btn-light" t-att-disabled="this.s.busy or sum.bad or !sum.lines.length" t-on-click="() => this.save(false)">Save for later</button>
+            </div>
+        </t>
+    </div>
+</t>
+</templates>

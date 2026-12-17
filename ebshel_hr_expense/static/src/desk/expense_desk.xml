@@ -30,6 +30,8 @@
             <div class="o_exd_tabs" role="tablist">
                 <button type="button" class="o_exd_tab" t-att-class="{ o_exd_tab_on: this.state.tab === 'mine' }"
                         t-on-click="() => this.setTab('mine')"><i class="fa fa-user me-1" aria-hidden="true"/>My expenses</button>
+                <button t-if="d.people" type="button" class="o_exd_tab" t-att-class="{ o_exd_tab_on: this.state.tab === 'many' }"
+                        t-on-click="() => this.setTab('many')"><i class="fa fa-users me-1" aria-hidden="true"/>For many</button>
                 <button t-if="d.approve" type="button" class="o_exd_tab" t-att-class="{ o_exd_tab_on: this.state.tab === 'approve' }"
                         t-on-click="() => this.setTab('approve')">
                     <i class="fa fa-check-square-o me-1" aria-hidden="true"/>To approve
@@ -39,6 +41,8 @@
                         t-on-click="() => this.setTab('report')"><i class="fa fa-bar-chart me-1" aria-hidden="true"/>Reports</button>
                 <span t-if="this.state.busy" class="o_exd_working"><i class="fa fa-circle-o-notch fa-spin" title="Working"/></span>
             </div>
+
+            <ExpenseSheet t-if="this.state.tab === 'many' and d.people" desk="d" sheet="this.sheet" onData="(data) => this.onSheetData(data)"/>
 
             <!-- ============================================================ mine -->
             <t t-if="this.state.tab === 'mine'">

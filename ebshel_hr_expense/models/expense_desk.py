@@ -307,19 +307,18 @@ class HrExpense(models.Model):
 
     # ------------------------------------------------------------------ entering
     @api.model
-    def desk_add(self, values, period=None):
-        """One expense from the desk: a category, an amount (or a quantity, for a
-        category with a cost), a day, a word on what it was for, a photo of the bill."""
-        employee = self._desk_person(values.get('employee_id'))
-        if not employee:
-            raise UserError(_("No employee is linked to your user: ask HR to link one, "
-                              "then your expenses can be entered."))
+    def _desk_day(self, value):
+        day = fields.Date.to_date(value) or fields.Date.context_today(self)
+        if day > fields.Date.context_today(self):
+            raise UserError(_("An expense cannot be dated in the future."))
+        return day
+
+    @api.model
+    def _desk_vals(self, values, employee, day):
+        """What one entry of the desk says, checked, as values to create."""
         product = self.env['product.product'].browse(int(values.get('product_id') or 0)).exists()
         if not product or not product.can_be_expensed:
             raise UserError(_("Choose what the expense is for."))
-        day = fields.Date.to_date(values.get('date')) or fields.Date.context_today(self)
-        if day > fields.Date.context_today(self):
-            raise UserError(_("An expense cannot be dated in the future."))
         vals = {
             'employee_id': employee.id, 'product_id': product.id, 'date': day,
             'name': (values.get('name') or '').strip() or product.name,
@@ -337,7 +336,18 @@ class HrExpense(models.Model):
             vals['total_amount_currency'] = amount
         if values.get('note'):
             vals['description'] = values['note']
-        expense = self.create(vals)
+        return vals
+
+    @api.model
+    def desk_add(self, values, period=None):
+        """One expense from the desk: a category, an amount (or a quantity, for a
+        category with a cost), a day, a word on what it was for, a photo of the bill."""
+        employee = self._desk_person(values.get('employee_id'))
+        if not employee:
+            raise UserError(_("No employee is linked to your user: ask HR to link one, "
+                              "then your expenses can be entered."))
+        day = self._desk_day(values.get('date'))
+        expense = self.create(self._desk_vals(values, employee, day))
         expense._desk_attach(values.get('receipt'))
         if values.get('submit'):
             expense.action_submit()
@@ -345,11 +355,11 @@ class HrExpense(models.Model):
         data['added'] = expense.id
         return data
 
-    def _desk_attach(self, receipt):
-        """The bill, as sent by the desk: {'name', 'data' (base64), 'mimetype'}."""
-        self.ensure_one()
+    @api.model
+    def _desk_bill(self, receipt):
+        """The bill, as sent by the browser: {'name', 'data' (base64), 'mimetype'}."""
         if not receipt or not receipt.get('data'):
-            return
+            return None
         mimetype = receipt.get('mimetype') or ''
         if mimetype not in RECEIPT_TYPES:
             raise UserError(_("A bill is a photo or a PDF."))
@@ -359,10 +369,17 @@ class HrExpense(models.Model):
             raise UserError(_("The bill could not be read: attach it again."))
         if len(raw) > RECEIPT_MAX_BYTES:
             raise UserError(_("The bill is larger than 8 MB: attach a smaller photo."))
-        attachment = self.env['ir.attachment'].create({
-            'name': (receipt.get('name') or _('Bill'))[:120], 'raw': raw, 'mimetype': mimetype,
-            'res_model': 'hr.expense', 'res_id': self.id})
-        self.attach_document(attachment_ids=attachment.ids)
+        return {'name': (receipt.get('name') or _('Bill'))[:120], 'raw': raw, 'mimetype': mimetype}
+
+    def _desk_attach(self, receipt):
+        """One bill, on every expense it is for."""
+        bill = self._desk_bill(receipt)
+        if not bill:
+            return
+        for expense in self:
+            attachment = self.env['ir.attachment'].create(
+                dict(bill, res_model='hr.expense', res_id=expense.id))
+            expense.attach_document(attachment_ids=attachment.ids)
 
     def desk_attach(self, receipt, period=None, employee_id=None):
         """A bill added afterwards to an expense."""

@@ -1,0 +1,92 @@
+// Part of ebshel_hr_expense. See LICENSE file for full copyright and licensing details.
+// The expense form: flat, the figure first. No min()/max() of mixed units here: one of
+// those breaks the whole backend stylesheet.
+$exf-ink: #1f2933;
+$exf-muted: #6b7785;
+$exf-line: #d9dee4;
+$exf-accent: #0e7490;
+$exf-ok: #0e7a4a;
+$exf-bad: #b42318;
+
+.o_form_view .o_exf {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 19rem;
+    gap: 1rem 2rem;
+    margin-bottom: 1rem;
+    color: $exf-ink;
+
+    .o_exf_main, .o_exf_side { display: flex; flex-direction: column; gap: 0.9rem; min-width: 0; }
+    .o_exf_f { display: flex; flex-direction: column; min-width: 0; }
+    .o_exf_f > .o_form_label, .o_exf_f > label, .o_exf_l { margin: 0 0 0.25rem; font-size: 0.72rem; font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase; color: $exf-muted; }
+    .o_exf_row { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 0.9rem 2rem; }
+    .o_field_widget { margin-bottom: 0; }
+
+    // ---- tiles
+    .o_field_expense_tiles, .o_field_expense_amount, .o_field_expense_day, .o_field_expense_paid_by { width: 100%; display: block; }
+    .o_exf_tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(6.4rem, 1fr)); gap: 0.4rem; }
+    .o_exf_tile { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 0.3rem; min-height: 4.3rem; padding: 0.4rem 0.3rem;
+                  border: 1px solid $exf-line; border-radius: 6px; background: #fff; color: $exf-ink; font-size: 0.8rem; font-weight: 600; line-height: 1.15; text-align: center;
+        .fa { font-size: 1.3rem; color: $exf-accent; }
+        &:hover { border-color: $exf-accent; }
+        &.o_exf_tile_on { background: $exf-ink; border-color: $exf-ink; color: #fff; .fa { color: #fff; } } }
+    .o_exf_tile_more { border-style: dashed; color: $exf-muted; .fa { color: $exf-muted; } }
+    .o_exf_bad .o_exf_tile { border-color: $exf-bad; }
+    .o_exf_now { font-size: 1.1rem; font-weight: 700; .fa { color: $exf-accent; } }
+
+    // ---- the amount
+    .o_exf_big { font-size: 2rem; font-weight: 700; line-height: 1.2; font-variant-numeric: tabular-nums; color: $exf-ink; }
+    .o_exf_amount { display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem 0.9rem; }
+    .o_exf_amount_b { display: inline-flex; align-items: baseline; gap: 0.35rem; border-bottom: 2px solid $exf-accent;
+        input { width: 10.5rem; padding: 0; border: 0; outline: 0; background: transparent; } }
+    .o_exf_cur { font-size: 1.2rem; color: $exf-muted; }
+    .o_exf_eq { font-weight: 700; color: $exf-ok; white-space: nowrap; }
+    .o_exf_add { display: inline-flex; gap: 0.25rem;
+        button { padding: 0.2rem 0.55rem; border: 1px solid $exf-line; border-radius: 4px; background: #fff; color: $exf-ink; font-size: 0.8rem; font-weight: 600;
+            &:hover { border-color: $exf-accent; color: $exf-accent; } } }
+    .o_field_invalid .o_exf_amount_b { border-bottom-color: $exf-bad; }
+
+    // ---- the day
+    .o_exf_days { display: flex; flex-wrap: wrap; align-items: stretch; gap: 0.25rem; }
+    .o_exf_day { display: flex; flex-direction: column; align-items: center; min-width: 2.9rem; padding: 0.2rem 0.35rem; border: 1px solid $exf-line; border-radius: 4px; background: #fff; color: $exf-ink; line-height: 1.2;
+        small { font-size: 0.68rem; color: $exf-muted; }
+        &:hover { border-color: $exf-accent; }
+        &.o_exf_day_on { background: $exf-ink; border-color: $exf-ink; color: #fff; small { color: #fff; } } }
+    .o_exf_date { padding: 0.2rem 0.4rem; border: 1px solid $exf-line; border-radius: 4px; background: #fff; color: $exf-ink; &.o_exf_late { border-color: $exf-bad; color: $exf-bad; } }
+
+    // ---- who paid
+    .o_exf_paid { display: flex; flex-wrap: wrap; gap: 0.4rem;
+        button { display: flex; align-items: center; gap: 0.6rem; min-width: 11rem; padding: 0.45rem 0.8rem; border: 1px solid $exf-line; border-radius: 6px; background: #fff; color: $exf-ink; text-align: left; line-height: 1.2;
+            .fa { font-size: 1.15rem; color: $exf-accent; }
+            small { display: block; color: $exf-muted; }
+            &:hover:not(:disabled) { border-color: $exf-accent; }
+            &.o_exf_paid_on { border: 2px solid $exf-ink; padding: calc(0.45rem - 1px) calc(0.8rem - 1px); } }
+        &.o_exf_paid_ro button:not(.o_exf_paid_on) { display: none; } }
+
+    // ---- the bill
+    .o_exf_bill { display: flex; flex-direction: column; gap: 0.5rem; border-radius: 6px; }
+    .o_exf_bill_i { position: relative; }
+    .o_exf_bill_open { display: block; width: 100%; padding: 0; border: 1px solid $exf-line; border-radius: 6px; background: #f4f6f8; overflow: hidden;
+        img { display: block; width: 100%; max-height: 17rem; object-fit: contain; }
+        span { display: flex; align-items: center; gap: 0.6rem; padding: 0.9rem; color: $exf-ink; text-align: left; word-break: break-all; .fa { font-size: 1.6rem; color: $exf-bad; } } }
+    .o_exf_bill_x { position: absolute; top: 0.35rem; right: 0.35rem; width: 1.8rem; height: 1.8rem; border: 1px solid $exf-line; border-radius: 50%; background: #fff; color: $exf-ink; &:hover { color: $exf-bad; } }
+    .o_exf_bill_add { display: flex; align-items: center; justify-content: center; gap: 0.7rem; margin: 0; padding: 0.6rem; border: 1px dashed $exf-accent; border-radius: 6px; color: $exf-accent; cursor: pointer;
+        .fa { font-size: 1.3rem; } small { display: block; color: $exf-muted; }
+        &:hover { background: #f0f9fb; } }
+    .o_exf_bill_none .o_exf_bill_add { min-height: 8.5rem; }
+    .o_exf_bill_over .o_exf_bill_add { border-style: solid; background: #f0f9fb; }
+
+    // ---- beside it
+    .o_exf_habits { display: flex; flex-direction: column; }
+    .o_exf_waits { margin-bottom: 0.7rem; }
+    .o_exf_again { display: flex; align-items: baseline; gap: 0.5rem; padding: 0.4rem 0; border: 0; border-bottom: 1px solid #eceff2; background: transparent; color: $exf-ink; text-align: left;
+        .fa { width: 1.1rem; color: $exf-accent; } .o_exf_again_n { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } b { white-space: nowrap; font-variant-numeric: tabular-nums; }
+        &:hover .o_exf_again_n { color: $exf-accent; text-decoration: underline; } }
+    .o_exf_month { margin-top: 0.8rem; .o_exf_l { display: block; } b { font-size: 1.15rem; font-variant-numeric: tabular-nums; } small { margin-left: 0.5rem; color: $exf-muted; } }
+}
+
+@media (max-width: 991.98px) {
+    .o_form_view .o_exf { grid-template-columns: minmax(0, 1fr);
+        .o_exf_day { flex: 1 1 2.4rem; min-width: 2.4rem; }
+        .o_exf_paid button { flex: 1 1 8rem; min-width: 0; }
+        .o_exf_bill_none .o_exf_bill_add { min-height: 5rem; } }
+}

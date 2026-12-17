@@ -8,11 +8,9 @@ import { registry } from "@web/core/registry";
 import { useService } from "@web/core/utils/hooks";
 import { formatFloat } from "@web/views/fields/formatters";
 import { ActionPlugin } from "@web/webclient/actions/action_plugin";
+import { fileToBill } from "../bill";
+import { ExpenseSheet, emptySheet } from "./expense_sheet";
 
-// A bill is read, not printed: 1600 px on its long side keeps every figure legible
-// and turns a 6 MB phone photo into a few hundred KB.
-const RECEIPT_SIDE = 1600;
-const RECEIPT_MAX = 8 * 1024 * 1024;
 const TAB_KEY = "ebshel_hr_expense.desk.tab";
 
 /**
@@ -20,6 +18,8 @@ const TAB_KEY = "ebshel_hr_expense.desk.tab";
  *
  *   My expenses  - tap a category, type the amount, photograph the bill, save.
  *                  The month under it, day by day, with what is still to submit.
+ *   For many     - employees down, categories across, an amount in each cell: a
+ *                  whole department's expenses in one save (expense_sheet.js).
  *   To approve   - everyone's submitted expenses with the bill beside each;
  *                  Approve or Refuse in the row, or a person's whole list at once.
  *   Reports      - a period and a grouping, one click each; any row opens into its
@@ -29,6 +29,7 @@ const TAB_KEY = "ebshel_hr_expense.desk.tab";
  */
 export class ExpenseDesk extends Component {
     static template = "ebshel_hr_expense.Desk";
+    static components = { ExpenseSheet };
     props = useProps();
 
     setup() {
@@ -66,8 +67,13 @@ export class ExpenseDesk extends Component {
             openKey: null,
             lines: null,
         });
+        // kept here, so that looking at another tab loses nothing typed
+        this.sheet = proxy(emptySheet());
         onWillStart(async () => {
             await this.load();
+            if (this.state.tab === "many" && !this.state.data.people) {
+                this.state.tab = "mine";
+            }
             if (this.state.tab === "approve" && !this.state.data.approve) {
                 this.state.tab = "mine";
             }
@@ -79,7 +85,7 @@ export class ExpenseDesk extends Component {
 
     recallTab() {
         const tab = browser.localStorage.getItem(TAB_KEY);
-        return ["mine", "approve", "report"].includes(tab) ? tab : "mine";
+        return ["mine", "many", "approve", "report"].includes(tab) ? tab : "mine";
     }
 
     // ------------------------------------------------------------ server
@@ -133,6 +139,12 @@ export class ExpenseDesk extends Component {
         } else if (ev.key === "Escape") {
             this.state.personOpen = false;
         }
+    }
+
+    /** The sheet saved or took back something: what the desk shows is new. */
+    onSheetData(data) {
+        this.state.data = data;
+        this.state.report = null;
     }
 
     load() {
@@ -195,67 +207,10 @@ export class ExpenseDesk extends Component {
         return !!this.parse(this.picked.has_cost ? this.state.quantity : this.state.amount);
     }
 
-    readFile(file) {
-        return new Promise((resolve, reject) => {
-            const reader = new FileReader();
-            reader.onload = () => resolve(reader.result);
-            reader.onerror = () => reject(reader.error);
-            reader.readAsDataURL(file);
-        });
-    }
-
-    loadImage(url) {
-        return new Promise((resolve, reject) => {
-            const image = new Image();
-            image.onload = () => resolve(image);
-            image.onerror = () => reject(new Error("image"));
-            image.src = url;
-        });
-    }
-
-    /** A photo made small enough to send from a phone on mobile data. */
-    async shrink(file) {
-        const url = await this.readFile(file);
-        if (!["image/jpeg", "image/png", "image/webp"].includes(file.type)) {
-            return { url, mimetype: file.type };
-        }
-        try {
-            const image = await this.loadImage(url);
-            const scale = Math.min(1, RECEIPT_SIDE / Math.max(image.width, image.height));
-            if (scale === 1 && file.size < 600 * 1024) {
-                return { url, mimetype: file.type };
-            }
-            const canvas = document.createElement("canvas");
-            canvas.width = Math.round(image.width * scale);
-            canvas.height = Math.round(image.height * scale);
-            canvas.getContext("2d").drawImage(image, 0, 0, canvas.width, canvas.height);
-            return { url: canvas.toDataURL("image/jpeg", 0.82), mimetype: "image/jpeg" };
-        } catch {
-            return { url, mimetype: file.type };
-        }
-    }
-
-    async fileToReceipt(file) {
-        if (!file) {
-            return null;
-        }
-        if (!(file.type.startsWith("image/") || file.type === "application/pdf")) {
-            this.notification.add(_t("A bill is a photo or a PDF."), { type: "warning" });
-            return null;
-        }
-        const { url, mimetype } = await this.shrink(file);
-        const data = url.slice(url.indexOf(",") + 1);
-        if (data.length * 0.75 > RECEIPT_MAX) {
-            this.notification.add(_t("The bill is larger than 8 MB: attach a smaller photo."), { type: "warning" });
-            return null;
-        }
-        return { name: file.name || "bill.jpg", data, mimetype, preview: mimetype.startsWith("image/") ? url : "" };
-    }
-
     async onReceipt(ev) {
         const file = ev.target.files && ev.target.files[0];
         ev.target.value = "";
-        const receipt = await this.fileToReceipt(file);
+        const receipt = await fileToBill(file, this.notification);
         if (receipt) {
             this.state.receipt = receipt;
         }
@@ -265,7 +220,7 @@ export class ExpenseDesk extends Component {
     async onRowReceipt(row, ev) {
         const file = ev.target.files && ev.target.files[0];
         ev.target.value = "";
-        const receipt = await this.fileToReceipt(file);
+        const receipt = await fileToBill(file, this.notification);
         if (receipt) {
             const { name, data, mimetype } = receipt;
             await this.call("desk_attach", [[row.id], { name, data, mimetype }], { period: this.state.period });

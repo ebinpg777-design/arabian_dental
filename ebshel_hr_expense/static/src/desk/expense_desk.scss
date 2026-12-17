@@ -177,7 +177,7 @@ $exd-warn: #b7791f;
 
     @include media-breakpoint-down(md) {
         padding: 0.5rem 0.55rem 3rem;
-        .o_exd_tab { flex: 1 1 0; padding: 0.5rem 0.3rem; font-size: 0.85rem; }
+        .o_exd_tab { flex: 1 1 auto; padding: 0.5rem 0.2rem; font-size: 0.84rem; > .fa { display: none; } }
         .o_exd_cats { grid-template-columns: repeat(3, 1fr); }
         .o_exd_entry { flex-direction: column; align-items: stretch; }
         .o_exd_f_name { flex: 0 0 auto; }
