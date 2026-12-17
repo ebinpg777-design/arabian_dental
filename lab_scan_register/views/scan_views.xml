@@ -275,7 +275,7 @@
                             <label for="channel_id" string="E-mail Source" invisible="source != 'email'"/>
                             <label for="channel_id" string="Platform" invisible="source != 'transfer'"/>
                             <div class="o_row">
-                                <field name="channel_id" nolabel="1" readonly="state != 'draft'"
+                                <field name="channel_id" nolabel="1" readonly="state != 'draft'" placeholder="Optional"
                                        context="{'default_kind': source}" options="{'no_quick_create': True}"/>
                             </div>
                             <field name="member_id" readonly="state != 'draft'" invisible="source != 'whatsapp'"

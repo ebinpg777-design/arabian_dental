@@ -159,6 +159,18 @@ class TestScanStation(TransactionCase):
         self.assertTrue(lab[ready.id]['quotation'], "its order still waits to be confirmed")
 
     # ------------------------------------------------------------------ at the bench
+    def test_a_scan_with_no_group_becomes_its_order(self):
+        """"Arrived From" is optional on the desk's New scan too."""
+        for source in ('whatsapp', 'email', 'transfer'):
+            with self.subTest(source=source):
+                scan = self.env['lab.scan'].create({
+                    'source': source, 'partner_id': self.clinic.id,
+                    'line_ids': [(0, 0, {'patient_name': 'No group', 'product_id': self.product.id})]})
+                scan.action_confirm()
+                if not scan.line_ids.sale_order_id:
+                    scan.action_create_orders()
+                self.assertEqual(scan.line_ids.sale_order_id.name, scan.name)
+
     def test_a_job_from_a_scan_says_so_and_gives_its_files(self):
         scan = self._scan()
         scan.attachment_ids = [(4, self.env['ir.attachment'].create(

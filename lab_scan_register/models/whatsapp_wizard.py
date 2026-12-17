@@ -80,11 +80,14 @@ class ScanWhatsApp(models.TransientModel):
     def _target_url(self):
         self.ensure_one()
         if self.target == 'group':
+            if not self.channel_id:
+                raise UserError(_("No WhatsApp group is set on this register, and there is no number "
+                                  "for the sender or the clinic. Fill in one of them first."))
             if not self.group_link:
                 raise UserError(_(
                     "%s has no invite link. Add it under Scans › Configuration › WhatsApp Groups "
                     "(in WhatsApp: Group info › Invite via link › Copy link).",
-                    self.channel_id.name or _("This group")))
+                    self.channel_id.name))
             return group_web_url(self.group_link)
         if not self.sender_number:
             raise UserError(_("There is no WhatsApp number for the sender or the clinic."))

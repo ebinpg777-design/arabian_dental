@@ -86,7 +86,7 @@ class Scan(models.Model):
     source = fields.Selection(KINDS, string='Source', required=True, default='email',
                               tracking=True, index=True,
                               help="How the scans reached the lab. It decides which details the form asks for.")
-    channel_id = fields.Many2one('lab.scan.channel', string='Channel', required=True, tracking=True,
+    channel_id = fields.Many2one('lab.scan.channel', string='Channel', tracking=True,
                                  index=True, domain="[('kind', '=', source)]",
                                  help="The WhatsApp group, e-mail source or transfer platform.")
     member_id = fields.Many2one('lab.scan.channel.member', string='Sender', tracking=True,
@@ -586,7 +586,7 @@ class Scan(models.Model):
     def _check_channel_source(self):
         labels = dict(KINDS)
         for scan in self:
-            if scan.channel_id.kind != scan.source:
+            if scan.channel_id and scan.channel_id.kind != scan.source:
                 raise ValidationError(_(
                     "%(channel)s is a %(kind)s channel, but this register is marked as received "
                     "by %(source)s.", channel=scan.channel_id.name,
@@ -786,7 +786,7 @@ class Scan(models.Model):
         lines = [Command.create({'product_id': line.product_id.id, 'product_uom_qty': 1})] \
             if line.product_id else []
         origin = _("Scan %(scan)s, received via %(channel)s on %(date)s",
-                   scan=self.name, channel=self.channel_id.name,
+                   scan=self.name, channel=self.channel_id.name or dict(KINDS).get(self.source),
                    date=fields.Date.to_string(self.date_received.date()))
         note = '\n'.join(filter(None, (line.note, self.note, origin)))
         vals = {

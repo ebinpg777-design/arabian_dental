@@ -67,7 +67,7 @@
                         <group>
                             <field name="source" widget="badges_selection" readonly="state != 'draft'"/>
                             <field name="channel_id" readonly="state != 'draft'" context="{'default_kind': source}"
-                                   options="{'no_quick_create': True}" string="Arrived From"/>
+                                   options="{'no_quick_create': True}" string="Arrived From" placeholder="Optional"/>
                             <field name="download_url" widget="url" placeholder="Paste the download link"/>
                         </group>
                     </group>

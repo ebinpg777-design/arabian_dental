@@ -47,6 +47,38 @@ class TestSources(TransactionCase):
         with self.assertRaises(ValidationError):
             self.Scan.create({'source': 'email', 'channel_id': self.group.id})
 
+    def test_where_it_came_from_need_not_be_named(self):
+        """No WhatsApp group, mailbox or platform: the register still saves, confirms,
+        makes its order, opens its message dialog and is counted on the dashboard."""
+        for source in ('whatsapp', 'email', 'transfer'):
+            with self.subTest(source=source):
+                form = Form(self.Scan)
+                form.source = source
+                form.partner_id = self.malappuram
+                with form.line_ids.new() as line:
+                    line.patient_name = 'Patient %s' % source
+                    line.product_id = self.product
+                scan = form.save()
+                self.assertFalse(scan.channel_id)
+                self.assertEqual(scan.source, source)
+                scan.action_confirm()
+                self.assertEqual(scan.state, 'confirmed')
+                scan.already_printed = True
+                scan.action_create_orders()
+                order = scan.line_ids.sale_order_id
+                self.assertTrue(order)
+                label = dict(self.Scan._fields['source'].selection)[source]
+                self.assertIn('received via %s on' % label, order.note)
+                scan.action_open_whatsapp()
+        self.assertTrue(self.Scan.get_dashboard('month')['sources'])
+
+    def test_a_group_message_without_a_group_says_what_is_missing(self):
+        scan = self.Scan.create({'source': 'whatsapp', 'line_ids': [(0, 0, {'patient_name': 'A'})]})
+        wiz = self.env['lab.scan.whatsapp'].create(
+            {'scan_id': scan.id, 'target': 'group', 'message': 'Hello'})
+        with self.assertRaisesRegex(UserError, 'No WhatsApp group'):
+            wiz.action_send()
+
     def test_switching_source_in_the_form_drops_a_channel_that_no_longer_fits(self):
         form = Form(self.Scan)
         form.channel_id = self.group
