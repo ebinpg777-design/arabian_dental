@@ -1,7 +1,7 @@
 # Part of ebshel_hr_expense. See LICENSE file for full copyright and licensing details.
 {
     "name": "Expense Desk",
-    "version": "20.0.1.0.0",
+    "version": "20.0.1.1.0",
     "category": "Human Resources/Expenses",
     "summary": "Expenses in three taps: categories as buttons, the amount, a photo of "
     "the bill. Approvals in the row with the bill beside each expense. Reports by "
@@ -17,6 +17,8 @@ One screen for Odoo's Expenses app, built for a phone as much as for a desk.
   with what is still to submit, what waits for approval and what is to be paid back.
   Photos are made small in the browser before they are sent, so a bill goes through
   on mobile data.
+  Whoever has the right **Enter for every employee** picks an employee first and
+  enters, submits and follows that person's expenses - without approving any.
 * **To approve**: everyone's submitted expenses, person by person, with the bill
   beside each. Approve or refuse in the row - a refusal asks for its reason - or
   approve a person's whole list at once. Expenses without a bill, possible
@@ -40,6 +42,8 @@ approves their own claim for want of a manager.
     "license": "OPL-1",
     "depends": ["hr_expense"],
     "data": [
+        "security/security.xml",
+        "security/ir.access.csv",
         "report/expense_report.xml",
         "views/expense_views.xml",
     ],

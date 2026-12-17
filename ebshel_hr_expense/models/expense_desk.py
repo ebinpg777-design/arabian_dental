@@ -18,7 +18,7 @@ from datetime import timedelta
 from dateutil.relativedelta import relativedelta
 
 from odoo import _, api, fields, models
-from odoo.exceptions import UserError
+from odoo.exceptions import AccessError, UserError
 from odoo.tools.misc import format_date
 
 # A bill photographed on a phone is made small in the browser first; anything still
@@ -43,6 +43,60 @@ class HrExpense(models.Model):
         only when whoever submits it could have approved it anyway; the others wait
         for someone who approves everyone's expenses."""
         return super()._can_be_autovalidated() and self.can_approve
+
+    @api.model
+    def _desk_prepares(self):
+        """Whether this user enters expenses for the others."""
+        user = self.env.user
+        return (user.has_group('ebshel_hr_expense.group_expense_preparer')
+                or user.has_group('hr_expense.group_hr_expense_user'))
+
+    @api.model
+    def _desk_person(self, employee_id=None):
+        """Whose expenses the desk is about: the user's own, or the employee they
+        enter for."""
+        own = self.env.user.employee_id
+        if not employee_id or int(employee_id) == own.id:
+            return own
+        if not self._desk_prepares():
+            raise AccessError(_("You enter your own expenses only."))
+        person = self.env['hr.employee'].sudo().search([
+            ('id', '=', int(employee_id)), ('company_id', 'in', (False, self.env.company.id))])
+        if not person:
+            raise UserError(_("That employee is no longer there."))
+        return person.sudo(False)
+
+    def _prepared_for_others(self):
+        """Those this user may submit and take back for their employee, without being
+        one who approves."""
+        if self.env.su or not self.env.user.has_group('ebshel_hr_expense.group_expense_preparer'):
+            return self.browse()
+        own = self.env.user.employee_ids
+        return self.filtered(lambda e: e.employee_id and e.employee_id not in own and not e.can_approve)
+
+    def action_submit(self):
+        prepared = self._prepared_for_others().filtered(lambda e: e.state == 'draft')
+        others = self - prepared
+        res = super(HrExpense, others).action_submit() if others else None
+        for expense in prepared:
+            if not expense.manager_id:
+                expense.sudo().manager_id = expense._get_default_responsible_for_approval()
+        if prepared:
+            prepared.approval_state = 'submitted'
+            prepared.sudo().update_activities_and_mails()
+        return res
+
+    def _compute_is_editable(self):
+        super()._compute_is_editable()
+        for expense in self._prepared_for_others():
+            if expense.state == 'draft':
+                expense.is_editable = True
+
+    def _compute_can_reset(self):
+        super()._compute_can_reset()
+        for expense in self._prepared_for_others():
+            if expense.state in ('submitted', 'refused'):
+                expense.can_reset = True
 
     def _desk_waits_for(self):
         """Who a submitted expense waits for, in words the employee reads."""
@@ -78,7 +132,7 @@ class HrExpense(models.Model):
                 'digits': currency.decimal_places}
 
     @api.model
-    def _desk_categories(self):
+    def _desk_categories(self, employee=None):
         """What can be claimed, as buttons: the expense categories of the company."""
         products = self.env['product.product'].search([
             ('can_be_expensed', '=', True),
@@ -86,7 +140,7 @@ class HrExpense(models.Model):
         ], order='name')
         # the ones this person claims most come first: that is the button they want
         used = {}
-        employee = self.env.user.employee_id
+        employee = employee or self.env.user.employee_id
         if employee and products:
             since = fields.Date.context_today(self) - relativedelta(months=6)
             for product, count in self._read_group(
@@ -134,12 +188,12 @@ class HrExpense(models.Model):
 
     # ------------------------------------------------------------------ the desk
     @api.model
-    def desk_data(self, period=None):
+    def desk_data(self, period=None, employee_id=None):
         """What the desk shows: my month by day, what waits for me to approve."""
         today = fields.Date.context_today(self)
         first = (fields.Date.to_date(period) if period else today).replace(day=1)
         after = first + relativedelta(months=1)
-        employee = self.env.user.employee_id
+        employee = self._desk_person(employee_id)
         states = dict(self._fields['state']._description_selection(self.env))
 
         mine = self.browse()
@@ -195,7 +249,9 @@ class HrExpense(models.Model):
                 waiting[key]['amount'] += amount or 0.0
 
         return {
-            'employee': {'id': employee.id, 'name': employee.name} if employee else False,
+            'employee': {'id': employee.id, 'name': employee.sudo().name} if employee else False,
+            'own': bool(employee) and employee == self.env.user.employee_id,
+            'people': self._desk_people(),
             'period': fields.Date.to_string(first),
             'month': format_date(self.env, first, date_format='MMMM y'),
             'previous': fields.Date.to_string(first - relativedelta(months=1)),
@@ -204,7 +260,7 @@ class HrExpense(models.Model):
             'today': fields.Date.to_string(today),
             'yesterday': fields.Date.to_string(today - timedelta(days=1)),
             'currency': self._desk_currency(),
-            'categories': self._desk_categories(),
+            'categories': self._desk_categories(employee),
             'mine': {
                 'total': month_total, 'count': len(month),
                 'refused': tally(mine.filtered(lambda e: e.state == 'refused')),
@@ -213,6 +269,15 @@ class HrExpense(models.Model):
             },
             'approve': self._desk_to_approve(states),
         }
+
+    @api.model
+    def _desk_people(self):
+        """Whom this user may enter expenses for. False: only themselves."""
+        if not self._desk_prepares():
+            return False
+        people = self.env['hr.employee'].sudo().search(
+            [('company_id', 'in', (False, self.env.company.id))], order='name')
+        return [{'id': p.id, 'name': p.name, 'department': p.department_id.name or ''} for p in people]
 
     @api.model
     def _desk_to_approve(self, states):
@@ -245,7 +310,7 @@ class HrExpense(models.Model):
     def desk_add(self, values, period=None):
         """One expense from the desk: a category, an amount (or a quantity, for a
         category with a cost), a day, a word on what it was for, a photo of the bill."""
-        employee = self.env.user.employee_id
+        employee = self._desk_person(values.get('employee_id'))
         if not employee:
             raise UserError(_("No employee is linked to your user: ask HR to link one, "
                               "then your expenses can be entered."))
@@ -276,7 +341,7 @@ class HrExpense(models.Model):
         expense._desk_attach(values.get('receipt'))
         if values.get('submit'):
             expense.action_submit()
-        data = self.desk_data(period or day)
+        data = self.desk_data(period or day, values.get('employee_id'))
         data['added'] = expense.id
         return data
 
@@ -299,18 +364,18 @@ class HrExpense(models.Model):
             'res_model': 'hr.expense', 'res_id': self.id})
         self.attach_document(attachment_ids=attachment.ids)
 
-    def desk_attach(self, receipt, period=None):
+    def desk_attach(self, receipt, period=None, employee_id=None):
         """A bill added afterwards to an expense."""
         self.ensure_one()
         self._desk_attach(receipt)
-        return self.env['hr.expense'].desk_data(period or self.date)
+        return self.env['hr.expense'].desk_data(period or self.date, employee_id)
 
     # ------------------------------------------------------------------ acting
-    def desk_act(self, action, reason=None, period=None):
+    def desk_act(self, action, reason=None, period=None, employee_id=None):
         """Submit, approve, refuse, take back or delete - through Odoo's own methods,
         so its own rules decide who may."""
         if not self:
-            return self.desk_data(period)
+            return self.desk_data(period, employee_id)
         if action == 'submit':
             self.action_submit()
         elif action == 'approve':
@@ -330,14 +395,14 @@ class HrExpense(models.Model):
             self.unlink()
         else:
             raise UserError(_("Unknown action."))
-        return self.env['hr.expense'].desk_data(period)
+        return self.env['hr.expense'].desk_data(period, employee_id)
 
     @api.model
-    def desk_submit_all(self, period=None):
-        """Every expense of mine not yet submitted, in one go."""
-        employee = self.env.user.employee_id
+    def desk_submit_all(self, period=None, employee_id=None):
+        """Every expense of that person not yet submitted, in one go."""
+        employee = self._desk_person(employee_id)
         drafts = self.search([('employee_id', '=', employee.id), ('state', '=', 'draft')]) \
             if employee else self.browse()
         if drafts:
             drafts.action_submit()
-        return self.desk_data(period)
+        return self.desk_data(period, employee_id)

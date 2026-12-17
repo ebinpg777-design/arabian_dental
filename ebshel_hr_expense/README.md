@@ -10,6 +10,7 @@ One screen for the Expenses app of Odoo 20, built for a phone as much as for a d
   - Today, Yesterday or any earlier day; paid by you or by the company.
   - A photo is made small in the browser before it is sent, so a bill goes through on mobile data. A PDF is accepted too.
   - Under it: what is still to submit (with **Submit all**), what waits for approval and what is to be paid back to you, then the month day by day with the bill beside each expense. A submitted expense says who it waits for.
+- **For another employee**: a user with **Expense Desk / Enter for every employee** picks the employee at the top and enters, submits and follows that person's expenses. They approve none.
 - **To approve** (shown to whoever approves someone)
   - Everyone's submitted expenses, person by person, the bill one tap away.
   - Approve or refuse in the row. A refusal asks for its reason, which the employee reads.

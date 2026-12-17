@@ -200,6 +200,55 @@ class TestEnteringExpenses(ExpenseDeskCommon):
 
 
 @tagged('post_install', '-at_install')
+class TestPreparingForOthers(ExpenseDeskCommon):
+
+    @classmethod
+    def setUpClass(cls):
+        super().setUpClass()
+        cls.preparer = cls.env['res.users'].with_context(no_reset_password=True).create({
+            'name': 'Desk Preparer', 'login': 'exd_preparer', 'group_ids': [(6, 0, [
+                cls.env.ref('base.group_user').id,
+                cls.env.ref('ebshel_hr_expense.group_expense_preparer').id])]})
+        cls.preparer_employee = cls.env['hr.employee'].create({
+            'name': 'Desk Preparer', 'user_id': cls.preparer.id, 'expense_manager_id': cls.boss.id})
+
+    def test_enters_submits_and_takes_back_for_an_employee(self):
+        expense, data = self._add(user=self.preparer, employee_id=self.clerk_employee.id, submit=True,
+                                  receipt={'name': 'b.png', 'data': PIXEL, 'mimetype': 'image/png'})
+        self.assertEqual((expense.employee_id, expense.state), (self.clerk_employee, 'submitted'))
+        self.assertEqual(expense.manager_id, self.boss)
+        self.assertEqual((data['employee']['name'], data['own']), ('Desk Clerk', False))
+        self.assertEqual(data['mine']['count'], 1)
+        mine = expense.with_user(self.preparer)
+        data = mine.desk_act('reset', employee_id=self.clerk_employee.id)
+        self.assertEqual((expense.state, data['employee']['id']), ('draft', self.clerk_employee.id))
+        self._desk(self.preparer).desk_submit_all(employee_id=self.clerk_employee.id)
+        self.assertEqual(expense.state, 'submitted')
+        expense.with_user(self.boss).desk_act('approve')
+        self.assertEqual(expense.state, 'approved')
+
+    def test_approves_nobody(self):
+        expense, data = self._add(user=self.preparer, employee_id=self.clerk_employee.id, submit=True)
+        self.assertFalse(data['approve'])
+        for call in (lambda e: e.desk_act('approve'), lambda e: e.desk_act('refuse', reason='x'),
+                     lambda e: e.write({'approval_state': 'approved'}), lambda e: e.action_approve()):
+            with self.assertRaises((AccessError, UserError)):
+                call(expense.with_user(self.preparer))
+        self.assertEqual(expense.state, 'submitted')
+        own, _data = self._add(user=self.preparer, submit=True)
+        self.assertEqual((own.employee_id, own.state), (self.preparer_employee, 'submitted'))
+
+    def test_only_who_has_the_right(self):
+        self.assertFalse(self._desk(self.clerk).desk_data()['people'])
+        with self.assertRaises(AccessError):
+            self._desk(self.clerk).desk_data(employee_id=self.other_employee.id)
+        with self.assertRaises(AccessError):
+            self._add(employee_id=self.other_employee.id)
+        names = [p['name'] for p in self._desk(self.preparer).desk_data()['people']]
+        self.assertIn('Desk Other', names)
+
+
+@tagged('post_install', '-at_install')
 class TestApprovingExpenses(ExpenseDeskCommon):
 
     def test_the_tab_is_for_whoever_approves(self):
@@ -439,6 +488,28 @@ class TestExpenseDeskScreens(ExpenseDeskCommon, HttpCase):
         expense = self.Expense.search([('name', '=', 'Typed on the desk')])
         self.assertEqual((expense.total_amount, expense.employee_id, expense.state),
                          (345.0, self.clerk_employee, 'draft'))
+
+    def test_an_employee_is_picked_on_the_desk(self):
+        self.clerk.group_ids = [(4, self.env.ref('ebshel_hr_expense.group_expense_preparer').id)]
+        code = self.WAIT + """
+            (async () => {
+                localStorage.removeItem('ebshel_hr_expense.desk.tab');
+                (await wait(() => document.querySelector('.o_exd_for_b'), 'the employee button')).click();
+                type(await wait(() => document.querySelector('.o_exd_people input'), 'the search'), 'desk other');
+                (await wait(() => [...document.querySelectorAll('.o_exd_person_b')].length === 1
+                    && document.querySelector('.o_exd_person_b'), 'one match')).click();
+                await wait(() => document.querySelector('.o_exd_for_other'), 'the other employee');
+                [...document.querySelectorAll('.o_exd_cat')].find((b) => b.textContent.includes('Desk Lunch')).click();
+                type(await wait(() => document.querySelector('.o_exd_amount'), 'the amount box'), '77');
+                await wait(() => !button('Save and submit').disabled, 'Save enabled');
+                button('Save and submit').click();
+                await wait(() => document.querySelector('.o_exd_b_submitted'), 'the submitted row');
+                console.log('test successful');
+            })().catch((e) => console.error(e.message));
+        """
+        self.browser_js('/odoo/action-ebshel_hr_expense.action_expense_desk', code, login='exd_clerk', timeout=90)
+        expense = self.Expense.search([('employee_id', '=', self.other_employee.id)])
+        self.assertEqual((expense.total_amount, expense.state), (77.0, 'submitted'))
 
     def test_the_approver_approves_and_reads_the_report(self):
         expense, _data = self._add(amount=120, submit=True, name='To be approved on the desk')

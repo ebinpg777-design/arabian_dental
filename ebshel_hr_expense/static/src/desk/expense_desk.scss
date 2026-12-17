@@ -33,6 +33,17 @@ $exd-warn: #b7791f;
                    color: #fff; font-size: 0.72rem; line-height: 1.3rem; text-align: center; }
     .o_exd_working { margin-left: auto; align-self: center; color: $exd-muted; }
 
+    // ---- for whom
+    .o_exd_for { position: relative; display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; margin-bottom: 0.6rem; }
+    .o_exd_for_l { color: $exd-muted; font-weight: 600; }
+    .o_exd_for_b { padding: 0.3rem 0.7rem; border: 1px solid $exd-line; border-radius: 4px; background: #fff; color: $exd-ink; font-weight: 700;
+        &:hover { border-color: $exd-accent; } &.o_exd_for_other { border-color: $exd-accent; color: $exd-accent; } }
+    .o_exd_people { position: absolute; z-index: 20; top: 100%; left: 0; width: 24rem; max-width: 100%; max-height: 22rem; overflow: auto; margin-top: 0.2rem;
+                    padding: 0.4rem; border: 1px solid $exd-line; border-radius: 6px; background: #fff; box-shadow: 0 4px 12px rgba(0, 0, 0, 0.12); }
+    .o_exd_person_b { display: flex; justify-content: space-between; align-items: baseline; gap: 0.6rem; width: 100%; padding: 0.45rem 0.4rem; border: 0;
+                      border-bottom: 1px solid #eceff2; background: #fff; color: $exd-ink; text-align: left; font-weight: 600;
+        &:hover { background: $exd-soft; } }
+
     // ---- a category is a button
     .o_exd_cats { display: grid; grid-template-columns: repeat(auto-fill, minmax(6.6rem, 1fr)); gap: 0.4rem; margin-bottom: 0.6rem; }
     .o_exd_cat { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 0.25rem; min-height: 4.4rem;

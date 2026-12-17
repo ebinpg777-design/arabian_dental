@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Part of ebshel_hr_expense. See LICENSE file for full copyright and licensing details. -->
+<odoo>
+    <record id="res_groups_privilege_expense_desk" model="res.groups.privilege">
+        <field name="name">Expense Desk</field>
+        <field name="category_id" ref="base.module_category_human_resources"/>
+    </record>
+    <record id="group_expense_preparer" model="res.groups">
+        <field name="name">Enter for every employee</field>
+        <field name="privilege_id" ref="res_groups_privilege_expense_desk"/>
+        <field name="implied_ids" eval="[(4, ref('base.group_user'))]"/>
+        <field name="comment">Enters and submits expenses for any employee, and reads everyone's. Approves none.</field>
+    </record>
+</odoo>

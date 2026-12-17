@@ -41,6 +41,10 @@ export class ExpenseDesk extends Component {
             busy: false,
             tab: params.tab || this.recallTab(),
             period: params.period || null,
+            // whose expenses: null = my own
+            person: null,
+            personOpen: false,
+            personQuery: "",
             // the expense being entered
             pick: null,
             amount: "",
@@ -85,7 +89,7 @@ export class ExpenseDesk extends Component {
         }
         this.state.busy = true;
         try {
-            const data = await this.orm.call("hr.expense", method, args, kwargs || {});
+            const data = await this.orm.call("hr.expense", method, args, method === "desk_add" ? kwargs : { ...(kwargs || {}), employee_id: this.state.person });
             this.state.data = data;
             this.state.period = data.period;
             if (!this.state.day) {
@@ -94,6 +98,40 @@ export class ExpenseDesk extends Component {
             return data;
         } finally {
             this.state.busy = false;
+        }
+    }
+
+    // ------------------------------------------------------------ for whom
+    get peopleFound() {
+        const words = this.state.personQuery.toLowerCase().split(/\s+/).filter(Boolean);
+        return (this.state.data.people || [])
+            .filter((p) => words.every((w) => `${p.name} ${p.department}`.toLowerCase().includes(w)))
+            .slice(0, 30);
+    }
+
+    togglePeople() {
+        this.state.personOpen = !this.state.personOpen;
+        this.state.personQuery = "";
+    }
+
+    async pickPerson(id) {
+        const before = this.state.person;
+        this.state.person = id;
+        this.state.personOpen = false;
+        this.state.saved = "";
+        try {
+            await this.load();
+        } catch (error) {
+            this.state.person = before;
+            throw error;
+        }
+    }
+
+    onPersonKey(ev) {
+        if (ev.key === "Enter" && this.peopleFound.length) {
+            this.pickPerson(this.peopleFound[0].id);
+        } else if (ev.key === "Escape") {
+            this.state.personOpen = false;
         }
     }
 
@@ -253,6 +291,7 @@ export class ExpenseDesk extends Component {
         } else {
             values.amount = this.parse(this.state.amount);
         }
+        values.employee_id = this.state.person;
         const data = await this.call("desk_add", [values], { period: this.state.period });
         if (data) {
             // the next bill is usually the same kind, on the same day

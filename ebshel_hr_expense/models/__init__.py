@@ -2,3 +2,4 @@
 from . import product_template
 from . import expense_desk
 from . import expense_report
+from . import hr_employee

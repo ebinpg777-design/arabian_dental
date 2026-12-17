@@ -1,0 +1,3 @@
+id,name,model_id,group_id/id,operation,domain
+hr_expense_preparer_draft,Expenses entered for others: draft,hr.expense,group_expense_preparer,crud,"[('state', '=', 'draft')]"
+hr_expense_preparer_read,Expenses entered for others: all,hr.expense,group_expense_preparer,r,

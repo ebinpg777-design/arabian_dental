@@ -42,6 +42,21 @@
 
             <!-- ============================================================ mine -->
             <t t-if="this.state.tab === 'mine'">
+                <div t-if="d.people" class="o_exd_for">
+                    <span class="o_exd_for_l">Expenses of</span>
+                    <button type="button" class="o_exd_for_b" t-att-class="{ o_exd_for_other: !d.own }" t-att-disabled="this.state.busy" t-on-click="() => this.togglePeople()">
+                        <t t-if="d.employee" t-out="d.employee.name"/><t t-else="">Choose an employee</t><i class="fa fa-caret-down ms-2" aria-hidden="true"/>
+                    </button>
+                    <button t-if="this.state.person" type="button" class="o_exd_link" t-att-disabled="this.state.busy" t-on-click="() => this.pickPerson(null)">Back to mine</button>
+                    <div t-if="this.state.personOpen" class="o_exd_people">
+                        <input type="text" class="form-control form-control-sm" placeholder="Name or department" autocomplete="off" aria-label="Find an employee"
+                               t-model.proxy="this.state.personQuery" t-on-keydown="(ev) => this.onPersonKey(ev)"/>
+                        <button t-foreach="this.peopleFound" t-as="p" t-key="p.id" type="button" class="o_exd_person_b" t-on-click="() => this.pickPerson(p.id)">
+                            <span t-out="p.name"/><span class="o_exd_sub" t-out="p.department"/>
+                        </button>
+                        <div t-if="!this.peopleFound.length" class="o_exd_sub p-2">Nobody by that name.</div>
+                    </div>
+                </div>
                 <div t-if="!d.employee" class="o_exd_empty">
                     No employee is linked to your user: ask HR to link one, then your expenses can be entered here.
                 </div>
@@ -91,7 +106,7 @@
                             <label>Paid by</label>
                             <span class="o_exd_days">
                                 <button type="button" class="o_exd_seg" t-att-class="{ o_exd_seg_on: !this.state.companyPaid }"
-                                        t-on-click="() => this.state.companyPaid = false">Me</button>
+                                        t-on-click="() => this.state.companyPaid = false"><t t-if="d.own">Me</t><t t-else="">Employee</t></button>
                                 <button type="button" class="o_exd_seg" t-att-class="{ o_exd_seg_on: this.state.companyPaid }"
                                         t-on-click="() => this.state.companyPaid = true">Company</button>
                             </span>
@@ -131,7 +146,7 @@
                             <span class="o_exd_fig_s"><t t-out="w.submitted.count"/> expense(s)</span>
                         </div>
                         <div class="o_exd_fig o_exd_fig_ok">
-                            <span class="o_exd_fig_l">To be paid back to me</span>
+                            <span class="o_exd_fig_l">To be paid back<t t-if="d.own"> to me</t></span>
                             <span class="o_exd_fig_v" t-out="this.money(w.reimburse.amount)"/>
                             <span class="o_exd_fig_s"><t t-out="w.reimburse.count"/> approved</span>
                         </div>
