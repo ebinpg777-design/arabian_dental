@@ -1,0 +1,61 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Part of ebshel_hr_employee_relieving. See LICENSE file for full copyright and licensing details. -->
+<odoo>
+    <record id="view_employee_form" model="ir.ui.view">
+        <field name="name">hr.employee.form.relieving</field>
+        <field name="model">hr.employee</field>
+        <field name="inherit_id" ref="hr.view_employee_form"/>
+        <field name="arch" type="xml">
+            <xpath expr="//header/field[@name='user_state']" position="before">
+                <button name="action_relieve" type="object" string="Relieve" groups="hr.group_hr_user"
+                        invisible="not id or not active or departure_id"/>
+                <button name="action_undo_relieving" type="object" string="Undo Relieving" groups="hr.group_hr_user"
+                        invisible="not departure_id"
+                        confirm="Bring this employee back as active? The relieving date and reason are removed. A closed login stays closed."/>
+            </xpath>
+            <xpath expr="//div[@name='button_box']" position="after">
+                <widget name="web_ribbon" title="Relieved" bg_color="text-bg-danger" invisible="active or not departure_id"/>
+            </xpath>
+            <!-- last in the profile's header: after the joining date, when that module is there -->
+            <xpath expr="//field[@name='category_ids']/../.." position="inside">
+                <label for="relieving_date" class="d-md-none" groups="hr.group_hr_user"/>
+                <div class="d-flex align-items-baseline w-md-50 gap-2" name="relieving_date" groups="hr.group_hr_user">
+                    <i class="oi d-none d-md-inline-flex" data-icon="event_busy" title="Relieving Date"/>
+                    <field name="relieving_date" placeholder="Relieving Date" readonly="departure_id"/>
+                    <field name="departure_reason_id" class="text-muted text-nowrap" readonly="1"
+                           options="{'no_open': True}" invisible="not departure_id"/>
+                </div>
+            </xpath>
+        </field>
+    </record>
+
+    <record id="view_employee_tree" model="ir.ui.view">
+        <field name="name">hr.employee.list.relieving</field>
+        <field name="model">hr.employee</field>
+        <field name="inherit_id" ref="hr.view_employee_tree"/>
+        <field name="arch" type="xml">
+            <xpath expr="//field[@name='parent_id']" position="after">
+                <field name="relieving_date" optional="hide" groups="hr.group_hr_user"/>
+                <field name="departure_reason_id" string="Relieving Reason" optional="hide" groups="hr.group_hr_user"/>
+            </xpath>
+        </field>
+    </record>
+
+    <record id="view_employee_filter" model="ir.ui.view">
+        <field name="name">hr.employee.search.relieving</field>
+        <field name="model">hr.employee</field>
+        <field name="inherit_id" ref="hr.view_employee_filter"/>
+        <field name="arch" type="xml">
+            <xpath expr="//filter[@name='contract_date_start']" position="after">
+                <filter name="relieved" string="Relieved" groups="hr.group_hr_user"
+                        domain="[('active', '=', False), ('relieving_date', '!=', False)]"/>
+                <filter name="relieving_date" string="Relieving Date" date="relieving_date" groups="hr.group_hr_user"
+                        context="{'active_test': False}"/>
+            </xpath>
+            <xpath expr="//filter[@name='group_job']" position="after">
+                <filter name="group_relieving_date" string="Relieving Date" domain="[]"
+                        context="{'group_by': 'relieving_date:month'}" groups="hr.group_hr_user"/>
+            </xpath>
+        </field>
+    </record>
+</odoo>

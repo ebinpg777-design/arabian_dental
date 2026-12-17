@@ -1,6 +1,6 @@
 {
     'name': 'Lab Payroll',
-    'version': '20.0.1.2.0',
+    'version': '20.0.1.3.0',
     'summary': "The lab's payslip on its own stationery, its WPS wage register and its monthly salary sheet",
     'description': """
 Lab Payroll
@@ -34,6 +34,7 @@ Payroll the way the lab keeps it, on top of Payroll - India.
     'data': [
         'report/payslip_report.xml',
         'views/views.xml',
+        'views/hr_employee_views.xml',
         'views/payslip_whatsapp_views.xml',
     ],
     'assets': {

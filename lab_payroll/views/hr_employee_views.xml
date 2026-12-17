@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="view_employee_form_whatsapp" model="ir.ui.view">
+        <field name="name">hr.employee.form.whatsapp</field>
+        <field name="model">hr.employee</field>
+        <field name="inherit_id" ref="hr.view_employee_form"/>
+        <field name="arch" type="xml">
+            <xpath expr="//div[@name='employee_photo_and_info']//field[@name='mobile_phone']/.." position="after">
+                <label for="whatsapp_number" class="d-md-none" groups="hr.group_hr_user"/>
+                <div class="d-flex align-items-baseline w-md-50 gap-2" name="whatsapp_number" groups="hr.group_hr_user">
+                    <i class="fa fa-whatsapp d-none d-md-inline-flex" title="WhatsApp Number"/>
+                    <field name="whatsapp_number" placeholder="WhatsApp Number"/>
+                </div>
+            </xpath>
+        </field>
+    </record>
+
+    <record id="view_employee_tree_whatsapp" model="ir.ui.view">
+        <field name="name">hr.employee.list.whatsapp</field>
+        <field name="model">hr.employee</field>
+        <field name="inherit_id" ref="hr.view_employee_tree"/>
+        <field name="arch" type="xml">
+            <xpath expr="//field[@name='work_phone']" position="after">
+                <field name="whatsapp_number" optional="hide" groups="hr.group_hr_user"/>
+            </xpath>
+        </field>
+    </record>
+</odoo>
