@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 {
     'name': 'Lab Track a Work',
-    'version': '20.0.1.6.0',
+    'version': '20.0.1.7.0',
     'summary': "Type a case number, see everything about it on one screen (R18)",
     'description': """
 Track a Work
@@ -33,6 +33,10 @@ No new application — it lives under Management.
             'lab_track/static/src/xml/track.xml',
             'lab_track/static/src/scss/track.scss',
             'lab_track/static/src/xml/station_track.xml',
+            'lab_track/static/src/bench/bench_track.js',
+            'lab_track/static/src/bench/bench_track.xml',
+            'lab_track/static/src/bench/bench_track.scss',
+            'lab_track/static/src/bench/station_bench_track.js',
         ],
     },
     'installable': True,

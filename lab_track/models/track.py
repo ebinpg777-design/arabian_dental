@@ -186,7 +186,15 @@ class LabTrack(models.AbstractModel):
     # left off for anyone without a Sales or Invoicing role. Nothing here writes.
     @api.model
     def _floor_orders(self):
-        if not (self.env.su or self.env.user.has_group('mrp.group_mrp_user')):
+        # The full read-only tracker, for production heads and the office at a board.
+        # A technician's Track Order is `bench_track` (bench_track.py), which sends a
+        # fixed list of plain values: this one carries delivery executives, consignment
+        # numbers and invoice numbers in its timeline. (client, 2026-12-17)
+        user = self.env.user
+        if not (self.env.su or user.has_group('mrp.group_mrp_manager') or (
+                user.has_group('mrp.group_mrp_user') and (
+                    user.has_group('sales_team.group_sale_salesman')
+                    or user.has_group('account.group_account_invoice')))):
             raise AccessError(_("Track Order on the Station Board is for manufacturing users."))
         return self.env['sale.order'].sudo()
 

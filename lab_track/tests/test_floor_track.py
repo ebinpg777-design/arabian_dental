@@ -44,20 +44,14 @@ class TestFloorTrack(TransactionCase):
             'group_ids': [(6, 0, [user.id, cls.env.ref('mrp.group_mrp_user').id,
                                   cls.env.ref('sales_team.group_sale_salesman').id])]})
 
-    def test_a_bench_without_sales_rights_tracks_the_order(self):
-        data = self.Track.with_user(self.bench).floor_search_work(self.order.name)
-        self.assertTrue(data['found'])
-        self.assertEqual(data['order']['id'], self.order.id)
-        self.assertEqual(data['order']['patient'], 'Floor Patient Anjali')
-        self.assertIn('productions', data)
-        self.assertIn('deliveries', data)
-
-    def test_the_money_stays_off_the_bench(self):
-        data = self.Track.with_user(self.bench).floor_get_work(self.order.id)
-        self.assertFalse(data['money'])
-        self.assertEqual(data['order']['amount'], 0)
-        self.assertEqual(data['invoices'], [])
-        self.assertEqual(data['payments'], [])
+    def test_a_plain_bench_user_is_refused_the_full_tracker(self):
+        """The full tracker names delivery executives, consignments and invoices; a
+        technician's Track Order is the bench tracker. (client, 2026-12-17)"""
+        Track = self.Track.with_user(self.bench)
+        with self.assertRaises(AccessError):
+            Track.floor_get_work(self.order.id)
+        with self.assertRaises(AccessError):
+            Track.floor_search_work(self.order.name)
 
     def test_a_sales_user_at_the_board_still_sees_the_money(self):
         data = self.Track.with_user(self.head).floor_get_work(self.order.id)
@@ -65,10 +59,10 @@ class TestFloorTrack(TransactionCase):
         self.assertEqual(data['order']['amount'], self.order.amount_total)
         self.assertEqual(len(data['invoices']), 1)
 
-    def test_the_bench_can_search_by_patient(self):
-        rows = self.Track.with_user(self.bench).floor_live_search('Floor Patient Anj')
+    def test_the_head_can_search_by_patient(self):
+        rows = self.Track.with_user(self.head).floor_live_search('Floor Patient Anj')
         self.assertIn(self.order.id, [r['id'] for r in rows])
-        self.assertEqual(self.Track.with_user(self.bench).floor_live_search('F'), [])
+        self.assertEqual(self.Track.with_user(self.head).floor_live_search('F'), [])
 
     def test_the_floor_door_is_for_manufacturing_users_only(self):
         Track = self.Track.with_user(self.office)
@@ -80,7 +74,58 @@ class TestFloorTrack(TransactionCase):
             Track.floor_live_search('Floor Patient')
 
     def test_a_dead_id_is_not_found(self):
-        self.assertFalse(self.Track.with_user(self.bench).floor_get_work(0)['found'])
+        self.assertFalse(self.Track.with_user(self.head).floor_get_work(0)['found'])
+        self.assertFalse(self.Track.with_user(self.bench).bench_track(0)['found'])
+
+    # ------------------------------------------------------------- the bench tracker
+    def test_the_bench_finds_the_case_by_order_or_patient(self):
+        Track = self.Track.with_user(self.bench)
+        self.assertIn(self.order.id, [r['key'] for r in Track.bench_search(self.order.name)])
+        self.assertIn(self.order.id, [r['key'] for r in Track.bench_search('Floor Patient Anj')])
+        self.assertEqual(Track.bench_search('F'), [])
+
+    def test_the_bench_answer_is_a_fixed_list_of_plain_values(self):
+        """Nothing beyond what the screen draws: no money, no invoices, no phone, no
+        address, no record id but the order's key."""
+        data = self.Track.with_user(self.bench).bench_track(self.order.id)
+        self.assertTrue(data['found'])
+        self.assertEqual(set(data), {'found', 'read_at', 'order', 'jobs', 'now', 'delivery'})
+        self.assertEqual(set(data['order']), {'key', 'name', 'patient', 'clinic', 'date', 'priority',
+                                              'priority_label', 'is_rework', 'stage', 'stage_label', 'progress'})
+        self.assertEqual(data['order']['patient'], 'Floor Patient Anjali')
+        for job in data['jobs']:
+            self.assertEqual(set(job), {'name', 'product', 'ul', 'state', 'state_label', 'progress',
+                                        'done', 'total', 'pending', 'steps'})
+            for step in job['steps']:
+                self.assertEqual(set(step), {'job', 'name', 'station', 'arch', 'state', 'state_label', 'person',
+                                             'first_person', 'finisher', 'started', 'finished', 'minutes', 'current'})
+        for row in data['delivery']:
+            self.assertEqual(set(row), {'state_label', 'scheduled', 'delivered'})
+        text = str(data)
+        self.assertNotIn(str(self.order.amount_total), text)
+        for invoice in self.order.invoice_ids:
+            self.assertNotIn(invoice.name, text)
+
+    def test_the_bench_tracker_is_for_the_floor_only(self):
+        Track = self.Track.with_user(self.office)
+        with self.assertRaises(AccessError):
+            Track.bench_search(self.order.name)
+        with self.assertRaises(AccessError):
+            Track.bench_track(self.order.id)
+
+    def test_the_bench_screen_opens_nothing(self):
+        """No link, no record action anywhere in the bench tracker's template."""
+        source = (Path(__file__).parents[1] / 'static/src/bench/bench_track.xml').read_text()
+        for gone in ('<a ', 'href', 'doAction', 'openRecord', 'res_id'):
+            self.assertNotIn(gone, source, gone)
+        js = (Path(__file__).parents[1] / 'static/src/bench/bench_track.js').read_text()
+        for gone in ('doAction', 'action.', 'res_model', 'window.location'):
+            self.assertNotIn(gone, js, gone)
+
+    def test_the_boards_button_opens_the_bench_tracker(self):
+        source = (Path(__file__).parents[1] / 'static/src/xml/station_track.xml').read_text()
+        self.assertIn('this.openBenchTrack()', source)
+        self.assertNotIn('action_track_floor', source)
 
     def test_the_station_board_opens_the_read_only_tracker(self):
         action = self.env.ref('lab_track.action_track_floor')

@@ -1,0 +1,133 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<templates xml:space="preserve">
+
+<!-- No <a> and no record link anywhere in this template on purpose: the bench reads
+     here and opens nothing. (client, 2026-12-17) -->
+<t t-name="lab_track.BenchTrackDialog">
+    <Dialog title="'Track order'" size="'lg'" footer="false" contentClass="'o_btk_dlg'">
+
+        <!-- ================================================ the case -->
+        <t t-if="this.state.work">
+            <t t-set="w" t-value="this.state.work"/>
+            <div class="o_btk_top">
+                <button class="o_btk_back" t-on-click="() => this.back()" aria-label="Back to the search">
+                    <i class="fa fa-arrow-left" aria-hidden="true"/>
+                </button>
+                <div class="o_btk_title">
+                    <strong t-out="w.order.name"/>
+                    <span t-if="w.order.patient" t-out="w.order.patient"/>
+                    <small t-if="w.order.clinic" t-out="w.order.clinic"/>
+                </div>
+                <button class="o_btk_refresh" t-on-click="() => this.refresh()" t-att-disabled="this.state.loading" aria-label="Refresh">
+                    <i t-attf-class="fa fa-refresh {{ this.state.loading ? 'fa-spin' : '' }}" aria-hidden="true"/>
+                </button>
+            </div>
+
+            <div class="o_btk_chips">
+                <span t-if="w.order.stage_label" class="o_btk_chip o_btk_chip_stage" t-out="w.order.stage_label"/>
+                <span t-if="w.order.priority and w.order.priority !== 'normal'" class="o_btk_chip o_btk_chip_rush" t-out="w.order.priority_label"/>
+                <span t-if="w.order.is_rework" class="o_btk_chip o_btk_chip_rework">Rework</span>
+                <span class="o_btk_chip">Ordered <t t-out="w.order.date"/></span>
+                <span class="o_btk_chip o_btk_chip_time">As of <t t-out="w.read_at"/></span>
+            </div>
+
+            <!-- where it is right now: the answer most often wanted -->
+            <div t-if="w.now.length" class="o_btk_now_box">
+                <div class="o_btk_label">Now</div>
+                <div t-foreach="w.now" t-as="n" t-key="n_index" class="o_btk_now_row">
+                    <i class="fa fa-map-marker" aria-hidden="true"/>
+                    <span><b t-out="n.station"/><t t-if="n.step !== n.station"> · <t t-out="n.step"/></t>
+                        <t t-if="n.person"> · <t t-out="n.person"/></t>
+                        <small t-if="w.jobs.length > 1"> (<t t-out="n.job"/>)</small>
+                    </span>
+                </div>
+            </div>
+            <div t-elif="w.jobs.length" class="o_btk_now_box o_btk_now_done">
+                <i class="fa fa-check-circle me-2" aria-hidden="true"/>Every step in the lab is finished.
+            </div>
+            <div t-else="" class="o_btk_now_box o_btk_now_none">Not in production yet.</div>
+
+            <!-- every job, its steps in order, who did each -->
+            <div t-foreach="w.jobs" t-as="job" t-key="job.name" class="o_btk_job">
+                <button class="o_btk_job_head" t-on-click="() => this.toggle(job)" t-att-aria-expanded="this.state.openJobs[job.name] ? 'true' : 'false'">
+                    <span class="o_btk_job_name">
+                        <strong t-out="job.name"/>
+                        <span t-if="job.ul" class="o_btk_ul" t-out="job.ul"/>
+                        <small t-out="job.product"/>
+                    </span>
+                    <span class="o_btk_job_bar" aria-hidden="true"><i t-attf-style="width: {{ job.progress }}%"/></span>
+                    <span class="o_btk_job_count"><t t-out="job.done"/>/<t t-out="job.total"/></span>
+                    <i t-attf-class="fa {{ this.state.openJobs[job.name] ? 'fa-chevron-up' : 'fa-chevron-down' }}" aria-hidden="true"/>
+                </button>
+                <div t-if="job.pending" class="o_btk_pending">
+                    <i class="fa fa-pause-circle me-1" aria-hidden="true"/>Waiting: <t t-out="job.pending.reason"/>
+                    <small t-if="job.pending.by"> · <t t-out="job.pending.by"/></small>
+                </div>
+                <ol t-if="this.state.openJobs[job.name]" class="o_btk_steps">
+                    <li t-foreach="job.steps" t-as="s" t-key="s_index" t-att-class="this.stepClass(s)">
+                        <span class="o_btk_dot"><i t-attf-class="fa {{ this.stepIcon(s) }}" aria-hidden="true"/></span>
+                        <div class="o_btk_step">
+                            <div class="o_btk_step_top">
+                                <b t-out="s.name"/>
+                                <span t-if="s.arch" class="o_btk_ul" t-out="s.arch"/>
+                                <small t-if="s.station !== s.name" class="o_btk_station" t-out="s.station"/>
+                            </div>
+                            <div class="o_btk_step_who">
+                                <t t-if="s.state === 'cancel'"><span class="o_btk_muted">Not needed for this case</span></t>
+                                <t t-elif="s.person"><i class="fa fa-user" aria-hidden="true"/> <t t-out="s.person"/></t>
+                                <t t-elif="s.state !== 'done'"><span class="o_btk_muted">Nobody yet</span></t>
+                                <t t-if="s.finisher and s.finisher !== s.person"> · finished by <t t-out="s.finisher"/></t>
+                                <t t-if="s.first_person"> · first <t t-out="s.first_person"/></t>
+                            </div>
+                            <div class="o_btk_step_when">
+                                <span t-out="this.when(s)"/>
+                                <span t-if="s.state === 'done' and s.minutes"> · <t t-out="s.minutes"/> min</span>
+                                <span class="o_btk_state" t-out="this.stateText(s)"/>
+                            </div>
+                        </div>
+                    </li>
+                </ol>
+            </div>
+
+            <div t-if="w.delivery.length" class="o_btk_delivery">
+                <div class="o_btk_label">Delivery</div>
+                <div t-foreach="w.delivery" t-as="d" t-key="d_index" class="o_btk_now_row">
+                    <i class="fa fa-truck" aria-hidden="true"/>
+                    <span><b t-out="d.state_label"/>
+                        <t t-if="d.delivered"> · <t t-out="d.delivered"/></t>
+                        <t t-elif="d.scheduled"> · planned <t t-out="d.scheduled"/></t>
+                    </span>
+                </div>
+            </div>
+        </t>
+
+        <!-- ================================================ the search -->
+        <t t-else="">
+            <div class="o_btk_search">
+                <i class="fa fa-search" aria-hidden="true"/>
+                <input type="search" class="o_btk_in" t-att-value="this.state.term"
+                       t-on-input="this.onInput" t-on-keydown="this.onKey" autofocus="autofocus"
+                       placeholder="Order or job number, patient or clinic"
+                       autocomplete="off" spellcheck="false" enterkeyhint="search"/>
+                <i t-if="this.state.busy or this.state.loading" class="fa fa-circle-o-notch fa-spin" aria-hidden="true"/>
+            </div>
+            <div t-if="this.state.term.trim().length &lt; 2" class="o_btk_hint">
+                Type at least two characters of the order or job number, the patient or the clinic.
+            </div>
+            <div t-elif="this.state.searched and !this.state.rows.length" class="o_btk_hint">
+                Nothing matches “<t t-out="this.state.term.trim()"/>”.
+            </div>
+            <button t-foreach="this.state.rows" t-as="r" t-key="r.key" class="o_btk_row" t-on-click="() => this.open(r)">
+                <span class="o_btk_row_main">
+                    <strong t-out="r.name"/>
+                    <span t-if="r.patient" t-out="r.patient"/>
+                    <small><t t-out="r.clinic"/><t t-if="r.date"> · <t t-out="r.date"/></t></small>
+                </span>
+                <span t-if="r.stage_label" class="o_btk_chip o_btk_chip_stage" t-out="r.stage_label"/>
+                <i class="fa fa-chevron-right" aria-hidden="true"/>
+            </button>
+        </t>
+    </Dialog>
+</t>
+
+</templates>
