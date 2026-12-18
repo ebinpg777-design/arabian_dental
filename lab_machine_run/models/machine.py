@@ -20,6 +20,9 @@ PREFIX = {'sinter_zr': 'ZS', 'sinter_metal': 'MS', 'metal_print': 'MP', 'mill': 
 # from others. They print multiple works together")
 RUN_BENCHES = {
     'lab_masters.wc_resin_printing': ('printer', False),
+    # the model printed before the work, on the same 3D printers (client, 2026-12-18:
+    # "Model creation (machines print needed in this stage) ... similar to printing")
+    'lab_masters.wc_model_creation': ('printer', False),
     'lab_masters.wc_sintering': ('machine', 'sinter_zr'),
     'lab_masters.wc_metal_sintering': ('machine', 'sinter_metal'),
     'lab_masters.wc_metal_printing': ('machine', 'metal_print'),

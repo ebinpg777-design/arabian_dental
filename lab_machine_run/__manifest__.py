@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 {
     'name': 'Lab Machine Runs',
-    'version': '20.0.1.1.0',
+    'version': '20.0.1.2.0',
     'summary': "Printing and Sintering on the Station Board: many jobs on one machine, started and taken off together",
     'description': """
 A 3D printer or a sintering furnace takes many jobs at once. On the benches

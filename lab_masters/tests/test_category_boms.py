@@ -67,11 +67,12 @@ class TestCategoryBoms(TransactionCase):
         coping = self._service('ZZ METAL COPING', 'CERAMIC')
         self.Loader.make_category_boms(model | tray | bite | essix | rme | implant | coping)
         # cured, then prepared like any model - at its own department's bench
-        self.assertEqual(self._route(model), ['Scanning', 'Designing', 'Printing', 'Light Curing',
+        self.assertEqual(self._route(model), ['Scanning', 'Designing', 'Model Creation', 'Printing', 'Light Curing',
                                               'Acrylic/Model Preparation', 'Final Check', 'Packing'])
-        self.assertEqual(self._route(tray), ['Acrylic/Model Preparation', 'Special Tray',
+        # every acrylic product starts on CAD/CAM (client, 2026-12-18)
+        self.assertEqual(self._route(tray), ['Scanning', 'Designing', 'Model Creation', 'Printing', 'Acrylic/Model Preparation', 'Special Tray',
                                              'Final Check', 'Packing'])
-        self.assertEqual(self._route(bite), ['Acrylic/Model Preparation', 'Wax Bite',
+        self.assertEqual(self._route(bite), ['Scanning', 'Designing', 'Model Creation', 'Printing', 'Acrylic/Model Preparation', 'Wax Bite',
                                              'Final Check', 'Packing'])
         self.assertNotIn('Wire Bending', self._route(essix))
         self.assertIn('Wire Bending', self._route(rme), "an RME is made, its kit aside")
@@ -98,7 +99,8 @@ class TestCategoryBoms(TransactionCase):
         jobs = self.env['mrp.production'].search([('sale_id', '=', order.id)])
         self.assertEqual(len(jobs), 1, "the order raised its job")
         self.assertEqual(jobs.workorder_ids.sorted('sequence').mapped('workcenter_id.name'),
-                         ['Orthodontic/Model Preparation', 'Wire Bending', 'Acrylization',
+                         ['Scanning', 'Designing', 'Model Creation', 'Printing',
+                          'Orthodontic/Model Preparation', 'Wire Bending', 'Acrylization',
                           'Orthodontic/Trimming', 'Final Check', 'Packing'])
 
     def test_case_cost_shows_only_the_costed_routes(self):

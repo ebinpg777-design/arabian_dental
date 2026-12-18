@@ -30,7 +30,7 @@ import re
 from odoo import _, api, models
 from odoo.exceptions import UserError
 
-from .floor_layout import ROUTES
+from .floor_layout import DIGITAL, ROUTES
 
 _logger = logging.getLogger(__name__)
 
@@ -53,10 +53,11 @@ CATEGORY_ROUTE = {
 # (`_floor_model_bench_of`). A special tray and a bite registration are each ONE
 # row of the acrylic sheet, sent and returned on their own before the denture.
 EXTRA_ROUTES = {
-    'model': ['scanning', 'designing', 'printing', 'light_curing', 'model_preparation',
+    'model': ['scanning', 'designing', 'model_creation', 'printing', 'light_curing', 'model_preparation',
               'scooping', 'blocking', 'final_check', 'packing'],
-    'special_tray': ['acrylic_model_preparation', 'special_tray', 'final_check', 'packing'],
-    'bite_registration': ['acrylic_model_preparation', 'wax_bite', 'final_check', 'packing'],
+    # every acrylic product starts on CAD/CAM (client, 2026-12-18; floor_layout.DIGITAL)
+    'special_tray': DIGITAL + ['acrylic_model_preparation', 'special_tray', 'final_check', 'packing'],
+    'bite_registration': DIGITAL + ['acrylic_model_preparation', 'wax_bite', 'final_check', 'packing'],
 }
 
 # The costed product whose minutes a route borrows.

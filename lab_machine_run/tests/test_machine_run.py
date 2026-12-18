@@ -176,3 +176,16 @@ class TestMachineRun(TransactionCase):
         plain = call_kw(self.Station.with_user(self.tech), 'get_station',
                         [self.finishing.id, False, False, '', 'oldest'], {})
         self.assertEqual((plain['run_mode'], plain['machines']), ('none', []))
+
+
+@tagged('post_install', '-at_install')
+class TestModelCreationRuns(TransactionCase):
+
+    def test_model_creation_runs_on_the_3d_printers(self):
+        """(client, 2026-12-18: "Model creation (machines print needed in this stage)
+        ... This stage is also similar to printing stage")"""
+        bench = self.env.ref('lab_masters.wc_model_creation')
+        self.assertEqual(bench.run_mode, 'printer')
+        printers, machines = self.env['lab.station']._run_machines(bench)
+        self.assertEqual(printers, self.env['lab.scan.printer'].search([('state', '=', 'ready')]))
+        self.assertFalse(machines)

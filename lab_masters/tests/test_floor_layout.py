@@ -28,12 +28,12 @@ class TestFloorLayout(TransactionCase):
                      'Acrylic/Model Preparation', 'Metal/Trimming', 'Ceramic/Trimming',
                      'Orthodontic/Trimming', 'Acrylic/Trimming', 'Metal/Polishing',
                      'Acrylic/Polishing', 'Acrylic/Tooth Repaire', 'Acrylic/Repaire', 'Packing',
-                     'Scanning', 'Finishing', 'Checking'):
+                     'Scanning', 'Finishing', 'Checking', 'Model Creation'):
             self.assertIn(name, names)
         for name in ('De Waxing', 'Acrylic/Packing', 'Curing'):
             self.assertNotIn(name, names, "part of Flasking since 2026-12-01")
         self.assertEqual(len(names), len(set(names)), "no two benches share a name")
-        self.assertEqual(len(names), 38)
+        self.assertEqual(len(names), 39)
 
     def test_the_benches_are_the_rows_of_the_sheets(self):
         for key, xmlid, _row, code, _dept, _rate, _shared in BENCHES:
@@ -261,7 +261,8 @@ class TestFloorLayout(TransactionCase):
         steps = order.workorder_ids.filtered(lambda w: w.state != 'cancel').sorted(
             lambda w: (w.sequence, w.id))
         self.assertEqual(steps.mapped('name'),
-                         ['Orthodontic/Model Preparation', 'Casting', 'Acrylization',
+                         ['Scanning', 'Designing', 'Model Creation', 'Printing',
+                          'Orthodontic/Model Preparation', 'Casting', 'Acrylization',
                           'Orthodontic/Trimming', 'Final Check', 'Packing'])
         self.assertEqual(steps[0].state, 'ready', "the case is at its first step")
         self.assertEqual(set(steps[1:].mapped('state')), {'blocked'})
@@ -578,3 +579,136 @@ class TestFloorLayout(TransactionCase):
         self.Loader.merge_open_flasking(productions=job)
         # other jobs of the database may still wait there; this job's do not
         self.assertFalse(job.workorder_ids.filtered(lambda w: w.workcenter_id in merged))
+
+    # ------------------------------ Model Creation, and acrylic + ortho on CAD/CAM
+    def _digital_bom(self, category_name, steps):
+        ref = lambda x: self.env.ref('lab_masters.%s' % x)      # noqa: E731
+        category = self.env['product.category'].search([('name', '=ilike', category_name)], limit=1) \
+            or self.env['product.category'].create({'name': category_name})
+        product = self.env['product.template'].create({'name': 'ZZ %s piece' % category_name,
+                                                       'categ_id': category.id})
+        return self.env['mrp.bom'].create({
+            'product_tmpl_id': product.id,
+            'operation_ids': [(0, 0, {'name': ref(xmlid).name, 'workcenter_id': ref(xmlid).id,
+                                      'sequence': seq * 10, 'time_mode': 'manual',
+                                      'time_cycle_manual': minutes})
+                              for seq, (xmlid, minutes) in enumerate(steps, start=1)]})
+
+    def _denture(self):
+        return self._digital_bom('ACRYLIC', [('wc_acr_model_prep', 6.0), ('wc_teeth_setting', 20.0),
+                                             ('wc_flasking', 30.0), ('wc_quality_control', 2.0)])
+
+    def _names(self, records):
+        return records.sorted(lambda r: (r.sequence, r.id)).mapped('workcenter_id.name')
+
+    def test_model_creation_is_printings_twin(self):
+        """(client, 2026-12-18: "Add a new workcentre Model creation (machines print
+        needed in this stage) before Printing ... similar to printing stage")"""
+        printing = self.env.ref('lab_masters.wc_resin_printing')
+        creation = self.env.ref('lab_masters.wc_model_creation')
+        self.assertEqual((creation.name, creation.code), ('Model Creation', 'CC-07'))
+        self.assertEqual(creation.department_id, printing.department_id, "a CAD/CAM bench")
+        self.assertEqual(creation.users, printing.users, "the same technicians")
+        self.assertEqual(creation.head_user_ids, printing.head_user_ids, "and the same leads")
+        self.assertEqual(creation.costs_hour, printing.costs_hour)
+
+    def test_model_creation_comes_before_printing(self):
+        bom = self.env.ref('lab_masters.bom_metal_ceramic')
+        names = self._names(bom.operation_ids)
+        self.assertEqual(names[names.index('Printing') - 1], 'Model Creation')
+        self.assertEqual(names.count('Model Creation'), 1)
+        without = self.env['mrp.bom'].search([('operation_ids.workcenter_id.name', '=', 'Printing')]).filtered(
+            lambda b: 'Model Creation' not in b.operation_ids.mapped('workcenter_id.name'))
+        self.assertFalse(without, "every bill of materials that prints makes the model first")
+
+    def test_acrylic_and_ortho_start_on_cadcam(self):
+        """(client, 2026-12-18: "Scan, Design, model creation, Print work centre are
+        needed in all products of acrylic, ortho")"""
+        start = ['Scanning', 'Designing', 'Model Creation', 'Printing']
+        for xmlid in ('bom_rpd', 'bom_bps', 'bom_hawleys', 'bom_twin_block', 'bom_banded_rme', 'bom_essix'):
+            self.assertEqual(self._names(self.env.ref('lab_masters.%s' % xmlid).operation_ids)[:4], start, xmlid)
+        denture = self._denture()
+        retainer = self._digital_bom('ORTHODONTIC', [('wc_ortho_model_prep', 5.0), ('wc_wire_bending', 9.0)])
+        crown = self._wax_bom(8.0)
+        before = {bom: self.Loader._floor_labour(bom) for bom in denture | retainer | crown}
+        self.assertTrue(self.Loader._floor_add_model_creation())
+        self.assertFalse(self.Loader._floor_add_model_creation(), "a second run finds nothing")
+        self.assertEqual(self._names(denture.operation_ids), start + [
+            'Acrylic/Model Preparation', 'Teeth Setting', 'Flasking', 'Final Check'])
+        self.assertEqual(self._names(retainer.operation_ids), start + [
+            'Orthodontic/Model Preparation', 'Wire Bending'])
+        self.assertNotIn('Scanning', crown.operation_ids.mapped('workcenter_id.name'),
+                         "a crown keeps its own route")
+        for bom, labour in before.items():
+            self.assertAlmostEqual(self.Loader._floor_labour(bom), labour, places=2,
+                                   msg="no minutes, no cost")
+        for bom in denture | retainer:
+            self.assertEqual(bom.operation_ids.mapped('name'), bom.operation_ids.mapped('workcenter_id.name'))
+            self.assertGreater(min(bom.operation_ids.mapped('sequence')), 0,
+                               "a step numbered 0 would come last on the job")
+
+    def test_a_denture_is_still_acrylics_job(self):
+        job = self.env['mrp.production'].create({
+            'product_id': self.env.ref('lab_masters.bom_rpd').product_tmpl_id.product_variant_id.id,
+            'bom_id': self.env.ref('lab_masters.bom_rpd').id, 'product_qty': 1})
+        job.action_confirm()
+        self.assertEqual(self._names(job.workorder_ids)[0], 'Scanning')
+        self.assertEqual(job.department_id, self.env.ref('lab_masters.dept_acrylic'))
+
+    def _confirmed(self, bom):
+        job = self.env['mrp.production'].create({
+            'product_id': bom.product_tmpl_id.product_variant_id.id, 'bom_id': bom.id, 'product_qty': 1})
+        job.action_confirm()
+        return job
+
+    def test_an_untouched_denture_on_the_floor_goes_to_cadcam_first(self):
+        bom = self._denture()
+        job = self._confirmed(bom)
+        self.Loader._floor_add_model_creation()
+        self.assertFalse(self.Loader.add_open_model_creation(productions=job))
+        self.assertFalse(self.Loader.add_open_model_creation(productions=job), "and only once")
+        job.invalidate_recordset()
+        steps = job.workorder_ids.sorted(lambda w: (w.sequence, w.id))
+        self.assertEqual(steps.mapped('workcenter_id.name'), self._names(bom.operation_ids))
+        self.assertEqual(steps[0].state, 'ready', "it is scanned first")
+        for later, earlier in zip(steps[1:], steps[:-1]):
+            self.assertEqual(later.blocked_by_workorder_ids, earlier,
+                             "%s waits for %s" % (later.name, earlier.name))
+            self.assertEqual(later.state, 'blocked', later.name)
+        self.assertEqual(steps.operation_id, bom.operation_ids, "each step is its operation's")
+        self.assertFalse(job.is_outdated_bom)
+
+    def test_a_denture_being_worked_is_left_as_it_is(self):
+        job = self._confirmed(self._denture())
+        job.workorder_ids.sorted(lambda w: (w.sequence, w.id))[0].write({'state': 'done'})
+        self.Loader._floor_add_model_creation()
+        self.Loader.add_open_model_creation(productions=job)
+        self.assertNotIn('Scanning', job.workorder_ids.mapped('workcenter_id.name'))
+
+    def test_a_crown_waiting_at_printing_makes_its_model_first(self):
+        ref = lambda x: self.env.ref('lab_masters.%s' % x)      # noqa: E731
+        bom = self._digital_bom('METAL CERAMIC', [('wc_scanning', 5.0), ('wc_designing', 10.0),
+                                                  ('wc_resin_printing', 3.0), ('wc_light_curing', 2.0)])
+        job = self._confirmed(bom)
+        steps = job.workorder_ids.sorted(lambda w: (w.sequence, w.id))
+        steps[:2].write({'state': 'done'})
+        job.workorder_ids.invalidate_recordset(['state'])
+        printing = steps.filtered(lambda w: w.workcenter_id == ref('wc_resin_printing'))
+        self.assertEqual(printing.state, 'ready')
+        self.Loader._floor_add_model_creation()
+        self.assertFalse(self.Loader.add_open_model_creation(productions=job))
+        job.invalidate_recordset()
+        creation = job.workorder_ids.filtered(lambda w: w.workcenter_id == ref('wc_model_creation'))
+        self.assertEqual(creation.state, 'ready', "Designing is finished")
+        self.assertEqual(printing.blocked_by_workorder_ids, creation, "Printing waits for the model")
+        self.assertEqual(printing.state, 'blocked')
+        self.assertEqual(self._names(job.workorder_ids),
+                         ['Scanning', 'Designing', 'Model Creation', 'Printing', 'Light Curing'])
+
+    def test_a_print_already_on_a_printer_is_left_as_it_is(self):
+        bom = self._digital_bom('METAL CERAMIC', [('wc_designing', 10.0), ('wc_resin_printing', 3.0)])
+        job = self._confirmed(bom)
+        job.workorder_ids.filtered(lambda w: w.workcenter_id.name == 'Printing').write({'state': 'progress'})
+        self.Loader._floor_add_model_creation()
+        self.Loader.add_open_model_creation(productions=job)
+        self.assertNotIn('Model Creation', job.workorder_ids.mapped('workcenter_id.name'))

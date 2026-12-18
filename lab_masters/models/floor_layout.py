@@ -69,6 +69,11 @@ BENCHES = [
     # ---- CAD / CAM: the white sheet's "3D" column and the blue sheet
     ('scanning', 'wc_scanning', 'Scanning', 'CC-01', 'dept_cadcam', 0.0, False),
     ('designing', 'wc_designing', 'Designing', 'CC-02', 'dept_cadcam', 0.0, False),
+    # the model printed before the work is printed, on the same 3D printers and in runs
+    # as Printing is (client, 2026-12-18: "Add a new workcentre Model creation (machines
+    # print needed in this stage) before Printing in all BoMs and open MOs. This stage
+    # is also similar to printing stage")
+    ('model_creation', 'wc_model_creation', 'Model Creation', 'CC-07', 'dept_cadcam', 0.0, False),
     ('printing', 'wc_resin_printing', 'Printing', 'CC-03', 'dept_cadcam', 0.0, False),
     ('light_curing', 'wc_light_curing', 'Light Curing', 'CC-04', 'dept_cadcam', 0.0, False),
     ('milling', 'wc_milling', 'Milling', 'CC-05', 'dept_cadcam', 0.0, False),
@@ -205,29 +210,36 @@ STAGE_OF = {
 
 FOOT = ['final_check', 'packing']
 
+# Every acrylic and orthodontic product starts on CAD/CAM: scanned, designed, its model
+# made and the work printed, before its own model preparation (client, 2026-12-18:
+# "Scan, Design, model creation, Print work centre are needed in all products of
+# acrylic, ortho"). No light curing: it was not asked for.
+DIGITAL = ['scanning', 'designing', 'model_creation', 'printing']
+DIGITAL_CATEGORIES = ('ACRYLIC', 'ORTHODONTIC')
+
 # The rows of each sheet, in the order the sheet prints them.
 ROUTES = {
     # the blue sheet
     'zirconia': ['model_preparation', 'scooping', 'blocking', 'scanning', 'designing', 'milling', 'sintering',
                  'opaque', 'buildup', 'ceramic_trimming', 'ceramic_finishing'] + FOOT,
     # the white sheet, every section of it
-    'metal_ceramic': ['model_preparation', 'scooping', 'blocking', 'scanning', 'designing', 'printing', 'light_curing',
+    'metal_ceramic': ['model_preparation', 'scooping', 'blocking', 'scanning', 'designing', 'model_creation', 'printing', 'light_curing',
                       'spruing', 'investing', 'wax_checking', 'metal_sintering', 'casting', 'metal_printing', 'metal_trimming', 'metal_polishing',
                       'opaque', 'buildup', 'ceramic_trimming', 'ceramic_finishing'] + FOOT,
     # the white sheet without its ceramic section
-    'full_metal': ['model_preparation', 'scooping', 'blocking', 'scanning', 'designing', 'printing', 'light_curing',
+    'full_metal': ['model_preparation', 'scooping', 'blocking', 'scanning', 'designing', 'model_creation', 'printing', 'light_curing',
                    'spruing', 'investing', 'wax_checking', 'metal_sintering', 'casting', 'metal_printing', 'metal_trimming', 'metal_polishing'] + FOOT,
     # pressed, not cast: the press is the casting of it, and there is no metal to polish
-    'pressed': ['model_preparation', 'scooping', 'blocking', 'scanning', 'designing', 'printing', 'light_curing',
+    'pressed': ['model_preparation', 'scooping', 'blocking', 'scanning', 'designing', 'model_creation', 'printing', 'light_curing',
                 'spruing', 'investing', 'wax_checking', 'metal_sintering', 'casting', 'metal_printing', 'metal_trimming',
                 'opaque', 'buildup', 'ceramic_trimming', 'ceramic_finishing'] + FOOT,
     # the yellow sheet
-    'orthodontic': ['ortho_model_preparation', 'wire_bending', 'acrylization',
-                    'ortho_trimming'] + FOOT,
+    'orthodontic': DIGITAL + ['ortho_model_preparation', 'wire_bending', 'acrylization',
+                              'ortho_trimming'] + FOOT,
     # an Essix splint is formed and trimmed: there is no wire in it
-    'splint': ['ortho_model_preparation', 'acrylization', 'ortho_trimming'] + FOOT,
+    'splint': DIGITAL + ['ortho_model_preparation', 'acrylization', 'ortho_trimming'] + FOOT,
     # the pink sheet
-    'acrylic': ['acrylic_model_preparation', 'special_tray', 'wax_bite', 'teeth_setting',
+    'acrylic': DIGITAL + ['acrylic_model_preparation', 'special_tray', 'wax_bite', 'teeth_setting',
                 'trail_carving', 'acrylic_wax_up', 'flasking', 'acrylic_trimming',
                 'acrylic_polishing'] + FOOT,
 }
@@ -530,7 +542,10 @@ class LabMastersLoader(models.AbstractModel):
         the one before it. Where there is no room, `step` and everything after it
         move down ten first."""
         earlier = steps.filtered(lambda s: (s.sequence, s.id) < (step.sequence, step.id))
-        floor = max(earlier.mapped('sequence')) if earlier else -10
+        # never 0 or less in front of the first: core gives a job's step made from an
+        # operation numbered 0 the number 100 (`mrp.workorder._compute_sequence`), so
+        # it would come last, not first
+        floor = max(earlier.mapped('sequence')) if earlier else 0
         if step.sequence - floor < 2:
             for other in steps.filtered(lambda s: (s.sequence, s.id) >= (step.sequence, step.id)):
                 other.sequence += 10
@@ -673,6 +688,68 @@ class LabMastersLoader(models.AbstractModel):
         _logger.info("lab_masters: Checking added after Investing in %s bills of materials",
                      len(boms))
         return len(boms)
+
+    # ------------------------------------------- Model Creation, and CAD/CAM first
+    @api.model
+    def _floor_is_digital(self, template):
+        """An acrylic or orthodontic product: it starts on CAD/CAM (DIGITAL)."""
+        return ' '.join((template.categ_id.name or '').upper().split()) in DIGITAL_CATEGORIES
+
+    @api.model
+    def _floor_add_model_creation(self):
+        """Model Creation right before Printing in every bill of materials that
+        prints, and every acrylic and orthodontic product started on CAD/CAM -
+        Scanning, Designing, Model Creation, Printing - before its own model
+        preparation (client, 2026-12-18). A CAD/CAM bench, the twin of Printing:
+        the same technicians and leads, rate, calendar and cost centre. No minutes
+        on any step it adds - nobody has timed them - so no product's cost moves.
+        A bill of materials that has the steps already is left alone. Returns how
+        many were changed."""
+        benches = self._floor_benches()
+        printing, creation = benches['printing'], benches['model_creation']
+        self._floor_twin(creation, printing)
+        Operation = self.env['mrp.routing.workcenter'].sudo()
+        Bom = self.env['mrp.bom'].sudo()
+        changed = Bom
+
+        def add(bom, bench, sequence):
+            made = Operation.create({
+                'bom_id': bom.id, 'name': bench.name, 'workcenter_id': bench.id,
+                'sequence': sequence, 'time_mode': 'manual', 'time_cycle_manual': 0.0,
+            })
+            bom.invalidate_recordset(['operation_ids'])
+            return made
+
+        for bom in Bom.search([('operation_ids.workcenter_id', '=', printing.id)]):
+            if creation in bom.operation_ids.workcenter_id:
+                continue
+            first_print = bom.operation_ids.filtered(lambda o: o.workcenter_id == printing).sorted(
+                lambda o: (o.sequence, o.id))[:1]
+            add(bom, creation, self._floor_slot_before(bom.operation_ids, first_print))
+            changed |= bom
+
+        digital = [benches[key] for key in DIGITAL]
+        for bom in Bom.search([]).filtered(lambda b: self._floor_is_digital(b.product_tmpl_id)):
+            if all(bench in bom.operation_ids.workcenter_id for bench in digital):
+                continue
+            previous = None
+            for bench in digital:
+                ops = bom.operation_ids.sorted(lambda o: (o.sequence, o.id))
+                have = ops.filtered(lambda o: o.workcenter_id == bench)[:1]
+                if have:
+                    previous = have
+                    continue
+                if previous:
+                    sequence = self._floor_slot_after(bom.operation_ids, previous)
+                elif ops:
+                    sequence = self._floor_slot_before(bom.operation_ids, ops[:1])
+                else:
+                    sequence = 10
+                previous = add(bom, bench, sequence)
+            changed |= bom
+        _logger.info("lab_masters: Model Creation before Printing, and acrylic and orthodontic "
+                     "products started on CAD/CAM, in %s bills of materials", len(changed))
+        return len(changed)
 
     # ------------------------------------------- the jobs already on the floor
     @api.model
@@ -899,6 +976,80 @@ class LabMastersLoader(models.AbstractModel):
             self._floor_insert_step(
                 step, checking, ops.filtered(lambda o: o.workcenter_id == checking)[:1])
             self._floor_job_is_current(step.production_id)
+        return max(0, len(todo) - (limit or len(todo)))
+
+    @api.model
+    def _floor_model_creation_todo(self, job, benches):
+        """What `add_open_model_creation` does to one job: [(chain, action)], where
+        action is 'print' (Model Creation before its Printing) or 'digital' (the
+        CAD/CAM steps in front of it). Only steps nobody has started are moved."""
+        printing, creation = benches['printing'], benches['model_creation']
+        digital = [benches[key] for key in DIGITAL]
+        has_arch = 'arch' in job.workorder_ids._fields
+        accepted = 'accepted_at' in job.workorder_ids._fields
+        steps = job.workorder_ids.filtered(lambda w: w.state != 'cancel')
+        chains = {}
+        for step in steps.sorted(lambda w: (w.sequence, w.id)):
+            chains.setdefault((step.arch or '') if has_arch else '', []).append(step)
+
+        def untouched(step):
+            return step.state not in ('progress', 'done') and not (accepted and step.accepted_at)
+
+        todo = []
+        for chain in chains.values():
+            benches_in = {step.workcenter_id for step in chain}
+            if self._floor_is_digital(job.product_id.product_tmpl_id) \
+                    and not all(bench in benches_in for bench in digital) and untouched(chain[0]):
+                todo.append((chain, 'digital'))
+                continue
+            prints = [step for step in chain if step.workcenter_id == printing]
+            if prints and creation not in benches_in and untouched(prints[0]):
+                todo.append((chain, 'print'))
+        return todo
+
+    @api.model
+    def add_open_model_creation(self, limit=None, productions=None):
+        """The jobs on the floor, as their bills of materials now are: Model Creation
+        before a Printing nobody has started, and an acrylic or orthodontic job that
+        nobody has started yet put on Scanning, Designing, Model Creation and
+        Printing first, in each arch. A job already being worked is left as it is.
+        Returns how many jobs are left to do."""
+        benches = self._floor_benches()
+        printing = benches['printing']
+        digital = [benches[key] for key in DIGITAL]
+        Production = self.env['mrp.production'].sudo()
+        domain = [('state', 'in', ('draft',) + OPEN_MO_STATES)]
+        if productions is not None:
+            domain.append(('id', 'in', productions.ids))
+        jobs = Production.search(domain, order='id desc')
+        candidates = jobs.filtered(
+            lambda j: printing in j.workorder_ids.workcenter_id
+            or self._floor_is_digital(j.product_id.product_tmpl_id))
+        todo = [(job, plan) for job in candidates
+                for plan in [self._floor_model_creation_todo(job, benches)] if plan]
+        for job, plan in (todo[:limit] if limit else todo):
+            ops = job.bom_id.operation_ids
+
+            def operation(bench):
+                return ops.filtered(lambda o: o.workcenter_id == bench)[:1]
+
+            for chain, action in plan:
+                if action == 'print':
+                    first_print = next(s for s in chain if s.workcenter_id == printing)
+                    self._floor_insert_step_before(first_print, benches['model_creation'],
+                                                   operation(benches['model_creation']))
+                    continue
+                previous = None
+                for bench in digital:
+                    have = next((s for s in chain if s.workcenter_id == bench), None)
+                    if have:
+                        previous = have
+                    elif previous:
+                        previous = self._floor_insert_step(previous, bench, operation(bench))
+                    else:
+                        previous = self._floor_insert_step_before(chain[0], bench, operation(bench))
+            job.invalidate_recordset(['workorder_ids'])
+            self._floor_job_is_current(job)
         return max(0, len(todo) - (limit or len(todo)))
 
     # ------------------------------------- Flasking, De Waxing, Packing, Curing as one
