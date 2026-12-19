@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="view_workcenter_form_optional" model="ir.ui.view">
+        <field name="name">mrp.workcenter.form.optional</field>
+        <field name="model">mrp.workcenter</field>
+        <field name="inherit_id" ref="lab_workcenter_scan.view_workcenter_form_scan"/>
+        <field name="arch" type="xml">
+            <!-- Milling, Model Creation, Printing: steps a job may not need. The
+                 bench before asks which ones it does. (client, 2026-12-19) -->
+            <field name="is_finisher" position="after">
+                <field name="optional_step"/>
+            </field>
+        </field>
+    </record>
+</odoo>

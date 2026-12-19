@@ -214,7 +214,11 @@ FOOT = ['final_check', 'packing']
 # made and the work printed, before its own model preparation (client, 2026-12-18:
 # "Scan, Design, model creation, Print work centre are needed in all products of
 # acrylic, ortho"). No light curing: it was not asked for.
-DIGITAL = ['scanning', 'designing', 'model_creation', 'printing']
+# Milling right after Designing, wherever a job is designed (client, 2026-12-19:
+# "Add operation Milling after designing in all MOs and BoMs has designing
+# operation"). Milling, Model Creation and Printing are optional: the bench that
+# hands the job on says which of them it needs (lab_optional_steps).
+DIGITAL = ['scanning', 'designing', 'milling', 'model_creation', 'printing']
 DIGITAL_CATEGORIES = ('ACRYLIC', 'ORTHODONTIC')
 
 # The rows of each sheet, in the order the sheet prints them.
@@ -223,14 +227,14 @@ ROUTES = {
     'zirconia': ['model_preparation', 'scooping', 'blocking', 'scanning', 'designing', 'milling', 'sintering',
                  'opaque', 'buildup', 'ceramic_trimming', 'ceramic_finishing'] + FOOT,
     # the white sheet, every section of it
-    'metal_ceramic': ['model_preparation', 'scooping', 'blocking', 'scanning', 'designing', 'model_creation', 'printing', 'light_curing',
+    'metal_ceramic': ['model_preparation', 'scooping', 'blocking', 'scanning', 'designing', 'milling', 'model_creation', 'printing', 'light_curing',
                       'spruing', 'investing', 'wax_checking', 'metal_sintering', 'casting', 'metal_printing', 'metal_trimming', 'metal_polishing',
                       'opaque', 'buildup', 'ceramic_trimming', 'ceramic_finishing'] + FOOT,
     # the white sheet without its ceramic section
-    'full_metal': ['model_preparation', 'scooping', 'blocking', 'scanning', 'designing', 'model_creation', 'printing', 'light_curing',
+    'full_metal': ['model_preparation', 'scooping', 'blocking', 'scanning', 'designing', 'milling', 'model_creation', 'printing', 'light_curing',
                    'spruing', 'investing', 'wax_checking', 'metal_sintering', 'casting', 'metal_printing', 'metal_trimming', 'metal_polishing'] + FOOT,
     # pressed, not cast: the press is the casting of it, and there is no metal to polish
-    'pressed': ['model_preparation', 'scooping', 'blocking', 'scanning', 'designing', 'model_creation', 'printing', 'light_curing',
+    'pressed': ['model_preparation', 'scooping', 'blocking', 'scanning', 'designing', 'milling', 'model_creation', 'printing', 'light_curing',
                 'spruing', 'investing', 'wax_checking', 'metal_sintering', 'casting', 'metal_printing', 'metal_trimming',
                 'opaque', 'buildup', 'ceramic_trimming', 'ceramic_finishing'] + FOOT,
     # the yellow sheet
@@ -751,6 +755,32 @@ class LabMastersLoader(models.AbstractModel):
                      "products started on CAD/CAM, in %s bills of materials", len(changed))
         return len(changed)
 
+    @api.model
+    def _floor_add_milling(self):
+        """Milling right after Designing in every bill of materials that designs
+        (client, 2026-12-19). The bench is the one the zirconia already mill on,
+        with its own people. No minutes on any step added - nobody has timed it,
+        and it is optional - so no product's cost moves. A bill of materials that
+        mills already is left alone. Returns how many were changed."""
+        benches = self._floor_benches()
+        designing, milling = benches['designing'], benches['milling']
+        Operation = self.env['mrp.routing.workcenter'].sudo()
+        boms = self.env['mrp.bom'].sudo().search(
+            [('operation_ids.workcenter_id', '=', designing.id)])
+        boms = boms.filtered(lambda b: milling not in b.operation_ids.workcenter_id)
+        for bom in boms:
+            design = bom.operation_ids.filtered(lambda o: o.workcenter_id == designing).sorted(
+                lambda o: (o.sequence, o.id))[-1:]
+            Operation.create({
+                'bom_id': bom.id, 'name': milling.name, 'workcenter_id': milling.id,
+                'sequence': self._floor_slot_after(bom.operation_ids, design),
+                'time_mode': 'manual', 'time_cycle_manual': 0.0,
+            })
+            bom.invalidate_recordset(['operation_ids'])
+        _logger.info("lab_masters: Milling added after Designing in %s bills of materials",
+                     len(boms))
+        return len(boms)
+
     # ------------------------------------------- the jobs already on the floor
     @api.model
     def _floor_insert_step(self, after, bench, operation, minutes=0.0):
@@ -1048,6 +1078,50 @@ class LabMastersLoader(models.AbstractModel):
                         previous = self._floor_insert_step(previous, bench, operation(bench))
                     else:
                         previous = self._floor_insert_step_before(chain[0], bench, operation(bench))
+            job.invalidate_recordset(['workorder_ids'])
+            self._floor_job_is_current(job)
+        return max(0, len(todo) - (limit or len(todo)))
+
+    @api.model
+    def add_open_milling(self, limit=None, productions=None):
+        """The jobs on the floor that are still to be designed get Milling right
+        after their Designing, in each arch. A job already past Designing has been
+        decided (Milling is optional, chosen when Designing hands the job on), so
+        it is left as it is. Returns how many jobs are left to do."""
+        benches = self._floor_benches()
+        designing, milling = benches['designing'], benches['milling']
+        Production = self.env['mrp.production'].sudo()
+        domain = [('state', 'in', ('draft',) + OPEN_MO_STATES),
+                  ('workorder_ids.workcenter_id', '=', designing.id)]
+        if productions is not None:
+            domain.append(('id', 'in', productions.ids))
+        has_arch = 'arch' in self.env['mrp.workorder']._fields
+
+        def plan(job):
+            chains = {}
+            for step in job.workorder_ids.filtered(lambda w: w.state != 'cancel').sorted(
+                    lambda w: (w.sequence, w.id)):
+                chains.setdefault((step.arch or '') if has_arch else '', []).append(step)
+            out = []
+            for chain in chains.values():
+                if any(step.workcenter_id == milling for step in chain):
+                    continue
+                designs = [step for step in chain if step.workcenter_id == designing]
+                if designs and designs[-1].state != 'done':
+                    out.append(designs[-1])
+            return out
+
+        todo = [(job, steps) for job in Production.search(domain, order='id desc')
+                for steps in [plan(job)] if steps]
+        Workorder = self.env['mrp.workorder'].sudo()
+        for job, steps in (todo[:limit] if limit else todo):
+            # One job at a time, out of the prefetch of every open job: an insert
+            # clears the job's steps from the cache, and reading them again would
+            # fetch the steps of all of them, once per job.
+            job = Production.browse(job.id)
+            operation = job.bom_id.operation_ids.filtered(lambda o: o.workcenter_id == milling)[:1]
+            for design in steps:
+                self._floor_insert_step(Workorder.browse(design.id), milling, operation)
             job.invalidate_recordset(['workorder_ids'])
             self._floor_job_is_current(job)
         return max(0, len(todo) - (limit or len(todo)))

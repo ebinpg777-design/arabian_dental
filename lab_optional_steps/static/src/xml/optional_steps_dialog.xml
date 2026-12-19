@@ -1,0 +1,97 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<templates xml:space="preserve">
+
+<t t-name="lab_optional_steps.OptionalStepsDialog">
+    <Dialog title="'What does this job need next?'" size="'md'" footer="false" contentClass="'o_os_dlg'">
+        <!-- The job, so a bench holding three cards knows which one this is. -->
+        <div class="o_os_job">
+            <div class="o_os_job_top">
+                <span class="o_os_mo" t-out="this.job.production or this.job.name"/>
+                <span t-if="this.job.order" class="o_os_chip" t-out="this.job.order"/>
+                <span t-if="this.job.ul" class="o_os_chip o_os_chip_arch" t-out="this.job.ul"/>
+            </div>
+            <div t-if="this.job.patient or this.job.clinic" class="o_os_case">
+                <strong t-if="this.job.patient" t-out="this.job.patient"/>
+                <t t-if="this.job.patient and this.job.clinic"> · </t>
+                <span t-if="this.job.clinic" t-out="this.job.clinic"/>
+            </div>
+            <div t-if="this.job.product" class="o_os_product" t-out="this.job.product"/>
+        </div>
+
+        <!-- The road, top to bottom: the step finishing now, the optional steps,
+             and where it goes after them. -->
+        <ol class="o_os_road">
+            <li class="o_os_stop o_os_stop_now">
+                <span class="o_os_dot"><i class="fa fa-check" title="Finishing now"/></span>
+                <span class="o_os_stop_name" t-out="this.props.ask.step"/>
+                <span class="o_os_stop_note">finishing now</span>
+            </li>
+            <li t-foreach="this.steps" t-as="step" t-key="step.id" class="o_os_opt">
+                <button type="button" class="o_os_tile"
+                        t-att-class="{ o_os_on: this.isNeeded(step), o_os_off: !this.isNeeded(step) }"
+                        t-att-aria-pressed="this.isNeeded(step) ? 'true' : 'false'"
+                        t-att-disabled="this.state.busy"
+                        t-on-click="() => this.toggle(step)">
+                    <span class="o_os_key" t-out="step_index + 1"/>
+                    <span class="o_os_icon"><i t-att-class="'fa ' + step.icon" t-att-title="step.name"/></span>
+                    <span class="o_os_tile_text">
+                        <span class="o_os_tile_name" t-out="step.name"/>
+                        <span class="o_os_tile_sub">
+                            <t t-out="step.code"/>
+                            <t t-if="step.hint"> · <t t-out="step.hint"/></t>
+                            <t t-if="!step.needed and step.skipped_by"> · skipped by <t t-out="step.skipped_by"/></t>
+                        </span>
+                    </span>
+                    <span class="o_os_pill">
+                        <t t-if="this.isNeeded(step)"><i class="fa fa-check me-1" title="Needed"/>Needed</t>
+                        <t t-else=""><i class="fa fa-minus-circle me-1" title="Skip"/>Skip</t>
+                    </span>
+                </button>
+            </li>
+            <li class="o_os_stop o_os_stop_then">
+                <span class="o_os_dot"><i class="fa fa-flag-o" title="Then"/></span>
+                <span class="o_os_stop_name" t-out="this.then"/>
+                <span class="o_os_stop_note">then</span>
+            </li>
+        </ol>
+
+        <div class="o_os_quick">
+            <button type="button" class="o_os_qbtn" t-att-class="{ o_os_qbtn_on: this.allNeeded }"
+                    t-att-disabled="this.state.busy" t-on-click="() => this.setAll(true)">
+                <i class="fa fa-check-square-o me-1" title="All"/>All needed
+            </button>
+            <button type="button" class="o_os_qbtn" t-att-class="{ o_os_qbtn_on: this.noneNeeded }"
+                    t-att-disabled="this.state.busy" t-on-click="() => this.setAll(false)">
+                <i class="fa fa-fast-forward me-1" title="None"/>None — straight to <t t-out="this.then"/>
+            </button>
+        </div>
+
+        <!-- Read back, in words, before it is done. -->
+        <div class="o_os_sum" t-att-class="{ o_os_sum_skip: this.skipped.length }" role="status">
+            <div>
+                <i class="fa fa-share me-1" title="Next"/>
+                Goes to <strong t-out="this.goesTo"/> next.
+            </div>
+            <div t-if="this.skipped.length" class="o_os_sum_skipped">
+                <i class="fa fa-minus-circle me-1" title="Skipped"/>
+                Skipped: <strong t-out="this.skipped.map((s) => s.name).join(', ')"/>
+            </div>
+        </div>
+
+        <div t-if="this.state.error" class="o_os_err" role="alert" t-out="this.state.error"/>
+
+        <div class="o_os_foot">
+            <button type="button" class="o_os_go" t-att-disabled="this.state.busy"
+                    t-on-click="() => this.confirm()">
+                <i t-att-class="this.state.busy ? 'fa fa-spinner fa-spin me-2' : 'fa fa-arrow-right me-2'" title="Hand on"/>
+                <t t-out="this.buttonLabel"/>
+            </button>
+            <button type="button" class="o_os_later" t-att-disabled="this.state.busy"
+                    t-on-click="() => this.props.close()">
+                Not now
+            </button>
+        </div>
+    </Dialog>
+</t>
+
+</templates>

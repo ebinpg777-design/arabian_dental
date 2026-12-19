@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <!-- The steps of a job, on its manufacturing order: a skipped step says so,
+         and by whom, and the office can bring it back while the job has not gone
+         past it. -->
+    <record id="workorder_list_mo_form_optional" model="ir.ui.view">
+        <field name="name">mrp.workorder.list.mo.form.optional</field>
+        <field name="model">mrp.workorder</field>
+        <field name="inherit_id" ref="mrp.mrp_production_workorder_tree_editable_view_mo_form"/>
+        <field name="arch" type="xml">
+            <xpath expr="//list" position="attributes">
+                <attribute name="decoration-muted">lab_skipped</attribute>
+            </xpath>
+            <xpath expr="//list/field[@name='state']" position="after">
+                <field name="lab_skipped" column_invisible="1"/>
+                <field name="lab_skipped_by_id" string="Skipped By" optional="show"
+                       invisible="not lab_skipped" readonly="1"/>
+                <button name="action_lab_bring_back" type="object" string="Bring back"
+                        icon="fa-undo" class="btn-link"
+                        invisible="not lab_skipped or parent.state in ('done', 'cancel')"
+                        confirm="Put this step back on the job? It becomes a step the job must go through again."/>
+            </xpath>
+        </field>
+    </record>
+</odoo>

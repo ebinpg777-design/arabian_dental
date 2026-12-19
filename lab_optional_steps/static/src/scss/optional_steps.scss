@@ -1,0 +1,239 @@
+// "What does this job need next?" - the Station Board's optional-steps question.
+// Flat, in the board's own colours (lab_workcenter_scan board.scss): teal is the
+// bench's own act, amber a decision, nothing in gradients.
+
+$os-ink:    #1c2530;
+$os-mute:   #5b6675;
+$os-line:   #dfe4ec;
+$os-ctl:    #c7cfda;
+$os-soft:   #f7f8fb;
+$os-teal:   #0d7c8a;
+$os-teal-d: #0a5f6b;
+$os-teal-t: #e0f2f4;
+$os-amber:  #b45309;
+$os-amber-t:#fdf0d5;
+$os-green:  #1b7f4d;
+$os-green-t:#e2f4ea;
+$os-red:    #b3261e;
+$os-red-t:  #fde9e7;
+
+.o_os_dlg {
+    color: $os-ink;
+    font-size: 15px;
+
+    .modal-body { padding: 1rem 1.125rem 1.125rem; }
+
+    .o_os_job {
+        padding: .625rem .75rem;
+        border: 1px solid $os-line;
+        border-radius: 12px;
+        background: $os-soft;
+        margin-bottom: .875rem;
+    }
+    .o_os_job_top { display: flex; flex-wrap: wrap; gap: .375rem; align-items: center; }
+    .o_os_mo { font-weight: 700; font-size: 17px; margin-right: .25rem; }
+    .o_os_chip {
+        padding: 1px 8px;
+        border-radius: 999px;
+        border: 1px solid $os-ctl;
+        background: #fff;
+        font-size: 13px;
+        font-weight: 600;
+    }
+    .o_os_chip_arch { border-color: $os-teal; color: $os-teal-d; background: $os-teal-t; }
+    .o_os_case { margin-top: .25rem; }
+    .o_os_product { color: $os-mute; font-size: 14px; margin-top: .125rem; }
+
+    // ---- the road
+    .o_os_road {
+        list-style: none;
+        margin: 0 0 .75rem;
+        padding: 0 0 0 1.5rem;
+        position: relative;
+        // the line the stops hang on
+        &::before {
+            content: "";
+            position: absolute;
+            left: .6875rem;
+            top: .875rem;
+            bottom: .875rem;
+            border-left: 2px dashed $os-ctl;
+        }
+        > li { position: relative; }
+        > li + li { margin-top: .5rem; }
+    }
+    .o_os_stop {
+        display: flex;
+        align-items: center;
+        gap: .5rem;
+        min-height: 2rem;
+        padding-left: .5rem;
+    }
+    .o_os_dot {
+        position: absolute;
+        left: -1.5rem;
+        width: 1.5rem;
+        height: 1.5rem;
+        border-radius: 50%;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 12px;
+        background: #fff;
+        border: 2px solid $os-ctl;
+        color: $os-mute;
+    }
+    .o_os_stop_now .o_os_dot { border-color: $os-green; background: $os-green; color: #fff; }
+    .o_os_stop_then .o_os_dot { border-color: $os-ink; color: $os-ink; }
+    .o_os_stop_name { font-weight: 700; }
+    .o_os_stop_note { color: $os-mute; font-size: 13px; }
+
+    // ---- an optional step: the whole tile is the switch
+    .o_os_opt::before {
+        content: "";
+        position: absolute;
+        left: -1.125rem;
+        top: 50%;
+        width: .75rem;
+        height: .75rem;
+        margin-top: -.375rem;
+        border-radius: 50%;
+        background: #fff;
+        border: 2px solid $os-ctl;
+    }
+    .o_os_opt:has(.o_os_on)::before { border-color: $os-teal; background: $os-teal; }
+
+    .o_os_tile {
+        width: 100%;
+        min-height: 4rem;
+        display: flex;
+        align-items: center;
+        gap: .75rem;
+        padding: .625rem .75rem;
+        border-radius: 12px;
+        border: 2px solid $os-ctl;
+        background: #fff;
+        color: $os-ink;
+        text-align: left;
+        cursor: pointer;
+        transition: border-color .12s, background-color .12s;
+        &:focus-visible { outline: 3px solid rgba($os-teal, .35); outline-offset: 2px; }
+        &[disabled] { cursor: wait; }
+    }
+    .o_os_key {
+        flex: 0 0 auto;
+        width: 1.5rem;
+        height: 1.5rem;
+        border-radius: 6px;
+        border: 1px solid $os-ctl;
+        color: $os-mute;
+        font-size: 12px;
+        font-weight: 700;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+    }
+    .o_os_icon {
+        flex: 0 0 auto;
+        width: 2.5rem;
+        height: 2.5rem;
+        border-radius: 10px;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 18px;
+    }
+    .o_os_tile_text { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; }
+    .o_os_tile_name { font-size: 17px; font-weight: 700; line-height: 1.2; }
+    .o_os_tile_sub { color: $os-mute; font-size: 13px; }
+    .o_os_pill {
+        flex: 0 0 auto;
+        padding: .3125rem .75rem;
+        border-radius: 999px;
+        font-size: 14px;
+        font-weight: 700;
+        white-space: nowrap;
+    }
+
+    .o_os_on {
+        border-color: $os-teal;
+        background: $os-teal-t;
+        .o_os_icon { background: $os-teal; color: #fff; }
+        .o_os_pill { background: $os-teal; color: #fff; }
+        .o_os_key { border-color: $os-teal; color: $os-teal-d; }
+    }
+    .o_os_off {
+        border-style: dashed;
+        background: #fff;
+        .o_os_icon { background: $os-soft; color: $os-mute; }
+        .o_os_tile_name { color: $os-mute; text-decoration: line-through; }
+        .o_os_pill { background: $os-amber-t; color: $os-amber; border: 1px solid rgba($os-amber, .35); }
+    }
+
+    // ---- quick choices
+    .o_os_quick { display: flex; flex-wrap: wrap; gap: .5rem; margin-bottom: .75rem; }
+    .o_os_qbtn {
+        min-height: 2.5rem;
+        padding: .375rem .875rem;
+        border-radius: 999px;
+        border: 1px solid $os-ctl;
+        background: #fff;
+        color: $os-ink;
+        font-weight: 600;
+        font-size: 14px;
+    }
+    .o_os_qbtn_on { border-color: $os-ink; background: $os-ink; color: #fff; }
+
+    // ---- the answer, read back
+    .o_os_sum {
+        padding: .625rem .75rem;
+        border-radius: 10px;
+        border-left: 4px solid $os-teal;
+        background: $os-teal-t;
+        margin-bottom: .75rem;
+        line-height: 1.4;
+    }
+    .o_os_sum_skip { border-left-color: $os-amber; background: $os-amber-t; }
+    .o_os_sum_skipped { color: $os-amber; margin-top: .125rem; }
+    .o_os_err {
+        padding: .5rem .75rem;
+        border-radius: 10px;
+        background: $os-red-t;
+        color: $os-red;
+        font-weight: 600;
+        margin-bottom: .75rem;
+    }
+
+    .o_os_foot { display: flex; flex-wrap: wrap; gap: .5rem; }
+    .o_os_go {
+        flex: 1 1 16rem;
+        min-height: 3.25rem;
+        border: 0;
+        border-radius: 12px;
+        background: $os-teal;
+        color: #fff;
+        font-size: 17px;
+        font-weight: 700;
+        padding: .5rem 1rem;
+        &:hover:not([disabled]) { background: $os-teal-d; }
+        &[disabled] { opacity: .7; }
+    }
+    .o_os_later {
+        flex: 0 0 auto;
+        min-height: 3.25rem;
+        padding: .5rem 1.125rem;
+        border-radius: 12px;
+        border: 1px solid $os-ctl;
+        background: #fff;
+        color: $os-ink;
+        font-weight: 600;
+    }
+
+    @media (max-width: 575.98px) {
+        .modal-body { padding: .75rem; }
+        .o_os_key { display: none; }       // no keyboard on a phone
+        .o_os_tile { min-height: 3.75rem; padding: .5rem .625rem; gap: .625rem; }
+        .o_os_tile_name { font-size: 16px; }
+        .o_os_go, .o_os_later { flex: 1 1 100%; }
+    }
+}

@@ -261,7 +261,7 @@ class TestFloorLayout(TransactionCase):
         steps = order.workorder_ids.filtered(lambda w: w.state != 'cancel').sorted(
             lambda w: (w.sequence, w.id))
         self.assertEqual(steps.mapped('name'),
-                         ['Scanning', 'Designing', 'Model Creation', 'Printing',
+                         ['Scanning', 'Designing', 'Milling', 'Model Creation', 'Printing',
                           'Orthodontic/Model Preparation', 'Casting', 'Acrylization',
                           'Orthodontic/Trimming', 'Final Check', 'Packing'])
         self.assertEqual(steps[0].state, 'ready', "the case is at its first step")
@@ -624,9 +624,9 @@ class TestFloorLayout(TransactionCase):
     def test_acrylic_and_ortho_start_on_cadcam(self):
         """(client, 2026-12-18: "Scan, Design, model creation, Print work centre are
         needed in all products of acrylic, ortho")"""
-        start = ['Scanning', 'Designing', 'Model Creation', 'Printing']
+        start = ['Scanning', 'Designing', 'Milling', 'Model Creation', 'Printing']
         for xmlid in ('bom_rpd', 'bom_bps', 'bom_hawleys', 'bom_twin_block', 'bom_banded_rme', 'bom_essix'):
-            self.assertEqual(self._names(self.env.ref('lab_masters.%s' % xmlid).operation_ids)[:4], start, xmlid)
+            self.assertEqual(self._names(self.env.ref('lab_masters.%s' % xmlid).operation_ids)[:5], start, xmlid)
         denture = self._denture()
         retainer = self._digital_bom('ORTHODONTIC', [('wc_ortho_model_prep', 5.0), ('wc_wire_bending', 9.0)])
         crown = self._wax_bom(8.0)
@@ -712,3 +712,53 @@ class TestFloorLayout(TransactionCase):
         self.Loader._floor_add_model_creation()
         self.Loader.add_open_model_creation(productions=job)
         self.assertNotIn('Model Creation', job.workorder_ids.mapped('workcenter_id.name'))
+
+    # ------------------------------------------------ Milling after Designing
+    def test_milling_comes_right_after_designing(self):
+        """(client, 2026-12-19: "Add operation Milling after designing in all MOs
+        and BoMs has designing operation")"""
+        without = self.env['mrp.bom'].search([('operation_ids.workcenter_id.name', '=', 'Designing')]).filtered(
+            lambda b: 'Milling' not in b.operation_ids.mapped('workcenter_id.name'))
+        self.assertFalse(without, "every bill of materials that designs can mill")
+        for xmlid in ('bom_metal_ceramic', 'bom_rpd', 'bom_hawleys', 'bom_zirconia_basic'):
+            names = self._names(self.env.ref('lab_masters.%s' % xmlid).operation_ids)
+            self.assertEqual(names[names.index('Designing') + 1], 'Milling', xmlid)
+            self.assertEqual(names.count('Milling'), 1, xmlid)
+
+    def test_adding_milling_to_a_designed_product(self):
+        bom = self._digital_bom('METAL CERAMIC', [('wc_designing', 10.0), ('wc_model_creation', 0.0),
+                                                  ('wc_resin_printing', 3.0)])
+        before = self.Loader._floor_labour(bom)
+        self.assertTrue(self.Loader._floor_add_milling())
+        self.assertFalse(self.Loader._floor_add_milling(), "a second run finds nothing")
+        self.assertEqual(self._names(bom.operation_ids), ['Designing', 'Milling', 'Model Creation', 'Printing'])
+        self.assertAlmostEqual(self.Loader._floor_labour(bom), before, places=2, msg="no minutes, no cost")
+
+    def test_a_job_still_to_be_designed_gets_milling(self):
+        bom = self._digital_bom('METAL CERAMIC', [('wc_scanning', 5.0), ('wc_designing', 10.0),
+                                                  ('wc_model_creation', 0.0), ('wc_resin_printing', 3.0)])
+        job = self._confirmed(bom)
+        steps = job.workorder_ids.sorted(lambda w: (w.sequence, w.id))
+        steps[:1].write({'state': 'done'})
+        job.workorder_ids.invalidate_recordset(['state'])
+        self.Loader._floor_add_milling()
+        self.assertFalse(self.Loader.add_open_milling(productions=job))
+        self.assertFalse(self.Loader.add_open_milling(productions=job), "and only once")
+        job.invalidate_recordset()
+        steps = job.workorder_ids.sorted(lambda w: (w.sequence, w.id))
+        self.assertEqual(steps.mapped('workcenter_id.name'),
+                         ['Scanning', 'Designing', 'Milling', 'Model Creation', 'Printing'])
+        designing, milling, creation = steps[1], steps[2], steps[3]
+        self.assertEqual(designing.state, 'ready')
+        self.assertEqual(milling.blocked_by_workorder_ids, designing)
+        self.assertEqual(creation.blocked_by_workorder_ids, milling)
+        self.assertEqual((milling.state, creation.state), ('blocked', 'blocked'))
+        self.assertFalse(job.is_outdated_bom)
+
+    def test_a_job_already_designed_is_left_as_it_is(self):
+        bom = self._digital_bom('METAL CERAMIC', [('wc_designing', 10.0), ('wc_resin_printing', 3.0)])
+        job = self._confirmed(bom)
+        job.workorder_ids.filtered(lambda w: w.workcenter_id.name == 'Designing').write({'state': 'done'})
+        self.Loader._floor_add_milling()
+        self.assertFalse(self.Loader.add_open_milling(productions=job))
+        self.assertNotIn('Milling', job.workorder_ids.mapped('workcenter_id.name'))

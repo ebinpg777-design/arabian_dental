@@ -53,7 +53,7 @@ CATEGORY_ROUTE = {
 # (`_floor_model_bench_of`). A special tray and a bite registration are each ONE
 # row of the acrylic sheet, sent and returned on their own before the denture.
 EXTRA_ROUTES = {
-    'model': ['scanning', 'designing', 'model_creation', 'printing', 'light_curing', 'model_preparation',
+    'model': ['scanning', 'designing', 'milling', 'model_creation', 'printing', 'light_curing', 'model_preparation',
               'scooping', 'blocking', 'final_check', 'packing'],
     # every acrylic product starts on CAD/CAM (client, 2026-12-18; floor_layout.DIGITAL)
     'special_tray': DIGITAL + ['acrylic_model_preparation', 'special_tray', 'final_check', 'packing'],

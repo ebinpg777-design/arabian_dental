@@ -1296,6 +1296,21 @@ export class LabStation extends Component {
     }
 
     /**
+     * A question another module asks before a job moves - the server answered a
+     * hand-on with one instead of moving it (lab_optional_steps: which optional
+     * steps the job needs next). The board under it is shown first, then the
+     * question. True when it was asked, and the caller stops there.
+     */
+    async askOther(result) {
+        if (!result || !result.action || !result.board
+                || ["handed", "accepted", "elsewhere", "undone"].includes(result.action)) {
+            return false;
+        }
+        this.state.data = result.board;
+        return await this.onScanResult(result, null, false);
+    }
+
+    /**
      * Confirmation you can feel. A workshop is loud and the phone is usually in a
      * pocket or a stand by the time the notification appears, so a scan that only
      * reports itself on screen is a scan people repeat.
@@ -1587,6 +1602,9 @@ export class LabStation extends Component {
                     this.askDoingIt(answer);
                     return;
                 }
+                if (await this.askOther(answer)) {
+                    return;
+                }
                 const board = answer && answer.board ? answer.board : answer;
                 this.state.data = board;
                 this.buzz(true);
@@ -1653,7 +1671,10 @@ export class LabStation extends Component {
                 this.askDoingIt(result);
                 return;
             }
-            this.state.data = result;
+            if (await this.askOther(result)) {
+                return;
+            }
+            this.state.data = result.board || result;
             this.notification.add(message, { type: "success" });
         } finally {
             this.state.busy = 0;
