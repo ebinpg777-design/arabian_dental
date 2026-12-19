@@ -89,6 +89,10 @@
                             invisible="state not in ('assigned','out') or direction == 'out'"/>
                     <button name="action_mark_failed" type="object" string="Mark Failed"
                             invisible="state != 'out'"/>
+                    <button name="action_unassign" type="object" string="Unassign"
+                            icon="fa-undo"
+                            confirm="Take this off the executive and put it back to To Assign?"
+                            invisible="state not in ('assigned','out') or direction == 'in' or courier_awb"/>
                     <button name="action_dispatch_courier" type="object"
                             string="Send by Courier" icon="fa-paper-plane"
                             invisible="state in ('delivered','cancel')"/>

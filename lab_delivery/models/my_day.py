@@ -73,6 +73,9 @@ class LabMyDay(models.AbstractModel):
             'awb': d.courier_awb or '',
             'tracking_url': d.courier_tracking_url or '',
             'courier_stale': d.courier_is_stale,
+            # Wrongly in this bag: taken off from the card (action_unassign).
+            'can_unassign': d.direction == 'out' and d.state in ('assigned', 'out')
+                            and not d.courier_awb,
         } for d in mine.sudo()]
         data['delivery_summary'] = {
             'open': len(mine),

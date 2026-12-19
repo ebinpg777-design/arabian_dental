@@ -4,6 +4,7 @@ import { patch } from "@web/core/utils/patch";
 import { LabMyDay } from "@lab_fieldwork/js/my_day";
 import { _t } from "@web/core/l10n/translation";
 import { ScanStation } from "@lab_delivery/js/scan_station";
+import { ConfirmationDialog } from "@web/core/confirmation_dialog/confirmation_dialog";
 
 /**
  * Deliveries on the executive's home screen.
@@ -100,6 +101,32 @@ patch(LabMyDay.prototype, {
         } finally {
             this.state.busy = 0;
         }
+    },
+
+    /**
+     * Take a wrongly added box off this executive's list: back to To Assign, with
+     * nobody carrying it. Asked first - one stray tap must not lose a parcel.
+     */
+    unassignDelivery(d) {
+        this.env.services.dialog.add(ConfirmationDialog, {
+            title: _t("Not in your bag?"),
+            body: _t("%s for %s goes back to To Assign, with nobody carrying it.",
+                d.order || d.name, d.clinic || ""),
+            confirmLabel: _t("Unassign"),
+            confirm: async () => {
+                if (this.state.busy) {
+                    return;
+                }
+                this.state.busy = "d" + d.id;
+                try {
+                    await this.orm.call("lab.delivery", "action_unassign", [[d.id]]);
+                    await this.load();
+                } finally {
+                    this.state.busy = 0;
+                }
+            },
+            cancel: () => {},
+        });
     },
 
     /**

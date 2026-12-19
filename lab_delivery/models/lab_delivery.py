@@ -576,6 +576,43 @@ class LabDelivery(models.Model):
             delivery.write({'state': 'out', 'out_datetime': fields.Datetime.now()})
         return True
 
+    def action_unassign(self):
+        """Take a box that was put in the wrong bag back off the executive.
+
+        A wrong scan at the door, or Set off on the wrong card, leaves a parcel
+        "Out for Delivery" with someone who does not have it - and the desk then
+        chases the wrong person all day. The executive takes it off their own list
+        from My Day; it goes back to To Assign with nobody on it, so whoever really
+        carries it picks it up by scan or Assign to Me. (client, 2026-12-19)
+
+        Only their own boxes, and only while undelivered and not with a courier:
+        the office may do it for anyone. Written elevated after those checks -
+        the executive's rule reads "carried by or raised by me", and clearing
+        Carried By must not make the record vanish under them mid-write.
+        """
+        user = self.env.user
+        office = user.has_group('lab_fieldwork.group_fieldwork_manager') \
+            or user.has_group('lab_order_control.group_lab_order_checker')
+        for delivery in self:
+            privileged = delivery.sudo()
+            if privileged.state not in ('assigned', 'out') or privileged.direction != 'out':
+                raise UserError(_("%s is not out for delivery.", privileged.name))
+            if privileged.courier_awb:
+                raise UserError(_(
+                    "%s has gone with a courier - ask the office to change it.",
+                    privileged.name))
+            if not office and privileged.executive_id != user:
+                raise UserError(_("%s is not in your bag.", privileged.name))
+            was = privileged.executive_id
+            privileged.write({'state': 'draft', 'executive_id': False,
+                              'out_datetime': False, 'visit_id': False})
+            privileged.message_post(
+                author_id=user.partner_id.id,
+                body=_("Taken off %(who)s's list by %(by)s - not in their bag. "
+                       "Back to To Assign.",
+                       who=was.display_name or _('nobody'), by=user.display_name))
+        return True
+
     # ------------------------------------------------------------------ scanning
     @api.model
     def scan(self, code, latitude=False, longitude=False, accuracy=False):

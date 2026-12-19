@@ -21,6 +21,7 @@ $dlv-line:   rgba(10, 53, 66, .10);
     .o_fw_card_deliv { border-left: 3px solid transparent; }
     .o_fw_card_deliv_late { border-left-color: $dlv-danger; }
     .o_fw_card_deliv_emg  { border-left-color: $dlv-warn; }
+    .o_fw_deliv_unassign { text-align: right; .btn { padding: 2px 0; font-size: 12px; } }
 
     .o_fw_deliv_hint { color: #0e7c86; font-weight: 600; }
 }

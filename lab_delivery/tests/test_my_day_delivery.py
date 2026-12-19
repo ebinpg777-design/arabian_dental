@@ -314,6 +314,44 @@ class TestMyDayDelivery(TransactionCase):
         self.assertEqual(data['deliveries'], [])
         self.assertEqual(data['delivery_summary']['open'], 0)
 
+    # ---------------------------------------------------------------- unassign
+    def _out_with(self, user):
+        order = self._order()
+        delivery = self.env['lab.delivery'].create({
+            'sale_order_id': order.id, 'executive_id': user.id,
+            'state': 'assigned'})
+        delivery.with_user(user).action_start()
+        return delivery
+
+    def test_a_wrongly_added_box_comes_off_the_bag(self):
+        delivery = self._out_with(self.executive)
+        row = self.env['lab.my.day'].with_user(self.executive).get_day()['deliveries'][0]
+        self.assertTrue(row['can_unassign'])
+        delivery.with_user(self.executive).action_unassign()
+        self.assertEqual(delivery.state, 'draft')
+        self.assertFalse(delivery.executive_id)
+        self.assertFalse(delivery.out_datetime)
+        self.assertIn('Back to To Assign', delivery.message_ids[:1].body)
+        data = self.env['lab.my.day'].with_user(self.executive).get_day()
+        self.assertEqual(data['deliveries'], [])
+
+    def test_nobody_unassigns_someone_else_s_box(self):
+        other = self.executive.copy({'name': 'Other Exec', 'login': 'deliv_exec_2'})
+        delivery = self._out_with(other)
+        with self.assertRaises((UserError, AccessError)):
+            delivery.with_user(self.executive).action_unassign()
+        self.assertEqual(delivery.state, 'out')
+        self.assertEqual(delivery.executive_id, other)
+
+    def test_a_delivered_or_couriered_box_cannot_be_unassigned(self):
+        delivery = self._out_with(self.executive)
+        delivery.write({'courier_awb': 'AWB123'})
+        with self.assertRaises(UserError):
+            delivery.with_user(self.executive).action_unassign()
+        delivery.write({'courier_awb': False, 'state': 'delivered'})
+        with self.assertRaises(UserError):
+            delivery.with_user(self.executive).action_unassign()
+
 
 @tagged('post_install', '-at_install')
 class TestMyDayDeliveryBrowser(HttpCase):
@@ -355,7 +393,7 @@ class TestMyDayDeliveryBrowser(HttpCase):
             'partner_id': clinic.id, 'user_id': executive.id})
         # 'out', so the card's single button reads Delivered — the other route into
         # the action service, and the one that opens the handover wizard.
-        self.env['lab.delivery'].create({
+        delivery = self.env['lab.delivery'].create({
             'sale_order_id': order.id, 'executive_id': executive.id,
             'state': 'out'})
 
@@ -416,10 +454,26 @@ class TestMyDayDeliveryBrowser(HttpCase):
                                        '.modal footer button:last-child').click();
                 await until(() => !document.querySelector('.modal .o_form_view'),
                             'the Delivered wizard to close');
+
+                // Wrongly in this bag: unassign it from the card, confirm, and the
+                // card leaves the list. (client, 2026-12-19)
+                const unassign = document.querySelector(
+                    '.o_fw_card_deliv .o_fw_deliv_unassign button');
+                if (!unassign) { throw new Error('no Not in my bag button on the card'); }
+                unassign.click();
+                await until(() => document.querySelector('.modal')
+                                  && document.querySelector('.modal').textContent
+                                     .includes('goes back to To Assign'),
+                            'the unassign question');
+                document.querySelector('.modal footer .btn-primary').click();
+                await until(() => !document.querySelector('.o_fw_card_deliv'),
+                            'the card to leave the bag');
                 console.log('test successful');
             })();
             """,
             login="browser_exec", ready=READY, timeout=120)
+        self.assertEqual(delivery.state, 'draft')
+        self.assertFalse(delivery.executive_id)
 
     def test_the_mobile_save_bar_appears_once_a_form_is_dirty(self):
         """The bar must track the stock indicator exactly — it is the same control."""

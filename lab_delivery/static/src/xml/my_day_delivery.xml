@@ -134,6 +134,17 @@
                     </div>
                 </div>
 
+                <!-- Wrongly in this bag - a scan of the wrong sticker, Set off on the
+                     wrong card: the executive takes it off their own list and it goes
+                     back to To Assign. Small and below everything, never next to
+                     Delivered. (client, 2026-12-19) -->
+                <div t-if="d.can_unassign" class="o_fw_deliv_unassign">
+                    <button class="btn btn-link btn-sm text-muted"
+                            t-att-disabled="this.state.busy === 'd' + d.id"
+                            t-on-click.stop="() => this.unassignDelivery(d)">
+                        <i class="fa fa-undo me-1" title="Not in my bag"/>Not in my bag - unassign
+                    </button>
+                </div>
                 <!-- One button, same rule as the visit card: the state decides what it
                      does, so there is never a choice to make. -->
                 <button class="o_fw_action" t-att-disabled="this.state.busy === 'd' + d.id"
