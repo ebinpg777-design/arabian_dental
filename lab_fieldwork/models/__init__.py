@@ -52,3 +52,5 @@ from . import extra_units
 from . import unit_ranges
 from . import scan_cases
 from . import payment_qr
+# After my_day, lab_visit, lab_case and visit_tags: it extends all four.
+from . import quick_visit

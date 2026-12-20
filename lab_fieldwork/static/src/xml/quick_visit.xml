@@ -1,0 +1,86 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<templates xml:space="preserve">
+
+<!-- "No requirement today", marked from the clinic card (client, 2026-12-20). -->
+<t t-name="lab_fieldwork.NoRequirementSheet">
+    <div class="o_fw_nr" role="dialog" aria-modal="true" aria-labelledby="o_fw_nr_title">
+        <div class="o_fw_nr_back" t-on-click="() => this.close()"/>
+        <div class="o_fw_nr_sheet">
+            <div class="o_fw_nr_grip" aria-hidden="true"/>
+            <div class="o_fw_nr_head">
+                <span class="o_fw_nr_badge"><i class="fa fa-check" aria-hidden="true"/></span>
+                <div class="o_fw_nr_titles">
+                    <div class="o_fw_nr_kicker">Mark visited</div>
+                    <div id="o_fw_nr_title" class="o_fw_nr_clinic" t-out="this.props.clinic.name"/>
+                    <div t-if="this.props.clinic.route" class="o_fw_nr_route" t-out="this.props.clinic.route"/>
+                </div>
+                <button type="button" class="o_fw_nr_x" title="Close" t-on-click="() => this.close()">
+                    <i class="fa fa-times" aria-hidden="true"/>
+                </button>
+            </div>
+
+            <div class="o_fw_nr_record">
+                <span class="o_fw_nr_record_l">Recorded as</span>
+                <div class="o_fw_nr_chips">
+                    <span class="o_fw_nr_chip"><i class="fa fa-refresh me-1" aria-hidden="true"/>Routine Round</span>
+                    <i class="fa fa-long-arrow-right o_fw_nr_arrow" aria-hidden="true"/>
+                    <span class="o_fw_nr_chip o_fw_nr_chip_out"><i class="fa fa-check-circle-o me-1" aria-hidden="true"/>No Requirement Today</span>
+                </div>
+            </div>
+
+            <div class="o_fw_nr_place" t-attf-class="o_fw_nr_place_{{ this.placeLine.tone }}">
+                <i t-attf-class="fa {{ this.placeLine.icon }}" aria-hidden="true"/>
+                <span t-out="this.placeLine.text"/>
+                <button t-if="this.placeLine.retry" type="button" class="o_fw_nr_retry"
+                        t-on-click="() => this.findMe()">Try again</button>
+            </div>
+
+            <div t-if="this.state.far !== null" class="o_fw_nr_far">
+                <div class="o_fw_nr_far_t">
+                    <i class="fa fa-exclamation-triangle me-1" aria-hidden="true"/>
+                    You are <b t-out="this.farWords()"/>. Say why to record the visit.
+                </div>
+                <div class="o_fw_nr_notes">
+                    <button t-foreach="this.reasons" t-as="r" t-key="r" type="button"
+                            class="o_fw_nr_note" t-att-class="{ o_fw_nr_note_on: this.state.reason === r }"
+                            t-on-click="() => this.pickReason(r)" t-out="r"/>
+                </div>
+                <input type="text" class="o_fw_nr_input" placeholder="Or type the reason"
+                       t-att-value="this.reasons.includes(this.state.reason) ? '' : this.state.reason"
+                       t-on-input="(ev) => this.onReason(ev)"/>
+            </div>
+
+            <div class="o_fw_nr_notes_box">
+                <div class="o_fw_nr_label">Anything to note? <span class="text-muted">(optional)</span></div>
+                <div class="o_fw_nr_notes">
+                    <button t-foreach="this.notes" t-as="n" t-key="n" type="button"
+                            class="o_fw_nr_note" t-att-class="{ o_fw_nr_note_on: this.isPicked(n) }"
+                            t-on-click="() => this.toggleNote(n)">
+                        <i t-if="this.isPicked(n)" class="fa fa-check me-1" aria-hidden="true"/><t t-out="n"/>
+                    </button>
+                </div>
+                <input type="text" class="o_fw_nr_input" placeholder="Type a note"
+                       t-att-value="this.state.text" t-on-input="(ev) => this.onText(ev)"/>
+            </div>
+
+            <div class="o_fw_nr_lock">
+                <i class="fa fa-lock" aria-hidden="true"/>
+                <span>After this, no case can be taken for this clinic today. If the doctor
+                has work after all, undo it from the clinic's card.</span>
+            </div>
+
+            <div class="o_fw_nr_acts">
+                <button type="button" class="o_fw_nr_cancel" t-att-disabled="this.state.saving"
+                        t-on-click="() => this.close()">Cancel</button>
+                <button type="button" class="o_fw_nr_go" t-att-disabled="!this.ready"
+                        t-on-click="() => this.confirm()">
+                    <i t-if="this.state.saving" class="fa fa-circle-o-notch fa-spin me-2" aria-hidden="true"/>
+                    <i t-else="" class="fa fa-check me-2" aria-hidden="true"/>
+                    Mark visited
+                </button>
+            </div>
+        </div>
+    </div>
+</t>
+
+</templates>

@@ -38,3 +38,4 @@ from . import test_scan_cases
 from . import test_payment_qr
 from . import test_clinic_place
 from . import test_ignore_foot
+from . import test_quick_visit

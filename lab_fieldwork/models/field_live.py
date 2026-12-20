@@ -146,6 +146,12 @@ class LabFieldLive(models.AbstractModel):
             # hundred. (client, 2026-12-15: "total clinics in route shown near
             # to the Visits")
             ex['route_clinics'] = sum(on_route.get(team.id, 0) for team in routes)
+            # ...and how many of them were called at: a clinic visited twice is one
+            # clinic, so this is the round covered, beside the visits made on it.
+            # (client, 2026-12-20: "multiple visits of same clinics are happening...
+            # show counts as visited clinic count / total clinic")
+            ex['clinics_visited'], ex['clinics_off_route'] = self._clinics_visited(
+                ex.get('visited_partner_ids') or [], routes)
             ex['avatar'] = '/web/image/res.users/%d/avatar_128' % user.id
             ex['facts'] = {
                 'planned': row.get('planned', 0), 'done': row.get('done', 0),
@@ -224,6 +230,22 @@ class LabFieldLive(models.AbstractModel):
                                       ('commercial_partner_id.team_id', 'in', teams.ids)]):
             counts[clinic.commercial_partner_id.team_id.id] += 1
         return counts
+
+    @api.model
+    def _clinics_visited(self, partner_ids, routes):
+        """(clinics on these routes called at, other places called at), each place
+        once. A doctor filed under a clinic is that clinic; a clinic is on a route by
+        _clinics_on's rule, so the first number is counted out of route_clinics."""
+        on_route, elsewhere = set(), set()
+        route_ids = set(routes.ids)
+        for partner in self.env['res.partner'].sudo().browse(partner_ids):
+            clinic = partner if partner.is_clinic else partner.commercial_partner_id
+            team = clinic.team_id or clinic.commercial_partner_id.team_id
+            if clinic.is_clinic and team and team.id in route_ids:
+                on_route.add(clinic.id)
+            else:
+                elsewhere.add(clinic.id)
+        return len(on_route), len(elsewhere)
 
     @api.model
     def _on_wifi(self, net):

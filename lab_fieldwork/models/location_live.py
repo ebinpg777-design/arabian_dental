@@ -1668,6 +1668,9 @@ class LabLocationPingLive(models.Model):
                 'foot_km': split['foot'], 'blind_km': split['blind'], 'trail_km': split['total'],
                 'visits_done': len(visits.filtered(lambda v: v.state == 'done')),
                 'visits_planned': len(visits),
+                # the places called at, each once however often (Field Live's
+                # clinics tile, 2026-12-20)
+                'visited_partner_ids': sorted(set(visits.filtered('check_in').partner_id.ids)),
                 'overspeed': sum(1 for p in points if p[4]),
                 'halt_minutes': sum(h['minutes'] for h in halts),
                 'on_duty': on_duty, 'duty_since_epoch': duty_since,

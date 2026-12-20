@@ -233,7 +233,7 @@
                             </span>
                             <!-- how big the round is (client, 2026-12-15) -->
                             <span t-if="ex.route_clinics" t-att-title="this.routeClinicsTitle(ex)">
-                                <i class="fa fa-hospital-o" aria-hidden="true"/> <t t-out="ex.route_clinics"/>
+                                <i class="fa fa-hospital-o" aria-hidden="true"/> <t t-out="ex.clinics_visited or 0"/>/<t t-out="ex.route_clinics"/>
                             </span>
                             <span title="Travelled, in a vehicle"><i class="fa fa-road" aria-hidden="true"/> <t t-out="this.km(ex.km)"/> km</span>
                             <span t-if="ex.foot_km" title="On foot"><i class="fa fa-male" aria-hidden="true"/> <t t-out="this.km(ex.foot_km)"/> km</span>
@@ -648,9 +648,11 @@
                          of its own - written into the visits tile it wrapped to
                          three lines on a laptop - which makes nine, so the tiles
                          stand three to a row. (client, 2026-12-15) -->
-                    <div class="o_fw_fl_fact" t-att-title="ex.route_clinics ? this.routeClinicsTitle(ex) : 'On no route today'">
-                        <b><t t-if="ex.route_clinics" t-out="ex.route_clinics"/><t t-else="">—</t></b>
-                        <span>clinics in route</span>
+                    <!-- Clinics called at / clinics on the round: one clinic visited twice
+                         counts once. (client, 2026-12-20) -->
+                    <div class="o_fw_fl_fact" t-att-title="this.routeClinicsTitle(ex)">
+                        <b><t t-if="ex.route_clinics"><t t-out="ex.clinics_visited or 0"/>/<t t-out="ex.route_clinics"/></t><t t-elif="ex.clinics_off_route" t-out="ex.clinics_off_route"/><t t-else="">—</t></b>
+                        <span>clinics</span>
                     </div>
                     <div class="o_fw_fl_fact"><b t-out="ex.facts.cases"/><span>cases · <t t-out="this.money(ex.facts.value)"/></span></div>
                     <div class="o_fw_fl_fact"><b t-out="this.money(ex.facts.collected)"/><span>collected</span></div>

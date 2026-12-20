@@ -195,6 +195,12 @@ const REASONS = {
     ],
 };
 
+/** [title, text] saying why there is no position - for a screen that says it
+ * in place rather than as a notification. */
+export function positionReason(error) {
+    return REASONS[error] || REASONS.timeout;
+}
+
 let closeLast = null;
 
 /** Say why there is no position. `consequence` is what could not happen because of it. */

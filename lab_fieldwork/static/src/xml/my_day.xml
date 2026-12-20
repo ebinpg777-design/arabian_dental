@@ -561,8 +561,31 @@
                                target="_blank" title="WhatsApp">
                                 <i class="fa fa-whatsapp"/></a>
                         </div>
+                        <!-- "No requirement today" in one tap, below the row above so
+                             none of its buttons moves; once marked, when and an undo.
+                             Not offered where the clinic gave cases today, or on a day
+                             other than today. (client, 2026-12-20) -->
+                        <div t-if="c.no_requirement" class="o_fw_clinic_marked">
+                            <i class="fa fa-check-circle" aria-hidden="true"/>
+                            <span class="o_fw_clinic_marked_t">
+                                <b>Visited <t t-out="c.no_requirement.time"/></b> · No requirement today
+                                <small t-if="!c.no_requirement.mine">by <t t-out="c.no_requirement.who"/> · no case today</small>
+                                <small t-else="">No case can be taken here today</small>
+                            </span>
+                            <button t-if="c.no_requirement.mine" type="button" class="o_fw_clinic_undo"
+                                    t-att-disabled="this.state.busy"
+                                    t-on-click="(ev) => this.undoNoRequirement(c, ev)">Undo</button>
+                        </div>
+                        <button t-elif="!c.cases_today and this.isToday" type="button" class="o_fw_clinic_noreq"
+                                t-att-disabled="this.state.busy"
+                                t-on-click="(ev) => this.openNoRequirement(c, ev)">
+                            <i class="fa fa-check-circle-o" aria-hidden="true"/>No requirement today
+                        </button>
                     </div>
                 </div>
+                <NoRequirementSheet t-if="this.state.noReq" clinic="this.state.noReq"
+                                    onClose="() => this.closeNoRequirement()"
+                                    onDone="(answer) => this.onNoRequirementDone(answer)"/>
 
                 <div t-if="this.state.clinics.more" class="o_fw_track_more">
                     Showing the first <t t-out="this.state.clinics.rows.length"/> — search to narrow it.

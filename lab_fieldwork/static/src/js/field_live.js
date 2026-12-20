@@ -787,10 +787,17 @@ export class FieldLive extends LiveMap {
         return ex.status_label || STATUS_WORDS[ex.status] || ex.status;
     }
 
-    /** "95 clinics in route: WAYANAD" - the size of the round, said in full. */
+    /** "12 of 95 clinics on the route called at: WAYANAD" - the round, said in full.
+     * A clinic visited twice counts once (2026-12-20). */
     routeClinicsTitle(ex) {
         const routes = ex.route ? `: ${ex.route}` : "";
-        return `${ex.route_clinics} clinic${ex.route_clinics === 1 ? "" : "s"} in route${routes}`;
+        const off = ex.clinics_off_route
+            ? ` · ${ex.clinics_off_route} more off the route` : "";
+        if (!ex.route_clinics) {
+            return `On no route today${off}`;
+        }
+        return `${ex.clinics_visited || 0} of ${ex.route_clinics} clinic${ex.route_clinics === 1 ? "" : "s"} `
+            + `on the route called at${routes} (a clinic visited twice counts once)${off}`;
     }
 
     /** "since 09:40" for a state that started, or the last fix's age. */

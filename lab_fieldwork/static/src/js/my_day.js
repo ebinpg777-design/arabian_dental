@@ -13,6 +13,7 @@ import { clearPositionWarning, locate, warnNoPosition } from "@lab_fieldwork/js/
 import { MyTrail } from "@lab_fieldwork/js/my_trail";
 import { RouteDutyDialog, routeColour } from "@lab_fieldwork/js/route_duty_dialog";
 import { PaymentQrDialog } from "@lab_fieldwork/js/payment_qr";
+import { NoRequirementSheet } from "@lab_fieldwork/js/quick_visit";
 
 /** "1.2.10" is newer than "1.2.9": compared part by part, as numbers. */
 function newerVersion(candidate, current) {
@@ -43,7 +44,7 @@ const DISMISS_KEEP_MS = 7 * 24 * 3600 * 1000;
  */
 export class LabMyDay extends Component {
     static template = "lab_fieldwork.MyDay";
-    static components = { MyTrail };
+    static components = { MyTrail, NoRequirementSheet };
     props = useProps();
 
     setup() {
@@ -65,6 +66,8 @@ export class LabMyDay extends Component {
                        more: false, favouritesOnly: false, favourites: 0,
                        noRoute: false, loaded: false,
                        teamId: null, teamName: "", teamColor: 0 },
+            // the clinic whose "No requirement today" sheet is open (2026-12-20)
+            noReq: null,
             day: null, data: null, loading: true, busy: 0,
             // The "Where I am" card: the recorder's own numbers (status), the
             // server's answer to tracking_state (km, nudges), whether the trail map
@@ -150,6 +153,15 @@ export class LabMyDay extends Component {
         // km and the nudges on the card are as fresh as the visits above them -
         // and the watch is told at once when the attendance button changed sides.
         // Not awaited: the screen is up, the card fills in behind it.
+        this.refreshWhere();
+    }
+
+    /** The day's figures read again WITHOUT blanking the screen: load() shows the
+     * spinner in place of everything, and the page jumped back to the top under
+     * an executive working down the clinic cards. (2026-12-20) */
+    async refreshInPlace() {
+        const data = await this.orm.call("lab.my.day", "get_day", [this.state.day || false]);
+        this.state.data = data;
         this.refreshWhere();
     }
 
@@ -1092,6 +1104,78 @@ export class LabMyDay extends Component {
         } finally {
             this.state.busy--;
         }
+    }
+
+    // ------------------------------------------------- "no requirement today"
+    // A call that found no work, marked from the clinic's card: Routine Round,
+    // No Requirement Today, checked in and out at once - no visit form.
+    // (client, 2026-12-20)
+    /** The day on screen is today: a call is marked at the door, on the day. */
+    get isToday() {
+        return !this.state.data || Boolean(this.state.data.is_today);
+    }
+
+    openNoRequirement(row, ev) {
+        if (ev) {
+            ev.stopPropagation();
+        }
+        if (this.state.busy) {
+            return;
+        }
+        this.state.noReq = row;
+    }
+
+    closeNoRequirement() {
+        this.state.noReq = null;
+    }
+
+    async onNoRequirementDone(answer) {
+        const row = this.state.noReq;
+        this.state.noReq = null;
+        if (row) {
+            row.no_requirement = { visit_id: answer.visit_id, time: answer.time, mine: true, who: "" };
+            row.visited_today = true;
+            row.visit_under_way = false;
+        }
+        this.notification.add(
+            _t("%s: visited, no requirement today.", answer.clinic), { type: "success" });
+        if (answer.warning) {
+            this.notification.add(answer.warning, {
+                title: _t("Check the clinic"), type: "warning", sticky: true,
+                className: "o_fw_note_full",
+            });
+        }
+        await this.refreshInPlace();
+    }
+
+    /** Take the mark back: the visit is cancelled and cases can be taken again. */
+    undoNoRequirement(row, ev) {
+        if (ev) {
+            ev.stopPropagation();
+        }
+        const mark = row.no_requirement;
+        if (!mark || this.state.busy) {
+            return;
+        }
+        this.dialog.add(ConfirmationDialog, {
+            title: _t("Undo \"No requirement today\"?"),
+            body: _t("The visit to %s at %s is cancelled, and cases can be taken for this clinic again today.", row.name, mark.time),
+            confirmLabel: String(_t("Undo")),
+            cancelLabel: String(_t("Keep")),
+            confirm: async () => {
+                this.state.busy++;
+                try {
+                    await this.orm.call("lab.visit", "action_undo_no_requirement", [[mark.visit_id]]);
+                    row.no_requirement = false;
+                    this.notification.add(_t("%s: mark undone.", row.name), { type: "success" });
+                } finally {
+                    this.state.busy--;
+                }
+                await this.refreshInPlace();
+                await this.loadClinics();
+            },
+            cancel: () => {},
+        });
     }
 
     // ---------------------------------------------------------------- track a work
