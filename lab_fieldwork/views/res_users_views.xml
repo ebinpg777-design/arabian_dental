@@ -17,6 +17,7 @@
                     </group>
                     <group string="ADL Pro">
                         <field name="fw_app_only"/>
+                        <field name="fw_ignore_foot"/>
                     </group>
                     <group string="Tracking app (screen off)">
                         <field name="fw_gps_app"/>
@@ -90,6 +91,18 @@
                         <button name="action_fw_set_exception" type="object" string="Switch off" class="btn btn-sm btn-secondary"
                                 context="{'fw_exception': 'app_only', 'fw_value': False}" invisible="not fw_app_only"/>
                     </div>
+                    <!-- "Ignore 'on foot'" (2026-12-20): for one phone whose sensor says
+                         "on foot" while its person rides. Off unless switched on. -->
+                    <label for="fw_ignore_foot"/>
+                    <div class="d-flex align-items-center gap-2" name="fw_ignore_foot_switch">
+                        <field name="fw_ignore_foot" readonly="1" nolabel="1" widget="boolean"/>
+                        <span invisible="not fw_ignore_foot" class="badge text-bg-warning">On: "on foot" at riding speed is not believed</span>
+                        <button name="action_fw_set_exception" type="object" string="Switch on" class="btn btn-sm btn-warning"
+                                context="{'fw_exception': 'ignore_foot', 'fw_value': True}" invisible="fw_ignore_foot"
+                                confirm="This person's trail will not believe their phone saying &quot;on foot&quot; where its speedometer read riding speed, and their km of the last week is read again (approved trips and signed day sheets keep theirs). Nobody else is affected. Switch it on?"/>
+                        <button name="action_fw_set_exception" type="object" string="Switch off" class="btn btn-sm btn-secondary"
+                                context="{'fw_exception': 'ignore_foot', 'fw_value': False}" invisible="not fw_ignore_foot"/>
+                    </div>
                     <!-- the free Traccar Client app (2026-10-19): switched by button like
                          the exceptions above, for the same reason -->
                     <label for="fw_gps_app"/>
@@ -146,6 +159,8 @@
                 <field name="fw_gps_app" string="Tracking app" widget="boolean"
                        groups="lab_fieldwork.group_fieldwork_admin,base.group_system"/>
                 <field name="fw_app_only" string="App only" widget="boolean" optional="show"
+                       groups="lab_fieldwork.group_fieldwork_admin,base.group_system"/>
+                <field name="fw_ignore_foot" string="Ignore on foot" widget="boolean" optional="hide"
                        groups="lab_fieldwork.group_fieldwork_admin,base.group_system"/>
                 <field name="login_date" optional="show"/>
             </list>

@@ -410,6 +410,22 @@ def _reading(point, prev):
     return speed
 
 
+def unheard_foot(points):
+    """The fixes with the phone's "on foot" left out where its own speedometer read
+    a ride (VEHICLE_KMH or more): the speed then decides, as for a phone with no
+    sensor reading. A walk reads its pace and stays a walk. For one phone at a
+    time (res.users.fw_ignore_foot): one that said "on foot" through its person's
+    rides, so every move off a clinic's door was counted as a walk. (2026-12-20)"""
+    out = []
+    for i, point in enumerate(points):
+        if _motion(point) == 'foot':
+            reading = _reading(point, points[i - 1] if i else None)
+            if reading is not None and reading >= VEHICLE_KMH:
+                point = point[:8] + (None,) + point[9:]
+        out.append(point)
+    return out
+
+
 def _still_by_both(point, prev):
     """Whether the phone's sensors AND its own speed reading say it stood still at
     `point`: then it is where the last fix kept is, give or take STILL_DRIFT_M."""
@@ -1089,10 +1105,13 @@ class LabLocationPingLive(models.Model):
               FROM lab_location_ping
              WHERE user_id = %s AND date = %s
           ORDER BY ts, id""", (user.id, day))
-        return [(ts, lat, lon, speed or 0.0, bool(over), battery or 0.0, accuracy or 0.0,
-                 source or 'browser', motion or None, heading or 0.0)
-                for ts, lat, lon, speed, over, battery, accuracy, source, motion, heading
-                in self.env.cr.fetchall()]
+        fixes = [(ts, lat, lon, speed or 0.0, bool(over), battery or 0.0, accuracy or 0.0,
+                  source or 'browser', motion or None, heading or 0.0)
+                 for ts, lat, lon, speed, over, battery, accuracy, source, motion, heading
+                 in self.env.cr.fetchall()]
+        if user.sudo().fw_ignore_foot:
+            fixes = unheard_foot(fixes)
+        return fixes
 
     @api.model
     def _trail_points(self, fixes, off=()):

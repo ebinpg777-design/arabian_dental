@@ -1,5 +1,6 @@
 # -*- coding: utf-8 -*-
 import logging
+from datetime import timedelta
 
 from odoo import _, api, fields, models
 from odoo.fields import Domain
@@ -13,6 +14,7 @@ FW_SWITCHES = {
     'location': 'fw_location_exception',
     'camera': 'fw_camera_exception',
     'app_only': 'fw_app_only',
+    'ignore_foot': 'fw_ignore_foot',
 }
 
 class ResPartner(models.Model):
@@ -345,6 +347,25 @@ class ResUsers(models.Model):
              "which records the road with the screen off. A desk computer is "
              "not affected, and nobody else is.")
 
+    # For one phone at a time: one whose motion sensor says "on foot" while the
+    # person rides. Its every move off a clinic's door was counted as a walk, and
+    # a walk is not travel, so its days came out short of the vehicle's own
+    # reading - a phone saying "on foot" at riding speed through most of the day,
+    # where the other phones hardly ever say it. With this on, the trail does not
+    # believe that phone's "on foot" where its own speedometer read a ride: the
+    # speed decides there, as for a phone that gives no sensor reading. A walk
+    # reads its pace and stays a walk; "in a vehicle" and "still" are believed.
+    # (client, 2026-12-20: "has some Km difference in vehicle and GPS. May be his
+    # phone's issue. Please fix without affecting others")
+    fw_ignore_foot = fields.Boolean(
+        string='Ignore "On Foot" Reading',
+        help="This person's phone says \"on foot\" while they ride. With this on, "
+             "their trail does not believe \"on foot\" where the phone's own "
+             "speedometer read riding speed, so their km travelled is not cut by "
+             "rides counted as walks; a walk at walking pace stays a walk. Nobody "
+             "else is affected. A trip already approved and a day sheet already "
+             "signed keep their figures.")
+
     def action_fw_set_exception(self):
         """Switch one phone exception on or off, from the executive's profile.
 
@@ -368,7 +389,22 @@ class ResUsers(models.Model):
             user.partner_id.message_post(body=_(
                 "%(label)s switched %(state)s by %(who)s.", label=label,
                 state=_("on") if value else _("off"), who=self.env.user.name))
+            if which == 'ignore_foot':
+                user._fw_refresh_recent_km()
         return True
+
+    def _fw_refresh_recent_km(self):
+        """The km of this person's recent days read again, now: the days the road
+        job keeps measuring (ROAD_OPEN_DAYS). An approved trip and a signed day sheet
+        keep their figures (_refresh_day_km)."""
+        from .location_road import ROAD_OPEN_DAYS
+        Ping = self.env['lab.location.ping'].sudo()
+        for user in self.sudo():
+            since = Ping._today_for(user) - timedelta(days=ROAD_OPEN_DAYS)
+            self.env.cr.execute("SELECT DISTINCT date FROM lab_location_ping WHERE user_id = %s AND date >= %s",
+                                [user.id, since])
+            for (day,) in self.env.cr.fetchall():
+                Ping._refresh_day_km(user, day)
 
     def _fw_app_only(self):
         """Is this person on "ADL Pro only"? Read elevated, as the exceptions are."""
