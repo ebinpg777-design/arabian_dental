@@ -1106,6 +1106,24 @@ export class LabMyDay extends Component {
         }
     }
 
+    // ---------------------------------------------------------------- route orders
+    /** Every order on my routes; from a clinic's card, that clinic's open ones.
+     * (client, 2026-12-21) */
+    openRouteOrders(row, ev) {
+        if (ev) {
+            ev.stopPropagation();
+        }
+        if (row && !row.open_orders) {
+            return;
+        }
+        this.action.doAction({
+            type: "ir.actions.client",
+            tag: "lab_route_orders",
+            name: _t("Route Orders"),
+            params: row ? { fw_partner_id: row.id, fw_partner_name: row.name } : {},
+        });
+    }
+
     // ------------------------------------------------- "no requirement today"
     // A call that found no work, marked from the clinic's card: Routine Round,
     // No Requirement Today, checked in and out at once - no visit form.

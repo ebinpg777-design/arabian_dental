@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 {
     'name': 'Lab Field Work',
-    'version': '20.0.9.33.0',
+    'version': '20.0.9.34.0',
     'summary': 'Field work for an orthodontic lab: beats, visits, travel and targets',
     'description': """
 Lab Field Work
@@ -160,6 +160,10 @@ in the server, not merely in the form.
             'lab_fieldwork/static/src/js/new_clinics.js',
             'lab_fieldwork/static/src/xml/my_day.xml',
             'lab_fieldwork/static/src/xml/new_clinics.xml',
+            # Route Orders (2026-12-21): every order on the executive's routes.
+            'lab_fieldwork/static/src/scss/route_orders.scss',
+            'lab_fieldwork/static/src/js/route_orders.js',
+            'lab_fieldwork/static/src/xml/route_orders.xml',
             # The field, live (2026-10-19): the manager's live map and the
             # executive's own trail card on My Day. Leaflet (above) is already loaded.
             'lab_fieldwork/static/src/scss/live_map.scss',

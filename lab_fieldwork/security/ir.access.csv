@@ -47,6 +47,8 @@ rule_desk_cover_company,Desk cover: company,lab.desk.cover,,crud,"[('company_id'
 rule_hr_attendance_fw_manager,Attendance: field work managers read all,hr.attendance,lab_fieldwork.group_fieldwork_manager,r,
 rule_clinic_fav_own,Favourite clinics: your own,lab.clinic.favourite,lab_fieldwork.group_fieldwork_executive,crud,"[('user_id', '=', user.id)]"
 rule_clinic_fav_own_1,Favourite clinics: your own,lab.clinic.favourite,lab_fieldwork.group_fieldwork_manager,crud,"[('user_id', '=', user.id)]"
+rule_order_watch_own,Watched orders: your own,lab.order.watch,lab_fieldwork.group_fieldwork_executive,crud,"[('user_id', '=', user.id)]"
+rule_order_watch_own_1,Watched orders: your own,lab.order.watch,lab_fieldwork.group_fieldwork_manager,crud,"[('user_id', '=', user.id)]"
 rule_sale_order_executive_read,Field executives read confirmed orders,sale.order,lab_fieldwork.group_fieldwork_executive,r,"[(1, '=', 1)] if user.has_group('base.group_system') or user.has_group('base.group_erp_manager') else ['|',
                 ('create_uid', '=', user.id),
                 '&', ('state','in',('sale','done')),

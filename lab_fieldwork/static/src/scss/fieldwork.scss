@@ -336,7 +336,7 @@ $fw-teal:        #0d7c8a;
         @media (min-width: 768px) { grid-template-columns: repeat(6, minmax(0, 1fr)); }
         // added 2026-12-14: after every button other modules append, the old
         // ones keep their places (client: "do not change the order")
-        > .o_fw_qa_newclinic, > .o_fw_qa_upi { order: 1; }
+        > .o_fw_qa_newclinic, > .o_fw_qa_upi, > .o_fw_qa_orders { order: 1; }
     }
 
     .o_fw_qa {
@@ -1828,6 +1828,9 @@ html .o_web_client > .o_action_manager > .o_action {
     }
 
     .o_fw_clinic_owes { color: #b91c1c; }
+
+    // a clinic's open orders open Route Orders for it (2026-12-21)
+    .o_fw_clinic_fact_tap { cursor: pointer; .o_fw_clinic_fact_v .fa { color: #94a3b8; } }
 
     .o_fw_clinic_fact_l {
         display: block;

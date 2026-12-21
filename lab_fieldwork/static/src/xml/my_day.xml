@@ -416,6 +416,12 @@
                             <i class="fa fa-mobile" title="The lab's UPI QR, for the doctor to scan"/>
                             <span>UPI QR</span>
                         </button>
+                        <!-- Every order on my routes, on a screen of its own: after the
+                             two above, so no button moves. (client, 2026-12-21) -->
+                        <button class="o_fw_qa o_fw_qa_orders" t-on-click="() => this.openRouteOrders()">
+                            <i class="fa fa-list-alt" title="Every order on my routes"/>
+                            <span>Route orders</span>
+                        </button>
                     </div>
                 </section>
 
@@ -530,9 +536,12 @@
                                 </span>
                                 <span class="o_fw_clinic_fact_l">open receivable</span>
                             </div>
-                            <div class="o_fw_clinic_fact">
+                            <!-- the clinic's open orders, a tap away (2026-12-21) -->
+                            <div class="o_fw_clinic_fact" t-att-class="{ o_fw_clinic_fact_tap: c.open_orders }"
+                                 t-on-click="(ev) => this.openRouteOrders(c, ev)">
                                 <span class="o_fw_clinic_fact_v">
                                     <t t-out="c.open_orders"/>
+                                    <i t-if="c.open_orders" class="fa fa-angle-right ms-1" aria-hidden="true"/>
                                 </span>
                                 <span class="o_fw_clinic_fact_l">
                                     <t t-if="c.open_orders === 1">open order</t>

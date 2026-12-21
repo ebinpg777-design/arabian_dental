@@ -54,3 +54,5 @@ from . import scan_cases
 from . import payment_qr
 # After my_day, lab_visit, lab_case and visit_tags: it extends all four.
 from . import quick_visit
+# After my_day: it reads the tracker's builders.
+from . import route_orders

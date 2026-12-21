@@ -411,7 +411,12 @@ class LabMyDay(models.AbstractModel):
         team = order.partner_id.team_id or order.partner_id.commercial_partner_id.team_id
         if team.id not in routes and order.id not in self._track_carried_ids():
             return {'ok': False}
+        return self._track_detail_of(order)
 
+    @api.model
+    def _track_detail_of(self, order):
+        """The journey of `order` (a sudo record the caller has already scoped):
+        track_detail's answer, shared with the Route Orders screen."""
         steps = [{'label': 'Order confirmed', 'when': self._track_when(order.date_order),
                   'done': True}]
         productions = self._track_productions(order)

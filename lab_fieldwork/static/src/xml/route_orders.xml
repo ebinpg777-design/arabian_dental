@@ -1,0 +1,454 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<templates xml:space="preserve">
+
+<!-- Route Orders (client, 2026-12-21): every order on the executive's routes.
+     One read from the server; the search and every filter work in the phone.
+     Nothing here links into a form. -->
+<t t-name="lab_fieldwork.RouteOrders">
+    <div class="o_fw_ro o_action">
+        <div class="o_fw_ro_top">
+            <div class="o_fw_ro_bar">
+                <div class="o_fw_ro_titles">
+                    <h2 class="o_fw_ro_title">Route orders</h2>
+                    <div class="o_fw_ro_sub" t-if="this.state.meta" t-out="this.periodWords"/>
+                </div>
+                <select t-if="this.state.meta and this.state.meta.routes.length > 1" class="o_fw_ro_route"
+                        title="Route" t-on-change="(ev) => this.setRoute(ev)">
+                    <option value="" t-att-selected="!this.state.teamId">
+                        <t t-if="this.state.meta.manager">All routes</t><t t-else="">All my routes</t>
+                    </option>
+                    <option t-foreach="this.state.meta.routes" t-as="route" t-key="route.id"
+                            t-att-value="route.id" t-att-selected="this.state.teamId === route.id"
+                            t-out="route.name"/>
+                </select>
+                <button type="button" class="o_fw_ro_icon" title="Read again"
+                        t-att-disabled="this.state.loading or this.state.refreshing"
+                        t-on-click="() => this.load(true)">
+                    <i class="fa fa-refresh" t-att-class="{ 'fa-spin': this.state.refreshing }" aria-hidden="true"/>
+                </button>
+            </div>
+
+            <!-- one box for everything; the button on its left narrows it to one thing -->
+            <div class="o_fw_ro_search">
+                <button type="button" class="o_fw_ro_scope" t-att-class="{ o_fw_ro_scope_on: this.state.scope !== 'all' }"
+                        title="What to search in" t-on-click="() => this.togglePanel('scope')">
+                    <i t-attf-class="fa {{ this.scopeNow[2] }}" aria-hidden="true"/>
+                    <span t-if="this.state.scope !== 'all'" t-out="this.scopeNow[1]"/>
+                    <i class="fa fa-caret-down" aria-hidden="true"/>
+                </button>
+                <input type="text" inputmode="search" t-ref="this.searchBox" autocomplete="off" enterkeyhint="search"
+                       t-att-placeholder="this.placeholder"
+                       t-on-input="(ev) => this.onSearch(ev)"/>
+                <button t-if="this.state.q" type="button" class="o_fw_ro_clear" title="Clear the search"
+                        t-on-click="() => this.clearSearch()"><i class="fa fa-times" aria-hidden="true"/></button>
+                <button type="button" class="o_fw_ro_tool" t-att-class="{ o_fw_ro_tool_on: this.state.panel === 'teeth' or this.state.teeth.length or this.state.jaw }"
+                        title="Pick teeth on the chart" t-on-click="() => this.togglePanel('teeth')">
+                    <i class="fa fa-th" aria-hidden="true"/><span>Teeth</span>
+                    <b t-if="this.state.teeth.length" t-out="this.state.teeth.length"/>
+                </button>
+                <button type="button" class="o_fw_ro_tool" t-att-class="{ o_fw_ro_tool_on: this.state.panel === 'filters' or this.filterCount }"
+                        title="More filters, sorting and grouping" t-on-click="() => this.togglePanel('filters')">
+                    <i class="fa fa-sliders" aria-hidden="true"/><span>Filters</span>
+                    <b t-if="this.filterCount" t-out="this.filterCount"/>
+                </button>
+            </div>
+            <div t-if="this.state.panel === 'scope'" class="o_fw_ro_scopes">
+                <button t-foreach="this.scopes" t-as="scope" t-key="scope[0]" type="button"
+                        class="o_fw_ro_chip" t-att-class="{ o_fw_ro_chip_on: this.state.scope === scope[0] }"
+                        t-on-click="() => this.setScope(scope[0])">
+                    <i t-attf-class="fa {{ scope[2] }} me-1" aria-hidden="true"/><t t-out="scope[1]"/>
+                </button>
+            </div>
+
+            <div class="o_fw_ro_periods">
+                <button t-foreach="this.periods" t-as="period" t-key="period[0]" type="button"
+                        class="o_fw_ro_period" t-att-class="{ o_fw_ro_period_on: this.state.period === period[0] }"
+                        t-att-disabled="this.state.loading"
+                        t-on-click="() => this.setPeriod(period[0])">
+                    <i t-if="period[0] === 'range'" class="fa fa-calendar me-1" aria-hidden="true"/><t t-out="period[1]"/>
+                </button>
+            </div>
+            <div t-if="this.state.panel === 'dates'" class="o_fw_ro_dates">
+                <label>From <input type="date" t-att-value="this.state.dateFrom" t-att-max="this.today"
+                                   t-on-change="(ev) => this.setDate('dateFrom', ev)"/></label>
+                <label>To <input type="date" t-att-value="this.state.dateTo" t-att-max="this.today"
+                                 t-on-change="(ev) => this.setDate('dateTo', ev)"/></label>
+                <span class="o_fw_ro_hint">Up to 120 days at a time.</span>
+            </div>
+        </div>
+
+        <div t-if="this.state.loading" class="o_fw_ro_wait">
+            <i class="fa fa-circle-o-notch fa-spin fa-2x" title="Loading"/>
+        </div>
+
+        <div t-elif="this.state.meta and this.state.meta.no_route" class="o_fw_ro_none">
+            <i class="fa fa-map-signs" aria-hidden="true"/>
+            <b>You are not on a sales route yet.</b>
+            <span>Ask your manager to put you on one, and its orders will show here.</span>
+        </div>
+
+        <t t-elif="this.state.meta">
+            <!-- where the work stands: a tile is a count and a filter -->
+            <div class="o_fw_ro_tiles">
+                <button t-foreach="this.tiles" t-as="tile" t-key="tile.key" type="button"
+                        class="o_fw_ro_tile" t-att-class="this.tileClass(tile)"
+                        t-on-click="() => this.setStage(tile.key)">
+                    <b t-out="tile.n"/>
+                    <span t-out="tile.label"/>
+                </button>
+            </div>
+
+            <div t-if="this.quickFlags.length" class="o_fw_ro_flags">
+                <button t-foreach="this.quickFlags" t-as="flag" t-key="flag.key" type="button"
+                        class="o_fw_ro_chip" t-att-class="this.flagClass(flag.key, flag.on)"
+                        t-on-click="() => this.toggleFlag(flag.key)">
+                    <i t-attf-class="fa {{ flag.icon }} me-1" aria-hidden="true"/><t t-out="flag.label"/>
+                    <b t-out="flag.n"/>
+                </button>
+            </div>
+
+            <!-- the tooth chart: how many of these orders involve each tooth; tap to keep those -->
+            <div t-if="this.state.panel === 'teeth'" class="o_fw_ro_mouth">
+                <div class="o_fw_ro_mouth_head">
+                    <b>Teeth</b>
+                    <span>Tap a tooth to see its orders. Darker = more orders.</span>
+                    <button t-if="this.state.teeth.length or this.state.jaw" type="button" class="o_fw_ro_link"
+                            t-on-click="() => this.clearTeeth()">Clear</button>
+                </div>
+                <div class="o_fw_ro_arches">
+                    <div t-foreach="this.quadrants" t-as="quad" t-key="quad.key"
+                         t-attf-class="o_fw_ro_quad o_fw_ro_quad_{{ quad.key }}">
+                        <span class="o_fw_ro_quad_l" t-out="quad.label"/>
+                        <div class="o_fw_ro_quad_t">
+                            <button t-foreach="quad.teeth" t-as="tooth" t-key="tooth" type="button"
+                                    class="o_fw_ro_tooth" t-att-class="this.toothClass(tooth)"
+                                    t-att-title="(this.view.toothCounts[tooth] || 0) + ' order(s)'"
+                                    t-on-click="() => this.toggleTooth(tooth)">
+                                <span t-out="tooth"/>
+                                <small t-if="this.view.toothCounts[tooth]" t-out="this.view.toothCounts[tooth]"/>
+                            </button>
+                        </div>
+                    </div>
+                </div>
+                <div class="o_fw_ro_jaws">
+                    <span>Whole jaw</span>
+                    <button t-foreach="['U', 'L', 'UL']" t-as="jaw" t-key="jaw" type="button"
+                            class="o_fw_ro_chip" t-att-class="{ o_fw_ro_chip_on: this.state.jaw === jaw }"
+                            t-on-click="() => this.setJaw(jaw)">
+                        <t t-if="jaw === 'U'">Upper</t><t t-elif="jaw === 'L'">Lower</t><t t-else="">Upper + lower</t>
+                    </button>
+                </div>
+            </div>
+
+            <!-- what is switched on, each with its own way off; how many it leaves -->
+            <div class="o_fw_ro_status">
+                <span class="o_fw_ro_count"><b t-out="this.view.rows.length"/>
+                    <t t-if="this.view.rows.length === 1"> order</t><t t-else=""> orders</t></span>
+                <button t-foreach="this.activeFilters" t-as="pill" t-key="pill.kind + (pill.value || '')" type="button"
+                        class="o_fw_ro_pill" t-on-click="() => this.dropFilter(pill)">
+                    <t t-out="pill.label"/><i class="fa fa-times ms-1" aria-hidden="true"/>
+                </button>
+                <button t-if="this.activeFilters.length or this.state.q" type="button" class="o_fw_ro_link"
+                        t-on-click="() => this.clearAll()">Clear all</button>
+                <span class="o_fw_ro_asof">as of <t t-out="this.state.meta.read_at"/></span>
+            </div>
+            <div t-if="this.state.meta.capped" class="o_fw_ro_capped">
+                <i class="fa fa-info-circle me-1" aria-hidden="true"/>
+                Showing the newest 2,500. Pick one route or a shorter period to see the rest.
+            </div>
+
+            <div t-if="!this.view.rows.length" class="o_fw_ro_none">
+                <i class="fa fa-inbox" aria-hidden="true"/>
+                <b>No order matches.</b>
+                <span t-if="this.activeFilters.length or this.state.q">Take a filter off, or try a longer period.</span>
+                <span t-else="">Nothing on these routes for this period.</span>
+            </div>
+
+            <!-- ungrouped: a page at a time, more as the list is scrolled -->
+            <div t-elif="!this.view.groups" class="o_fw_ro_list">
+                <t t-foreach="this.page" t-as="row" t-key="row.id">
+                    <t t-call="lab_fieldwork.RouteOrders.Card"/>
+                </t>
+                <div t-if="this.more" class="o_fw_ro_more" t-ref="this.sentinel">
+                    <button type="button" class="o_fw_ro_link" t-on-click="() => this.showMore()">
+                        Show more (<t t-out="this.view.rows.length - this.state.shown"/> left)
+                    </button>
+                </div>
+            </div>
+
+            <!-- grouped: a few of each, the rest a tap away -->
+            <div t-else="" class="o_fw_ro_groups">
+                <section t-foreach="this.view.groups" t-as="group" t-key="group.key" class="o_fw_ro_group">
+                    <button type="button" class="o_fw_ro_group_h" t-on-click="() => this.toggleGroup(group)">
+                        <span class="o_fw_ro_group_n" t-out="group.label"/>
+                        <span t-if="group.late" class="o_fw_ro_group_late"><t t-out="group.late"/> late</span>
+                        <b t-out="group.rows.length"/>
+                        <i class="fa" t-att-class="this.state.expanded[group.key] ? 'fa-chevron-up' : 'fa-chevron-down'" aria-hidden="true"/>
+                    </button>
+                    <div class="o_fw_ro_list">
+                        <t t-foreach="this.groupPage(group)" t-as="row" t-key="row.id">
+                            <t t-call="lab_fieldwork.RouteOrders.Card"/>
+                        </t>
+                    </div>
+                    <button t-if="!this.state.expanded[group.key] and group.rows.length > 5" type="button"
+                            class="o_fw_ro_link o_fw_ro_group_more" t-on-click="() => this.toggleGroup(group)">
+                        Show all <t t-out="group.rows.length"/>
+                    </button>
+                </section>
+            </div>
+        </t>
+
+        <!-- more filters: the flags, the clinics, the products, the order and the grouping -->
+        <div t-if="this.state.panel === 'filters' and this.state.meta" class="o_fw_ro_sheet_wrap">
+            <div class="o_fw_ro_sheet_back" t-on-click="() => this.togglePanel('filters')"/>
+            <div class="o_fw_ro_sheet" role="dialog" aria-label="Filters">
+                <div class="o_fw_ro_sheet_h">
+                    <b>Filters</b>
+                    <button type="button" class="o_fw_ro_icon" title="Close" t-on-click="() => this.togglePanel('filters')">
+                        <i class="fa fa-times" aria-hidden="true"/></button>
+                </div>
+                <div class="o_fw_ro_sheet_b">
+                    <div class="o_fw_ro_field_row">
+                        <label>Order
+                            <select t-on-change="(ev) => this.setSort(ev)">
+                                <option t-foreach="this.sorts" t-as="sort" t-key="sort[0]" t-att-value="sort[0]"
+                                        t-att-selected="this.state.sort === sort[0]" t-out="sort[1]"/>
+                            </select>
+                        </label>
+                        <label>Group
+                            <select t-on-change="(ev) => this.setGroup(ev)">
+                                <option t-foreach="this.groupsNow" t-as="group" t-key="group[0]" t-att-value="group[0]"
+                                        t-att-selected="this.state.group === group[0]" t-out="group[1]"/>
+                            </select>
+                        </label>
+                    </div>
+                    <div class="o_fw_ro_sec">Kind of order</div>
+                    <div class="o_fw_ro_wrap">
+                        <button t-foreach="this.flagDefs" t-as="flag" t-key="flag[0]" type="button"
+                                class="o_fw_ro_chip" t-att-class="this.flagClass(flag[0], this.state.flags.includes(flag[0]), !this.view.flagCounts[flag[0]])"
+                                t-on-click="() => this.toggleFlag(flag[0])">
+                            <i t-attf-class="fa {{ flag[2] }} me-1" aria-hidden="true"/><t t-out="flag[1]"/>
+                            <b t-out="this.view.flagCounts[flag[0]]"/>
+                        </button>
+                    </div>
+                    <div class="o_fw_ro_sec">Clinic <span t-if="this.view.clinics.length === 40">(the 40 with most orders)</span></div>
+                    <div class="o_fw_ro_facet">
+                        <button t-foreach="this.view.clinics" t-as="clinic" t-key="clinic.name" type="button"
+                                class="o_fw_ro_facet_i" t-att-class="{ o_fw_ro_facet_on: this.state.clinic === clinic.name }"
+                                t-on-click="() => this.pickClinic(clinic.name)">
+                            <span t-out="clinic.name"/><b t-out="clinic.count"/>
+                        </button>
+                    </div>
+                    <div class="o_fw_ro_sec">Product <span t-if="this.view.products.length === 40">(the 40 ordered most)</span></div>
+                    <div class="o_fw_ro_facet">
+                        <button t-foreach="this.view.products" t-as="product" t-key="product.name" type="button"
+                                class="o_fw_ro_facet_i" t-att-class="{ o_fw_ro_facet_on: this.state.product === product.name }"
+                                t-on-click="() => this.pickProduct(product.name)">
+                            <span t-out="product.name"/><b t-out="product.count"/>
+                        </button>
+                    </div>
+                </div>
+                <div class="o_fw_ro_sheet_f">
+                    <button type="button" class="o_fw_ro_btn" t-on-click="() => this.clearAll()">Clear all</button>
+                    <button type="button" class="o_fw_ro_btn o_fw_ro_btn_go" t-on-click="() => this.togglePanel('filters')">
+                        Show <t t-out="this.view.rows.length"/> order<t t-if="this.view.rows.length !== 1">s</t>
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <!-- one order: where it is, its journey, what it is waiting on -->
+        <div t-if="this.state.open" class="o_fw_ro_sheet_wrap o_fw_ro_detail_wrap">
+            <div class="o_fw_ro_sheet_back" t-on-click="() => this.closeOrder()"/>
+            <div class="o_fw_ro_sheet o_fw_ro_detail" role="dialog" aria-label="Order">
+                <t t-set="row" t-value="this.state.open.row"/>
+                <t t-set="d" t-value="this.state.open.data"/>
+                <div class="o_fw_ro_sheet_h">
+                    <div class="o_fw_ro_d_titles">
+                        <span class="o_fw_ro_d_no"><t t-out="row.name"/> · <t t-out="this.dayWords(row.date)"/></span>
+                        <b class="o_fw_ro_d_patient"><t t-out="row.patient or 'No patient name'"/>
+                            <small t-if="this.who(row)" t-out="this.who(row)"/></b>
+                        <span class="o_fw_ro_d_clinic"><t t-out="row.clinic"/><t t-if="row.route"> · <t t-out="row.route"/></t></span>
+                    </div>
+                    <button type="button" class="o_fw_ro_icon" title="Close" t-on-click="() => this.closeOrder()">
+                        <i class="fa fa-times" aria-hidden="true"/></button>
+                </div>
+                <div class="o_fw_ro_sheet_b">
+                    <div class="o_fw_ro_d_now">
+                        <span t-attf-class="o_fw_ro_stage o_fw_ro_tone_{{ row.stage }}" t-out="this.stageLabel(row.stage)"/>
+                        <span t-if="this.stageNote(row)" class="o_fw_ro_d_where" t-out="this.stageNote(row)"/>
+                        <span t-if="row.due" t-attf-class="o_fw_ro_due o_fw_ro_due_{{ this.dueTone(row) }}" t-out="this.dueWords(row)"/>
+                    </div>
+                    <div t-if="row.progress and (row.stage === 'lab' or row.stage === 'ready')" class="o_fw_ro_bar_big">
+                        <span t-attf-style="width: {{ row.progress }}%"/>
+                        <small><t t-out="row.progress"/>% of the lab's steps done</small>
+                    </div>
+                    <div class="o_fw_ro_d_acts">
+                        <a t-if="d and d.phone" t-attf-href="tel:{{ d.phone }}" class="o_fw_ro_btn"><i class="fa fa-phone me-1" aria-hidden="true"/>Call clinic</a>
+                        <a t-if="this.whatsappLink" t-att-href="this.whatsappLink" target="_blank" class="o_fw_ro_btn"><i class="fa fa-whatsapp me-1" aria-hidden="true"/>WhatsApp status</a>
+                        <button t-if="d" type="button" class="o_fw_ro_btn" t-on-click="() => this.share()"><i class="fa fa-share-alt me-1" aria-hidden="true"/>Share</button>
+                        <button type="button" class="o_fw_ro_btn" t-att-class="{ o_fw_ro_btn_star: this.isWatched(row) }"
+                                t-on-click="(ev) => this.toggleWatch(row, ev)">
+                            <i class="fa me-1" t-att-class="this.isWatched(row) ? 'fa-star' : 'fa-star-o'" aria-hidden="true"/>
+                            <t t-if="this.isWatched(row)">Watching</t><t t-else="">Watch</t>
+                        </button>
+                        <button type="button" class="o_fw_ro_btn" t-att-disabled="this.state.open.loading" t-on-click="() => this.refreshOrder()">
+                            <i class="fa fa-refresh me-1" t-att-class="{ 'fa-spin': this.state.open.loading }" aria-hidden="true"/>
+                            <t t-if="d">As of <t t-out="d.read_at"/></t><t t-else="">Reading</t>
+                        </button>
+                    </div>
+
+                    <div class="o_fw_ro_sec">The work</div>
+                    <div class="o_fw_ro_d_items">
+                        <div t-foreach="row.items" t-as="item" t-key="item_index" class="o_fw_ro_d_item">
+                            <b><t t-out="item.product"/><t t-if="item.qty !== 1"> × <t t-out="item.qty"/></t></b>
+                            <span class="o_fw_ro_teeth">
+                                <span t-foreach="item.teeth" t-as="tooth" t-key="tooth" class="o_fw_ro_t" t-out="tooth"/>
+                                <span t-if="item.jaw" class="o_fw_ro_jaw" t-out="item.jaw"/>
+                                <span t-if="item.shade" class="o_fw_ro_shade"><i class="fa fa-tint" aria-hidden="true"/> <t t-out="item.shade"/></span>
+                            </span>
+                        </div>
+                        <div t-if="!row.items.length" class="o_fw_ro_muted">Nothing is listed on this order yet.</div>
+                        <div t-if="row.shade" class="o_fw_ro_muted">Shade of the case: <b t-out="row.shade"/></div>
+                    </div>
+                    <div t-if="row.flags.length" class="o_fw_ro_tags">
+                        <t t-foreach="row.flags" t-as="flag" t-key="flag">
+                            <span t-if="flag !== 'watch'" t-attf-class="o_fw_ro_tag o_fw_ro_flag_{{ flag }}" t-out="this.tagWord(flag)"/>
+                        </t>
+                    </div>
+
+                    <div t-if="this.state.open.loading and !d" class="o_fw_ro_wait">
+                        <i class="fa fa-circle-o-notch fa-spin" title="Loading"/>
+                    </div>
+                    <div t-elif="this.state.open.gone" class="o_fw_ro_muted">This order is no longer on your routes.</div>
+                    <t t-elif="d">
+                        <t t-if="d.waiting.length">
+                            <div class="o_fw_ro_sec">Needs attention</div>
+                            <div t-foreach="d.waiting" t-as="wait" t-key="wait_index" t-attf-class="o_fw_ro_note o_fw_ro_note_{{ wait.kind }}">
+                                <b t-out="wait.title"/>
+                                <span t-if="wait.text" t-out="wait.text"/>
+                            </div>
+                        </t>
+                        <t t-if="d.now.length">
+                            <div class="o_fw_ro_sec">In the lab now</div>
+                            <div t-foreach="d.now" t-as="job" t-key="job.job" class="o_fw_ro_job" t-att-class="{ o_fw_ro_job_done: job.finished }">
+                                <div class="o_fw_ro_job_h">
+                                    <b t-out="job.product or job.job"/>
+                                    <span t-out="job.status"/>
+                                </div>
+                                <div class="o_fw_ro_job_w">
+                                    <i class="fa fa-map-marker me-1" aria-hidden="true"/><t t-out="job.station or job.operation"/>
+                                    <t t-if="job.technician"> · <i class="fa fa-user me-1" aria-hidden="true"/><t t-out="job.technician"/></t>
+                                </div>
+                                <div class="o_fw_ro_steps"><span t-attf-style="width: {{ job.total ? (100 * job.done / job.total) : 0 }}%"/></div>
+                                <small><t t-out="job.done"/> of <t t-out="job.total"/> steps</small>
+                            </div>
+                        </t>
+                        <div t-if="d.no_jobs" class="o_fw_ro_muted">No lab job is on record for this order.</div>
+
+                        <div class="o_fw_ro_sec">Journey</div>
+                        <ol class="o_fw_ro_journey">
+                            <li t-foreach="d.steps" t-as="step" t-key="step_index" t-att-class="{ o_fw_ro_j_done: step.done }">
+                                <span class="o_fw_ro_j_dot" aria-hidden="true"/>
+                                <span class="o_fw_ro_j_l" t-out="step.label"/>
+                                <span class="o_fw_ro_j_w" t-out="step.when"/>
+                            </li>
+                        </ol>
+
+                        <t t-if="d.scan">
+                            <div class="o_fw_ro_sec">Scan</div>
+                            <div class="o_fw_ro_note o_fw_ro_note_scan">
+                                <b>Scan order<t t-if="d.scan.name"> · <t t-out="d.scan.name"/></t></b>
+                                <span t-if="d.scan.state" t-out="d.scan.state"/>
+                                <span t-else="">The impression came as a scan.</span>
+                            </div>
+                        </t>
+
+                        <t t-if="d.boxes.length">
+                            <div class="o_fw_ro_sec">Boxes</div>
+                            <div t-foreach="d.boxes" t-as="box" t-key="box.name" class="o_fw_ro_box">
+                                <i class="fa" t-att-class="box.direction === 'out' ? 'fa-truck' : 'fa-reply'" aria-hidden="true"/>
+                                <span><b t-out="box.name"/> · <t t-out="box.state"/><t t-if="box.with"> · <t t-out="box.with"/></t></span>
+                                <small t-out="box.when"/>
+                            </div>
+                        </t>
+
+                        <t t-if="d.people.length">
+                            <div class="o_fw_ro_sec">Who made it</div>
+                            <div t-foreach="d.people" t-as="person" t-key="person_index" class="o_fw_ro_person" t-att-class="{ o_fw_ro_person_done: person.done }">
+                                <span t-out="person.operation"/>
+                                <b><t t-out="person.technician"/><t t-if="person.finisher"> · finished by <t t-out="person.finisher"/></t></b>
+                            </div>
+                        </t>
+
+                        <t t-if="d.instruction or d.lab_note or d.received_via">
+                            <div class="o_fw_ro_sec">Notes</div>
+                            <div t-if="d.received_via" class="o_fw_ro_muted">Came by: <b t-out="d.received_via"/></div>
+                            <div t-if="d.instruction" class="o_fw_ro_text" t-out="d.instruction"/>
+                            <div t-if="d.lab_note" class="o_fw_ro_text" t-out="d.lab_note"/>
+                        </t>
+                    </t>
+                </div>
+            </div>
+        </div>
+    </div>
+</t>
+
+<!-- One order in the list. -->
+<t t-name="lab_fieldwork.RouteOrders.Card">
+    <article class="o_fw_ro_card" t-att-class="this.cardClass(row)"
+             t-on-click="() => this.openOrder(row)">
+        <div class="o_fw_ro_c_top">
+            <span class="o_fw_ro_c_no">
+                <t t-foreach="this.marked(row.name, 'order')" t-as="part" t-key="part_index"><mark t-if="part.hit" t-out="part.text"/><t t-else="" t-out="part.text"/></t>
+                <span class="o_fw_ro_c_date"> · <t t-out="this.dayWords(row.date)"/></span>
+            </span>
+            <span t-if="row.due" t-attf-class="o_fw_ro_due o_fw_ro_due_{{ this.dueTone(row) }}" t-out="this.dueWords(row)"/>
+            <button type="button" class="o_fw_ro_star" t-att-class="{ o_fw_ro_star_on: this.isWatched(row) }"
+                    t-att-title="this.isWatched(row) ? 'Stop watching' : 'Watch this order'"
+                    t-on-click="(ev) => this.toggleWatch(row, ev)">
+                <i class="fa" t-att-class="this.isWatched(row) ? 'fa-star' : 'fa-star-o'" aria-hidden="true"/>
+            </button>
+        </div>
+        <div class="o_fw_ro_c_patient">
+            <t t-if="row.patient"><t t-foreach="this.marked(row.patient, 'patient')" t-as="part" t-key="part_index"><mark t-if="part.hit" t-out="part.text"/><t t-else="" t-out="part.text"/></t></t>
+            <t t-else="">No patient name</t>
+            <small t-if="this.who(row)" t-out="this.who(row)"/>
+        </div>
+        <div class="o_fw_ro_c_clinic">
+            <i class="fa fa-hospital-o me-1" aria-hidden="true"/>
+            <t t-foreach="this.marked(row.clinic, 'clinic')" t-as="part" t-key="part_index"><mark t-if="part.hit" t-out="part.text"/><t t-else="" t-out="part.text"/></t>
+        </div>
+        <div class="o_fw_ro_c_items">
+            <div t-foreach="row.items.slice(0, 3)" t-as="item" t-key="item_index" class="o_fw_ro_c_item">
+                <span class="o_fw_ro_c_prod">
+                    <t t-foreach="this.marked(item.product, 'product')" t-as="part" t-key="part_index"><mark t-if="part.hit" t-out="part.text"/><t t-else="" t-out="part.text"/></t>
+                    <t t-if="item.qty !== 1"> × <t t-out="item.qty"/></t>
+                </span>
+                <span t-if="item.teeth.length or item.jaw or item.shade" class="o_fw_ro_teeth">
+                    <span t-foreach="item.teeth.slice(0, 8)" t-as="tooth" t-key="tooth" class="o_fw_ro_t"
+                          t-att-class="{ o_fw_ro_t_hit: this.toothHit(tooth) }" t-out="tooth"/>
+                    <span t-if="item.teeth.length > 8" class="o_fw_ro_t">+<t t-out="item.teeth.length - 8"/></span>
+                    <span t-if="item.jaw" class="o_fw_ro_jaw" t-out="item.jaw"/>
+                    <span t-if="item.shade" class="o_fw_ro_shade"><i class="fa fa-tint" aria-hidden="true"/> <t t-out="item.shade"/></span>
+                </span>
+            </div>
+            <div t-if="row.items.length > 3" class="o_fw_ro_muted">+ <t t-out="row.items.length - 3"/> more</div>
+        </div>
+        <div t-if="row.flags.length > (this.isWatched(row) ? 1 : 0)" class="o_fw_ro_tags">
+            <t t-foreach="row.flags" t-as="flag" t-key="flag">
+                <span t-if="flag !== 'watch'" t-attf-class="o_fw_ro_tag o_fw_ro_flag_{{ flag }}" t-out="this.tagWord(flag)"/>
+            </t>
+        </div>
+        <div class="o_fw_ro_c_foot">
+            <span t-attf-class="o_fw_ro_stage o_fw_ro_tone_{{ row.stage }}" t-out="this.stageLabel(row.stage)"/>
+            <span t-if="this.stageNote(row)" class="o_fw_ro_c_where" t-out="this.stageNote(row)"/>
+            <span t-if="row.invoiced" class="o_fw_ro_c_inv" title="Invoiced"><i class="fa fa-file-text-o" aria-hidden="true"/></span>
+        </div>
+        <div t-if="row.progress and row.stage === 'lab'" class="o_fw_ro_c_bar" t-att-title="row.progress + '% of the steps done'">
+            <span t-attf-style="width: {{ row.progress }}%"/>
+        </div>
+    </article>
+</t>
+
+</templates>

@@ -1,0 +1,1105 @@
+// Route Orders (client, 2026-12-21): every order on the executive's routes.
+// Flat: white cards with a 1px border on a light page, one solid colour a stage,
+// 44px to tap. A phone first; two and three columns as the screen widens.
+$ro-ink: #10233a;
+$ro-muted: #5b6470;
+$ro-line: #dee2e6;
+$ro-page: #f4f5f7;
+$ro-violet: #6d28d9;
+$ro-violet-soft: #f1ecfd;
+
+// A stage's colour, used for its tile, its pill and the card's edge.
+$ro-tones: (
+    all: #334155,
+    registered: #64748b,
+    waiting: #2563eb,
+    lab: #6d28d9,
+    ready: #0d7c8a,
+    out: #b45309,
+    billed: #0f766e,
+    delivered: #15803d,
+    cancel: #9ca3af,
+    late: #b91c1c,
+    due: #b45309,
+    soon: #2563eb,
+);
+
+.o_fw_ro {
+    // A block, not the action's flex column: in a column every strip that scrolls
+    // sideways (the tiles, the chips) may shrink, and they shrank to a sliver.
+    display: block;
+    height: 100%;
+    background: $ro-page;
+    color: $ro-ink;
+    overflow-y: auto;
+    padding-bottom: 4rem;
+
+    button { font: inherit; }
+
+    // Odoo lays an action out as a flex column, and its rule outranks the block
+    // above: nothing of this page may be squeezed to make the column fit.
+    > * { flex: 0 0 auto; }
+
+    // ---------------------------------------------------------------- the top
+    .o_fw_ro_top {
+        position: sticky;
+        top: 0;
+        z-index: 5;
+        background: #fff;
+        border-bottom: 1px solid $ro-line;
+        padding: .6rem .75rem .5rem;
+        display: flex;
+        flex-direction: column;
+        gap: .5rem;
+    }
+
+    .o_fw_ro_bar {
+        display: flex;
+        align-items: center;
+        gap: .5rem;
+    }
+
+    .o_fw_ro_titles { flex: 1 1 auto; min-width: 0; }
+
+    .o_fw_ro_title {
+        margin: 0;
+        font-size: 1.15rem;
+        font-weight: 700;
+        line-height: 1.2;
+    }
+
+    .o_fw_ro_sub {
+        font-size: .76rem;
+        color: $ro-muted;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+    }
+
+    .o_fw_ro_route {
+        flex: 0 1 11rem;
+        min-width: 0;
+        min-height: 2.6rem;
+        border: 1px solid $ro-line;
+        border-radius: .45rem;
+        background: #fff;
+        color: $ro-ink;
+        font-weight: 600;
+        font-size: .85rem;
+        padding: 0 .5rem;
+    }
+
+    .o_fw_ro_icon {
+        flex: 0 0 auto;
+        width: 2.6rem;
+        height: 2.6rem;
+        border: 1px solid $ro-line;
+        border-radius: .45rem;
+        background: #fff;
+        color: #334155;
+
+        &[disabled] { opacity: .6; }
+    }
+
+    .o_fw_ro_search {
+        display: flex;
+        align-items: stretch;
+        gap: .4rem;
+
+        input {
+            flex: 1 1 auto;
+            min-width: 0;
+            min-height: 2.75rem;
+            border: 1px solid $ro-line;
+            border-radius: .45rem;
+            padding: 0 .65rem;
+            font-size: 1rem;          // 16px: a phone does not zoom in on focus
+            background: #fff;
+            color: $ro-ink;
+
+            &:focus { outline: 2px solid $ro-violet; outline-offset: -1px; border-color: $ro-violet; }
+        }
+    }
+
+    .o_fw_ro_scope,
+    .o_fw_ro_tool,
+    .o_fw_ro_clear {
+        flex: 0 0 auto;
+        display: inline-flex;
+        align-items: center;
+        gap: .35rem;
+        min-height: 2.75rem;
+        border: 1px solid $ro-line;
+        border-radius: .45rem;
+        background: #fff;
+        color: #334155;
+        font-weight: 600;
+        font-size: .82rem;
+        padding: 0 .6rem;
+
+        b {
+            background: $ro-violet;
+            color: #fff;
+            border-radius: 1rem;
+            font-size: .7rem;
+            padding: 0 .4rem;
+            line-height: 1.5;
+        }
+    }
+
+    .o_fw_ro_clear { border: 0; padding: 0 .5rem; color: $ro-muted; }
+
+    .o_fw_ro_scope_on,
+    .o_fw_ro_tool_on {
+        border-color: $ro-violet;
+        background: $ro-violet-soft;
+        color: $ro-violet;
+    }
+
+    // On a narrow phone the two tools keep their icons and counts, not their words.
+    @media (max-width: 479px) {
+        .o_fw_ro_tool > span { display: none; }
+    }
+
+    .o_fw_ro_scopes,
+    .o_fw_ro_wrap {
+        display: flex;
+        flex-wrap: wrap;
+        gap: .4rem;
+    }
+
+    .o_fw_ro_periods {
+        display: flex;
+        gap: .35rem;
+        overflow-x: auto;
+        scrollbar-width: none;
+
+        &::-webkit-scrollbar { display: none; }
+    }
+
+    .o_fw_ro_period {
+        flex: 0 0 auto;
+        min-height: 2.25rem;
+        border: 1px solid $ro-line;
+        border-radius: 2rem;
+        background: #fff;
+        color: #334155;
+        font-size: .82rem;
+        font-weight: 600;
+        padding: 0 .85rem;
+
+        &[disabled] { opacity: .6; }
+    }
+
+    .o_fw_ro_period_on {
+        background: $ro-ink;
+        border-color: $ro-ink;
+        color: #fff;
+    }
+
+    .o_fw_ro_dates {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: .6rem;
+        font-size: .82rem;
+        color: $ro-muted;
+
+        label { display: inline-flex; align-items: center; gap: .4rem; margin: 0; font-weight: 600; }
+
+        input {
+            min-height: 2.5rem;
+            border: 1px solid $ro-line;
+            border-radius: .45rem;
+            padding: 0 .5rem;
+            background: #fff;
+            color: $ro-ink;
+        }
+    }
+
+    .o_fw_ro_hint { font-size: .75rem; }
+
+    // ---------------------------------------------------------------- tiles and chips
+    .o_fw_ro_tiles {
+        display: flex;
+        gap: .45rem;
+        overflow-x: auto;
+        padding: .65rem .75rem .2rem;
+        scrollbar-width: none;
+
+        &::-webkit-scrollbar { display: none; }
+    }
+
+    .o_fw_ro_tile {
+        flex: 0 0 auto;
+        min-width: 5.4rem;
+        min-height: 3.6rem;
+        display: flex;
+        flex-direction: column;
+        align-items: flex-start;
+        justify-content: center;
+        gap: .05rem;
+        border: 1px solid $ro-line;
+        border-radius: .6rem;
+        background: #fff;
+        padding: .4rem .65rem;
+        text-align: left;
+
+        b { font-size: 1.25rem; font-weight: 700; line-height: 1.1; }
+        span { font-size: .72rem; font-weight: 600; color: $ro-muted; white-space: nowrap; }
+    }
+
+    @each $name, $colour in $ro-tones {
+        .o_fw_ro_tile.o_fw_ro_tone_#{$name} {
+            box-shadow: inset 0 3px 0 $colour;
+
+            b { color: $colour; }
+
+            &.o_fw_ro_tile_on {
+                background: $colour;
+                border-color: $colour;
+
+                b, span { color: #fff; }
+            }
+        }
+
+        .o_fw_ro_stage.o_fw_ro_tone_#{$name} {
+            background: rgba($colour, .12);
+            color: darken($colour, 6%);
+        }
+
+        .o_fw_ro_edge_#{$name} { box-shadow: inset 4px 0 0 $colour; }
+    }
+
+    .o_fw_ro_flags {
+        display: flex;
+        gap: .4rem;
+        overflow-x: auto;
+        padding: .45rem .75rem 0;
+        scrollbar-width: none;
+
+        &::-webkit-scrollbar { display: none; }
+    }
+
+    .o_fw_ro_chip {
+        flex: 0 0 auto;
+        display: inline-flex;
+        align-items: center;
+        min-height: 2.4rem;
+        border: 1px solid $ro-line;
+        border-radius: 2rem;
+        background: #fff;
+        color: #334155;
+        font-size: .82rem;
+        font-weight: 600;
+        padding: 0 .8rem;
+        white-space: nowrap;
+
+        b {
+            margin-left: .4rem;
+            font-size: .72rem;
+            color: $ro-muted;
+            font-weight: 700;
+        }
+    }
+
+    .o_fw_ro_chip_on {
+        background: $ro-violet;
+        border-color: $ro-violet;
+        color: #fff;
+
+        b { color: #fff; }
+    }
+
+    .o_fw_ro_chip_none { opacity: .5; }
+
+    // ---------------------------------------------------------------- the tooth chart
+    .o_fw_ro_mouth {
+        margin: .6rem .75rem 0;
+        background: #fff;
+        border: 1px solid $ro-line;
+        border-radius: .6rem;
+        padding: .6rem .65rem .7rem;
+        display: flex;
+        flex-direction: column;
+        gap: .55rem;
+    }
+
+    .o_fw_ro_mouth_head {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: baseline;
+        gap: .2rem .6rem;
+        font-size: .78rem;
+        color: $ro-muted;
+
+        b { font-size: .9rem; color: $ro-ink; }
+        .o_fw_ro_link { margin-left: auto; }
+    }
+
+    .o_fw_ro_arches {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr);
+        gap: .45rem;
+
+        // room for the mouth as it is: right and left side by side, upper over lower
+        @media (min-width: 640px) {
+            grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+            gap: .55rem .8rem;
+        }
+    }
+
+    .o_fw_ro_quad_l {
+        display: block;
+        font-size: .68rem;
+        font-weight: 600;
+        color: $ro-muted;
+        margin-bottom: .15rem;
+    }
+
+    .o_fw_ro_quad_t {
+        display: grid;
+        grid-template-columns: repeat(8, minmax(0, 1fr));
+        gap: .2rem;
+    }
+
+    .o_fw_ro_tooth {
+        position: relative;
+        min-height: 2.75rem;
+        border: 1px solid $ro-line;
+        border-radius: .4rem;
+        background: #fff;
+        color: #94a3b8;
+        font-size: .82rem;
+        font-weight: 700;
+        padding: 0;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        line-height: 1.1;
+
+        small { font-size: .62rem; font-weight: 600; }
+    }
+
+    .o_fw_ro_heat_1 { background: #f1ecfd; border-color: #ddd6fe; color: #5b21b6; }
+    .o_fw_ro_heat_2 { background: #ddd6fe; border-color: #c4b5fd; color: #4c1d95; }
+    .o_fw_ro_heat_3 { background: #c4b5fd; border-color: #a78bfa; color: #3b0f7a; }
+    .o_fw_ro_heat_4 { background: #a78bfa; border-color: #8b5cf6; color: #2a0a5c; }
+
+    .o_fw_ro_tooth_on {
+        background: $ro-violet;
+        border-color: $ro-violet;
+        color: #fff;
+        box-shadow: 0 0 0 2px #fff, 0 0 0 4px $ro-violet;
+    }
+
+    .o_fw_ro_jaws {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: .4rem;
+        font-size: .78rem;
+        color: $ro-muted;
+    }
+
+    // ---------------------------------------------------------------- what is on, how many
+    .o_fw_ro_status {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: .35rem;
+        padding: .6rem .75rem .2rem;
+        font-size: .85rem;
+    }
+
+    .o_fw_ro_count { color: $ro-muted; margin-right: .2rem; b { color: $ro-ink; } }
+
+    .o_fw_ro_asof { margin-left: auto; font-size: .74rem; color: $ro-muted; white-space: nowrap; }
+
+    .o_fw_ro_pill {
+        display: inline-flex;
+        align-items: center;
+        min-height: 2rem;
+        border: 0;
+        border-radius: 2rem;
+        background: $ro-violet-soft;
+        color: $ro-violet;
+        font-size: .78rem;
+        font-weight: 600;
+        padding: 0 .65rem;
+        max-width: 100%;
+    }
+
+    .o_fw_ro_link {
+        border: 0;
+        background: transparent;
+        color: $ro-violet;
+        font-weight: 600;
+        font-size: .82rem;
+        min-height: 2rem;
+        padding: 0 .3rem;
+    }
+
+    .o_fw_ro_capped {
+        margin: .4rem .75rem 0;
+        font-size: .8rem;
+        color: #92400e;
+        background: #fffbeb;
+        border: 1px solid #fcd34d;
+        border-radius: .5rem;
+        padding: .45rem .6rem;
+    }
+
+    .o_fw_ro_wait {
+        text-align: center;
+        color: $ro-muted;
+        padding: 2.5rem 0;
+    }
+
+    .o_fw_ro_none {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: .25rem;
+        text-align: center;
+        color: $ro-muted;
+        padding: 2.5rem 1rem;
+
+        .fa { font-size: 2rem; color: #cbd5e1; margin-bottom: .3rem; }
+        b { color: $ro-ink; }
+    }
+
+    // ---------------------------------------------------------------- the list
+    .o_fw_ro_list {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr);
+        gap: .55rem;
+        padding: .55rem .75rem 0;
+
+        @media (min-width: 700px) { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+        @media (min-width: 1100px) { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+    }
+
+    .o_fw_ro_card {
+        background: #fff;
+        border: 1px solid $ro-line;
+        border-radius: .6rem;
+        padding: .55rem .65rem .6rem .8rem;
+        display: flex;
+        flex-direction: column;
+        gap: .3rem;
+        min-width: 0;
+        cursor: pointer;
+
+        &:active { background: #fafafa; }
+
+        mark { background: #fde68a; color: inherit; padding: 0 .05em; border-radius: .15em; }
+    }
+
+    .o_fw_ro_card_late { border-color: #fca5a5; }
+
+    .o_fw_ro_c_top {
+        display: flex;
+        align-items: center;
+        gap: .4rem;
+        min-height: 1.9rem;
+    }
+
+    .o_fw_ro_c_no {
+        flex: 1 1 auto;
+        min-width: 0;
+        font-size: .8rem;
+        font-weight: 700;
+        color: #334155;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+    }
+
+    .o_fw_ro_c_date { font-weight: 500; color: $ro-muted; }
+
+    .o_fw_ro_due {
+        flex: 0 0 auto;
+        font-size: .72rem;
+        font-weight: 700;
+        border-radius: 2rem;
+        padding: .1rem .5rem;
+        white-space: nowrap;
+    }
+
+    .o_fw_ro_due_plain { color: $ro-muted; background: #f1f5f9; }
+    .o_fw_ro_due_soon { color: #1d4ed8; background: #dbeafe; }
+    .o_fw_ro_due_today { color: #92400e; background: #fef3c7; }
+    .o_fw_ro_due_late { color: #fff; background: #b91c1c; }
+
+    .o_fw_ro_star {
+        flex: 0 0 auto;
+        width: 2.6rem;
+        height: 2.4rem;
+        margin: -.3rem -.4rem -.3rem 0;
+        border: 0;
+        background: transparent;
+        color: #cbd5e1;
+        font-size: 1.15rem;
+    }
+
+    .o_fw_ro_star_on { color: #f59e0b; }
+
+    .o_fw_ro_c_patient {
+        font-size: 1.02rem;
+        font-weight: 700;
+        line-height: 1.25;
+        word-break: break-word;
+
+        small { font-size: .75rem; font-weight: 600; color: $ro-muted; margin-left: .35rem; }
+    }
+
+    .o_fw_ro_c_clinic {
+        font-size: .82rem;
+        color: #475569;
+        line-height: 1.3;
+        word-break: break-word;
+    }
+
+    .o_fw_ro_c_items {
+        display: flex;
+        flex-direction: column;
+        gap: .25rem;
+        border-top: 1px solid rgba(0, 0, 0, .06);
+        padding-top: .35rem;
+        margin-top: .1rem;
+    }
+
+    .o_fw_ro_c_item {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: .2rem .45rem;
+    }
+
+    .o_fw_ro_c_prod { font-size: .86rem; font-weight: 600; }
+
+    .o_fw_ro_teeth {
+        display: inline-flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: .2rem;
+    }
+
+    .o_fw_ro_t {
+        display: inline-block;
+        min-width: 1.6rem;
+        text-align: center;
+        font-size: .72rem;
+        font-weight: 700;
+        border: 1px solid #cbd5e1;
+        border-radius: .3rem;
+        color: #334155;
+        padding: .02rem .2rem;
+        background: #fff;
+    }
+
+    .o_fw_ro_t_hit { background: $ro-violet; border-color: $ro-violet; color: #fff; }
+
+    .o_fw_ro_jaw {
+        font-size: .7rem;
+        font-weight: 700;
+        border-radius: .3rem;
+        background: #e2e8f0;
+        color: #334155;
+        padding: .05rem .35rem;
+    }
+
+    .o_fw_ro_shade { font-size: .74rem; font-weight: 600; color: #0d7c8a; white-space: nowrap; }
+
+    .o_fw_ro_muted { font-size: .78rem; color: $ro-muted; }
+
+    .o_fw_ro_tags {
+        display: flex;
+        flex-wrap: wrap;
+        gap: .25rem;
+    }
+
+    .o_fw_ro_tag {
+        font-size: .68rem;
+        font-weight: 700;
+        border-radius: .3rem;
+        padding: .08rem .4rem;
+        background: #e2e8f0;
+        color: #334155;
+
+        &.o_fw_ro_flag_scan { background: #cffafe; color: #155e75; }
+        &.o_fw_ro_flag_urgent { background: #fee2e2; color: #991b1b; }
+        &.o_fw_ro_flag_rework { background: #ffedd5; color: #9a3412; }
+        &.o_fw_ro_flag_trial { background: #ede9fe; color: #5b21b6; }
+        &.o_fw_ro_flag_repair { background: #fef9c3; color: #854d0e; }
+        &.o_fw_ro_flag_hold { background: #fef3c7; color: #92400e; }
+        &.o_fw_ro_flag_call { background: #fce7f3; color: #9d174d; }
+        &.o_fw_ro_flag_sent_back { background: #fee2e2; color: #991b1b; }
+        &.o_fw_ro_flag_bag { background: #dcfce7; color: #166534; }
+    }
+
+    .o_fw_ro_c_foot {
+        display: flex;
+        align-items: center;
+        gap: .45rem;
+        margin-top: .1rem;
+        min-width: 0;
+    }
+
+    .o_fw_ro_stage {
+        flex: 0 0 auto;
+        font-size: .74rem;
+        font-weight: 700;
+        border-radius: 2rem;
+        padding: .14rem .6rem;
+        white-space: nowrap;
+    }
+
+    .o_fw_ro_c_where {
+        flex: 1 1 auto;
+        min-width: 0;
+        font-size: .78rem;
+        color: #475569;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+    }
+
+    .o_fw_ro_c_inv { flex: 0 0 auto; margin-left: auto; color: #15803d; font-size: .85rem; }
+
+    .o_fw_ro_c_bar,
+    .o_fw_ro_steps {
+        height: .25rem;
+        border-radius: 1rem;
+        background: #e2e8f0;
+        overflow: hidden;
+
+        span { display: block; height: 100%; background: $ro-violet; border-radius: 1rem; }
+    }
+
+    .o_fw_ro_more {
+        grid-column: 1 / -1;
+        text-align: center;
+        padding: .4rem 0 .2rem;
+    }
+
+    // ---------------------------------------------------------------- groups
+    .o_fw_ro_groups { padding-top: .2rem; }
+
+    .o_fw_ro_group { margin-top: .5rem; }
+
+    .o_fw_ro_group_h {
+        display: flex;
+        align-items: center;
+        gap: .5rem;
+        width: 100%;
+        min-height: 2.75rem;
+        border: 0;
+        background: transparent;
+        padding: 0 .9rem;
+        text-align: left;
+        color: $ro-ink;
+
+        b { font-size: .85rem; color: $ro-muted; }
+        .fa { color: $ro-muted; font-size: .8rem; }
+    }
+
+    .o_fw_ro_group_n {
+        flex: 1 1 auto;
+        min-width: 0;
+        font-weight: 700;
+        font-size: .95rem;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+    }
+
+    .o_fw_ro_group_late {
+        flex: 0 0 auto;
+        font-size: .7rem;
+        font-weight: 700;
+        color: #fff;
+        background: #b91c1c;
+        border-radius: 2rem;
+        padding: .05rem .5rem;
+    }
+
+    .o_fw_ro_group .o_fw_ro_list { padding-top: 0; }
+
+    .o_fw_ro_group_more { display: block; margin: .2rem .75rem 0; }
+
+    // ---------------------------------------------------------------- sheets
+    .o_fw_ro_sheet_wrap {
+        position: fixed;
+        inset: 0;
+        z-index: 1055;
+        display: flex;
+        align-items: flex-end;
+        justify-content: center;
+
+        // a wider screen: a drawer down the right-hand side
+        @media (min-width: 768px) {
+            align-items: stretch;
+            justify-content: flex-end;
+        }
+    }
+
+    .o_fw_ro_sheet_back {
+        position: absolute;
+        inset: 0;
+        background: rgba(16, 35, 58, .45);
+    }
+
+    .o_fw_ro_sheet {
+        position: relative;
+        width: 100%;
+        max-height: 92vh;
+        background: #fff;
+        border-radius: 1rem 1rem 0 0;
+        display: flex;
+        flex-direction: column;
+        animation: o_fw_ro_up .18s ease-out;
+
+        @media (min-width: 768px) {
+            width: 27rem;
+            max-height: none;
+            border-radius: 0;
+            animation-name: o_fw_ro_in;
+        }
+    }
+
+    @keyframes o_fw_ro_up {
+        from { transform: translateY(1.5rem); opacity: .4; }
+        to { transform: none; opacity: 1; }
+    }
+
+    @keyframes o_fw_ro_in {
+        from { transform: translateX(1.5rem); opacity: .4; }
+        to { transform: none; opacity: 1; }
+    }
+
+    .o_fw_ro_sheet_h {
+        display: flex;
+        align-items: flex-start;
+        gap: .6rem;
+        padding: .8rem .9rem .6rem;
+        border-bottom: 1px solid $ro-line;
+
+        > b { flex: 1 1 auto; font-size: 1.05rem; align-self: center; }
+    }
+
+    .o_fw_ro_sheet_b {
+        flex: 1 1 auto;
+        overflow-y: auto;
+        padding: .7rem .9rem 1rem;
+        display: flex;
+        flex-direction: column;
+        gap: .5rem;
+    }
+
+    .o_fw_ro_sheet_f {
+        display: flex;
+        gap: .6rem;
+        padding: .6rem .9rem calc(.7rem + env(safe-area-inset-bottom, 0px));
+        border-top: 1px solid $ro-line;
+    }
+
+    .o_fw_ro_btn {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        min-height: 2.75rem;
+        border: 1px solid $ro-line;
+        border-radius: .45rem;
+        background: #fff;
+        color: #334155;
+        font-weight: 600;
+        font-size: .85rem;
+        padding: 0 .8rem;
+        text-decoration: none;
+        white-space: nowrap;
+
+        &[disabled] { opacity: .6; }
+    }
+
+    .o_fw_ro_btn_go {
+        flex: 1 1 auto;
+        background: $ro-violet;
+        border-color: $ro-violet;
+        color: #fff;
+    }
+
+    .o_fw_ro_btn_star { border-color: #f59e0b; color: #b45309; background: #fffbeb; }
+
+    .o_fw_ro_sec {
+        font-size: .74rem;
+        font-weight: 700;
+        color: $ro-muted;
+        margin-top: .45rem;
+
+        span { font-weight: 500; }
+    }
+
+    .o_fw_ro_field_row {
+        display: flex;
+        gap: .6rem;
+
+        label {
+            flex: 1 1 0;
+            display: flex;
+            flex-direction: column;
+            gap: .2rem;
+            margin: 0;
+            font-size: .74rem;
+            font-weight: 700;
+            color: $ro-muted;
+        }
+
+        select {
+            min-height: 2.75rem;
+            border: 1px solid $ro-line;
+            border-radius: .45rem;
+            background: #fff;
+            color: $ro-ink;
+            font-size: .9rem;
+            font-weight: 600;
+            padding: 0 .5rem;
+        }
+    }
+
+    .o_fw_ro_facet {
+        display: flex;
+        flex-direction: column;
+        border: 1px solid $ro-line;
+        border-radius: .5rem;
+        max-height: 14rem;
+        overflow-y: auto;
+    }
+
+    .o_fw_ro_facet_i {
+        display: flex;
+        align-items: center;
+        gap: .5rem;
+        min-height: 2.6rem;
+        border: 0;
+        border-bottom: 1px solid rgba(0, 0, 0, .06);
+        background: #fff;
+        color: $ro-ink;
+        font-size: .85rem;
+        text-align: left;
+        padding: .25rem .65rem;
+
+        &:last-child { border-bottom: 0; }
+        span { flex: 1 1 auto; min-width: 0; word-break: break-word; }
+        b { flex: 0 0 auto; font-size: .75rem; color: $ro-muted; }
+    }
+
+    .o_fw_ro_facet_on {
+        background: $ro-violet-soft;
+        color: $ro-violet;
+        font-weight: 700;
+
+        b { color: $ro-violet; }
+    }
+
+    // ---------------------------------------------------------------- one order
+    .o_fw_ro_d_titles {
+        flex: 1 1 auto;
+        min-width: 0;
+        display: flex;
+        flex-direction: column;
+        gap: .05rem;
+    }
+
+    .o_fw_ro_d_no { font-size: .78rem; font-weight: 700; color: $ro-muted; }
+
+    .o_fw_ro_d_patient {
+        font-size: 1.15rem;
+        line-height: 1.25;
+        word-break: break-word;
+
+        small { font-size: .78rem; font-weight: 600; color: $ro-muted; margin-left: .35rem; }
+    }
+
+    .o_fw_ro_d_clinic { font-size: .84rem; color: #475569; word-break: break-word; }
+
+    .o_fw_ro_d_now {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: .4rem .5rem;
+    }
+
+    .o_fw_ro_d_where { font-size: .88rem; font-weight: 600; color: #334155; }
+
+    .o_fw_ro_bar_big {
+        position: relative;
+        height: 1.4rem;
+        border-radius: .4rem;
+        background: #e2e8f0;
+        overflow: hidden;
+
+        span { display: block; height: 100%; background: #c4b5fd; }
+
+        small {
+            position: absolute;
+            inset: 0;
+            display: flex;
+            align-items: center;
+            padding-left: .55rem;
+            font-size: .72rem;
+            font-weight: 700;
+            color: #3b0f7a;
+        }
+    }
+
+    .o_fw_ro_d_acts {
+        display: flex;
+        flex-wrap: wrap;
+        gap: .4rem;
+    }
+
+    .o_fw_ro_d_items {
+        display: flex;
+        flex-direction: column;
+        gap: .35rem;
+    }
+
+    .o_fw_ro_d_item {
+        display: flex;
+        flex-direction: column;
+        gap: .2rem;
+        border: 1px solid $ro-line;
+        border-radius: .5rem;
+        padding: .45rem .55rem;
+
+        b { font-size: .9rem; }
+    }
+
+    .o_fw_ro_note {
+        display: flex;
+        flex-direction: column;
+        gap: .1rem;
+        border-radius: .5rem;
+        padding: .45rem .6rem;
+        font-size: .84rem;
+        background: #fffbeb;
+        border: 1px solid #fcd34d;
+        color: #92400e;
+
+        span { color: #78350f; white-space: pre-line; }
+    }
+
+    .o_fw_ro_note_call { background: #fdf2f8; border-color: #f9a8d4; color: #9d174d; span { color: #831843; } }
+    .o_fw_ro_note_scan { background: #ecfeff; border-color: #a5f3fc; color: #155e75; span { color: #164e63; } }
+    .o_fw_ro_note_verify { background: #f8fafc; border-color: #cbd5e1; color: #334155; span { color: #475569; } }
+    .o_fw_ro_note_trial { background: #f5f3ff; border-color: #ddd6fe; color: #5b21b6; }
+
+    .o_fw_ro_job {
+        border: 1px solid $ro-line;
+        border-radius: .5rem;
+        padding: .45rem .6rem .5rem;
+        display: flex;
+        flex-direction: column;
+        gap: .25rem;
+
+        small { font-size: .72rem; color: $ro-muted; }
+    }
+
+    .o_fw_ro_job_h {
+        display: flex;
+        align-items: baseline;
+        gap: .5rem;
+
+        b { flex: 1 1 auto; min-width: 0; font-size: .9rem; word-break: break-word; }
+        span { flex: 0 0 auto; font-size: .76rem; font-weight: 700; color: $ro-violet; }
+    }
+
+    .o_fw_ro_job_w { font-size: .84rem; color: #334155; }
+
+    .o_fw_ro_job_done .o_fw_ro_job_h span { color: #15803d; }
+    .o_fw_ro_job_done .o_fw_ro_steps span { background: #15803d; }
+
+    .o_fw_ro_journey {
+        list-style: none;
+        margin: 0;
+        padding: 0;
+        display: flex;
+        flex-direction: column;
+
+        li {
+            position: relative;
+            display: flex;
+            align-items: baseline;
+            gap: .6rem;
+            padding: .28rem 0 .28rem 1.5rem;
+            font-size: .86rem;
+            color: #94a3b8;
+
+            // the line joining one step to the next
+            &::before {
+                content: "";
+                position: absolute;
+                left: .37rem;
+                top: 0;
+                bottom: 0;
+                width: 2px;
+                background: #e2e8f0;
+            }
+
+            &:first-child::before { top: .8rem; }
+            &:last-child::before { bottom: auto; height: .8rem; }
+        }
+    }
+
+    .o_fw_ro_j_dot {
+        position: absolute;
+        left: 0;
+        top: .5rem;
+        width: .85rem;
+        height: .85rem;
+        border-radius: 50%;
+        background: #fff;
+        border: 2px solid #cbd5e1;
+    }
+
+    .o_fw_ro_j_l { flex: 1 1 auto; }
+    .o_fw_ro_j_w { flex: 0 0 auto; font-size: .76rem; }
+
+    .o_fw_ro_journey li.o_fw_ro_j_done {
+        color: $ro-ink;
+
+        .o_fw_ro_j_dot { background: #15803d; border-color: #15803d; }
+        .o_fw_ro_j_l { font-weight: 600; }
+        .o_fw_ro_j_w { color: $ro-muted; }
+    }
+
+    .o_fw_ro_box,
+    .o_fw_ro_person {
+        display: flex;
+        align-items: baseline;
+        gap: .5rem;
+        font-size: .84rem;
+        padding: .25rem 0;
+        border-bottom: 1px solid rgba(0, 0, 0, .06);
+
+        > span { flex: 1 1 auto; min-width: 0; word-break: break-word; }
+        small { flex: 0 0 auto; color: $ro-muted; }
+        .fa { color: $ro-muted; }
+    }
+
+    .o_fw_ro_person {
+        span { color: $ro-muted; }
+        b { flex: 0 1 auto; text-align: right; font-weight: 600; }
+    }
+
+    .o_fw_ro_text {
+        font-size: .86rem;
+        white-space: pre-line;
+        background: #f8fafc;
+        border-radius: .45rem;
+        padding: .45rem .6rem;
+    }
+}
