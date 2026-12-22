@@ -1,0 +1,724 @@
+// Orders the lab made for my routes, to acknowledge (client, 2026-12-22).
+// Flat: white cards with a 1px border, one indigo for "a scan order", one green
+// for "acknowledged". No gradients, no shadows that carry meaning.
+$si: #4338ca;
+$si-deep: #3730a3;
+$si-soft: #eef2ff;
+$si-line: #c7d2fe;
+$si-yes: #15803d;
+$si-yes-deep: #166534;
+$si-yes-soft: #dcfce7;
+$si-ink: #10233a;
+$si-muted: #5b6470;
+$si-border: #dee2e6;
+$si-amber: #92400e;
+
+// --- on My Day: the notice ---------------------------------------------------
+.o_fw_day {
+    .o_fw_si_strip {
+        display: flex;
+        align-items: center;
+        gap: .7rem;
+        width: 100%;
+        margin: 0 0 .75rem;
+        padding: .6rem .75rem;
+        border: 1px solid $si-line;
+        border-left: 4px solid $si;
+        border-radius: .6rem;
+        background: $si-soft;
+        color: $si-ink;
+        text-align: left;
+        font: inherit;
+
+        &:active { background: darken($si-soft, 3%); }
+    }
+
+    .o_fw_si_strip_icon {
+        position: relative;
+        flex: 0 0 auto;
+        display: grid;
+        place-items: center;
+        width: 2.5rem;
+        height: 2.5rem;
+        border-radius: .55rem;
+        background: $si;
+        color: #fff;
+        font-size: 1.15rem;
+    }
+
+    // the dot that says "new": it beats while the notice is fresh
+    .o_fw_si_dot {
+        position: absolute;
+        top: -.25rem;
+        right: -.25rem;
+        width: .8rem;
+        height: .8rem;
+        border-radius: 50%;
+        background: #dc2626;
+        border: 2px solid $si-soft;
+
+        &::after {
+            content: "";
+            position: absolute;
+            inset: -2px;
+            border-radius: 50%;
+            border: 2px solid #dc2626;
+            opacity: 0;
+        }
+    }
+
+    .o_fw_si_strip_fresh .o_fw_si_dot::after {
+        animation: o_fw_si_beat 1.6s ease-out infinite;
+    }
+
+    .o_fw_si_strip_t {
+        flex: 1 1 auto;
+        min-width: 0;
+        display: flex;
+        flex-direction: column;
+        line-height: 1.25;
+
+        b { font-size: .98rem; font-weight: 700; color: $si-deep; }
+
+        small {
+            color: $si-muted;
+            font-size: .8rem;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+    }
+
+    .o_fw_si_strip_go {
+        flex: 0 0 auto;
+        display: inline-flex;
+        align-items: center;
+        gap: .35rem;
+        min-height: 2.25rem;
+        padding: 0 .7rem;
+        border-radius: .45rem;
+        background: $si;
+        color: #fff;
+        font-weight: 600;
+        font-size: .85rem;
+    }
+}
+
+@keyframes o_fw_si_beat {
+    0% { transform: scale(1); opacity: .8; }
+    100% { transform: scale(2.4); opacity: 0; }
+}
+
+@keyframes o_fw_si_in {
+    from { transform: translateY(-.4rem) scale(.96); opacity: .55; }
+    to { transform: none; opacity: 1; }
+}
+
+@keyframes o_fw_si_up {
+    from { transform: translateY(1.5rem); opacity: 0; }
+    to { transform: none; opacity: 1; }
+}
+
+// --- the sheet ---------------------------------------------------------------
+.o_fw_si {
+    position: fixed;
+    inset: 0;
+    z-index: 1060;
+    display: flex;
+    align-items: flex-end;
+    justify-content: center;
+    color: $si-ink;
+
+    button { font: inherit; }
+}
+
+.o_fw_si_back {
+    position: absolute;
+    inset: 0;
+    background: rgba(16, 35, 58, .5);
+}
+
+.o_fw_si_sheet {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    width: 100%;
+    max-width: 31rem;
+    max-height: 94vh;
+    max-height: 94dvh;
+    overflow-x: hidden;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    background: #f4f5f7;
+    border-radius: 1rem 1rem 0 0;
+    padding: .45rem .85rem calc(.85rem + env(safe-area-inset-bottom, 0px));
+    animation: o_fw_si_up .2s ease-out;
+    outline: 0;
+
+    // A scrolling flex column squeezes its children to slivers unless told not to.
+    > * { flex: 0 0 auto; }
+}
+
+.o_fw_si_grip {
+    align-self: center;
+    width: 2.5rem;
+    height: .25rem;
+    border-radius: 1rem;
+    background: #cbd5e1;
+    margin-bottom: .5rem;
+}
+
+.o_fw_si_head {
+    display: flex;
+    align-items: center;
+    gap: .65rem;
+    margin-bottom: .55rem;
+}
+
+.o_fw_si_badge {
+    flex: 0 0 auto;
+    display: grid;
+    place-items: center;
+    width: 2.4rem;
+    height: 2.4rem;
+    border-radius: .55rem;
+    background: $si;
+    color: #fff;
+    font-size: 1.1rem;
+}
+
+.o_fw_si_titles {
+    flex: 1 1 auto;
+    min-width: 0;
+    line-height: 1.2;
+}
+
+.o_fw_si_title { font-size: 1.1rem; font-weight: 700; }
+.o_fw_si_sub { font-size: .8rem; color: $si-muted; }
+
+.o_fw_si_pos {
+    flex: 0 0 auto;
+    padding: .2rem .55rem;
+    border-radius: 1rem;
+    background: #fff;
+    border: 1px solid $si-border;
+    font-size: .8rem;
+    font-weight: 600;
+    color: $si-deep;
+    font-variant-numeric: tabular-nums;
+}
+
+.o_fw_si_x {
+    flex: 0 0 auto;
+    width: 2.5rem;
+    height: 2.5rem;
+    border: 1px solid $si-border;
+    border-radius: .5rem;
+    background: #fff;
+    color: $si-muted;
+}
+
+.o_fw_si_bars {
+    display: flex;
+    gap: 3px;
+    margin-bottom: .5rem;
+
+    i {
+        flex: 1 1 0;
+        height: .25rem;
+        border-radius: 1rem;
+        background: #d5d9e0;
+    }
+
+    .o_fw_si_bar_on { background: $si-yes; }
+}
+
+.o_fw_si_wait {
+    display: grid;
+    place-items: center;
+    min-height: 12rem;
+    color: $si-muted;
+    font-size: 1.6rem;
+}
+
+// --- the deck ----------------------------------------------------------------
+// The one part of the sheet that gives way on a short phone: the card scrolls
+// inside itself, so the buttons under it never leave the screen.
+.o_fw_si_sheet > .o_fw_si_deck {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    flex: 0 1 auto;
+    min-height: 13rem;
+    padding-top: .5rem;
+}
+
+.o_fw_si_card {
+    background: #fff;
+    border: 1px solid $si-border;
+    border-radius: .8rem;
+    padding: .8rem .9rem .85rem;
+}
+
+// the next card: its top edge shows above the one being read
+.o_fw_si_card_under {
+    position: absolute;
+    top: 0;
+    left: .7rem;
+    right: .7rem;
+    bottom: .5rem;
+    overflow: hidden;
+    background: #fafbfc;
+    pointer-events: none;
+
+    .o_fw_si_c_no, .o_fw_si_c_patient { color: $si-muted; }
+}
+
+.o_fw_si_card_top {
+    position: relative;
+    z-index: 1;
+    flex: 0 1 auto;
+    min-height: 0;
+    overflow-x: hidden;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    // up and down is the card's own scroll; sideways is ours
+    touch-action: pan-y;
+    user-select: none;
+    border-top: 3px solid $si;
+    transition: transform .18s ease-out;
+    animation: o_fw_si_in .18s ease-out;
+
+    &.o_fw_si_card_drag { transition: none; }
+
+    &.o_fw_si_card_right {
+        transform: translateX(125%) rotate(9deg);
+        transition: transform .23s ease-in;
+    }
+
+    &.o_fw_si_card_left {
+        transform: translateX(-125%) rotate(-9deg);
+        transition: transform .23s ease-in;
+    }
+}
+
+// what letting go will do, said under the finger
+.o_fw_si_stamp {
+    position: absolute;
+    top: .7rem;
+    z-index: 2;
+    padding: .25rem .6rem;
+    border: 2px solid;
+    border-radius: .4rem;
+    background: #fff;
+    font-weight: 800;
+    font-size: .9rem;
+    letter-spacing: .03em;
+    text-transform: uppercase;
+    pointer-events: none;
+    opacity: 0;
+}
+
+.o_fw_si_stamp_yes { left: .7rem; color: $si-yes; border-color: $si-yes; transform: rotate(-6deg); }
+.o_fw_si_stamp_later { right: .7rem; color: $si-muted; border-color: #94a3b8; transform: rotate(6deg); }
+
+.o_fw_si_c_top {
+    display: flex;
+    align-items: center;
+    gap: .5rem;
+    min-width: 0;
+}
+
+.o_fw_si_c_no {
+    font-size: 1.35rem;
+    font-weight: 800;
+    letter-spacing: .01em;
+    line-height: 1.1;
+    color: $si-deep;
+    font-variant-numeric: tabular-nums;
+}
+
+.o_fw_si_tag {
+    flex: 0 0 auto;
+    padding: .1rem .45rem;
+    border-radius: .3rem;
+    font-size: .72rem;
+    font-weight: 700;
+}
+
+.o_fw_si_tag_urgent { background: #fee2e2; color: #991b1b; }
+
+.o_fw_si_c_ago {
+    margin-left: auto;
+    flex: 0 0 auto;
+    font-size: .78rem;
+    color: $si-muted;
+    white-space: nowrap;
+}
+
+.o_fw_si_c_patient {
+    margin-top: .3rem;
+    font-size: 1.08rem;
+    font-weight: 700;
+    line-height: 1.25;
+    overflow-wrap: anywhere;
+}
+
+.o_fw_si_c_clinic {
+    display: flex;
+    align-items: baseline;
+    flex-wrap: wrap;
+    gap: .3rem .45rem;
+    margin-top: .15rem;
+    font-size: .88rem;
+    color: #334155;
+
+    > .fa { color: $si-muted; }
+    > span { min-width: 0; overflow-wrap: anywhere; }
+
+    em {
+        font-style: normal;
+        font-size: .72rem;
+        font-weight: 700;
+        padding: .08rem .45rem;
+        border-radius: 1rem;
+        background: $si-soft;
+        color: $si-deep;
+        white-space: nowrap;
+    }
+}
+
+.o_fw_si_sec {
+    margin: .75rem 0 .3rem;
+    font-size: .68rem;
+    font-weight: 700;
+    letter-spacing: .06em;
+    text-transform: uppercase;
+    color: $si-muted;
+}
+
+.o_fw_si_none { font-size: .85rem; color: $si-muted; }
+
+.o_fw_si_item {
+    display: flex;
+    gap: .5rem;
+    padding: .28rem 0;
+    line-height: 1.3;
+
+    > .fa {
+        flex: 0 0 auto;
+        margin-top: .45rem;
+        font-size: .4rem;
+        color: $si;
+    }
+
+    > div { min-width: 0; }
+    b { display: block; font-size: .92rem; font-weight: 600; overflow-wrap: anywhere; }
+}
+
+.o_fw_si_item_bits {
+    display: flex;
+    flex-wrap: wrap;
+    gap: .25rem;
+    margin-top: .2rem;
+
+    span {
+        padding: .05rem .4rem;
+        border-radius: .3rem;
+        background: #f1f5f9;
+        color: #334155;
+        font-size: .76rem;
+        font-weight: 600;
+        font-variant-numeric: tabular-nums;
+    }
+}
+
+// the mouth, the patient's right on the left
+.o_fw_si_mouth {
+    margin-top: .55rem;
+    padding: .45rem .5rem;
+    border: 1px solid #e5e7eb;
+    border-radius: .5rem;
+    background: #fafbfc;
+}
+
+.o_fw_si_arch {
+    display: grid;
+    grid-template-columns: .9rem repeat(16, minmax(0, 1fr));
+    gap: 2px;
+    align-items: center;
+
+    & + & { margin-top: 3px; }
+
+    i {
+        display: grid;
+        place-items: center;
+        height: 1.3rem;
+        border-radius: .2rem;
+        background: #e8ebf0;
+        color: transparent;
+        font-style: normal;
+        font-size: .58rem;
+        font-weight: 700;
+        font-variant-numeric: tabular-nums;
+    }
+
+    .o_fw_si_tooth_on { background: $si; color: #fff; }
+    .o_fw_si_tooth_mid { margin-left: 3px; }
+}
+
+.o_fw_si_arch_l {
+    font-size: .62rem;
+    font-weight: 700;
+    color: $si-muted;
+}
+
+.o_fw_si_special {
+    margin-top: .55rem;
+    padding: .45rem .6rem;
+    border: 1px solid #fcd34d;
+    border-left: 3px solid #f59e0b;
+    border-radius: .45rem;
+    background: #fffbeb;
+
+    > div + div {
+        margin-top: .4rem;
+        padding-top: .4rem;
+        border-top: 1px dashed #fcd34d;
+    }
+
+    span {
+        display: block;
+        font-size: .66rem;
+        font-weight: 700;
+        letter-spacing: .05em;
+        text-transform: uppercase;
+        color: $si-amber;
+    }
+
+    p {
+        margin: .1rem 0 0;
+        font-size: .9rem;
+        line-height: 1.35;
+        color: #451a03;
+        white-space: pre-line;
+        overflow-wrap: anywhere;
+    }
+}
+
+.o_fw_si_facts {
+    display: flex;
+    flex-direction: column;
+    gap: .3rem;
+    margin-top: .7rem;
+    padding-top: .6rem;
+    border-top: 1px solid #eef0f3;
+}
+
+.o_fw_si_fact {
+    display: flex;
+    align-items: baseline;
+    gap: .5rem;
+    font-size: .84rem;
+    color: #334155;
+    line-height: 1.3;
+
+    > .fa { flex: 0 0 1rem; text-align: center; color: $si-muted; }
+    > span { min-width: 0; overflow-wrap: anywhere; }
+    b { font-weight: 700; color: $si-ink; }
+
+    &.o_fw_si_due_soon, &.o_fw_si_due_soon > .fa { color: #b45309; }
+    &.o_fw_si_due_late, &.o_fw_si_due_late > .fa { color: #b91c1c; }
+    &.o_fw_si_due_soon b, &.o_fw_si_due_late b { color: inherit; }
+    &.o_fw_si_fact_hold, &.o_fw_si_fact_hold > .fa { color: #b45309; }
+}
+
+.o_fw_si_links {
+    display: flex;
+    flex-wrap: wrap;
+    gap: .4rem;
+    margin-top: .7rem;
+}
+
+.o_fw_si_link {
+    display: inline-flex;
+    align-items: center;
+    min-height: 2.5rem;
+    padding: 0 .75rem;
+    border: 1px solid $si-border;
+    border-radius: .45rem;
+    background: #fff;
+    color: $si-ink;
+    font-size: .84rem;
+    font-weight: 600;
+    text-decoration: none;
+
+    &:hover { color: $si-ink; background: #f8fafc; text-decoration: none; }
+    .fa-whatsapp { color: #15803d; }
+    .fa-phone { color: $si; }
+}
+
+// --- under the deck ----------------------------------------------------------
+.o_fw_si_hint {
+    margin: .5rem 0 .45rem;
+    text-align: center;
+    font-size: .76rem;
+    color: $si-muted;
+}
+
+.o_fw_si_acts {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 2fr);
+    gap: .55rem;
+}
+
+.o_fw_si_btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 3.1rem;
+    border-radius: .6rem;
+    font-weight: 700;
+    font-size: 1rem;
+    border: 1px solid transparent;
+
+    &[disabled] { opacity: .5; }
+}
+
+.o_fw_si_btn_later {
+    background: #fff;
+    border-color: #cbd5e1;
+    color: #334155;
+
+    &:active { background: #f1f5f9; }
+}
+
+.o_fw_si_btn_yes {
+    background: $si-yes;
+    color: #fff;
+
+    &:active { background: $si-yes-deep; }
+}
+
+.o_fw_si_foot {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: .4rem;
+    margin-top: .5rem;
+    min-height: 0;
+
+    &:empty { display: none; }
+}
+
+.o_fw_si_all, .o_fw_si_done_toggle {
+    min-height: 2.5rem;
+    padding: 0 .6rem;
+    border: 0;
+    border-radius: .45rem;
+    background: transparent;
+    color: $si-deep;
+    font-size: .84rem;
+    font-weight: 600;
+}
+
+.o_fw_si_all_armed {
+    background: $si-yes-soft;
+    color: $si-yes-deep;
+    outline: 1px solid #86efac;
+}
+
+.o_fw_si_done_toggle {
+    margin-left: auto;
+    color: $si-muted;
+
+    b { color: $si-yes-deep; margin: 0 .2rem; }
+}
+
+.o_fw_si_more {
+    margin-top: .2rem;
+    text-align: center;
+    font-size: .76rem;
+    color: $si-muted;
+}
+
+// --- nothing waiting ---------------------------------------------------------
+.o_fw_si_clear {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: .35rem;
+    padding: 1.4rem .5rem .4rem;
+    text-align: center;
+
+    > b { font-size: 1.15rem; }
+    > span { color: $si-muted; font-size: .9rem; }
+    .o_fw_si_btn { width: 100%; margin-top: .9rem; }
+}
+
+.o_fw_si_clear_mark {
+    display: grid;
+    place-items: center;
+    width: 4rem;
+    height: 4rem;
+    margin-bottom: .4rem;
+    border-radius: 50%;
+    background: $si-yes-soft;
+    color: $si-yes !important;
+    font-size: 1.8rem !important;
+    animation: o_fw_si_in .25s ease-out;
+}
+
+.o_fw_si_done {
+    margin-top: .4rem;
+    padding: 0 .75rem .35rem;
+    border: 1px solid $si-border;
+    border-radius: .7rem;
+    background: #fff;
+}
+
+.o_fw_si_done_row {
+    display: flex;
+    align-items: center;
+    gap: .55rem;
+    padding: .4rem 0;
+    border-top: 1px solid #eef0f3;
+    font-size: .86rem;
+
+    &:first-of-type { border-top: 0; }
+    > .fa { flex: 0 0 auto; color: $si-yes; }
+    > span { flex: 1 1 auto; min-width: 0; overflow-wrap: anywhere; }
+    small { display: block; color: $si-muted; font-size: .76rem; }
+
+    button {
+        flex: 0 0 auto;
+        min-height: 2.25rem;
+        padding: 0 .7rem;
+        border: 1px solid #cbd5e1;
+        border-radius: .4rem;
+        background: #fff;
+        color: #334155;
+        font-size: .8rem;
+        font-weight: 600;
+    }
+}
+
+// --- a tablet or a desk: the sheet stands in the middle -----------------------
+@media (min-width: 768px) {
+    .o_fw_si { align-items: center; }
+
+    .o_fw_si_sheet {
+        max-height: 90vh;
+        border-radius: 1rem;
+        padding: .9rem 1.1rem 1.1rem;
+    }
+
+    .o_fw_si_grip { display: none; }
+    .o_fw_si_card_top { cursor: grab; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .o_fw_si_sheet, .o_fw_si_card_top, .o_fw_si_clear_mark { animation: none; }
+    .o_fw_day .o_fw_si_strip_fresh .o_fw_si_dot::after { animation: none; }
+}

@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 {
     'name': 'Lab Field Work',
-    'version': '20.0.9.35.0',
+    'version': '20.0.9.36.0',
     'summary': 'Field work for an orthodontic lab: beats, visits, travel and targets',
     'description': """
 Lab Field Work
@@ -156,6 +156,10 @@ in the server, not merely in the form.
             'lab_fieldwork/static/src/scss/quick_visit.scss',
             'lab_fieldwork/static/src/js/quick_visit.js',
             'lab_fieldwork/static/src/xml/quick_visit.xml',
+            # Orders the lab made for my routes, to acknowledge (2026-12-22): before My Day, which uses it.
+            'lab_fieldwork/static/src/scss/scan_inbox.scss',
+            'lab_fieldwork/static/src/js/scan_inbox.js',
+            'lab_fieldwork/static/src/xml/scan_inbox.xml',
             'lab_fieldwork/static/src/js/my_day.js',
             'lab_fieldwork/static/src/js/new_clinics.js',
             'lab_fieldwork/static/src/xml/my_day.xml',

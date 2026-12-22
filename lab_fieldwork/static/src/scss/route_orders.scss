@@ -708,6 +708,7 @@ html .o_web_client > .o_action_manager > .o_action.o_fw_ro,
         color: #334155;
 
         &.o_fw_ro_flag_scan { background: #cffafe; color: #155e75; }
+        &.o_fw_ro_flag_ack { background: #e0e7ff; color: #3730a3; }
         &.o_fw_ro_flag_urgent { background: #fee2e2; color: #991b1b; }
         &.o_fw_ro_flag_rework { background: #ffedd5; color: #9a3412; }
         &.o_fw_ro_flag_trial { background: #ede9fe; color: #5b21b6; }
@@ -1169,6 +1170,54 @@ html .o_web_client > .o_action_manager > .o_action.o_fw_ro,
     .o_fw_ro_note_scan { background: #ecfeff; border-color: #a5f3fc; color: #155e75; span { color: #164e63; } }
     .o_fw_ro_note_verify { background: #f8fafc; border-color: #cbd5e1; color: #334155; span { color: #475569; } }
     .o_fw_ro_note_trial { background: #f5f3ff; border-color: #ddd6fe; color: #5b21b6; }
+
+    // Registered at the lab from a scan: the route acknowledges it here too.
+    .o_fw_ro_ack {
+        display: flex;
+        align-items: center;
+        gap: .6rem;
+        padding: .55rem .65rem;
+        border: 1px solid #c7d2fe;
+        border-left: 3px solid #4338ca;
+        border-radius: .5rem;
+        background: #eef2ff;
+        color: #3730a3;
+
+        > .fa { flex: 0 0 auto; font-size: 1.05rem; }
+
+        > span {
+            flex: 1 1 auto;
+            min-width: 0;
+            font-size: .8rem;
+            line-height: 1.3;
+            color: #475569;
+
+            b { display: block; font-size: .88rem; color: #3730a3; }
+        }
+
+        button {
+            flex: 0 0 auto;
+            min-height: 2.5rem;
+            padding: 0 .8rem;
+            border: 0;
+            border-radius: .45rem;
+            background: #15803d;
+            color: #fff;
+            font-weight: 700;
+            font-size: .85rem;
+
+            &[disabled] { opacity: .6; }
+        }
+    }
+
+    .o_fw_ro_ack_done {
+        border-color: #bbf7d0;
+        border-left-color: #15803d;
+        background: #f0fdf4;
+        color: #15803d;
+
+        > span b { color: #166534; }
+    }
 
     // A job in the lab: where it stands, with whom, and a segment a step.
     .o_fw_ro_job {

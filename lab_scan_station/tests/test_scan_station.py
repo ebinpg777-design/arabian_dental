@@ -160,6 +160,30 @@ class TestScanStation(TransactionCase):
         self.assertIn('SS Designing', lab[ready.id]['where'])
         self.assertTrue(lab[ready.id]['quotation'], "its order still waits to be confirmed")
 
+    def test_the_desk_shows_whether_the_route_has_acknowledged(self):
+        """Where Field Work asks a doctor's route to acknowledge an order the lab
+        made, the desk says whether they have, and who. (client, 2026-12-22)"""
+        Order = self.env['sale.order']
+        if 'fw_ack_state' not in Order._fields:
+            self.skipTest("Field Work is not installed here")
+        rep = self.env['res.users'].create({
+            'name': 'SS Route Rep', 'login': 'ss_route_rep',
+            'group_ids': [(6, 0, [self.env.ref('base.group_user').id,
+                                  self.env.ref('lab_fieldwork.group_fieldwork_executive').id])]})
+        route = self.env['crm.team'].create({'name': 'SS Route', 'user_id': rep.id})
+        self.clinic.commercial_partner_id.team_id = route
+        scan = self._scan()
+        order = scan.sale_order_id
+        self.assertEqual(order.fw_ack_state, 'wait', "made at the lab: the route is asked")
+        desk = self.Station.with_user(self.desk)
+        row = next(r for r in desk.scan_desk()['lab'] if r['id'] == scan.id)
+        self.assertEqual((row['ack'], row['route'], row['ack_by']), ('wait', 'SS Route', ''))
+        self.assertEqual(self.env['lab.order.inbox'].with_user(rep).summary()['names'], [order.name])
+        self.env['lab.order.inbox'].with_user(rep).acknowledge([order.id])
+        row = next(r for r in desk.scan_desk()['lab'] if r['id'] == scan.id)
+        self.assertEqual((row['ack'], row['ack_by']), ('done', 'SS Route Rep'))
+        self.assertTrue(row['ack_when'])
+
     # ------------------------------------------------------------------ at the bench
     def test_whoever_registers_scans_makes_the_order(self):
         """No Sales right: "You are not allowed to create 'Sales Order'" on the desk

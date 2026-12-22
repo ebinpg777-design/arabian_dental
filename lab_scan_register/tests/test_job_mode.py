@@ -126,6 +126,20 @@ class TestJobMode(ScanCase):
         self.assertTrue(self.env['ir.attachment'].search_count(
             [('res_model', '=', 'sale.order'), ('res_id', '=', order.id)]))
 
+    def test_an_order_says_whether_its_register_made_it(self):
+        """Made at the lab, as against an order that was already there and only
+        linked: the mark the field team is told by. (client, 2026-12-22)"""
+        made = self._one()
+        made.action_confirm()
+        self.assertTrue(made.sale_order_id.scan_made)
+        linked = self._one()
+        order = self.env['sale.order'].create({
+            'partner_id': self.clinic.id, 'patient': 'Tanvi',
+            'order_line': [(0, 0, {'product_id': self.hawley.id, 'product_uom_qty': 1})]})
+        linked._link_orders([(linked.line_ids[0], order)])
+        self.assertFalse(order.scan_made, "brought in by somebody else: not the register's making")
+        self.assertFalse(made.sale_order_id.copy().scan_made, "a copy is nobody's scan")
+
     def test_an_existing_order_becomes_the_registers_order(self):
         scan = self._one()
         order = self.env['sale.order'].create({

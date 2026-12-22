@@ -14,6 +14,7 @@ import { MyTrail } from "@lab_fieldwork/js/my_trail";
 import { RouteDutyDialog, routeColour } from "@lab_fieldwork/js/route_duty_dialog";
 import { PaymentQrDialog } from "@lab_fieldwork/js/payment_qr";
 import { NoRequirementSheet } from "@lab_fieldwork/js/quick_visit";
+import { SCAN_ORDER_EVENT, ScanInboxSheet } from "@lab_fieldwork/js/scan_inbox";
 
 /** "1.2.10" is newer than "1.2.9": compared part by part, as numbers. */
 function newerVersion(candidate, current) {
@@ -32,6 +33,9 @@ function newerVersion(candidate, current) {
 const WHERE_TICK_MS = 30000;
 // ...and while the app's recorder has just started and has no fix yet
 const WHERE_FIRST_FIX_MS = 5000;
+// How often an open My Day asks whether the lab made an order for its routes -
+// the push says so at once; this is for the phone whose connection dropped it.
+const INBOX_TICK_MS = 180000;
 // A dismissed nudge is forgotten after this long: the key is visit + kind, and a
 // visit is one day's thing, so there is nothing to keep past the week.
 const DISMISS_KEEP_MS = 7 * 24 * 3600 * 1000;
@@ -44,7 +48,7 @@ const DISMISS_KEEP_MS = 7 * 24 * 3600 * 1000;
  */
 export class LabMyDay extends Component {
     static template = "lab_fieldwork.MyDay";
-    static components = { MyTrail, NoRequirementSheet };
+    static components = { MyTrail, NoRequirementSheet, ScanInboxSheet };
     props = useProps();
 
     setup() {
@@ -68,6 +72,10 @@ export class LabMyDay extends Component {
                        teamId: null, teamName: "", teamColor: 0 },
             // the clinic whose "No requirement today" sheet is open (2026-12-20)
             noReq: null,
+            // orders the lab made for my routes, waiting to be acknowledged: the
+            // notice's count and first numbers, whether the deck is open, and
+            // `fresh` while one has just arrived (2026-12-22)
+            inbox: { on: false, count: 0, names: [], open: false, fresh: false },
             day: null, data: null, loading: true, busy: 0,
             // The "Where I am" card: the recorder's own numbers (status), the
             // server's answer to tracking_state (km, nudges), whether the trail map
@@ -77,6 +85,27 @@ export class LabMyDay extends Component {
         this.state.where.dismissed = this.readDismissed();
         onMounted(() => this.scheduleWhere());
         onWillUnmount(() => clearTimeout(this._whereTimer));
+        // An order the lab makes for my route is said here the moment it is saved;
+        // a phone that was asleep asks when it wakes, and every few minutes while
+        // the screen is up. (client, 2026-12-22)
+        this.bus = useService("bus_service");
+        onMounted(() => {
+            this._inboxOff = this.bus.subscribe(SCAN_ORDER_EVENT, (order) => this.onScanOrder(order));
+            this._inboxWake = () => {
+                if (document.visibilityState === "visible") {
+                    this.refreshInbox();
+                }
+            };
+            document.addEventListener("visibilitychange", this._inboxWake);
+            this._inboxTimer = setInterval(this._inboxWake, INBOX_TICK_MS);
+        });
+        onWillUnmount(() => {
+            if (this._inboxOff) {
+                this._inboxOff();
+            }
+            document.removeEventListener("visibilitychange", this._inboxWake);
+            clearInterval(this._inboxTimer);
+        });
         // TAKE THE SCREEN TO THE ANSWER. The clinics panel opens below the day's
         // own work, which on a phone is far enough down that tapping the tile
         // looked like it had done nothing at all. The scroll has to wait for the
@@ -148,6 +177,7 @@ export class LabMyDay extends Component {
         this.state.loading = true;
         this.state.data = await this.orm.call(
             "lab.my.day", "get_day", [this.state.day || false]);
+        this.takeInbox(this.state.data.scan_inbox);
         this.state.loading = false;
         // Every reload also asks the recorder to re-check with the server, so the
         // km and the nudges on the card are as fresh as the visits above them -
@@ -162,6 +192,7 @@ export class LabMyDay extends Component {
     async refreshInPlace() {
         const data = await this.orm.call("lab.my.day", "get_day", [this.state.day || false]);
         this.state.data = data;
+        this.takeInbox(data.scan_inbox);
         this.refreshWhere();
     }
 
@@ -1122,6 +1153,81 @@ export class LabMyDay extends Component {
             name: _t("Route Orders"),
             params: row ? { fw_partner_id: row.id, fw_partner_name: row.name } : {},
         });
+    }
+
+    // ------------------------------------------- orders the lab made for my routes
+    // A scan registered at the lab becomes an order the executive never handled:
+    // the notice counts the ones waiting, the deck deals them to be acknowledged.
+    // (client, 2026-12-22)
+    takeInbox(summary) {
+        const inbox = this.state.inbox;
+        if (!summary) {
+            return;
+        }
+        if ("on" in summary && inbox.on !== Boolean(summary.on)) {
+            inbox.on = Boolean(summary.on);
+        }
+        // Written only when it differs: a new list that says the same thing would
+        // still redraw the screen, and the deck under it.
+        const count = summary.count || 0;
+        const names = summary.names || [];
+        if (inbox.count !== count) {
+            inbox.count = count;
+        }
+        if (inbox.names.join("|") !== names.join("|")) {
+            inbox.names = names;
+        }
+        if (!count && inbox.fresh) {
+            inbox.fresh = false;
+        }
+    }
+
+    /** The count read again, quietly: no spinner, and no error on a dead signal. */
+    async refreshInbox() {
+        if (!this.state.inbox.on || this._inboxAsking) {
+            return;
+        }
+        this._inboxAsking = true;
+        try {
+            this.takeInbox(await this.orm.silent.call("lab.order.inbox", "summary", []));
+        } catch {
+            // out of coverage: the next tick asks again
+        } finally {
+            this._inboxAsking = false;
+        }
+    }
+
+    /** The lab has just made an order for one of my routes. */
+    onScanOrder(order) {
+        const inbox = this.state.inbox;
+        inbox.on = true;
+        inbox.fresh = true;
+        if (!inbox.open) {
+            this.notification.add(
+                [order.patient, order.clinic].filter(Boolean).join(" · "),
+                { title: _t("New scan order %s", order.name), type: "info" });
+        }
+        this.refreshInbox();
+    }
+
+    get inboxTitle() {
+        const count = this.state.inbox.count;
+        return count === 1 ? _t("1 new scan order") : _t("%s new scan orders", count);
+    }
+
+    openInbox() {
+        this.state.inbox.open = true;
+        this.state.inbox.fresh = false;
+    }
+
+    closeInbox() {
+        this.state.inbox.open = false;
+    }
+
+    /** From a card: that clinic's orders on the Route Orders screen. */
+    trackFromInbox(row) {
+        this.state.inbox.open = false;
+        this.openRouteOrders({ id: row.clinic_id, name: row.clinic, open_orders: 1 });
     }
 
     // ------------------------------------------------- "no requirement today"

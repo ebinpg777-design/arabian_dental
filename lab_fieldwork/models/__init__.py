@@ -56,3 +56,5 @@ from . import payment_qr
 from . import quick_visit
 # After my_day: it reads the tracker's builders.
 from . import route_orders
+# After route_orders and my_day: orders the lab made for a route, to acknowledge.
+from . import order_ack

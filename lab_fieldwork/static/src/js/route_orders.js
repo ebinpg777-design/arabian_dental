@@ -38,6 +38,8 @@ const SCOPES = [
     ["shade", _t("Shade"), "fa-tint"],
 ];
 const FLAGS = [
+    // made at the lab from a scan and not acknowledged by its route yet (2026-12-22)
+    ["ack", _t("To acknowledge"), "fa-bell"],
     ["scan", _t("Scan orders"), "fa-cube"], ["urgent", _t("Urgent"), "fa-bolt"],
     ["rework", _t("Rework"), "fa-repeat"], ["trial", _t("Trial"), "fa-flask"],
     ["repair", _t("Repair"), "fa-wrench"], ["hold", _t("On hold"), "fa-pause"],
@@ -50,7 +52,7 @@ const FLAG_WORDS = Object.fromEntries(FLAGS.map(([key, label]) => [key, label]))
 const TAG_WORDS = {
     scan: _t("Scan"), urgent: _t("Urgent"), rework: _t("Rework"), trial: _t("Trial"),
     repair: _t("Repair"), hold: _t("On hold"), call: _t("Doctor call"), amended: _t("Amended"),
-    sent_back: _t("Sent back"), bag: _t("In my bag"),
+    sent_back: _t("Sent back"), bag: _t("In my bag"), ack: _t("To acknowledge"),
 };
 const SORTS = [
     ["newest", _t("Newest first")], ["oldest", _t("Oldest first")], ["due", _t("Due date")],
@@ -779,6 +781,17 @@ export class LabRouteOrders extends Component {
 
     closeOrder() {
         this.state.open = null;
+    }
+
+    /** The lab made this order from a scan: the route says it has seen it. */
+    async acknowledgeOrder() {
+        const open = this.state.open;
+        if (!open || open.loading) {
+            return;
+        }
+        open.loading = true;
+        await this.orm.call("lab.order.inbox", "acknowledge", [[open.id]]);
+        await this.readOrder(open.id);
     }
 
     async toggleWatch(row, ev) {

@@ -199,6 +199,21 @@
                 </button>
             </div>
 
+            <!-- Orders the lab made for my routes - a doctor's scan registered at the
+                 lab, which never passed through my hands. Shown only while some are
+                 waiting; the deck it opens deals them to be acknowledged.
+                 (client, 2026-12-22) -->
+            <button t-if="this.state.inbox.count" type="button" class="o_fw_si_strip"
+                    t-att-class="{ o_fw_si_strip_fresh: this.state.inbox.fresh }"
+                    t-on-click="() => this.openInbox()">
+                <span class="o_fw_si_strip_icon"><i class="fa fa-cube" aria-hidden="true"/><span class="o_fw_si_dot"/></span>
+                <span class="o_fw_si_strip_t">
+                    <b t-out="this.inboxTitle"/>
+                    <small>For your route · <t t-out="this.state.inbox.names.join(' · ')"/><t t-if="this.state.inbox.count > this.state.inbox.names.length"> · +<t t-out="this.state.inbox.count - this.state.inbox.names.length"/></t></small>
+                </span>
+                <span class="o_fw_si_strip_go">See<i class="fa fa-chevron-right" aria-hidden="true"/></span>
+            </button>
+
             <!-- Where I am. The light on the attendance card says the route is being
                  kept; this card says what that amounts to - how many fixes, how
                  fresh, how far - so the executive sees what the manager's board
@@ -1022,6 +1037,12 @@
                 </div>
             </div>
         </t>
+        <!-- The deck of orders to acknowledge: at the root, so the day's figures
+             reading again never closes it. (2026-12-22) -->
+        <ScanInboxSheet t-if="this.state.inbox.open"
+                        onClose="() => this.closeInbox()"
+                        onCount="(summary) => this.takeInbox(summary)"
+                        onTrack="(row) => this.trackFromInbox(row)"/>
     </div>
 </t>
 

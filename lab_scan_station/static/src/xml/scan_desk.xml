@@ -72,6 +72,11 @@
                         <span t-if="r.machine" class="o_ss_machine"><i class="fa fa-cube me-1" aria-hidden="true"/><t t-out="r.machine"/><t t-if="r.expected_end"> · off about <t t-out="r.expected_end"/></t></span>
                         <span t-if="!r.jobs">No job yet</span>
                     </div>
+                    <!-- has the doctor's route seen the order the lab made? -->
+                    <div t-if="r.ack" class="o_ss_card_meta">
+                        <span t-if="r.ack === 'done'" class="o_ss_seen"><i class="fa fa-check-circle me-1" aria-hidden="true"/>Acknowledged by <t t-out="r.ack_by"/> · <t t-out="r.ack_when"/></span>
+                        <span t-else="" class="o_ss_unseen"><i class="fa fa-bell-o me-1" aria-hidden="true"/><t t-out="r.route or 'The route'"/> has not acknowledged it yet</span>
+                    </div>
                     <div t-if="r.jobs" class="o_ss_bar" t-att-title="r.progress + '% of the steps done'"><i t-attf-style="width: {{ r.progress }}%"/></div>
                 </div>
                 <button t-if="this.props.onTrack and r.jobs" class="btn o_ss_fill" t-on-click="() => this.track(r)">

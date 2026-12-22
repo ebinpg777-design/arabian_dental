@@ -351,6 +351,17 @@
                     </div>
                     <div t-elif="this.state.open.gone" class="o_fw_ro_muted">This order is no longer on your routes.</div>
                     <t t-elif="d">
+                        <!-- made at the lab from a scan: the route acknowledges it (2026-12-22) -->
+                        <div t-if="d.ack and d.ack.state === 'wait'" class="o_fw_ro_ack">
+                            <i class="fa fa-bell" aria-hidden="true"/>
+                            <span><b>Registered at the lab from a scan</b>Your route has not acknowledged it yet.</span>
+                            <button type="button" t-att-disabled="this.state.open.loading" t-on-click="() => this.acknowledgeOrder()">
+                                <i class="fa fa-check me-1" aria-hidden="true"/>Acknowledge</button>
+                        </div>
+                        <div t-elif="d.ack and d.ack.state === 'done'" class="o_fw_ro_ack o_fw_ro_ack_done">
+                            <i class="fa fa-check-circle" aria-hidden="true"/>
+                            <span><b>Acknowledged by <t t-out="d.ack.by"/></b><t t-out="d.ack.when"/> · registered at the lab from a scan</span>
+                        </div>
                         <t t-if="d.waiting.length">
                             <div class="o_fw_ro_sec">Needs attention</div>
                             <div t-foreach="d.waiting" t-as="wait" t-key="wait_index" t-attf-class="o_fw_ro_note o_fw_ro_note_{{ wait.kind }}">

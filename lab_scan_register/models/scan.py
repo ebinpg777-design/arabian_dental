@@ -215,7 +215,8 @@ class Scan(models.Model):
     @api.depends('line_ids.patient_name', 'line_ids.date_delivery', 'line_ids.priority')
     def _compute_lines(self):
         for scan in self:
-            names = [n for n in scan.line_ids.mapped('patient_name') if n]
+            # each patient once: where the scan is the order, one patient has a line an item
+            names = list(dict.fromkeys(n for n in scan.line_ids.mapped('patient_name') if n))
             dates = [d for d in scan.line_ids.mapped('date_delivery') if d]
             scan.patient_count = len(scan.line_ids)
             scan.patient_names = ', '.join(names) or False
@@ -822,6 +823,7 @@ class Scan(models.Model):
             'note': Markup('<p>%s</p>') % Markup('<br/>').join(escape(l) for l in note.split('\n')),
             'scan_id': self.id,
             'scan_line_id': line.id,
+            'scan_made': True,
             'order_line': lines,
             # a scanned case, in the field the order form already has for it. Not
             # 3D Model Print: Ortho relabelled that flag "Scanned Order", the lab's

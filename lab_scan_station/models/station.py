@@ -99,11 +99,20 @@ class LabStation(models.AbstractModel):
             order='date_confirmed desc, id desc', limit=DESK_LIMIT)
         track = live._job_track()
         order_states = dict(self.env['sale.order']._fields['state']._description_selection(self.env))
+        # Field Work, where it is installed, asks the doctor's route to acknowledge an
+        # order the lab made: the desk shows whether they have, and who.
+        route_asked = 'fw_ack_state' in self.env['sale.order']._fields
         lab = []
         for scan in live:
             t = track[scan.id]
             order = scan.sudo().sale_order_id
+            ack = (order.fw_ack_state or '') if route_asked else ''
             lab.append({
+                # read elevated: a bench has no right on the sales routes, only on its name here
+                'route': scan.sudo().team_id.name or '',
+                'ack': ack,
+                'ack_by': order.fw_ack_user_id.name or '' if ack == 'done' else '',
+                'ack_when': self._scan_when(order.fw_ack_date) if ack == 'done' else '',
                 'id': scan.id,
                 'name': scan.name,
                 'patient': scan.patient_names or '',

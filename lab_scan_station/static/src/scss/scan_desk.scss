@@ -41,6 +41,8 @@ $ss-amber: #8a5200;
 .o_ss_card_meta { display: flex; flex-wrap: wrap; gap: .15rem .9rem; margin-top: .2rem; font-size: .8rem; color: $ss-muted; }
 .o_ss_machine { color: #1d5fbf; font-weight: 600; }
 .o_ss_warn { color: $ss-red; font-weight: 600; }
+.o_ss_seen { color: #15803d; font-weight: 600; }
+.o_ss_unseen { color: #b45309; font-weight: 600; }
 .o_ss_bar { height: 5px; border-radius: 5px; background: $ss-paper; overflow: hidden; margin-top: .4rem; i { display: block; height: 100%; background: $ss-green; } }
 .o_ss_dlg .btn.o_ss_go { background: $ss-teal; border-color: $ss-teal; color: #fff; font-weight: 700; border-radius: 10px; white-space: nowrap; &:hover { background: darken($ss-teal, 5%); color: #fff; } }
 .o_ss_dlg .btn.o_ss_fill { background: #fff; border: 1px solid $ss-line; color: $ss-ink; font-weight: 600; border-radius: 10px; white-space: nowrap; &:hover { border-color: $ss-teal; color: $ss-teal; } }

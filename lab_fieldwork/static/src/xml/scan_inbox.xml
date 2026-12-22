@@ -1,0 +1,179 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<templates xml:space="preserve">
+
+<!-- Orders the lab made for my routes, dealt one card at a time (client, 2026-12-22). -->
+<t t-name="lab_fieldwork.ScanInboxSheet">
+    <div class="o_fw_si" role="dialog" aria-modal="true" aria-labelledby="o_fw_si_title">
+        <div class="o_fw_si_back" t-on-click="() => this.close()"/>
+        <div class="o_fw_si_sheet" tabindex="-1" t-ref="this.sheet">
+            <div class="o_fw_si_grip" aria-hidden="true"/>
+            <div class="o_fw_si_head">
+                <span class="o_fw_si_badge"><i class="fa fa-cube" aria-hidden="true"/></span>
+                <div class="o_fw_si_titles">
+                    <div id="o_fw_si_title" class="o_fw_si_title">New scan orders</div>
+                    <div class="o_fw_si_sub">From the lab, for your route</div>
+                </div>
+                <span t-if="this.top" class="o_fw_si_pos" t-out="this.position"/>
+                <button type="button" class="o_fw_si_x" title="Close" t-on-click="() => this.close()">
+                    <i class="fa fa-times" aria-hidden="true"/>
+                </button>
+            </div>
+
+            <!-- one bar a card, filled as they are acknowledged -->
+            <div t-if="this.bars.length > 1" class="o_fw_si_bars" aria-hidden="true">
+                <i t-foreach="this.bars" t-as="filled" t-key="filled_index" t-att-class="{ o_fw_si_bar_on: filled }"/>
+            </div>
+
+            <div t-if="this.state.loading" class="o_fw_si_wait">
+                <i class="fa fa-circle-o-notch fa-spin" title="Loading"/>
+            </div>
+
+            <!-- ================================================ the deck -->
+            <t t-elif="this.top">
+                <t t-set="row" t-value="this.top"/>
+                <div class="o_fw_si_deck">
+                    <!-- the next card, waiting underneath -->
+                    <div t-if="this.next" class="o_fw_si_card o_fw_si_card_under" aria-hidden="true">
+                        <div class="o_fw_si_c_top">
+                            <b class="o_fw_si_c_no" t-out="this.next.name"/>
+                        </div>
+                        <div class="o_fw_si_c_patient" t-out="this.next.patient or 'No patient name'"/>
+                    </div>
+
+                    <div class="o_fw_si_card o_fw_si_card_top" t-att-class="this.topClass" t-att-style="this.topStyle"
+                         t-key="row.id"
+                         t-on-pointerdown="(ev) => this.onDown(ev)" t-on-pointermove="(ev) => this.onMove(ev)"
+                         t-on-pointerup="(ev) => this.onUp(ev)" t-on-pointercancel="() => this.onCancel()">
+                        <!-- what letting go here will do -->
+                        <span class="o_fw_si_stamp o_fw_si_stamp_yes" t-attf-style="opacity: {{ this.stampYes }}" aria-hidden="true">
+                            <i class="fa fa-check me-1"/>Acknowledge</span>
+                        <span class="o_fw_si_stamp o_fw_si_stamp_later" t-attf-style="opacity: {{ this.stampLater }}" aria-hidden="true">
+                            Later<i class="fa fa-clock-o ms-1"/></span>
+
+                        <div class="o_fw_si_c_top">
+                            <b class="o_fw_si_c_no" t-out="row.name"/>
+                            <span t-if="row.urgent" class="o_fw_si_tag o_fw_si_tag_urgent"><i class="fa fa-bolt me-1" aria-hidden="true"/>Urgent</span>
+                            <span class="o_fw_si_c_ago" t-att-title="row.made"><i class="fa fa-clock-o me-1" aria-hidden="true"/><t t-out="this.ago(row)"/></span>
+                        </div>
+                        <div class="o_fw_si_c_patient" t-out="row.patient or 'No patient name'"/>
+                        <div class="o_fw_si_c_clinic">
+                            <i class="fa fa-hospital-o" aria-hidden="true"/>
+                            <span><t t-out="row.clinic"/><t t-if="row.city">, <t t-out="row.city"/></t></span>
+                            <em t-if="row.route" t-out="row.route"/>
+                        </div>
+
+                        <div class="o_fw_si_sec">To make</div>
+                        <div t-if="!row.items.length" class="o_fw_si_none">Nothing is on the order yet.</div>
+                        <div t-foreach="row.items" t-as="item" t-key="item_index" class="o_fw_si_item">
+                            <i class="fa fa-circle" aria-hidden="true"/>
+                            <div>
+                                <b t-out="item.product"/>
+                                <span t-if="this.itemBits(item).length" class="o_fw_si_item_bits">
+                                    <t t-foreach="this.itemBits(item)" t-as="bit" t-key="bit_index"><span t-out="bit"/></t>
+                                </span>
+                            </div>
+                        </div>
+
+                        <!-- the teeth asked for, on the mouth -->
+                        <t t-set="mouth" t-value="this.mouth(row)"/>
+                        <div t-if="mouth" class="o_fw_si_mouth" t-att-title="mouth.count + ' teeth'">
+                            <div class="o_fw_si_arch">
+                                <span class="o_fw_si_arch_l">U</span>
+                                <i t-foreach="mouth.upper" t-as="tooth" t-key="tooth.number"
+                                   t-att-class="{ o_fw_si_tooth_on: tooth.on, o_fw_si_tooth_mid: tooth.number === 21 }"
+                                   t-out="tooth.on ? tooth.number : ''"/>
+                            </div>
+                            <div class="o_fw_si_arch">
+                                <span class="o_fw_si_arch_l">L</span>
+                                <i t-foreach="mouth.lower" t-as="tooth" t-key="tooth.number"
+                                   t-att-class="{ o_fw_si_tooth_on: tooth.on, o_fw_si_tooth_mid: tooth.number === 31 }"
+                                   t-out="tooth.on ? tooth.number : ''"/>
+                            </div>
+                        </div>
+
+                        <!-- what the doctor asked specially: one box, a line each -->
+                        <div t-if="row.special.length" class="o_fw_si_special">
+                            <div t-foreach="row.special" t-as="said" t-key="said_index">
+                                <span t-out="said.label"/>
+                                <p t-out="said.text"/>
+                            </div>
+                        </div>
+
+                        <div class="o_fw_si_facts">
+                            <div t-if="row.due" class="o_fw_si_fact" t-att-class="this.dueClass(row)">
+                                <i class="fa fa-calendar-check-o" aria-hidden="true"/>
+                                <span>Due <b t-out="row.due_label"/> · <t t-out="this.dueWords(row)"/></span>
+                            </div>
+                            <div class="o_fw_si_fact" t-att-class="{ o_fw_si_fact_hold: row.quotation }">
+                                <i class="fa" t-att-class="row.quotation ? 'fa-hourglass-half' : 'fa-flask'" aria-hidden="true"/>
+                                <span t-if="row.quotation">Waiting for the office to confirm</span>
+                                <span t-else="">In the lab</span>
+                            </div>
+                            <div class="o_fw_si_fact">
+                                <i class="fa fa-user-o" aria-hidden="true"/>
+                                <span>Registered by <b t-out="row.by or 'the lab'"/> · <t t-out="row.made"/><t t-if="this.arrived(row)"> · <t t-out="this.arrived(row)"/></t></span>
+                            </div>
+                        </div>
+
+                        <div class="o_fw_si_links">
+                            <a t-if="row.phone" t-attf-href="tel:{{ row.phone }}" class="o_fw_si_link">
+                                <i class="fa fa-phone me-1" aria-hidden="true"/>Call</a>
+                            <a t-if="row.whatsapp" t-attf-href="https://wa.me/{{ row.whatsapp }}" target="_blank" rel="noopener noreferrer" class="o_fw_si_link">
+                                <i class="fa fa-whatsapp me-1" aria-hidden="true"/>WhatsApp</a>
+                            <button type="button" class="o_fw_si_link" t-on-click="() => this.track(row)">
+                                <i class="fa fa-list-ul me-1" aria-hidden="true"/>Clinic's orders</button>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="o_fw_si_hint"><i class="fa fa-hand-o-right me-1" aria-hidden="true"/>Swipe the card right to acknowledge, left for later</div>
+
+                <div class="o_fw_si_acts">
+                    <button type="button" class="o_fw_si_btn o_fw_si_btn_later" t-att-disabled="this.state.busy or this.state.rows.length &lt; 2"
+                            t-on-click="() => this.later()">
+                        <i class="fa fa-clock-o me-1" aria-hidden="true"/>Later
+                    </button>
+                    <button type="button" class="o_fw_si_btn o_fw_si_btn_yes" t-att-disabled="this.state.busy"
+                            t-on-click="() => this.acknowledge()">
+                        <i t-attf-class="fa {{ this.state.busy ? 'fa-circle-o-notch fa-spin' : 'fa-check' }} me-2" aria-hidden="true"/>Acknowledge
+                    </button>
+                </div>
+
+                <div class="o_fw_si_foot">
+                    <button t-if="this.state.rows.length > 1" type="button" class="o_fw_si_all"
+                            t-att-class="{ o_fw_si_all_armed: this.state.armed }" t-att-disabled="this.state.busy"
+                            t-on-click="() => this.acknowledgeAll()">
+                        <t t-if="this.state.armed">Tap again to acknowledge all <t t-out="this.state.rows.length"/></t>
+                        <t t-else=""><i class="fa fa-check-square-o me-1" aria-hidden="true"/>Acknowledge all <t t-out="this.state.rows.length"/></t>
+                    </button>
+                    <button t-if="this.state.done.length" type="button" class="o_fw_si_done_toggle" t-on-click="() => this.toggleDone()">
+                        Acknowledged today <b t-out="this.state.done.length"/>
+                        <i class="fa" t-att-class="this.state.showDone ? 'fa-chevron-up' : 'fa-chevron-down'" aria-hidden="true"/>
+                    </button>
+                </div>
+                <div t-if="this.state.more" class="o_fw_si_more">More are waiting: they follow these.</div>
+            </t>
+
+            <!-- ================================================ nothing waiting -->
+            <div t-else="" class="o_fw_si_clear">
+                <span class="o_fw_si_clear_mark"><i class="fa fa-check" aria-hidden="true"/></span>
+                <b>All caught up</b>
+                <span t-if="this.state.done.length">You acknowledged <t t-out="this.state.done.length"/> today. The lab can see it.</span>
+                <span t-else="">No scan order is waiting for your route.</span>
+                <button type="button" class="o_fw_si_btn o_fw_si_btn_yes" t-on-click="() => this.close()">Done</button>
+            </div>
+
+            <!-- acknowledged today: a tap by mistake is taken back here -->
+            <div t-if="this.state.done.length and (this.state.showDone or !this.top) and !this.state.loading" class="o_fw_si_done">
+                <div class="o_fw_si_sec">Acknowledged today</div>
+                <div t-foreach="this.state.done" t-as="entry" t-key="entry.id" class="o_fw_si_done_row">
+                    <i class="fa fa-check-circle" aria-hidden="true"/>
+                    <span><b t-out="entry.name"/> · <t t-out="entry.patient or entry.clinic"/><small t-out="entry.clinic + (entry.time ? ' · ' + entry.time : '')"/></span>
+                    <button type="button" t-att-disabled="this.state.busy" t-on-click="() => this.undo(entry)">Undo</button>
+                </div>
+            </div>
+        </div>
+    </div>
+</t>
+
+</templates>

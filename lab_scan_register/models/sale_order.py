@@ -10,6 +10,13 @@ class SaleOrder(models.Model):
         help="The scan register this order was made from.")
     scan_line_id = fields.Many2one(
         'lab.scan.line', string='Scan Patient', readonly=True, copy=False, index='btree_not_null')
+    # The register MADE this order at the lab, as against being linked to one that
+    # was already there (a field executive's own Scan case, say). The people who
+    # work that doctor's route did not bring it in, so whoever tells them about new
+    # work reads this. (client, 2026-12-22)
+    scan_made = fields.Boolean(
+        'Made from the Scan', readonly=True, copy=False,
+        help="This order was made by its scan register, at the lab - not brought in by the field.")
     # Which plate printed this patient's models, and on which machine: a model that
     # breaks in finishing or a resin batch that turns out bad is traced from the order
     # itself, without opening the register. Written by the register's Create Orders -
