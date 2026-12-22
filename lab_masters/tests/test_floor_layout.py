@@ -140,7 +140,8 @@ class TestFloorLayout(TransactionCase):
     # ------------------------------------- a printed model is prepared like any
     def _model_bom(self, category=None):
         ref = lambda x: self.env.ref('lab_masters.%s' % x).id       # noqa: E731
-        product = self.env['product.template'].create(dict(
+        # its steps are written out below: the category rule is not asked (lab_no_category_bom)
+        product = self.env['product.template'].with_context(lab_no_category_bom=True).create(dict(
             {'name': 'ZZ PRINTED MODEL'}, **({'categ_id': category.id} if category else {})))
         return self.env['mrp.bom'].create({
             'product_tmpl_id': product.id,
@@ -585,8 +586,9 @@ class TestFloorLayout(TransactionCase):
         ref = lambda x: self.env.ref('lab_masters.%s' % x)      # noqa: E731
         category = self.env['product.category'].search([('name', '=ilike', category_name)], limit=1) \
             or self.env['product.category'].create({'name': category_name})
-        product = self.env['product.template'].create({'name': 'ZZ %s piece' % category_name,
-                                                       'categ_id': category.id})
+        # its steps are written out below: the category rule is not asked (lab_no_category_bom)
+        product = self.env['product.template'].with_context(lab_no_category_bom=True).create({
+            'name': 'ZZ %s piece' % category_name, 'categ_id': category.id})
         return self.env['mrp.bom'].create({
             'product_tmpl_id': product.id,
             'operation_ids': [(0, 0, {'name': ref(xmlid).name, 'workcenter_id': ref(xmlid).id,

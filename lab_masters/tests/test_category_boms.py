@@ -18,10 +18,17 @@ class TestCategoryBoms(TransactionCase):
             'ZIRCONIA', 'METAL CERAMIC', 'ACRYLIC', 'ORTHODONTIC', 'IMPLANT PROSTHEIS', 'CERAMIC')}
         cls.other = Category.create({'name': 'ZZ OFFICE THINGS'})
 
-    def _service(self, name, category):
-        return self.env['product.template'].create({
+    def _service(self, name, category, **values):
+        """A Service as the lab's products were before the rule: the rule is run by hand below."""
+        return self.env['product.template'].with_context(lab_no_category_bom=True).create(dict({
             'name': name, 'type': 'service', 'sale_ok': True, 'list_price': 100,
-            'categ_id': (self.cat.get(category) or category).id})
+            'categ_id': (self.cat.get(category) or category).id}, **values))
+
+    def _new(self, name, category, **values):
+        """A product the office adds today: nobody runs anything for it."""
+        return self.env['product.template'].create(dict({
+            'name': name, 'type': 'service', 'sale_ok': True, 'list_price': 100,
+            'categ_id': (self.cat.get(category) or category).id}, **values))
 
     def _route(self, product):
         return product.bom_ids.operation_ids.sorted('sequence').mapped('workcenter_id.name')
@@ -108,3 +115,112 @@ class TestCategoryBoms(TransactionCase):
         self.Loader.make_category_boms(product)
         rows = self.env['lab.case.cost'].get_routes()['rows']
         self.assertNotIn(product.bom_ids.id, [row['bom_id'] for row in rows])
+
+    # ---- a new product follows its category by itself (client, 2026-12-22)
+
+    def test_a_new_service_is_made_in_production_when_it_is_saved(self):
+        product = self._new('ZZ BUTTERFLY VENEER', 'ZIRCONIA')
+        self.assertEqual((product.type, product.is_storable), ('consu', False))
+        self.assertEqual(len(product.bom_ids), 1)
+        self.assertEqual(product.bom_ids.code, 'ZR-%s' % product.id)
+        self.assertIn('Milling', self._route(product))
+        self.assertIn(self.env.ref('stock.route_warehouse0_mto'), product.route_ids)
+        self.assertIn(self.env.ref('mrp.route_warehouse0_manufacture'), product.route_ids)
+        self.assertTrue(product.message_ids.filtered(lambda m: 'Made in production' in (m.body or '')),
+                        "the product says what was done to it")
+
+    def test_new_goods_with_nothing_behind_them_are_made_too(self):
+        product = self._new('ZZ EXPANSION WITH BALL END CLASP', 'ORTHODONTIC', type='consu', is_storable=False)
+        self.assertEqual(len(product.bom_ids), 1)
+        self.assertIn('Wire Bending', self._route(product))
+
+    def test_its_first_order_raises_its_job(self):
+        product = self._new('ZZ LOWER ABP', 'ORTHODONTIC')
+        partner = self.env['res.partner'].create({'name': 'ZZ New Product Clinic'})
+        order = self.env['sale.order'].create({
+            'partner_id': partner.id,
+            'order_line': [(0, 0, {'product_id': product.product_variant_id.id, 'product_uom_qty': 1})]})
+        order.action_confirm()
+        jobs = self.env['mrp.production'].search([('sale_id', '=', order.id)])
+        self.assertEqual(len(jobs), 1)
+        self.assertEqual(jobs.bom_id, product.bom_ids)
+
+    def test_what_the_rule_leaves_is_left_when_saved(self):
+        for name, category in (('ZZ COURIER CHARGES', 'ZIRCONIA'), ('ZZ BPS (MATERIAL COST)', 'ACRYLIC'),
+                               ('ZZ TOOTH ADDING', 'ACRYLIC'), ('ZZ FACE BOW KIT', 'ORTHODONTIC'),
+                               ('ZZ STAPLER', self.other)):
+            product = self._new(name, category)
+            self.assertFalse(product.bom_ids, name)
+            self.assertEqual(product.type, 'service', name)
+            self.assertFalse(product.route_ids, name)
+
+    def test_goods_ticked_tracked_by_default_are_made_when_nobody_can_buy_them(self):
+        """New Goods arrive with "Track Inventory" ticked here. One that cannot be
+        purchased is not a material: it is something the lab makes."""
+        product = self._new('ZZ FIXED TONGUE GUARD', 'ORTHODONTIC', type='consu', is_storable=True,
+                            purchase_ok=False)
+        self.assertEqual(len(product.bom_ids), 1)
+        self.assertFalse(product.is_storable)
+        self.assertIn('Wire Bending', self._route(product))
+
+    def test_a_tracked_product_with_a_past_is_left_when_its_category_changes(self):
+        product = self._new('ZZ TRACKED THING', self.other, type='consu', is_storable=True, purchase_ok=False)
+        product.categ_id = self.cat['ORTHODONTIC']
+        self.assertFalse(product.bom_ids)
+        self.assertTrue(product.is_storable)
+
+    def test_a_material_is_never_made(self):
+        """Stock-tracked goods the lab buys, in a production category: what the benches use up."""
+        teeth = self._new('ZZ IVOCLAR TEETH A3', 'ACRYLIC', type='consu', is_storable=True, purchase_ok=True)
+        self.assertFalse(teeth.bom_ids)
+        self.assertTrue(teeth.is_storable)
+        # and it does not become something the lab makes when somebody stops tracking it
+        teeth.is_storable = False
+        self.assertFalse(teeth.bom_ids)
+        bought = self._new('ZZ WELDING WIRE', 'METAL CERAMIC', type='consu', is_storable=False, sale_ok=False)
+        self.assertFalse(bought.bom_ids, "not on sale: not something the lab makes for a doctor")
+
+    def test_a_product_moved_into_a_production_category_follows_it(self):
+        product = self._new('ZZ MARYLAND PMMA', self.other)
+        self.assertFalse(product.bom_ids)
+        product.categ_id = self.cat['METAL CERAMIC']
+        self.assertEqual(product.type, 'consu')
+        self.assertEqual(len(product.bom_ids), 1)
+        self.assertIn('Metal/Casting', self._route(product))
+        # one bill of materials is enough: another move leaves it alone
+        bom = product.bom_ids
+        product.categ_id = self.cat['ZIRCONIA']
+        self.assertEqual(product.bom_ids, bom)
+
+    def test_set_back_by_hand_it_stays(self):
+        product = self._new('ZZ SMILE DESIGN', 'ZIRCONIA')
+        self.assertEqual(product.type, 'consu')
+        product.write({'type': 'service', 'name': 'ZZ SMILE DESIGN FEE'})
+        self.assertEqual(product.type, 'service')
+
+    def test_a_copy_of_a_made_product_is_made(self):
+        product = self._new('ZZ HAWLEY', 'ORTHODONTIC')
+        twin = product.copy()
+        self.assertEqual(len(twin.bom_ids), 1)
+        self.assertNotEqual(twin.bom_ids, product.bom_ids)
+        self.assertEqual(self._route(twin), self._route(product))
+
+    def test_an_office_user_can_add_the_product(self):
+        """Whoever adds the product: no rights on bills of materials are asked of them."""
+        user = self.env['res.users'].create({
+            'name': 'ZZ Office', 'login': 'zz_office_products',
+            'group_ids': [(6, 0, [self.env.ref('base.group_user').id,
+                                  self.env.ref('product.group_product_manager').id])]})
+        product = self.env['product.template'].with_user(user).create({
+            'name': 'ZZ DISTAL SHOE', 'type': 'service', 'sale_ok': True,
+            'categ_id': self.cat['ORTHODONTIC'].id})
+        self.assertEqual(len(product.sudo().bom_ids), 1)
+        self.assertEqual(product.type, 'consu')
+
+    def test_a_missing_bench_does_not_stop_the_product_being_saved(self):
+        self.env.ref('lab_masters.wc_wire_bending').active = False
+        product = self._new('ZZ SPACE MAINTAINER', 'ORTHODONTIC')
+        self.assertTrue(product.exists())
+        self.assertFalse(product.bom_ids)
+        self.assertEqual(product.type, 'service', "saved as it was typed")
+

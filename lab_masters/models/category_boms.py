@@ -23,6 +23,11 @@ The lab's answers that decide a product:
 Operations only: the minutes are those of the costed product of the same route,
 and no components are listed - a bill of materials with components is a costed
 one (the Case Cost screen shows only those).
+
+A product added later follows the same rule the moment it is saved (client,
+2026-12-22): the office adds a new product as a Service, or as Goods with nothing
+behind it, and its orders raised no job until somebody ran the list action for
+it. See `ProductTemplate._lab_follow_category`.
 """
 import logging
 import re
@@ -134,11 +139,20 @@ class LabMastersLoader(models.AbstractModel):
         teeth, monomer - and is left alone.
         """
         Template = self.env['product.template'].sudo()
-        products = Template.search([('sale_ok', '=', True)])
-        return products.filtered(
-            lambda p: _key(p.categ_id.name) in CATEGORY_ROUTE
-            and (p.type == 'service' or (p.type == 'consu' and not p.is_storable))
-            and not p.bom_ids)
+        return Template.search([('sale_ok', '=', True)]).filtered(self._is_category_candidate)
+
+    @api.model
+    def _is_category_candidate(self, product, new=False):
+        """Whether the category rule looks at this product at all. `new`: it is being created."""
+        if not (product.sale_ok and _key(product.categ_id.name) in CATEGORY_ROUTE) or product.bom_ids:
+            return False
+        if product.type == 'service' or (product.type == 'consu' and not product.is_storable):
+            return True
+        # "Track Inventory" is ticked for new Goods by default here, so a product the
+        # office adds as Goods arrives tracked like a material. One that cannot be
+        # purchased is not a material: nothing of it could ever be in stock. Only at
+        # creation - a tracked product with a history is left to whoever keeps it.
+        return bool(new and product.type == 'consu' and not product.purchase_ok)
 
     @api.model
     def _route_operations(self, route):
@@ -239,3 +253,63 @@ class LabMastersLoader(models.AbstractModel):
                 'next': {'type': 'ir.actions.act_window_close'},
             },
         }
+
+
+class ProductTemplate(models.Model):
+    """A new product follows its category from the moment it is saved."""
+    _inherit = 'product.template'
+
+    @api.model_create_multi
+    def create(self, vals_list):
+        products = super().create(vals_list)
+        products._lab_follow_category(new=True)
+        return products
+
+    def write(self, vals):
+        result = super().write(vals)
+        if 'categ_id' in vals:
+            self._lab_follow_category()
+        return result
+
+    def _lab_follow_category(self, new=False):
+        """Make in production the products among `self` that the category rule makes.
+
+        The rule's own candidates (`_is_category_candidate`): on sale, in a
+        production category, a Service or Goods that are not stock-tracked (a tracked
+        product there is a material - unless it is `new` and cannot be purchased), no
+        bill of materials yet, and not a charge, a material line, a kit or an add-on
+        by its name.
+
+        Only when a product is created or moved to another category - a product
+        somebody then sets back by hand stays as they set it, and unticking "Track
+        Inventory" on a material never turns it into something the lab makes.
+        Records a data file loads are left to the file. Returns the products made.
+        """
+        made = self.browse()
+        context = self.env.context
+        if context.get('lab_no_category_bom') or context.get('install_mode'):
+            return made
+        Loader = self.env['lab.masters.loader'].sudo()
+        todo = self.sudo().filtered(
+            lambda p: p.active and Loader._is_category_candidate(p, new=new) and Loader._category_route_of(p)[0])
+        if not todo:
+            return made
+        try:
+            with self.env.cr.savepoint():
+                result = Loader.make_category_boms(todo)
+        except UserError as error:
+            # a bench of the route is missing: the product is saved as it was typed,
+            # and the list action says why when somebody runs it
+            _logger.warning("lab_masters: %s not made on the category's route: %s",
+                            todo.mapped('display_name'), error)
+            return made
+        for product, _route in result['made']:
+            bom = product.bom_ids[:1]
+            product.message_post(
+                body=_("Made in production: this product is in %(category)s, so it was saved as Goods "
+                       "with the %(count)s steps of that category (bill of materials %(code)s). An order "
+                       "for it now raises its job.",
+                       category=product.categ_id.name, count=len(bom.operation_ids), code=bom.code or ''),
+                subtype_xmlid='mail.mt_note')
+            made |= product
+        return made.with_env(self.env)
