@@ -1,6 +1,6 @@
 // Route Orders (client, 2026-12-21): every order on the executive's routes.
-// Flat: white cards with a 1px border on a light page, one solid colour a stage,
-// 44px to tap. A phone first; two and three columns as the screen widens.
+// Flat: white cards with a 1px border on a light page, one solid colour a stage.
+// A phone first; more columns as the screen widens.
 $ro-ink: #10233a;
 $ro-muted: #5b6470;
 $ro-line: #dee2e6;
@@ -8,7 +8,7 @@ $ro-page: #f4f5f7;
 $ro-violet: #6d28d9;
 $ro-violet-soft: #f1ecfd;
 
-// A stage's colour, used for its tile, its pill and the card's edge.
+// A stage's colour, used for its tile, its pill, the card's edge and the sheet's top.
 $ro-tones: (
     all: #334155,
     registered: #64748b,
@@ -24,39 +24,43 @@ $ro-tones: (
     soon: #2563eb,
 );
 
+// THE PAGE SCROLLS IN ITS OWN SCROLLER. Odoo gives an action root a full height, a
+// flex column and `overflow: hidden` (and hides its scrollbar on a desktop), so a
+// root that tries to scroll by itself works on a phone and is stuck on a laptop -
+// which is how this screen first went out. The root never scrolls; `.o_fw_ro_scroll`
+// inside it does, the whole page as one. (client, 2026-12-22: "Scrolling is not
+// working in full page")
+html .o_web_client > .o_action_manager > .o_action.o_fw_ro,
 .o_fw_ro {
-    // A block, not the action's flex column: in a column every strip that scrolls
-    // sideways (the tiles, the chips) may shrink, and they shrank to a sliver.
-    display: block;
+    position: relative;
+    display: flex;
+    flex-direction: column;
     height: 100%;
+    min-height: 0;
+    overflow: hidden;
     background: $ro-page;
     color: $ro-ink;
-    overflow-y: auto;
-    padding-bottom: 4rem;
+}
 
+.o_fw_ro {
     button { font: inherit; }
 
-    // Odoo lays an action out as a flex column, and its rule outranks the block
-    // above: nothing of this page may be squeezed to make the column fit.
-    > * { flex: 0 0 auto; }
-
-    // ---------------------------------------------------------------- the top
-    .o_fw_ro_top {
-        position: sticky;
-        top: 0;
-        z-index: 5;
-        background: #fff;
-        border-bottom: 1px solid $ro-line;
-        padding: .6rem .75rem .5rem;
-        display: flex;
-        flex-direction: column;
-        gap: .5rem;
+    .o_fw_ro_scroll {
+        flex: 1 1 auto;
+        min-height: 0;
+        overflow-x: hidden;
+        overflow-y: auto;
+        -webkit-overflow-scrolling: touch;
+        padding-bottom: 4.5rem;
     }
 
+    // ---------------------------------------------------------------- the head
     .o_fw_ro_bar {
         display: flex;
         align-items: center;
         gap: .5rem;
+        background: #fff;
+        padding: .55rem .75rem .15rem;
     }
 
     .o_fw_ro_titles { flex: 1 1 auto; min-width: 0; }
@@ -77,9 +81,9 @@ $ro-tones: (
     }
 
     .o_fw_ro_route {
-        flex: 0 1 11rem;
+        flex: 0 1 12rem;
         min-width: 0;
-        min-height: 2.6rem;
+        min-height: 2.5rem;
         border: 1px solid $ro-line;
         border-radius: .45rem;
         background: #fff;
@@ -91,8 +95,8 @@ $ro-tones: (
 
     .o_fw_ro_icon {
         flex: 0 0 auto;
-        width: 2.6rem;
-        height: 2.6rem;
+        width: 2.5rem;
+        height: 2.5rem;
         border: 1px solid $ro-line;
         border-radius: .45rem;
         background: #fff;
@@ -101,10 +105,17 @@ $ro-tones: (
         &[disabled] { opacity: .6; }
     }
 
+    // The one row that stays in sight while the page scrolls.
     .o_fw_ro_search {
+        position: sticky;
+        top: 0;
+        z-index: 4;
         display: flex;
         align-items: stretch;
         gap: .4rem;
+        background: #fff;
+        padding: .4rem .75rem;
+        box-shadow: 0 1px 0 rgba(16, 35, 58, .08);
 
         input {
             flex: 1 1 auto;
@@ -161,6 +172,15 @@ $ro-tones: (
         .o_fw_ro_tool > span { display: none; }
     }
 
+    .o_fw_ro_under {
+        display: flex;
+        flex-direction: column;
+        gap: .45rem;
+        background: #fff;
+        border-bottom: 1px solid $ro-line;
+        padding: .45rem .75rem .5rem;
+    }
+
     .o_fw_ro_scopes,
     .o_fw_ro_wrap {
         display: flex;
@@ -179,7 +199,7 @@ $ro-tones: (
 
     .o_fw_ro_period {
         flex: 0 0 auto;
-        min-height: 2.25rem;
+        min-height: 2.2rem;
         border: 1px solid $ro-line;
         border-radius: 2rem;
         background: #fff;
@@ -224,7 +244,7 @@ $ro-tones: (
         display: flex;
         gap: .45rem;
         overflow-x: auto;
-        padding: .65rem .75rem .2rem;
+        padding: .6rem .75rem .2rem;
         scrollbar-width: none;
 
         &::-webkit-scrollbar { display: none; }
@@ -232,8 +252,8 @@ $ro-tones: (
 
     .o_fw_ro_tile {
         flex: 0 0 auto;
-        min-width: 5.4rem;
-        min-height: 3.6rem;
+        min-width: 5.2rem;
+        min-height: 3.3rem;
         display: flex;
         flex-direction: column;
         align-items: flex-start;
@@ -242,10 +262,10 @@ $ro-tones: (
         border: 1px solid $ro-line;
         border-radius: .6rem;
         background: #fff;
-        padding: .4rem .65rem;
+        padding: .35rem .65rem;
         text-align: left;
 
-        b { font-size: 1.25rem; font-weight: 700; line-height: 1.1; }
+        b { font-size: 1.2rem; font-weight: 700; line-height: 1.1; }
         span { font-size: .72rem; font-weight: 600; color: $ro-muted; white-space: nowrap; }
     }
 
@@ -269,6 +289,7 @@ $ro-tones: (
         }
 
         .o_fw_ro_edge_#{$name} { box-shadow: inset 4px 0 0 $colour; }
+        .o_fw_ro_top_#{$name} { box-shadow: inset 0 4px 0 $colour; }
     }
 
     .o_fw_ro_flags {
@@ -285,7 +306,7 @@ $ro-tones: (
         flex: 0 0 auto;
         display: inline-flex;
         align-items: center;
-        min-height: 2.4rem;
+        min-height: 2.3rem;
         border: 1px solid $ro-line;
         border-radius: 2rem;
         background: #fff;
@@ -323,6 +344,7 @@ $ro-tones: (
         display: flex;
         flex-direction: column;
         gap: .55rem;
+        max-width: 60rem;
     }
 
     .o_fw_ro_mouth_head {
@@ -409,7 +431,7 @@ $ro-tones: (
         flex-wrap: wrap;
         align-items: center;
         gap: .35rem;
-        padding: .6rem .75rem .2rem;
+        padding: .55rem .75rem .15rem;
         font-size: .85rem;
     }
 
@@ -474,21 +496,27 @@ $ro-tones: (
     .o_fw_ro_list {
         display: grid;
         grid-template-columns: minmax(0, 1fr);
-        gap: .55rem;
-        padding: .55rem .75rem 0;
+        gap: .5rem;
+        padding: .5rem .75rem 0;
+        align-items: start;
 
-        @media (min-width: 700px) { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-        @media (min-width: 1100px) { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+        // as many columns as fit, none narrower than a phone
+        @media (min-width: 700px) { grid-template-columns: repeat(auto-fill, minmax(21rem, 1fr)); }
     }
 
+    // ONE ORDER: the number large; who it is for and where it stands side by side;
+    // the work under them. The stage used to have a line of its own under
+    // everything, with the right half of the card empty above it.
     .o_fw_ro_card {
+        position: relative;
+        overflow: hidden;
         background: #fff;
         border: 1px solid $ro-line;
         border-radius: .6rem;
-        padding: .55rem .65rem .6rem .8rem;
+        padding: .4rem .55rem .5rem .8rem;
         display: flex;
         flex-direction: column;
-        gap: .3rem;
+        gap: .2rem;
         min-width: 0;
         cursor: pointer;
 
@@ -499,25 +527,29 @@ $ro-tones: (
 
     .o_fw_ro_card_late { border-color: #fca5a5; }
 
-    .o_fw_ro_c_top {
+    .o_fw_ro_c_head {
         display: flex;
         align-items: center;
-        gap: .4rem;
+        gap: .45rem;
         min-height: 1.9rem;
     }
 
     .o_fw_ro_c_no {
-        flex: 1 1 auto;
-        min-width: 0;
-        font-size: .8rem;
+        flex: 0 0 auto;
+        font-size: 1.15rem;
         font-weight: 700;
-        color: #334155;
+        line-height: 1.15;
+        color: $ro-ink;
         white-space: nowrap;
-        overflow: hidden;
-        text-overflow: ellipsis;
     }
 
-    .o_fw_ro_c_date { font-weight: 500; color: $ro-muted; }
+    .o_fw_ro_c_date {
+        flex: 1 1 auto;
+        min-width: 0;
+        font-size: .76rem;
+        color: $ro-muted;
+        white-space: nowrap;
+    }
 
     .o_fw_ro_due {
         flex: 0 0 auto;
@@ -535,39 +567,85 @@ $ro-tones: (
 
     .o_fw_ro_star {
         flex: 0 0 auto;
-        width: 2.6rem;
-        height: 2.4rem;
-        margin: -.3rem -.4rem -.3rem 0;
+        width: 2.4rem;
+        height: 2.2rem;
+        margin: -.25rem -.35rem -.25rem -.2rem;
         border: 0;
         background: transparent;
         color: #cbd5e1;
-        font-size: 1.15rem;
+        font-size: 1.1rem;
     }
 
     .o_fw_ro_star_on { color: #f59e0b; }
 
+    .o_fw_ro_c_mid {
+        display: flex;
+        align-items: flex-start;
+        gap: .6rem;
+    }
+
+    .o_fw_ro_c_who { flex: 1 1 auto; min-width: 0; }
+
     .o_fw_ro_c_patient {
-        font-size: 1.02rem;
+        font-size: .98rem;
         font-weight: 700;
         line-height: 1.25;
-        word-break: break-word;
+        overflow-wrap: anywhere;
 
-        small { font-size: .75rem; font-weight: 600; color: $ro-muted; margin-left: .35rem; }
+        small { font-size: .74rem; font-weight: 600; color: $ro-muted; margin-left: .3rem; }
     }
 
     .o_fw_ro_c_clinic {
-        font-size: .82rem;
+        font-size: .8rem;
         color: #475569;
         line-height: 1.3;
-        word-break: break-word;
+        overflow-wrap: anywhere;
     }
+
+    .o_fw_ro_c_state {
+        flex: 0 1 auto;
+        max-width: 46%;
+        display: flex;
+        flex-direction: column;
+        align-items: flex-end;
+        gap: .15rem;
+        text-align: right;
+    }
+
+    .o_fw_ro_c_pill {
+        display: inline-flex;
+        align-items: center;
+        gap: .35rem;
+    }
+
+    .o_fw_ro_stage {
+        flex: 0 0 auto;
+        display: inline-block;
+        font-size: .74rem;
+        font-weight: 700;
+        border-radius: 2rem;
+        padding: .14rem .6rem;
+        white-space: nowrap;
+    }
+
+    .o_fw_ro_c_where {
+        font-size: .74rem;
+        color: #475569;
+        line-height: 1.25;
+        display: -webkit-box;
+        -webkit-line-clamp: 2;
+        -webkit-box-orient: vertical;
+        overflow: hidden;
+    }
+
+    .o_fw_ro_c_inv { color: #15803d; font-size: .82rem; }
 
     .o_fw_ro_c_items {
         display: flex;
         flex-direction: column;
-        gap: .25rem;
+        gap: .2rem;
         border-top: 1px solid rgba(0, 0, 0, .06);
-        padding-top: .35rem;
+        padding-top: .28rem;
         margin-top: .1rem;
     }
 
@@ -575,10 +653,10 @@ $ro-tones: (
         display: flex;
         flex-wrap: wrap;
         align-items: center;
-        gap: .2rem .45rem;
+        gap: .2rem .4rem;
     }
 
-    .o_fw_ro_c_prod { font-size: .86rem; font-weight: 600; }
+    .o_fw_ro_c_prod { font-size: .84rem; font-weight: 600; line-height: 1.25; }
 
     .o_fw_ro_teeth {
         display: inline-flex;
@@ -616,7 +694,7 @@ $ro-tones: (
     .o_fw_ro_muted { font-size: .78rem; color: $ro-muted; }
 
     .o_fw_ro_tags {
-        display: flex;
+        display: inline-flex;
         flex-wrap: wrap;
         gap: .25rem;
     }
@@ -640,43 +718,16 @@ $ro-tones: (
         &.o_fw_ro_flag_bag { background: #dcfce7; color: #166534; }
     }
 
-    .o_fw_ro_c_foot {
-        display: flex;
-        align-items: center;
-        gap: .45rem;
-        margin-top: .1rem;
-        min-width: 0;
-    }
+    // how far through the lab: a line along the card's foot, no room of its own
+    .o_fw_ro_c_bar {
+        position: absolute;
+        left: 0;
+        right: 0;
+        bottom: 0;
+        height: 3px;
+        background: #eef0f4;
 
-    .o_fw_ro_stage {
-        flex: 0 0 auto;
-        font-size: .74rem;
-        font-weight: 700;
-        border-radius: 2rem;
-        padding: .14rem .6rem;
-        white-space: nowrap;
-    }
-
-    .o_fw_ro_c_where {
-        flex: 1 1 auto;
-        min-width: 0;
-        font-size: .78rem;
-        color: #475569;
-        white-space: nowrap;
-        overflow: hidden;
-        text-overflow: ellipsis;
-    }
-
-    .o_fw_ro_c_inv { flex: 0 0 auto; margin-left: auto; color: #15803d; font-size: .85rem; }
-
-    .o_fw_ro_c_bar,
-    .o_fw_ro_steps {
-        height: .25rem;
-        border-radius: 1rem;
-        background: #e2e8f0;
-        overflow: hidden;
-
-        span { display: block; height: 100%; background: $ro-violet; border-radius: 1rem; }
+        span { display: block; height: 100%; background: $ro-violet; }
     }
 
     .o_fw_ro_more {
@@ -695,7 +746,7 @@ $ro-tones: (
         align-items: center;
         gap: .5rem;
         width: 100%;
-        min-height: 2.75rem;
+        min-height: 2.6rem;
         border: 0;
         background: transparent;
         padding: 0 .9rem;
@@ -730,6 +781,21 @@ $ro-tones: (
 
     .o_fw_ro_group_more { display: block; margin: .2rem .75rem 0; }
 
+    // back to the search and the tiles from deep in the list
+    .o_fw_ro_totop {
+        position: absolute;
+        right: 1rem;
+        bottom: 1rem;
+        z-index: 6;
+        width: 2.9rem;
+        height: 2.9rem;
+        border: 1px solid $ro-line;
+        border-radius: 50%;
+        background: #fff;
+        color: $ro-violet;
+        box-shadow: 0 2px 6px rgba(16, 35, 58, .18);
+    }
+
     // ---------------------------------------------------------------- sheets
     .o_fw_ro_sheet_wrap {
         position: fixed;
@@ -758,12 +824,13 @@ $ro-tones: (
         max-height: 92vh;
         background: #fff;
         border-radius: 1rem 1rem 0 0;
+        overflow: hidden;
         display: flex;
         flex-direction: column;
         animation: o_fw_ro_up .18s ease-out;
 
         @media (min-width: 768px) {
-            width: 27rem;
+            width: 28rem;
             max-height: none;
             border-radius: 0;
             animation-name: o_fw_ro_in;
@@ -793,11 +860,15 @@ $ro-tones: (
     .o_fw_ro_sheet_b {
         flex: 1 1 auto;
         overflow-y: auto;
-        padding: .7rem .9rem 1rem;
+        padding: .7rem .9rem 1.1rem;
         display: flex;
         flex-direction: column;
         gap: .5rem;
     }
+
+    // In a flex column a box that hides its overflow may shrink to nothing: the
+    // list of items and of people did, on a phone, once the sheet was full.
+    .o_fw_ro_sheet_b > * { flex: 0 0 auto; }
 
     .o_fw_ro_sheet_f {
         display: flex;
@@ -831,15 +902,13 @@ $ro-tones: (
         color: #fff;
     }
 
-    .o_fw_ro_btn_star { border-color: #f59e0b; color: #b45309; background: #fffbeb; }
-
     .o_fw_ro_sec {
-        font-size: .74rem;
+        font-size: .8rem;
         font-weight: 700;
-        color: $ro-muted;
-        margin-top: .45rem;
+        color: #334155;
+        margin-top: .5rem;
 
-        span { font-weight: 500; }
+        span { font-weight: 500; color: $ro-muted; }
     }
 
     .o_fw_ro_field_row {
@@ -905,84 +974,188 @@ $ro-tones: (
     }
 
     // ---------------------------------------------------------------- one order
+    // The head: the number first and large, the stage's colour along the top.
+    .o_fw_ro_d_head {
+        display: flex;
+        align-items: flex-start;
+        gap: .5rem;
+        padding: .85rem .9rem .65rem;
+        border-bottom: 1px solid $ro-line;
+    }
+
     .o_fw_ro_d_titles {
         flex: 1 1 auto;
         min-width: 0;
         display: flex;
         flex-direction: column;
-        gap: .05rem;
+        gap: .1rem;
     }
 
-    .o_fw_ro_d_no { font-size: .78rem; font-weight: 700; color: $ro-muted; }
+    .o_fw_ro_d_no {
+        display: flex;
+        align-items: baseline;
+        gap: .5rem;
+
+        b { font-size: 1.35rem; font-weight: 700; line-height: 1.15; color: $ro-ink; }
+        span { font-size: .8rem; color: $ro-muted; }
+    }
 
     .o_fw_ro_d_patient {
-        font-size: 1.15rem;
+        font-size: 1.02rem;
+        font-weight: 700;
         line-height: 1.25;
-        word-break: break-word;
+        overflow-wrap: anywhere;
 
-        small { font-size: .78rem; font-weight: 600; color: $ro-muted; margin-left: .35rem; }
+        small { font-size: .78rem; font-weight: 600; color: $ro-muted; margin-left: .3rem; }
     }
 
-    .o_fw_ro_d_clinic { font-size: .84rem; color: #475569; word-break: break-word; }
+    .o_fw_ro_d_clinic { font-size: .82rem; color: #475569; overflow-wrap: anywhere; }
 
-    .o_fw_ro_d_now {
-        display: flex;
-        flex-wrap: wrap;
+    .o_fw_ro_d_again {
+        flex: 0 0 auto;
+        display: inline-flex;
+        flex-direction: column;
         align-items: center;
-        gap: .4rem .5rem;
+        justify-content: center;
+        gap: .05rem;
+        min-width: 2.5rem;
+        height: 2.5rem;
+        border: 1px solid $ro-line;
+        border-radius: .45rem;
+        background: #fff;
+        color: #334155;
+        padding: 0 .35rem;
+
+        small { font-size: .62rem; font-weight: 600; color: $ro-muted; line-height: 1; }
+        &[disabled] { opacity: .6; }
     }
 
-    .o_fw_ro_d_where { font-size: .88rem; font-weight: 600; color: #334155; }
-
-    .o_fw_ro_bar_big {
-        position: relative;
-        height: 1.4rem;
-        border-radius: .4rem;
-        background: #e2e8f0;
-        overflow: hidden;
-
-        span { display: block; height: 100%; background: #c4b5fd; }
-
-        small {
-            position: absolute;
-            inset: 0;
-            display: flex;
-            align-items: center;
-            padding-left: .55rem;
-            font-size: .72rem;
-            font-weight: 700;
-            color: #3b0f7a;
-        }
-    }
-
-    .o_fw_ro_d_acts {
-        display: flex;
-        flex-wrap: wrap;
+    // Where, when, how far: three boxes of the same size.
+    .o_fw_ro_facts {
+        display: grid;
+        grid-template-columns: repeat(3, minmax(0, 1fr));
         gap: .4rem;
     }
 
-    .o_fw_ro_d_items {
+    .o_fw_ro_factbox {
         display: flex;
         flex-direction: column;
-        gap: .35rem;
+        align-items: flex-start;
+        gap: .2rem;
+        min-width: 0;
+        border: 1px solid $ro-line;
+        border-radius: .55rem;
+        padding: .4rem .5rem .45rem;
+
+        .o_fw_ro_stage { max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
+    }
+
+    .o_fw_ro_fact_l { font-size: .68rem; font-weight: 700; color: $ro-muted; }
+    .o_fw_ro_fact_v { font-size: 1rem; font-weight: 700; line-height: 1.2; color: $ro-ink; }
+
+    .o_fw_ro_fact_s {
+        font-size: .72rem;
+        line-height: 1.25;
+        color: #475569;
+        overflow-wrap: anywhere;
+    }
+
+    .o_fw_ro_factbox_late {
+        border-color: #fca5a5;
+        background: #fef2f2;
+
+        .o_fw_ro_fact_v, .o_fw_ro_fact_s { color: #b91c1c; }
+    }
+
+    .o_fw_ro_factbox_today {
+        border-color: #fcd34d;
+        background: #fffbeb;
+
+        .o_fw_ro_fact_s { color: #92400e; font-weight: 600; }
+    }
+
+    .o_fw_ro_mini {
+        display: block;
+        width: 100%;
+        height: .3rem;
+        margin-top: .1rem;
+        border-radius: 1rem;
+        background: #e2e8f0;
+        overflow: hidden;
+
+        span { display: block; height: 100%; background: $ro-violet; border-radius: 1rem; }
+    }
+
+    // What can be done about it: one row, the same size each.
+    .o_fw_ro_d_acts {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(4.4rem, 1fr));
+        gap: .4rem;
+    }
+
+    .o_fw_ro_act {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        gap: .15rem;
+        min-height: 3.3rem;
+        border: 1px solid $ro-line;
+        border-radius: .55rem;
+        background: #fff;
+        color: #334155;
+        font-size: .72rem;
+        font-weight: 600;
+        line-height: 1.15;
+        text-align: center;
+        text-decoration: none;
+        padding: .25rem .2rem;
+
+        .fa { font-size: 1.1rem; color: #475569; }
+    }
+
+    .o_fw_ro_act_call .fa { color: $ro-violet; }
+    .o_fw_ro_act_wa .fa { color: #16a34a; }
+
+    .o_fw_ro_act_star {
+        border-color: #f59e0b;
+        background: #fffbeb;
+        color: #92400e;
+
+        .fa { color: #f59e0b; }
+    }
+
+    .o_fw_ro_d_items,
+    .o_fw_ro_rows {
+        border: 1px solid $ro-line;
+        border-radius: .55rem;
+        overflow: hidden;
     }
 
     .o_fw_ro_d_item {
         display: flex;
-        flex-direction: column;
-        gap: .2rem;
-        border: 1px solid $ro-line;
-        border-radius: .5rem;
-        padding: .45rem .55rem;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: .25rem .5rem;
+        padding: .42rem .6rem;
+        border-bottom: 1px solid rgba(0, 0, 0, .06);
 
-        b { font-size: .9rem; }
+        &:last-child { border-bottom: 0; }
+        > b { font-size: .88rem; line-height: 1.25; }
+    }
+
+    .o_fw_ro_d_extra {
+        background: #f8fafc;
+        justify-content: space-between;
+
+        b { font-size: inherit; color: $ro-ink; }
     }
 
     .o_fw_ro_note {
         display: flex;
         flex-direction: column;
         gap: .1rem;
-        border-radius: .5rem;
+        border-radius: .55rem;
         padding: .45rem .6rem;
         font-size: .84rem;
         background: #fffbeb;
@@ -997,15 +1170,14 @@ $ro-tones: (
     .o_fw_ro_note_verify { background: #f8fafc; border-color: #cbd5e1; color: #334155; span { color: #475569; } }
     .o_fw_ro_note_trial { background: #f5f3ff; border-color: #ddd6fe; color: #5b21b6; }
 
+    // A job in the lab: where it stands, with whom, and a segment a step.
     .o_fw_ro_job {
         border: 1px solid $ro-line;
-        border-radius: .5rem;
-        padding: .45rem .6rem .5rem;
+        border-radius: .55rem;
+        padding: .45rem .6rem .55rem;
         display: flex;
         flex-direction: column;
-        gap: .25rem;
-
-        small { font-size: .72rem; color: $ro-muted; }
+        gap: .3rem;
     }
 
     .o_fw_ro_job_h {
@@ -1013,14 +1185,50 @@ $ro-tones: (
         align-items: baseline;
         gap: .5rem;
 
-        b { flex: 1 1 auto; min-width: 0; font-size: .9rem; word-break: break-word; }
-        span { flex: 0 0 auto; font-size: .76rem; font-weight: 700; color: $ro-violet; }
+        b { flex: 1 1 auto; min-width: 0; font-size: .9rem; overflow-wrap: anywhere; }
+
+        span {
+            flex: 0 0 auto;
+            font-size: .72rem;
+            font-weight: 700;
+            color: $ro-violet;
+            background: $ro-violet-soft;
+            border-radius: 2rem;
+            padding: .08rem .5rem;
+        }
     }
 
-    .o_fw_ro_job_w { font-size: .84rem; color: #334155; }
+    .o_fw_ro_job_w {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: baseline;
+        gap: .15rem .8rem;
+        font-size: .84rem;
+        color: #334155;
 
-    .o_fw_ro_job_done .o_fw_ro_job_h span { color: #15803d; }
-    .o_fw_ro_job_done .o_fw_ro_steps span { background: #15803d; }
+        .fa { color: $ro-muted; }
+        small { margin-left: auto; font-size: .72rem; color: $ro-muted; white-space: nowrap; }
+    }
+
+    .o_fw_ro_segs {
+        display: flex;
+        gap: 2px;
+
+        span {
+            flex: 1 1 0;
+            height: .42rem;
+            border-radius: 2px;
+            background: #e2e8f0;
+        }
+
+        .o_fw_ro_seg_done { background: $ro-violet; }
+        .o_fw_ro_seg_now { background: #c4b5fd; }
+    }
+
+    .o_fw_ro_job_done {
+        .o_fw_ro_job_h span { color: #15803d; background: #dcfce7; }
+        .o_fw_ro_seg_done { background: #15803d; }
+    }
 
     .o_fw_ro_journey {
         list-style: none;
@@ -1034,7 +1242,7 @@ $ro-tones: (
             display: flex;
             align-items: baseline;
             gap: .6rem;
-            padding: .28rem 0 .28rem 1.5rem;
+            padding: .24rem 0 .24rem 1.5rem;
             font-size: .86rem;
             color: #94a3b8;
 
@@ -1052,12 +1260,29 @@ $ro-tones: (
             &:first-child::before { top: .8rem; }
             &:last-child::before { bottom: auto; height: .8rem; }
         }
+
+        li.o_fw_ro_j_done {
+            color: $ro-ink;
+
+            &::before { background: #86efac; }
+            .o_fw_ro_j_dot { background: #15803d; border-color: #15803d; }
+            .o_fw_ro_j_l { font-weight: 600; }
+            .o_fw_ro_j_w { color: $ro-muted; }
+        }
+
+        // the step it is waiting on
+        li.o_fw_ro_j_next {
+            color: $ro-violet;
+
+            .o_fw_ro_j_dot { border-color: $ro-violet; box-shadow: 0 0 0 3px $ro-violet-soft; }
+            .o_fw_ro_j_l { font-weight: 600; }
+        }
     }
 
     .o_fw_ro_j_dot {
         position: absolute;
         left: 0;
-        top: .5rem;
+        top: .46rem;
         width: .85rem;
         height: .85rem;
         border-radius: 50%;
@@ -1068,32 +1293,27 @@ $ro-tones: (
     .o_fw_ro_j_l { flex: 1 1 auto; }
     .o_fw_ro_j_w { flex: 0 0 auto; font-size: .76rem; }
 
-    .o_fw_ro_journey li.o_fw_ro_j_done {
-        color: $ro-ink;
-
-        .o_fw_ro_j_dot { background: #15803d; border-color: #15803d; }
-        .o_fw_ro_j_l { font-weight: 600; }
-        .o_fw_ro_j_w { color: $ro-muted; }
-    }
-
     .o_fw_ro_box,
     .o_fw_ro_person {
         display: flex;
         align-items: baseline;
         gap: .5rem;
         font-size: .84rem;
-        padding: .25rem 0;
+        padding: .36rem .6rem;
         border-bottom: 1px solid rgba(0, 0, 0, .06);
 
-        > span { flex: 1 1 auto; min-width: 0; word-break: break-word; }
+        &:last-child { border-bottom: 0; }
+        > span { flex: 1 1 auto; min-width: 0; overflow-wrap: anywhere; }
         small { flex: 0 0 auto; color: $ro-muted; }
-        .fa { color: $ro-muted; }
+        .fa { flex: 0 0 auto; color: #cbd5e1; }
     }
 
     .o_fw_ro_person {
-        span { color: $ro-muted; }
+        > span { color: #475569; }
         b { flex: 0 1 auto; text-align: right; font-weight: 600; }
     }
+
+    .o_fw_ro_person_done .fa { color: #15803d; }
 
     .o_fw_ro_text {
         font-size: .86rem;

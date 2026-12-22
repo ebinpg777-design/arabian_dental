@@ -112,7 +112,10 @@ export class LabRouteOrders extends Component {
             shown: PAGE, expanded: {},
             panel: "",             // "" | "filters" | "teeth" | "scope"
             open: null,            // the order whose journey is shown
+            scrolled: false,       // deep in the list: the way back up is offered
         });
+        // The page's own scroller (see route_orders.scss: the action root cannot scroll).
+        this.scroller = signal.ref();
         this.sentinel = signal.ref();
         this.searchBox = signal.ref();
         onWillStart(() => this.load());
@@ -440,8 +443,20 @@ export class LabRouteOrders extends Component {
             if (entries.some((entry) => entry.isIntersecting) && this.more) {
                 this.state.shown += PAGE;
             }
-        }, { rootMargin: "400px" });
+        }, { root: this.scroller() || null, rootMargin: "500px" });
         this._observer.observe(el);
+    }
+
+    onScroll() {
+        const el = this.scroller();
+        const scrolled = Boolean(el) && el.scrollTop > 900;
+        if (scrolled !== this.state.scrolled) {
+            this.state.scrolled = scrolled;
+        }
+    }
+
+    toTop() {
+        this.scroller()?.scrollTo({ top: 0, behavior: "smooth" });
     }
 
     // ------------------------------------------------------------------ the tiles and chips
@@ -560,6 +575,11 @@ export class LabRouteOrders extends Component {
     reset() {
         this.state.shown = PAGE;
         this.state.expanded = {};
+        // a new answer is read from its first order, not from where the old list was
+        const el = this.scroller();
+        if (el && el.scrollTop > 0) {
+            el.scrollTop = 0;
+        }
     }
 
     onSearch(ev) {
@@ -827,6 +847,19 @@ export class LabRouteOrders extends Component {
         return `o_fw_ro_edge_${row.stage}${row.x.late ? " o_fw_ro_card_late" : ""}`;
     }
 
+    dueBoxClass(row) {
+        const tone = this.dueTone(row);
+        return tone === "late" ? "o_fw_ro_factbox_late" : tone === "today" ? "o_fw_ro_factbox_today" : "";
+    }
+
+    /** The journey's steps: done, the one it is waiting on, still to come. */
+    journeyClass(steps, index) {
+        if (steps[index].done) {
+            return "o_fw_ro_j_done";
+        }
+        return steps.findIndex((step) => !step.done) === index ? "o_fw_ro_j_next" : "";
+    }
+
     clearTeeth() {
         this.state.teeth = [];
         this.state.jaw = "";
@@ -872,6 +905,45 @@ export class LabRouteOrders extends Component {
     dueTone(row) {
         const x = row.x;
         return x.late ? "late" : x.dueToday ? "today" : x.dueSoon ? "soon" : "plain";
+    }
+
+    /** "in 2 days", "Late 3 days", "Today" - the due date said from today. */
+    dueRelative(row) {
+        const x = row.x;
+        if (!row.due || !x.open) {
+            return "";
+        }
+        if (x.dueIn < 0) {
+            return x.dueIn === -1 ? _t("Late 1 day") : _t("Late %s days", -x.dueIn);
+        }
+        if (x.dueIn === 0) {
+            return _t("Today");
+        }
+        if (x.dueIn === 1) {
+            return _t("Tomorrow");
+        }
+        return _t("in %s days", x.dueIn);
+    }
+
+    /** "6 of 13" once the order is read; the share of them until then. */
+    labStepsWords(row, detail) {
+        const jobs = (detail && detail.now) || [];
+        const total = jobs.reduce((sum, job) => sum + job.total, 0);
+        if (total) {
+            return `${jobs.reduce((sum, job) => sum + job.done, 0)} / ${total}`;
+        }
+        return row.progress ? `${row.progress}%` : "—";
+    }
+
+    /** A job's steps as segments: done, the one it stands at, still to do. */
+    segments(job) {
+        const total = Math.max(1, Math.min(job.total || 1, 40));
+        const done = Math.min(total, Math.round(((job.done || 0) / (job.total || 1)) * total));
+        const out = [];
+        for (let i = 0; i < total; i++) {
+            out.push(i < done ? "done" : (i === done && !job.finished ? "now" : "todo"));
+        }
+        return out;
     }
 
     stageNote(row) {

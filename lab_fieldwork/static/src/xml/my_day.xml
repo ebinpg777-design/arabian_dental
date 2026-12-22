@@ -508,13 +508,11 @@
                     <div t-foreach="this.state.clinics.rows" t-as="c" t-key="c.id"
                          class="o_fw_clinic_card"
                          t-att-class="{ o_fw_clinic_fav: c.favourite }">
+                        <!-- A shorter card (client, 2026-12-22: "arrange the fields... avoid
+                             the large height"): the route and the address share one
+                             line, the two figures another; every button is where it was. -->
                         <div class="o_fw_clinic_top">
-                            <div class="o_fw_clinic_name">
-                                <t t-out="c.name"/>
-                                <div t-if="c.route" class="o_fw_clinic_route">
-                                    <t t-out="c.route"/>
-                                </div>
-                            </div>
+                            <div class="o_fw_clinic_name" t-out="c.name"/>
                             <button class="o_fw_clinic_star"
                                     t-att-class="{ o_fw_clinic_star_on: c.favourite }"
                                     t-att-title="c.favourite ? 'Remove from your favourites' : 'Keep in your favourites'"
@@ -523,12 +521,15 @@
                             </button>
                         </div>
 
-                        <div t-if="c.address" class="o_fw_clinic_addr">
-                            <i class="fa fa-map-marker me-1"/><t t-out="c.address"/>
+                        <div t-if="c.route or c.address" class="o_fw_clinic_meta">
+                            <span t-if="c.route" class="o_fw_clinic_route" t-out="c.route"/>
+                            <span t-if="c.address" class="o_fw_clinic_addr">
+                                <i class="fa fa-map-marker me-1"/><t t-out="c.address"/>
+                            </span>
                         </div>
 
                         <div class="o_fw_clinic_facts">
-                            <div class="o_fw_clinic_fact">
+                            <div class="o_fw_clinic_fact" t-att-class="{ o_fw_clinic_fact_owes: c.open_receivable }">
                                 <span class="o_fw_clinic_fact_v"
                                       t-att-class="c.open_receivable ? 'o_fw_clinic_owes' : ''">
                                     <t t-if="c.open_receivable"><t t-out="this.money(c.open_receivable)"/></t>
