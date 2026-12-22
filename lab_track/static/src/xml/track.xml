@@ -18,21 +18,175 @@
                 <i class="fa fa-search o_trk_search_icon"/>
                 <input type="text" t-ref="this.input" autofocus="autofocus"
                        class="o_trk_input"
-                       placeholder="Case, invoice, delivery or consignment number — or a patient or doctor"
+                       placeholder="Order, patient, clinic, product, invoice, delivery or job number"
                        t-model.proxy="this.state.ref" t-on-keydown="this.onKeydown"
                        t-on-input="() => this.onInput()"/>
-                <button t-if="this.state.ref" class="o_trk_clear" t-on-click="() => this.clear()"
-                        title="Clear">
+                <button t-if="this.state.ref or this.filterCount or this.teethCount" class="o_trk_clear"
+                        t-on-click="() => this.clear()" title="Clear the search and every filter">
                     <i class="fa fa-times"/>
                 </button>
-                <button class="o_trk_go" t-on-click="() => this.search()">Track</button>
+                <!-- The two ways in that are not a word: which teeth, and everything
+                     else a case can be narrowed by. (client, 2026-12-22) -->
+                <button class="o_trk_tool" t-att-class="{ o_trk_tool_on: this.state.panel === 'teeth' or this.teethCount }"
+                        t-on-click="() => this.togglePanel('teeth')" title="Search by tooth numbers">
+                    <svg class="o_trk_tooth_ico" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M7 2C4.5 2 3 3.8 3 6.5c0 2.2.8 3.6 1.3 5.6.5 2.2.6 5.4 1.2 7.6.3 1.1.8 2.3 1.7 2.3 1.2 0 1.4-1.6 1.7-3.2.3-1.7.6-3.3 2.1-3.3h2c1.5 0 1.8 1.6 2.1 3.3.3 1.6.5 3.2 1.7 3.2.9 0 1.4-1.2 1.7-2.3.6-2.2.7-5.4 1.2-7.6.5-2 1.3-3.4 1.3-5.6C21 3.8 19.5 2 17 2c-1.9 0-3.3.9-5 .9S8.9 2 7 2z"/></svg>
+                    <span class="o_trk_tool_l">Teeth</span>
+                    <span t-if="this.teethCount" class="o_trk_tool_n" t-out="this.teethCount"/>
+                </button>
+                <button class="o_trk_tool" t-att-class="{ o_trk_tool_on: this.state.panel === 'filters' or this.filterCount }"
+                        t-on-click="() => this.togglePanel('filters')" title="Stage, due date, bench, route and more">
+                    <i class="fa fa-sliders"/>
+                    <span class="o_trk_tool_l">Filters</span>
+                    <span t-if="this.filterCount" class="o_trk_tool_n" t-out="this.filterCount"/>
+                </button>
+                <button class="o_trk_go" t-on-click="() => this.search()" title="Track (Enter)">
+                    <i class="fa fa-arrow-right o_trk_go_i"/><span class="o_trk_go_l">Track</span>
+                </button>
             </div>
-            <!-- One tap narrows everything below to a stage; tapping again clears it. -->
-            <div class="o_trk_filters" t-if="!this.state.data">
-                <button t-foreach="this.stageFilters" t-as="f" t-key="f[0]"
-                        t-attf-class="o_trk_filter #{this.stageClass(f[0])} #{this.state.stageFilter === f[0] ? 'o_trk_filter_on' : ''}"
-                        t-on-click="() => this.setStageFilter(f[0])">
-                    <t t-out="f[1]"/>
+
+            <!-- Tooth numbers typed into the box: offered as a tooth search, not
+                 assumed - "11" is also the end of an order number. -->
+            <button t-if="this.typedTeeth.length" class="o_trk_hint" t-on-click="() => this.useTypedTeeth()">
+                <svg class="o_trk_tooth_ico" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M7 2C4.5 2 3 3.8 3 6.5c0 2.2.8 3.6 1.3 5.6.5 2.2.6 5.4 1.2 7.6.3 1.1.8 2.3 1.7 2.3 1.2 0 1.4-1.6 1.7-3.2.3-1.7.6-3.3 2.1-3.3h2c1.5 0 1.8 1.6 2.1 3.3.3 1.6.5 3.2 1.7 3.2.9 0 1.4-1.2 1.7-2.3.6-2.2.7-5.4 1.2-7.6.5-2 1.3-3.4 1.3-5.6C21 3.8 19.5 2 17 2c-1.9 0-3.3.9-5 .9S8.9 2 7 2z"/></svg>
+                Search teeth <b t-out="this.typedTeeth.join(', ')"/> instead
+            </button>
+
+            <!-- The tooth chart: the dental formula as a lab slip draws it, the
+                 patient's right on the left. Tap the teeth the case is on. -->
+            <div t-if="this.state.panel === 'teeth'" class="o_trk_panel o_trk_teeth">
+                <div class="o_trk_panel_h">
+                    <span class="o_trk_panel_t">Which teeth?</span>
+                    <span class="o_trk_seg">
+                        <button t-att-class="{ o_trk_seg_on: this.state.f.teethMode !== 'all' }"
+                                t-on-click="() => this.setTeethMode('any')"
+                                title="Orders with at least one of the teeth picked">Any of them</button>
+                        <button t-att-class="{ o_trk_seg_on: this.state.f.teethMode === 'all' }"
+                                t-on-click="() => this.setTeethMode('all')"
+                                title="Orders that have every tooth picked">All of them</button>
+                    </span>
+                    <button t-if="this.teethCount" class="o_trk_textbtn" t-on-click="() => this.clearTeeth()">
+                        <i class="fa fa-times me-1"/>Clear teeth
+                    </button>
+                    <button class="o_trk_textbtn o_trk_panel_x" t-on-click="() => this.togglePanel('teeth')">Done</button>
+                </div>
+                <div class="o_trk_chart">
+                    <div t-foreach="this.quadrants" t-as="quad" t-key="quad.key"
+                         t-attf-class="o_trk_quad o_trk_quad_#{quad.key}">
+                        <span class="o_trk_quad_l" t-out="quad.label"/>
+                        <div class="o_trk_quad_t">
+                            <button t-foreach="quad.teeth" t-as="tooth" t-key="tooth" type="button"
+                                    class="o_trk_tooth" t-att-class="{ o_trk_tooth_on: this.toothOn(tooth) }"
+                                    t-on-click="() => this.toggleTooth(tooth)" t-out="tooth"/>
+                        </div>
+                    </div>
+                </div>
+                <div class="o_trk_chart_quick">
+                    <button t-foreach="this.teethGroups" t-as="group" t-key="group.key" class="o_trk_pick"
+                            t-att-class="{ o_trk_pick_on: this.groupOn(group.teeth) }"
+                            t-on-click="() => this.pickTeeth(group.teeth)" t-out="group.label"/>
+                    <span class="o_trk_chart_sep"/>
+                    <!-- A full denture is sold by the jaw, with no tooth written. -->
+                    <button class="o_trk_pick" t-att-class="{ o_trk_pick_on: this.state.f.jaw === 'upper' }"
+                            t-on-click="() => this.setJaw('upper')"
+                            title="Any work on the upper jaw, with or without tooth numbers">Whole upper jaw</button>
+                    <button class="o_trk_pick" t-att-class="{ o_trk_pick_on: this.state.f.jaw === 'lower' }"
+                            t-on-click="() => this.setJaw('lower')"
+                            title="Any work on the lower jaw, with or without tooth numbers">Whole lower jaw</button>
+                </div>
+            </div>
+
+            <!-- Everything else a case can be narrowed by. -->
+            <div t-if="this.state.panel === 'filters'" class="o_trk_panel o_trk_fpanel">
+                <div class="o_trk_panel_h">
+                    <span class="o_trk_panel_t">Filters</span>
+                    <button class="o_trk_textbtn o_trk_panel_x" t-on-click="() => this.togglePanel('filters')">Done</button>
+                </div>
+                <div class="o_trk_frow">
+                    <span class="o_trk_flabel">Ordered</span>
+                    <div class="o_trk_fchips">
+                        <button t-foreach="this.periods" t-as="p" t-key="p[0]" class="o_trk_pick"
+                                t-att-class="{ o_trk_pick_on: this.period === p[0] }"
+                                t-on-click="() => this.setPeriod(p[0])" t-out="p[1]"/>
+                        <span t-if="this.state.f.period === 'range'" class="o_trk_range">
+                            <input type="date" t-att-value="this.state.f.dateFrom"
+                                   t-on-change="(ev) => this.setDate('dateFrom', ev)" aria-label="From"/>
+                            <span>to</span>
+                            <input type="date" t-att-value="this.state.f.dateTo"
+                                   t-on-change="(ev) => this.setDate('dateTo', ev)" aria-label="To"/>
+                        </span>
+                    </div>
+                </div>
+                <div class="o_trk_frow">
+                    <span class="o_trk_flabel">Due</span>
+                    <div class="o_trk_fchips">
+                        <button t-foreach="this.dues" t-as="d" t-key="d[0]" class="o_trk_pick"
+                                t-att-class="{ o_trk_pick_on: this.state.f.due === d[0] }"
+                                t-on-click="() => this.setDue(d[0])" t-out="d[1]"/>
+                    </div>
+                </div>
+                <div class="o_trk_frow">
+                    <span class="o_trk_flabel">Marked</span>
+                    <div class="o_trk_fchips">
+                        <button t-foreach="this.flagChoices" t-as="g" t-key="g[0]" class="o_trk_pick"
+                                t-att-class="{ o_trk_pick_on: this.state.f.flags.includes(g[0]) }"
+                                t-on-click="() => this.toggleFlag(g[0])" t-out="g[1]"/>
+                    </div>
+                </div>
+                <div class="o_trk_fgrid">
+                    <label class="o_trk_field">
+                        <span>Standing at</span>
+                        <select t-on-change="(ev) => this.setChoice('bench', ev)">
+                            <option value="0">Any bench</option>
+                            <option t-foreach="(this.state.options and this.state.options.benches) or []" t-as="b" t-key="b.id"
+                                    t-att-value="b.id" t-att-selected="this.state.f.bench === b.id" t-out="b.name"/>
+                        </select>
+                    </label>
+                    <label class="o_trk_field">
+                        <span>With technician</span>
+                        <select t-on-change="(ev) => this.setChoice('technician', ev)">
+                            <option value="0">Anyone</option>
+                            <option t-foreach="(this.state.options and this.state.options.technicians) or []" t-as="u" t-key="u.id"
+                                    t-att-value="u.id" t-att-selected="this.state.f.technician === u.id" t-out="u.name"/>
+                        </select>
+                    </label>
+                    <label class="o_trk_field">
+                        <span>Route</span>
+                        <select t-on-change="(ev) => this.setChoice('route', ev)">
+                            <option value="0">Any route</option>
+                            <option t-foreach="(this.state.options and this.state.options.routes) or []" t-as="team" t-key="team.id"
+                                    t-att-value="team.id" t-att-selected="this.state.f.route === team.id" t-out="team.name"/>
+                        </select>
+                    </label>
+                    <label class="o_trk_field">
+                        <span>Product category</span>
+                        <select t-on-change="(ev) => this.setChoice('category', ev)">
+                            <option value="0">Any category</option>
+                            <option t-foreach="(this.state.options and this.state.options.categories) or []" t-as="cat" t-key="cat.id"
+                                    t-att-value="cat.id" t-att-selected="this.state.f.category === cat.id" t-out="cat.name"/>
+                        </select>
+                    </label>
+                    <label class="o_trk_field">
+                        <span>Look for the words in</span>
+                        <select t-on-change="(ev) => this.setChoice('scope', ev)">
+                            <option t-foreach="this.scopes" t-as="sc" t-key="sc[0]" t-att-value="sc[0]"
+                                    t-att-selected="this.state.f.scope === sc[0]" t-out="sc[1]"/>
+                        </select>
+                    </label>
+                    <label class="o_trk_field">
+                        <span>Sort</span>
+                        <select t-on-change="(ev) => this.setChoice('sort', ev)">
+                            <option t-foreach="this.sorts" t-as="so" t-key="so[0]" t-att-value="so[0]"
+                                    t-att-selected="this.state.f.sort === so[0]" t-out="so[1]"/>
+                        </select>
+                    </label>
+                </div>
+            </div>
+
+            <!-- What is narrowing the list, each one tap to take off. -->
+            <div t-if="this.pills.length" class="o_trk_pills">
+                <button t-foreach="this.pills" t-as="pill" t-key="pill.key" class="o_trk_pill"
+                        t-on-click="() => this.dropPill(pill.key)" title="Remove this filter">
+                    <t t-out="pill.label"/><i class="fa fa-times ms-1"/>
                 </button>
             </div>
             <div t-if="this.state.loading" class="o_trk_loading">
@@ -40,12 +194,29 @@
             </div>
         </div>
 
+        <!-- The landing page: what the office asks about every day, one tap each. -->
+        <div t-if="this.landing and this.state.overview" class="o_trk_tiles">
+            <button t-foreach="this.tiles" t-as="tile" t-key="tile.key"
+                    t-attf-class="o_trk_tile o_trk_tile_#{tile.tone}"
+                    t-on-click="() => this.quick(tile.key)">
+                <i t-attf-class="fa #{tile.icon} o_trk_tile_i"/>
+                <span class="o_trk_tile_n" t-out="tile.count or 0"/>
+                <span class="o_trk_tile_l" t-out="tile.label"/>
+            </button>
+        </div>
+        <div t-if="this.landing and this.state.recent.length" class="o_trk_recents">
+            <span class="o_trk_recents_l"><i class="fa fa-history me-1"/>Recently opened</span>
+            <button t-foreach="this.state.recent" t-as="rec" t-key="rec.id" class="o_trk_recent"
+                    t-on-click="() => this.open(rec.id)">
+                <b t-out="rec.name"/><span t-if="rec.patient"> · <t t-out="rec.patient"/></span>
+            </button>
+        </div>
+
         <!-- The Station Board's tracker opens on an empty box: the bench already
              has its own queue, and what it asks is about one case. -->
-        <div t-if="this.readonly and !this.state.data and !this.state.matches and !this.state.searched"
-             class="o_trk_empty o_trk_readonly_hint">
-            <i class="fa fa-eye me-1"/>Read-only. Type an order, delivery or invoice
-            number, or a patient or doctor, to see where the case is.
+        <div t-if="this.readonly and this.landing" class="o_trk_empty o_trk_readonly_hint">
+            <i class="fa fa-eye me-1"/>Read-only. Type an order, job, delivery or invoice
+            number, a patient or a doctor - or pick teeth and filters - to see where the case is.
         </div>
 
         <!-- Nothing typed yet: the floor as it stands. Cards of recent ORDERS were
@@ -53,7 +224,7 @@
              station repeated the same backlog twelve times over - a case has a
              step at every bench it will ever reach. One line per station, and the
              cases behind it on a tap. (client, 2026-09-09) -->
-        <div t-if="!this.state.data and !this.state.matches and !this.state.searched and this.state.floor"
+        <div t-if="this.landing and !this.readonly and this.state.floor"
              class="o_trk_floor">
             <div class="o_trk_floor_head">
                 <h5 class="o_trk_recent_h">On the floor</h5>
@@ -151,6 +322,11 @@
                                     Showing <t t-out="this.stationJobs(st.id).length"/> of
                                     <t t-out="st.total"/> — in progress first.
                                 </div>
+                                <!-- The whole bench as a list, with its filters. -->
+                                <button t-if="st.total" class="o_trk_textbtn o_trk_st_all"
+                                        t-on-click="() => this.findBench(st)">
+                                    <i class="fa fa-list-ul me-1"/>See everything at <t t-out="st.name"/> as a list
+                                </button>
                             </t>
                         </div>
                     </t>
@@ -186,78 +362,198 @@
             </div>
         </div>
 
-        <!-- More than one candidate -->
-        <div t-if="this.state.matches" class="o_trk_matches">
-            <h5>
-                <t t-if="this.visibleMatches.length">Matching work</t>
-                <t t-else="">Nothing matches that<t t-if="this.state.stageFilter"> in this stage</t>.</t>
-            </h5>
-            <div class="o_trk_recent_grid">
-                <button t-foreach="this.visibleMatches" t-as="m" t-key="m.id"
-                        class="o_trk_recent_card" t-on-click="() => this.open(m.id)">
-                    <span class="o_trk_recent_doctor" t-out="m.doctor"/>
-                    <span class="o_trk_recent_patient" t-out="m.patient or '—'"/>
-                    <span t-if="m.product" class="o_trk_recent_product" t-out="m.product"/>
-                    <span class="o_trk_recent_name" t-out="m.name"/>
-                    <span class="d-flex align-items-center gap-2">
-                        <span t-attf-class="o_trk_chip #{this.stageClass(m.stage)}" t-out="m.stage_label"/>
-                        <small class="text-muted" t-out="m.date"/>
-                    </span>
+        <!-- The orders that answer the search: one slim row a case. -->
+        <div t-if="this.active and !this.state.data and this.state.results" class="o_trk_results">
+            <div class="o_trk_res_head">
+                <span class="o_trk_res_count">
+                    <b t-out="this.state.results.total"/>
+                    <t t-if="this.state.results.total === 1"> order</t><t t-else=""> orders</t>
+                </span>
+                <span class="o_trk_res_note">
+                    <t t-if="this.state.results.period === 'open'">open work</t>
+                    <t t-elif="this.state.results.period === 'all'">all dates</t>
+                    <t t-elif="this.state.results.date_from === this.state.results.date_to">ordered today</t>
+                    <t t-else="">ordered since <t t-out="this.state.results.date_from"/></t>
+                    · as of <t t-out="this.state.results.read_at"/>
+                </span>
+                <button class="o_trk_textbtn" t-on-click="() => this.runFind()" title="Read the list again">
+                    <i t-attf-class="fa fa-refresh #{this.state.loading ? 'fa-spin' : ''}"/>
+                </button>
+                <label class="o_trk_res_sort">
+                    <span>Sort</span>
+                    <select t-on-change="(ev) => this.setChoice('sort', ev)">
+                        <option t-foreach="this.sorts" t-as="so" t-key="so[0]" t-att-value="so[0]"
+                                t-att-selected="this.state.f.sort === so[0]" t-out="so[1]"/>
+                    </select>
+                </label>
+            </div>
+            <!-- One tap narrows the list to a stage; the number is how many are there. -->
+            <div class="o_trk_filters" t-if="this.stageChips.length">
+                <button t-foreach="this.stageChips" t-as="stage" t-key="stage.key"
+                        class="o_trk_filter" t-att-class="this.stageChipClass(stage)"
+                        t-on-click="() => this.toggleStage(stage.key)">
+                    <t t-out="stage.label"/><b class="ms-1" t-out="stage.count"/>
                 </button>
             </div>
+            <div t-if="this.state.results.capped" class="o_trk_res_capped">
+                <i class="fa fa-info-circle me-1"/>Only the first <t t-out="this.state.results.scan"/>
+                orders were read. Add a word, a tooth or a filter to see the rest.
+            </div>
+            <div t-if="this.state.results.period === 'open' and !this.state.f.period and !this.state.results.total"
+                 class="o_trk_res_capped">
+                <i class="fa fa-info-circle me-1"/>Nothing in the open work. Finished cases:
+                <button class="o_trk_textbtn" t-on-click="() => this.setPeriod('all')">look in all dates</button>
+            </div>
+
+            <div t-if="!this.rows.length" class="o_trk_empty o_trk_res_none">
+                Nothing matches that.
+            </div>
+            <div t-if="this.rows.length" class="o_trk_res_list">
+                <div t-foreach="this.rows" t-as="r" t-key="r.id" class="o_trk_res" tabindex="0" role="button"
+                     t-att-class="{ o_trk_res_late: r.late }"
+                     t-on-click="() => this.open(r.id)"
+                     t-on-keydown="(ev) => ev.key === 'Enter' and this.open(r.id)">
+                    <div class="o_trk_res_no">
+                        <button class="o_trk_star" t-att-class="{ o_trk_star_on: this.watched(r) }"
+                                t-on-click="(ev) => this.toggleWatch(r, ev)"
+                                t-att-title="this.watched(r) ? 'Stop watching' : 'Watch this order'">
+                            <i t-attf-class="fa #{this.watched(r) ? 'fa-star' : 'fa-star-o'}"/>
+                        </button>
+                        <span class="o_trk_res_name" t-out="r.name"/>
+                        <span class="o_trk_res_date" t-out="r.date_label"/>
+                    </div>
+                    <div class="o_trk_res_who">
+                        <span class="o_trk_res_patient">
+                            <t t-out="r.patient or '—'"/>
+                            <small t-if="r.age or r.gender"> <t t-out="r.age or ''"/> <t t-out="r.gender"/></small>
+                        </span>
+                        <span class="o_trk_res_clinic">
+                            <t t-out="r.clinic"/><t t-if="r.route"> · <t t-out="r.route"/></t>
+                        </span>
+                    </div>
+                    <div class="o_trk_res_what">
+                        <div t-foreach="r.items.slice(0, 3)" t-as="item" t-key="item_index" class="o_trk_item">
+                            <span class="o_trk_item_p"><t t-out="item.product"/><t t-if="item.qty !== 1"> ×<t t-out="item.qty"/></t></span>
+                            <span t-if="item.jaw" class="o_trk_jaw" t-out="item.jaw"/>
+                            <span t-foreach="item.teeth.slice(0, 10)" t-as="tooth" t-key="tooth_index" class="o_trk_t"
+                                  t-att-class="{ o_trk_t_hit: this.toothHit(tooth) }" t-out="tooth"/>
+                            <span t-if="item.teeth.length > 10" class="o_trk_more">+<t t-out="item.teeth.length - 10"/></span>
+                            <span t-if="item.shade" class="o_trk_shade" title="Shade"><i class="fa fa-tint me-1"/><t t-out="item.shade"/></span>
+                        </div>
+                        <span t-if="r.items.length > 3" class="o_trk_more">+<t t-out="r.items.length - 3"/> more</span>
+                        <span t-if="!r.items.length" class="o_trk_more">No items</span>
+                    </div>
+                    <div class="o_trk_res_where">
+                        <span class="o_trk_res_stage">
+                            <span t-attf-class="o_trk_chip #{this.stageClass(r.stage)}" t-out="r.stage_label"/>
+                            <span t-foreach="this.marks(r)" t-as="mark" t-key="mark.key"
+                                  t-attf-class="o_trk_chip #{mark.tone}" t-out="mark.label"/>
+                        </span>
+                        <span t-if="r.where" class="o_trk_res_at"><i class="fa fa-map-marker me-1"/><t t-out="r.where"/></span>
+                        <span t-elif="r.carrier" class="o_trk_res_at"><i class="fa fa-motorcycle me-1"/><t t-out="r.carrier"/></span>
+                        <span t-if="r.stage === 'lab' or r.stage === 'ready'" class="o_trk_bar" t-att-title="r.progress + '% of the steps done'">
+                            <span class="o_trk_bar_fill" t-attf-style="width: #{r.progress}%"/>
+                        </span>
+                    </div>
+                    <div class="o_trk_res_due" t-att-class="this.dueClass(r)">
+                        <t t-if="r.due_label">
+                            <span class="o_trk_res_duel">Due <b t-out="r.due_label"/></span>
+                            <span class="o_trk_res_duew" t-out="this.dueWords(r)"/>
+                        </t>
+                    </div>
+                </div>
+            </div>
+            <button t-if="this.hasMore" class="o_trk_morebtn" t-att-disabled="this.state.loadingMore"
+                    t-on-click="() => this.runFind(true)">
+                <t t-if="this.state.loadingMore"><i class="fa fa-circle-o-notch fa-spin me-1"/>Reading…</t>
+                <t t-else="">Show more - <t t-out="this.rows.length"/> of <t t-out="this.state.results.total"/></t>
+            </button>
         </div>
 
         <!-- The answer -->
         <t t-if="this.state.data">
-            <!-- Headline: who, what, where it is, at a glance -->
+            <button t-if="this.state.results" class="o_trk_backbtn" t-on-click="() => this.back()">
+                <i class="fa fa-arrow-left me-1"/>Back to the list
+                <span class="o_trk_backbtn_n">(<t t-out="this.state.results.total"/>)</span>
+            </button>
+
+            <!-- Headline: who, what, and where it is this minute -->
             <div class="o_trk_hero">
                 <div class="o_trk_hero_main">
                     <div class="o_trk_hero_top">
-                        <h2 class="o_trk_patient" t-out="this.order.patient or this.order.name"/>
-                        <span t-attf-class="o_trk_chip o_trk_chip_lg #{this.stageClass(this.order.stage)}"
-                              t-out="this.order.operation or this.order.stage_label or this.order.stage"/>
-                        <span t-if="this.order.priority === 'emergency'" class="o_trk_chip o_trk_chip_danger">EMERGENCY</span>
-                        <span t-elif="this.order.priority === 'urgent'" class="o_trk_chip o_trk_chip_warn">URGENT</span>
-                        <span t-if="this.order.is_rework" class="o_trk_chip o_trk_chip_info">REWORK</span>
+                        <h2 class="o_trk_patient">
+                            <t t-out="this.order.patient or this.order.name"/>
+                            <small t-if="this.state.data.case.age or this.state.data.case.gender" class="o_trk_patient_s">
+                                <t t-out="this.state.data.case.age or ''"/> <t t-out="this.state.data.case.gender"/>
+                            </small>
+                        </h2>
+                        <span t-attf-class="o_trk_chip o_trk_chip_lg #{this.stageClass(this.state.data.case.stage)}"
+                              t-out="this.state.data.case.stage_label"/>
+                        <span t-foreach="this.marks(this.state.data.case)" t-as="mark" t-key="mark.key"
+                              t-attf-class="o_trk_chip #{mark.tone}" t-out="mark.label"/>
                         <span t-if="this.order.amending" class="o_trk_chip o_trk_chip_warn"
                               title="The order is being amended in the office; production goes on">BEING AMENDED</span>
-                        <!-- The bench has said a job of this case cannot go on for
-                             now. Said first, and loudly: it is the answer to "why
-                             has it not moved". (client, 2026-11-26) -->
-                        <span t-if="this.pendingJobs.length" class="o_trk_chip o_trk_chip_lg o_trk_chip_pending">
-                            <i class="fa fa-pause-circle me-1" title="Pending"/>PENDING
-                        </span>
+                        <span t-if="this.order.from_field" class="o_trk_chip o_trk_chip_soft">From the field</span>
                     </div>
                     <div class="o_trk_hero_meta">
-                        <button t-if="!this.readonly" class="o_trk_link" t-on-click="() => this.openRecord('sale.order', this.order.id)">
-                            <i class="fa fa-file-text-o me-1"/><t t-out="this.order.name"/>
+                        <button t-if="!this.readonly" class="o_trk_link o_trk_hero_no" t-on-click="() => this.openRecord('sale.order', this.order.id)">
+                            <t t-out="this.order.name"/>
                         </button>
-                        <span t-else="" class="o_trk_ref">
-                            <i class="fa fa-file-text-o me-1"/><t t-out="this.order.name"/>
+                        <span t-else="" class="o_trk_ref o_trk_hero_no">
+                            <t t-out="this.order.name"/>
                         </span>
                         <span>·</span>
                         <span><i class="fa fa-user-md me-1"/><t t-out="this.order.doctor"/></span>
+                        <span t-if="this.state.data.case.route">· <t t-out="this.state.data.case.route"/></span>
                         <span t-if="this.order.executive">·</span>
                         <span t-if="this.order.executive"><i class="fa fa-motorcycle me-1"/><t t-out="this.order.executive"/></span>
                         <span>·</span>
-                        <span t-out="this.order.date"/>
+                        <span>ordered <t t-out="this.order.date"/></span>
                     </div>
-                    <div class="o_trk_progress">
-                        <div class="o_trk_progress_fill" t-attf-style="width: #{this.order.progress}%"/>
+                    <!-- The one sentence the caller rang for. (client, 2026-12-22) -->
+                    <div t-attf-class="o_trk_now o_trk_now_#{this.state.data.now.stage}">
+                        <i class="fa fa-map-marker o_trk_now_i"/>
+                        <div class="o_trk_now_b">
+                            <div class="o_trk_now_t" t-out="this.state.data.now.title"/>
+                            <div t-if="this.state.data.now.detail" class="o_trk_now_d" t-out="this.state.data.now.detail"/>
+                        </div>
+                        <div t-if="this.state.data.standing.length" class="o_trk_now_steps">
+                            <span t-foreach="this.state.data.standing" t-as="here" t-key="here_index" class="o_trk_now_step">
+                                <b t-if="here.arch" t-out="here.arch"/>
+                                step <t t-out="here.done + 1"/> of <t t-out="here.total"/>
+                                <t t-if="this.waited(here.hours)"> · <t t-out="this.waited(here.hours)"/> here</t>
+                            </span>
+                        </div>
                     </div>
                 </div>
                 <div class="o_trk_hero_side">
+                    <div t-if="this.state.data.case.due_label" class="o_trk_duebox" t-att-class="this.dueClass(this.state.data.case)">
+                        <span class="o_trk_duebox_l">Due</span>
+                        <span class="o_trk_duebox_d" t-out="this.state.data.case.due_label"/>
+                        <span t-if="this.dueWords(this.state.data.case)" class="o_trk_duebox_w"
+                              t-out="this.dueWords(this.state.data.case)"/>
+                    </div>
                     <div t-if="this.state.data.money" class="o_trk_amount">
                         <t t-out="this.order.currency"/><t t-out="this.order.amount.toLocaleString()"/>
                     </div>
-                    <div class="o_trk_badges">
-                        <span class="o_trk_chip" t-out="this.order.state_label"/>
-                        <span t-if="this.order.verification_label" class="o_trk_chip"
-                              t-out="this.order.verification_label"/>
-                        <span t-if="this.order.from_field" class="o_trk_chip o_trk_chip_soft">From the field</span>
+                    <div class="o_trk_actions">
+                        <button class="o_trk_act" t-att-class="{ o_trk_act_on: this.watched(this.state.data.case) }"
+                                t-on-click="() => this.toggleWatch(this.state.data.case)"
+                                title="Keep this order on your Watching list">
+                            <i t-attf-class="fa #{this.watched(this.state.data.case) ? 'fa-star' : 'fa-star-o'} me-1"/>
+                            <t t-if="this.watched(this.state.data.case)">Watching</t><t t-else="">Watch</t>
+                        </button>
+                        <button class="o_trk_act" t-on-click="() => this.copyStatus()"
+                                title="Copy the status as text, to send the doctor">
+                            <i class="fa fa-clone me-1"/>Copy status
+                        </button>
+                        <button class="o_trk_act" t-on-click="() => this.findClinic()"
+                                title="Every order of this clinic">
+                            <i class="fa fa-list-ul me-1"/>This clinic's orders
+                        </button>
                     </div>
                     <!-- The floor keeps scanning while this screen is open, so the
-                         reading needs a date and a way to take it again.
+                         reading needs a time and a way to take it again.
                          (client, 2026-09-09) -->
                     <div class="o_trk_read">
                         <span t-if="this.state.data.read_at" class="o_trk_read_at">
@@ -270,6 +566,23 @@
                             <t t-if="this.state.refreshing">Reading…</t>
                             <t t-else="">Refresh</t>
                         </button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- The journey: what has happened, and - greyed - what is still ahead.
+                 Steps that wrap, never a strip to drag sideways. -->
+            <div class="o_trk_journey">
+                <div t-foreach="this.state.data.timeline" t-as="e" t-key="e_index"
+                     class="o_trk_event" t-att-class="this.eventClass(e)">
+                    <span class="o_trk_event_dot"><i t-attf-class="fa #{e.icon}"/></span>
+                    <div class="o_trk_event_body">
+                        <div class="o_trk_event_label" t-out="e.label"/>
+                        <div class="o_trk_event_meta">
+                            <span t-if="e.when" t-out="e.when"/>
+                            <span t-if="e.when and e.detail"> · </span>
+                            <span t-if="e.detail" t-out="e.detail"/>
+                        </div>
                     </div>
                 </div>
             </div>
@@ -295,26 +608,44 @@
 
             <div class="o_trk_grid">
 
-                <!-- Journey -->
-                <section class="o_trk_card o_trk_timeline_card">
-                    <h5><i class="fa fa-clock-o me-2"/>Journey</h5>
-                    <div class="o_trk_timeline">
-                        <div t-foreach="this.state.data.timeline" t-as="e" t-key="e_index"
-                             t-attf-class="o_trk_event #{e.done ? 'o_trk_event_done' : 'o_trk_event_open'}">
-                            <span class="o_trk_event_dot"><i t-attf-class="fa #{e.icon}"/></span>
-                            <div class="o_trk_event_body">
-                                <div class="o_trk_event_label" t-out="e.label"/>
-                                <div class="o_trk_event_meta">
-                                    <span t-if="e.when" t-out="e.when"/>
-                                    <span t-if="e.detail"> · <t t-out="e.detail"/></span>
+                <!-- What is being made: each item with its teeth, and the notes
+                     that came with the case. (client, 2026-12-22) -->
+                <section class="o_trk_card o_trk_wide">
+                    <h5><i class="fa fa-cube me-2"/>The work</h5>
+                    <div class="o_trk_work">
+                        <div class="o_trk_work_items">
+                            <div t-if="!this.state.data.case.items.length" class="o_trk_empty">No items on this order.</div>
+                            <div t-foreach="this.state.data.case.items" t-as="item" t-key="item_index" class="o_trk_witem">
+                                <span class="o_trk_witem_p"><t t-out="item.product"/></span>
+                                <span class="o_trk_witem_q">×<t t-out="item.qty"/></span>
+                                <span t-if="item.jaw" class="o_trk_jaw" t-out="item.jaw"/>
+                                <span class="o_trk_witem_t">
+                                    <span t-foreach="item.teeth" t-as="tooth" t-key="tooth_index" class="o_trk_t" t-out="tooth"/>
+                                </span>
+                                <span t-if="item.shade" class="o_trk_shade">Shade <t t-out="item.shade"/></span>
+                            </div>
+                            <div t-foreach="this.state.data.notes" t-as="note" t-key="note_index" class="o_trk_note">
+                                <span class="o_trk_note_l" t-out="note.label"/>
+                                <span class="o_trk_note_t" t-out="note.text"/>
+                            </div>
+                        </div>
+                        <!-- The same chart the search uses, read-only: the case's
+                             teeth filled in. -->
+                        <div t-if="this.caseTeeth.size" class="o_trk_chart o_trk_chart_ro">
+                            <div t-foreach="this.quadrants" t-as="quad" t-key="quad.key"
+                                 t-attf-class="o_trk_quad o_trk_quad_#{quad.key}">
+                                <div class="o_trk_quad_t">
+                                    <span t-foreach="quad.teeth" t-as="tooth" t-key="tooth"
+                                          class="o_trk_tooth" t-att-class="{ o_trk_tooth_on: this.caseTeeth.has(tooth) }"
+                                          t-out="tooth"/>
                                 </div>
                             </div>
                         </div>
                     </div>
                 </section>
 
-                <!-- Production, station by station -->
-                <section class="o_trk_card">
+                <!-- Production, step by step -->
+                <section class="o_trk_card o_trk_wide">
                     <h5><i class="fa fa-cogs me-2"/>In the lab</h5>
                     <div t-if="!this.state.data.productions.length" class="o_trk_empty">
                         Not in production yet.
@@ -330,13 +661,16 @@
                             </span>
                             <span class="o_trk_mo_product" t-out="mo.product"/>
                             <!-- U, L or UL: what was ordered, and on a UL case
-                                 the reason the rail below runs through every
+                                 the reason the steps below run through every
                                  bench twice. (client, 2026-09-12) -->
                             <span t-if="mo.ul" class="o_trk_chip o_trk_chip_ul"
                                   title="Upper / Lower" t-out="mo.ul"/>
                             <span class="o_trk_chip" t-out="mo.state_label"/>
                             <span t-if="mo.pending" class="o_trk_chip o_trk_chip_pending">
                                 <i class="fa fa-pause-circle me-1" title="Pending"/>PENDING
+                            </span>
+                            <span class="o_trk_mo_count">
+                                <b t-out="mo.done"/> of <t t-out="mo.total"/> steps done
                             </span>
                         </div>
                         <div t-if="mo.pending" class="o_trk_pending_line">
@@ -349,50 +683,59 @@
                         <div class="o_trk_progress o_trk_progress_sm">
                             <div class="o_trk_progress_fill" t-attf-style="width: #{mo.progress}%"/>
                         </div>
-                        <div class="o_trk_stations">
-                            <div t-foreach="mo.workorders" t-as="wo" t-key="wo.name + wo_index"
-                                 t-attf-class="o_trk_station #{this.woClass(wo.state)}">
-                                <span class="o_trk_station_name">
-                                    <!-- Which piece this run of the bench is
-                                         making, where the case has two. -->
-                                    <span t-if="wo.arch" class="o_trk_arch"
-                                          t-att-title="wo.arch === 'U' ? 'Upper' : 'Lower'"
-                                          t-out="wo.arch"/>
-                                    <t t-out="wo.station"/>
-                                </span>
-                                <span class="o_trk_station_state" t-out="wo.state_label"/>
-                                <!-- When the step happened, and how long it took or
-                                     has been sitting. A chip that says only "Blocked"
-                                     cannot tell a doctor when to expect the case.
-                                     (client, 2026-09-09) -->
-                                <span t-if="wo.started or wo.finished or wo.waiting_h"
-                                      class="o_trk_station_time">
-                                    <t t-if="wo.started"><t t-out="wo.started"/></t>
-                                    <t t-if="wo.started and wo.finished"> → </t>
-                                    <t t-if="wo.finished"><t t-out="wo.finished"/></t>
-                                    <t t-if="wo.minutes"> · <t t-out="wo.minutes"/> min</t>
-                                    <t t-if="!wo.finished and this.waited(wo.waiting_h)">
-                                        · here <t t-out="this.waited(wo.waiting_h)"/>
-                                    </t>
-                                </span>
-                                <!-- Who made it, and who finished it: two names at a
-                                     bench that records both. (client, 2026-09-09) -->
-                                <span t-if="wo.person" class="o_trk_station_who">
-                                    <i class="fa fa-user me-1" title="Technician"/>
-                                    <t t-out="wo.person"/>
-                                </span>
-                                <!-- Reassigned: who worked on it first stays named.
-                                     (client, 2026-11-26) -->
-                                <span t-if="wo.first_person" class="o_trk_station_who o_trk_station_first"
-                                      t-att-title="'Reassigned' + (wo.reassign_note ? ': ' + wo.reassign_note : '')">
-                                    <i class="fa fa-random me-1" title="Reassigned"/>
-                                    first <t t-out="wo.first_person"/>
-                                </span>
-                                <span t-if="wo.finisher" class="o_trk_station_who o_trk_station_fin">
-                                    <i class="fa fa-check-square-o me-1"
-                                       title="Finishing technician"/>
-                                    <t t-out="wo.finisher"/>
-                                </span>
+                        <!-- The benches in order, numbered, in rows that wrap: the
+                             whole route on one screen with nothing to drag.
+                             (client, 2026-12-22) -->
+                        <div t-foreach="this.chains(mo)" t-as="chain" t-key="chain_index" class="o_trk_chain">
+                            <div t-if="chain.label" class="o_trk_chain_h">
+                                <span class="o_trk_arch" t-out="chain.arch"/><t t-out="chain.label"/>
+                                <span class="o_trk_chain_n"><t t-out="chain.done"/> of <t t-out="chain.steps.length"/></span>
+                            </div>
+                            <div class="o_trk_stations">
+                                <div t-foreach="chain.steps" t-as="step" t-key="step_index"
+                                     t-attf-class="o_trk_station #{this.stepClass(step)}">
+                                    <t t-set="wo" t-value="step.wo"/>
+                                    <span class="o_trk_station_name">
+                                        <span class="o_trk_station_no">
+                                            <i t-if="wo.state === 'done'" class="fa fa-check"/>
+                                            <t t-else="" t-out="step.n"/>
+                                        </span>
+                                        <t t-out="wo.station"/>
+                                    </span>
+                                    <span t-if="step.reached" class="o_trk_station_state" t-out="this.stepWords(step)"/>
+                                    <!-- When the step happened, and how long it took or
+                                         has been sitting. A chip that says only "Blocked"
+                                         cannot tell a doctor when to expect the case.
+                                         (client, 2026-09-09) -->
+                                    <span t-if="step.reached and (wo.started or wo.finished or step.here)"
+                                          class="o_trk_station_time">
+                                        <t t-if="wo.started"><t t-out="wo.started"/></t>
+                                        <t t-if="wo.started and wo.finished"> → </t>
+                                        <t t-if="wo.finished"><t t-out="wo.finished"/></t>
+                                        <t t-if="wo.minutes"> · <t t-out="wo.minutes"/> min</t>
+                                        <t t-if="!wo.finished and step.here">
+                                            <t t-if="wo.started"> · </t>here <t t-out="step.here"/>
+                                        </t>
+                                    </span>
+                                    <!-- Who made it, and who finished it: two names at a
+                                         bench that records both. (client, 2026-09-09) -->
+                                    <span t-if="wo.person" class="o_trk_station_who">
+                                        <i class="fa fa-user me-1" title="Technician"/>
+                                        <t t-out="wo.person"/>
+                                    </span>
+                                    <!-- Reassigned: who worked on it first stays named.
+                                         (client, 2026-11-26) -->
+                                    <span t-if="wo.first_person" class="o_trk_station_who o_trk_station_first"
+                                          t-att-title="'Reassigned' + (wo.reassign_note ? ': ' + wo.reassign_note : '')">
+                                        <i class="fa fa-random me-1" title="Reassigned"/>
+                                        first <t t-out="wo.first_person"/>
+                                    </span>
+                                    <span t-if="wo.finisher" class="o_trk_station_who o_trk_station_fin">
+                                        <i class="fa fa-check-square-o me-1"
+                                           title="Finishing technician"/>
+                                        <t t-out="wo.finisher"/>
+                                    </span>
+                                </div>
                             </div>
                         </div>
                     </div>

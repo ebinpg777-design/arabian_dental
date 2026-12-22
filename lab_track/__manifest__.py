@@ -1,8 +1,8 @@
 # -*- coding: utf-8 -*-
 {
     'name': 'Lab Track a Work',
-    'version': '20.0.1.7.0',
-    'summary': "Type a case number, see everything about it on one screen (R18)",
+    'version': '20.0.1.8.0',
+    'summary': "Find a case by number, name, teeth, bench or due date, and see everything about it on one screen (R18)",
     'description': """
 Track a Work
 ============
@@ -13,6 +13,10 @@ manufacturing order and its work orders, delivery with its outcome, invoices, re
 Built because the alternative is six screens and a dozen clicks: a manager on the phone
 to a doctor cannot navigate a menu tree while being asked "where is my case".
 
+Find the case when nobody is holding its number: words, a tooth chart, stage, due
+date, bench, technician, route and product category narrow one list of orders, and the
+quick tiles answer the daily questions (overdue, due today, urgent, pending, ready).
+
 No new application — it lives under Management.
     """,
     'author': 'Ebin P G',
@@ -22,7 +26,9 @@ No new application — it lives under Management.
     # lab_rework is the most downstream module and pulls in delivery, order control,
     # fieldwork and account with it — everything this screen has to read.
     # lab_workcenter_scan for the read-only Track Order on the Station Board.
-    'depends': ['lab_rework', 'lab_workcenter_scan'],
+    # lab_fieldwork (already under lab_rework) named for what the search borrows from
+    # it: Route Orders' row and stage rule, and the reader's own watch list.
+    'depends': ['lab_rework', 'lab_workcenter_scan', 'lab_fieldwork'],
     'data': [
         'views/track_views.xml',
         'security/ir.access.csv',

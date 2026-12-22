@@ -100,6 +100,13 @@ class LabTrack(models.AbstractModel):
         picking = self.env['stock.picking'].sudo().search([('name', '=', ref)], limit=1)
         if picking and picking.sale_id:
             return picking.sale_id
+
+        # The job number off the job sheet: what the bench reads out when it rings
+        # the office. Found as superuser, opened only if the reader may read the
+        # order behind it. (client, 2026-12-22)
+        job = self.env['mrp.production'].sudo().search([('name', '=ilike', ref)], limit=1)
+        if job and job.sale_id:
+            return Order.search([('id', '=', job.sale_id.id)], limit=1)
         return Order.browse()
 
     # What the chips say. The raw keys leaked onto the screen as "in_lab", which
@@ -224,6 +231,13 @@ class LabTrack(models.AbstractModel):
     def _work(self, order, money=True):
         o = order.sudo()
         currency = o.currency_id
+        # The list's own row for this case - items, teeth, flags, due date, stage -
+        # so the page and the list it was opened from never read differently, and
+        # where the work stands this minute, said in one sentence.
+        # (client, 2026-12-22)
+        case = self._case(o)
+        standing = self._standing(o)
+        deliveries = self._deliveries(o)
 
         return {
             'found': True,
@@ -264,9 +278,13 @@ class LabTrack(models.AbstractModel):
                 'operation': o.portal_operation if 'portal_operation' in o._fields else '',
                 'progress': o.portal_progress if 'portal_progress' in o._fields else 0,
             },
+            'case': case,
+            'now': self._now(o, case, standing, deliveries),
+            'standing': standing,
+            'notes': self._notes(o),
             'timeline': self._timeline(o),
             'productions': self._productions(o),
-            'deliveries': self._deliveries(o),
+            'deliveries': deliveries,
             'pickings': self._pickings(o),
             'invoices': self._invoices(o) if money else [],
             'payments': self._payments(o) if money else [],
@@ -376,13 +394,27 @@ class LabTrack(models.AbstractModel):
             events.append({'icon': 'fa-handshake-o', 'label': _('Confirmed'),
                            'when': '', 'done': True, 'detail': ''})
         productions = o.mrp_production_ids.filtered(lambda m: m.state != 'cancel')
+        made = False
         if productions:
             started = min((m.date_start for m in productions if m.date_start),
                           default=False)
+            # Made = every job closed, or every step of them finished: a bench that
+            # has handed its last step on has finished the work, whether or not the
+            # job itself has been closed yet.
+            steps = productions.workorder_ids.filtered(lambda w: w.state != 'cancel')
+            made = all(m.state == 'done' for m in productions) or (
+                bool(steps) and all(w.state == 'done' for w in steps))
             events.append({'icon': 'fa-cogs', 'label': _('In production'),
                            'when': self._stamp(started), 'detail':
                                _('%s job(s)', len(productions)),
-                           'done': all(m.state == 'done' for m in productions)})
+                           'done': made})
+            if made:
+                finished = max([w.date_finished for w in steps if w.date_finished]
+                               + [m.date_finished for m in productions if m.date_finished],
+                               default=False)
+                events.append({'icon': 'fa-check-square-o', 'label': _('Ready'),
+                               'when': self._stamp(finished), 'done': True,
+                               'detail': _('finished in the lab')})
         for delivery in o.delivery_ids.filtered(
                 lambda d: d.state != 'cancel' and d.direction == 'out'):
             if delivery.out_datetime:
@@ -394,11 +426,40 @@ class LabTrack(models.AbstractModel):
                                'when': self._stamp(delivery.delivered_datetime),
                                'done': True,
                                'detail': delivery.near_place_name or _('to the clinic')})
-        for invoice in o.invoice_ids.filtered(lambda i: i.state == 'posted'):
+        invoiced = o.invoice_ids.filtered(lambda i: i.state == 'posted')
+        for invoice in invoiced:
             events.append({'icon': 'fa-file-text-o', 'label': _('Invoiced'),
                            'when': self._stamp(invoice.invoice_date, '%d %b %Y'),
                            'done': True, 'detail': invoice.name})
-        return events
+        return events + self._timeline_ahead(o, bool(productions), made, bool(invoiced))
+
+    @api.model
+    def _timeline_ahead(self, o, started, made, invoiced):
+        """What has not happened yet, greyed after what has: a journey that stops at
+        the last thing done cannot tell the caller how far there is still to go.
+        (client, 2026-12-22)"""
+        if o.state == 'cancel':
+            return [{'icon': 'fa-ban', 'label': _('Cancelled'), 'when': '',
+                     'done': True, 'detail': '', 'stopped': True}]
+        ahead = []
+        if o.state not in ('sale', 'done'):
+            ahead.append(('fa-handshake-o', _('Confirmed')))
+        if not started:
+            ahead.append(('fa-cogs', _('In production')))
+        if not made:
+            ahead.append(('fa-check-square-o', _('Ready')))
+        boxes = o.delivery_ids.filtered(lambda d: d.state != 'cancel' and d.direction == 'out')
+        delivered = any(d.delivered_datetime for d in boxes)
+        # Not every route's boxes go through the delivery desk: once the case is
+        # billed with no box on record, "to be delivered" would stand there for good.
+        if not delivered and not invoiced:
+            if not any(d.out_datetime for d in boxes):
+                ahead.append(('fa-truck', _('Out for delivery')))
+            ahead.append(('fa-flag-checkered', _('Delivered')))
+        if not invoiced:
+            ahead.append(('fa-file-text-o', _('Invoiced')))
+        return [{'icon': icon, 'label': label, 'when': '', 'done': False,
+                 'detail': '', 'todo': True} for icon, label in ahead]
 
     @api.model
     def _productions(self, o):

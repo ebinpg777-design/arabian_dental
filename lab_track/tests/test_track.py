@@ -110,7 +110,10 @@ class TestTrackWork(TransactionCase):
                             for m in result['matches']))
 
     def test_a_single_partial_match_goes_straight_through(self):
-        result = self.Track.search_work('Meera Na')
+        # 'Meera Nai', not 'Meera Na': on a database with real cases the shorter
+        # text can sit inside another patient's name too, and two matches are
+        # rightly offered as a choice.
+        result = self.Track.search_work('Meera Nai')
         self.assertTrue(result['found'])
         self.assertEqual(result['order']['id'], self.order.id)
 
