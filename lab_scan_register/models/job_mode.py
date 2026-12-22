@@ -19,11 +19,12 @@ from odoo import _, api, fields, models
 from odoo.exceptions import UserError
 from odoo.fields import Command
 
+from .scan_line import ARCH_TO_JAW  # noqa: F401  (it lived here; still importable from here)
+
 MODES = [
     ('separate', 'Order after printing'),
     ('job', 'The scan is the order'),
 ]
-ARCH_TO_JAW = {'both': 'ul', 'upper': 'upper', 'lower': 'lower'}
 # What a register is called before its order exists, in the "scan is the order" way.
 DRAFT_NAME = 'New scan'
 
@@ -120,17 +121,14 @@ class Scan(models.Model):
         lines = self.line_ids.sorted(lambda l: (l.sequence, l.id))
         first = lines[:1]
         vals = self._order_values(first)
-        Line = self.env['sale.order.line']
-        order_lines = []
-        for line in lines:
-            row = {'product_id': line.product_id.id, 'product_uom_qty': 1}
-            if 'ul' in Line._fields:
-                row['ul'] = ARCH_TO_JAW.get(line.arch, False)
-            order_lines.append(Command.create(row))
-        vals['order_line'] = order_lines
+        vals['order_line'] = [Command.create(line._order_line_values()) for line in lines]
         vals['patient'] = next((l.patient_name.strip() for l in lines if (l.patient_name or '').strip()), False)
-        said = [l.description.strip() for l in lines if (l.description or '').strip()]
-        vals['instruction'] = '; '.join(dict.fromkeys(said)) or False
+        # the register's own instructions first, then what each line says
+        said = [(self.instruction or '').strip()] + [(l.description or '').strip() for l in lines]
+        vals['instruction'] = '; '.join(dict.fromkeys(filter(None, said))) or False
+        notes = [(l.note or '').strip() for l in lines] + [(self.note or '').strip()]
+        if 'lab_note' in self.env['sale.order']._fields:
+            vals['lab_note'] = '\n'.join(dict.fromkeys(filter(None, notes))) or False
         vals['origin'] = False            # the register carries the order's own number
         dates = [d for d in lines.mapped('date_delivery') if d]
         if dates:

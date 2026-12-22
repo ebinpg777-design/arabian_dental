@@ -29,8 +29,10 @@ PRINT_STATES = [
 # What a person types on a line; settled once the register is confirmed.
 LINE_LOCKED_FIELDS = frozenset((
     'patient_name', 'description', 'date_delivery', 'priority',
-    'note', 'scan_id', 'sequence', 'arch',
+    'note', 'scan_id', 'sequence', 'arch', 'teeth', 'shade_id', 'quantity',
 ))
+# The register's arch, as the order's line says its jaw.
+ARCH_TO_JAW = {'both': 'ul', 'upper': 'upper', 'lower': 'lower'}
 
 
 class ScanLine(models.Model):
@@ -68,6 +70,13 @@ class ScanLine(models.Model):
     arch = fields.Selection(ARCHES, string='Arch', default='both', required=True,
                             help="What is to be printed for this patient: both arches are two models on "
                                  "the plate, one arch is one.")
+    # What the order's line needs beside the product, asked where the case is
+    # registered instead of on the order afterwards: which teeth, what shade, how
+    # many. The jaw is the arch above. (client, 2026-12-22: "improve the items lines
+    # that able to add Jaw, shade, Teeth, Qty")
+    teeth = fields.Char('Teeth (FDI)', help="The teeth, as the lab writes them: 14, 13, 46.")
+    shade_id = fields.Many2one('product.colour', string='Shade')
+    quantity = fields.Float('Qty', default=1.0, digits='Product Unit')
 
     # ------------------------------------------------------------- the plates
     print_line_ids = fields.One2many('lab.scan.print.order.line', 'scan_line_id', string='Plates',
@@ -114,6 +123,20 @@ class ScanLine(models.Model):
                                           string='Possible Duplicates')
     duplicate_count = fields.Integer('Duplicates', compute='_compute_duplicates')
     history_count = fields.Integer('Earlier Orders', compute='_compute_history_count')
+
+    def _order_line_values(self):
+        """This line as the order's line: the product, how many, and - where the order's
+        lines carry them - the jaw, the teeth and the shade."""
+        self.ensure_one()
+        Line = self.env['sale.order.line']
+        row = {'product_id': self.product_id.id, 'product_uom_qty': self.quantity or 1.0}
+        if 'ul' in Line._fields:
+            row['ul'] = ARCH_TO_JAW.get(self.arch, False)
+        if 'teeth' in Line._fields and self.teeth:
+            row['teeth'] = self.teeth
+        if 'color_scheme' in Line._fields and self.shade_id:
+            row['color_scheme'] = self.shade_id.id
+        return row
 
     # ------------------------------------------------------------------ computes
     @api.depends('attachment_ids', 'scan_id.attachment_ids', 'scan_id.line_ids.attachment_ids', 'download_url')

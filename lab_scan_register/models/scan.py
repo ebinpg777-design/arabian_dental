@@ -48,7 +48,7 @@ EXPIRY_WARNING_DAYS = 2
 LOCKED_FIELDS = frozenset((
     'source', 'channel_id', 'member_id', 'sender_name', 'sender_phone', 'date_received',
     'partner_id', 'doctor_name', 'clinic_name', 'doctor_email', 'note', 'message_text',
-    'ref', 'user_id', 'company_id', 'line_ids',
+    'ref', 'user_id', 'company_id', 'line_ids', 'modification', 'instruction',
 ))
 # The files arrive after the case is confirmed - downloaded from the link by the
 # printing room and added on the print order, dropped in by the doctor - so they stay
@@ -113,6 +113,16 @@ class Scan(models.Model):
              "only to make the orders.")
     clinic_name = fields.Char('Clinic Name', help="As written on the request.")
     doctor_email = fields.Char('Doctor Email')
+    # Whose round the doctor is on, and who works it: read off the doctor, never
+    # typed - the route is the doctor's own (the contact's Sales Route) and the
+    # salesperson is that route's. They go on the order as they stand here. A doctor
+    # with no route is put right on the contact, where every other screen reads it.
+    # (client, 2026-12-22: "add sales route and sales person field, which
+    # automatically get from Doctor. Sales person from sales route")
+    team_id = fields.Many2one('crm.team', string='Sales Route', compute='_compute_route', store=True,
+                              compute_sudo=True, index='btree_not_null')
+    salesperson_id = fields.Many2one('res.users', string='Salesperson', compute='_compute_route', store=True,
+                                     compute_sudo=True)
 
     # ------------------------------------------------------------- patients
     line_ids = fields.One2many('lab.scan.line', 'scan_id', string='Patients', copy=True)
@@ -144,6 +154,12 @@ class Scan(models.Model):
 
     # ------------------------------------------------------------- workflow
     note = fields.Text('Notes')
+    # The order's own "Anything special", asked where the case is registered: it used
+    # to be typed on the order afterwards, by somebody who had not read the request.
+    # With `note` (the notes for the lab) they go on the order, its job sheet and its
+    # jobs. (client, 2026-12-22)
+    modification = fields.Char('Modifications', help="What is to be made differently, e.g. an extra clasp on 16.")
+    instruction = fields.Char('Special Instructions', help="How the case is to be handled, e.g. deliver before Friday.")
     message_text = fields.Text('WhatsApp Message',
                                help="Paste the WhatsApp message(s) here: each patient becomes a line, "
                                     "and the sender and time are read from WhatsApp's own header.")
@@ -782,10 +798,16 @@ class Scan(models.Model):
         self.ensure_one()
         return self.attachment_ids - self.line_ids.attachment_ids
 
+    @api.depends('partner_id.team_id', 'partner_id.commercial_partner_id.team_id', 'team_id.user_id')
+    def _compute_route(self):
+        for scan in self:
+            partner = scan.partner_id
+            scan.team_id = partner.team_id or partner.commercial_partner_id.team_id
+            scan.salesperson_id = scan.team_id.user_id
+
     def _order_values(self, line):
         self.ensure_one()
-        lines = [Command.create({'product_id': line.product_id.id, 'product_uom_qty': 1})] \
-            if line.product_id else []
+        lines = [Command.create(line._order_line_values())] if line.product_id else []
         origin = _("Scan %(scan)s, received via %(channel)s on %(date)s",
                    scan=self.name, channel=self.channel_id.name or dict(KINDS).get(self.source),
                    date=fields.Date.to_string(self.date_received.date()))
@@ -795,7 +817,8 @@ class Scan(models.Model):
             'origin': self.name,
             'client_order_ref': self.ref or False,
             'patient': line.patient_name,
-            'instruction': line.description or False,
+            'instruction': '; '.join(filter(None, (self.instruction, line.description))) or False,
+            'modification': self.modification or False,
             'note': Markup('<p>%s</p>') % Markup('<br/>').join(escape(l) for l in note.split('\n')),
             'scan_id': self.id,
             'scan_line_id': line.id,
@@ -805,6 +828,15 @@ class Scan(models.Model):
             # still means a printed model.
             'scanned_impression': 'Yes',
         }
+        Order = self.env['sale.order']
+        # what the bench reads on the job sheet and the job (the order's "Anything special")
+        if 'lab_note' in Order._fields and (line.note or self.note):
+            vals['lab_note'] = '\n'.join(filter(None, (line.note, self.note)))
+        # the doctor's route and its salesperson, as the register shows them
+        if self.team_id:
+            vals['team_id'] = self.team_id.id
+        if self.salesperson_id:
+            vals['user_id'] = self.salesperson_id.id
         if line.date_delivery:
             vals['date_due'] = line.date_delivery
         if line.priority == '1':

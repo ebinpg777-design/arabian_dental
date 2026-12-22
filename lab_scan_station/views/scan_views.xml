@@ -60,8 +60,13 @@
                         <group>
                             <field name="partner_id" readonly="state != 'draft'"
                                    placeholder="The clinic or doctor the order is for" options="{'no_quick_create': True}"/>
-                            <field name="doctor_name" readonly="state != 'draft'" invisible="partner_id and not doctor_name"
-                                   placeholder="The doctor's name as given"/>
+                            <!-- The doctor's own route and that route's salesperson, read off
+                                 the doctor chosen above - not typed. They go on the order.
+                                 "Doctor Name" (a name typed before the contact was found) is
+                                 gone from this form: here the order is made at once, and it
+                                 is made out to the doctor chosen. (client, 2026-12-22) -->
+                            <field name="team_id" options="{'no_open': True}" placeholder="From the doctor"/>
+                            <field name="salesperson_id" options="{'no_open': True}" placeholder="From the sales route"/>
                             <field name="clinic_name" readonly="1" invisible="not clinic_name"/>
                         </group>
                         <group>
@@ -71,19 +76,35 @@
                             <field name="download_url" widget="url" placeholder="Paste the download link"/>
                         </group>
                     </group>
+                    <!-- An item as the order's line has it: the jaw, the teeth (the order
+                         form's own tooth picker), how many, the shade. (client, 2026-12-22) -->
                     <field name="line_ids" readonly="state != 'draft'" context="{'default_scan_id': id}">
                         <list editable="bottom">
                             <field name="sequence" widget="handle"/>
                             <field name="patient_name" placeholder="Patient"/>
                             <field name="product_id" placeholder="What is to be made" options="{'no_quick_create': True}"/>
-                            <field name="arch"/>
+                            <!-- the small columns keep to their size, so the product's
+                                 name has the room -->
+                            <field name="arch" string="Jaw" width="128px"/>
+                            <field name="teeth" widget="fdi_teeth" width="140px"/>
+                            <field name="quantity" string="Qty" width="64px"/>
+                            <field name="shade_id" width="96px" options="{'no_create': True, 'no_open': True}"/>
                             <field name="description" placeholder="What the doctor asked for" optional="show"/>
-                            <field name="date_delivery" optional="show"/>
+                            <field name="date_delivery" optional="show" width="118px"/>
                         </list>
                     </field>
+                    <!-- The order's "Anything special", asked here: it goes on the order,
+                         its job sheet and its jobs. (client, 2026-12-22) -->
+                    <div class="o_lab_special mt-3">
+                        <div class="o_lab_special_h"><i class="fa fa-pencil me-1" title="Anything special"/>Anything special</div>
+                        <group name="lab_special" class="mt-0 mb-1">
+                            <field name="modification" readonly="state != 'draft'" placeholder="e.g. extra clasp on 16"/>
+                            <field name="instruction" readonly="state != 'draft'" placeholder="e.g. deliver before Friday"/>
+                            <field name="note" string="Notes for the Lab" readonly="state != 'draft'" placeholder="Notes for the lab"/>
+                        </group>
+                    </div>
                     <group>
                         <field name="attachment_ids" widget="many2many_binary" string="Scan Files"/>
-                        <field name="note" placeholder="Anything the lab should know"/>
                     </group>
                 </sheet>
                 <footer>

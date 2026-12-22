@@ -206,6 +206,47 @@ class TestScanStation(TransactionCase):
                 Form(scan, view=view)        # opens again, with its order
                 self.assertTrue(scan.sudo().sale_order_id)
 
+    def test_the_desk_form_asks_for_the_item_and_anything_special_not_a_typed_doctor(self):
+        """The New scan dialog: no "Doctor Name" to type; the doctor's route and its
+        salesperson shown; an item with its jaw, teeth, quantity and shade; the order's
+        "Anything special". All of it reaches the order, entered by somebody with no
+        right on orders or on sales routes. (client, 2026-12-22)"""
+        from lxml import etree
+        arch = etree.fromstring(self.env['lab.scan'].get_view(
+            self.env.ref('lab_scan_station.view_scan_form_desk').id, 'form')['arch'])
+        names = {node.get('name') for node in arch.iter('field')}
+        self.assertNotIn('doctor_name', names)
+        for wanted in ('team_id', 'salesperson_id', 'modification', 'instruction', 'note',
+                       'teeth', 'quantity', 'shade_id', 'arch'):
+            self.assertIn(wanted, names)
+        rep = self.env['res.users'].create({
+            'name': 'Desk Route Rep', 'login': 'desk_route_rep',
+            'group_ids': [(6, 0, [self.env.ref('base.group_user').id])]})
+        route = self.env['crm.team'].create({'name': 'Desk Route', 'user_id': rep.id})
+        self.clinic.commercial_partner_id.team_id = route
+        shade = self.env['product.colour'].create({'name': 'ZZ-DESK-B1'})
+        form = Form(self.env['lab.scan'].with_user(self.clerk), view='lab_scan_station.view_scan_form_desk')
+        form.partner_id = self.clinic
+        self.assertEqual((form.team_id, form.salesperson_id), (route, rep), "shown as soon as the doctor is chosen")
+        form.modification = 'extra clasp on 16'
+        form.note = 'bite in the box'
+        with form.line_ids.new() as line:
+            line.patient_name = 'Sakeena'
+            line.product_id = self.product
+            line.arch = 'lower'
+            line.teeth = '36, 37'
+            line.quantity = 2
+            line.shade_id = shade
+        scan = form.save()
+        scan.action_confirm()
+        order = scan.sudo().sale_order_id
+        self.assertEqual((order.team_id, order.user_id), (route, rep))
+        self.assertEqual(order.modification, 'extra clasp on 16')
+        self.assertEqual(order.order_line.product_uom_qty, 2)
+        if 'teeth' in order.order_line._fields:
+            self.assertEqual((order.order_line.ul, order.order_line.teeth, order.order_line.color_scheme),
+                             ('lower', '36, 37', shade))
+
     def test_making_the_order_gives_no_other_right(self):
         Order = self.env['sale.order']
         scan = self._scan(confirm=False)

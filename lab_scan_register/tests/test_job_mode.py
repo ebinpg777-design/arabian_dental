@@ -45,6 +45,51 @@ class TestJobMode(ScanCase):
             # the register read each line's arch off its description
             self.assertEqual(set(order.order_line.mapped('ul')), {'upper', 'lower'})
 
+    def test_the_order_takes_the_doctors_route_and_its_salesperson(self):
+        """Read off the doctor, never typed: the doctor's own Sales Route, and that
+        route's salesperson - on the register, and on the order. (client, 2026-12-22)"""
+        rep = self.env['res.users'].create({
+            'name': 'Route Rep', 'login': 'scan_route_rep',
+            'group_ids': [(6, 0, [self.env.ref('base.group_user').id])]})
+        route = self.env['crm.team'].create({'name': 'Scan Route', 'user_id': rep.id})
+        scan = self._one()
+        self.assertFalse(scan.team_id, "a doctor on no route gives none")
+        scan.partner_id.commercial_partner_id.team_id = route
+        self.assertEqual((scan.team_id, scan.salesperson_id), (route, rep))
+        scan.action_confirm()
+        order = scan.sale_order_id
+        self.assertEqual((order.team_id, order.user_id), (route, rep))
+
+    def test_an_item_carries_its_jaw_teeth_quantity_and_shade(self):
+        """(client, 2026-12-22: "improve the items lines that able to add Jaw, shade,
+        Teeth, Qty")"""
+        scan = self._one()
+        first, second = scan.line_ids.sorted('id')
+        shade = self.env['product.colour'].create({'name': 'ZZ-SCAN-A2'})
+        first.write({'arch': 'upper', 'teeth': '11, 21', 'quantity': 2, 'shade_id': shade.id})
+        scan.action_confirm()
+        lines = scan.sale_order_id.order_line.sorted('id')
+        self.assertEqual(lines[0].product_uom_qty, 2)
+        self.assertEqual(lines[1].product_uom_qty, 1, "one, unless said otherwise")
+        if 'teeth' in lines._fields:
+            self.assertEqual((lines[0].ul, lines[0].teeth, lines[0].color_scheme), ('upper', '11, 21', shade))
+            self.assertFalse(lines[1].teeth)
+        with self.assertRaises(UserError, msg="settled once the register is confirmed"):
+            second.write({'teeth': '36'})
+
+    def test_anything_special_goes_on_the_order(self):
+        scan = self._one(modification='extra clasp on 16', instruction='deliver before Friday',
+                         note='bite registration in the box')
+        scan.action_confirm()
+        order = scan.sale_order_id
+        self.assertEqual(order.modification, 'extra clasp on 16')
+        self.assertTrue(order.instruction.startswith('deliver before Friday'),
+                        "the register's own instruction first, then what each line says")
+        if 'lab_note' in order._fields:
+            self.assertEqual(order.lab_note, 'bite registration in the box')
+        with self.assertRaises(UserError, msg="settled once the register is confirmed"):
+            scan.write({'modification': 'something else'})
+
     def test_never_a_second_order(self):
         scan = self._one()
         scan.action_confirm()

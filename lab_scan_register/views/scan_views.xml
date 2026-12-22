@@ -265,6 +265,10 @@
                                  contact above is still being found (client, 2026-10-23) -->
                             <field name="doctor_name" readonly="state in ('done', 'cancel')"
                                    placeholder="The doctor's name as given"/>
+                            <!-- the doctor's route and its salesperson, read off the doctor
+                                 and put on the order (client, 2026-12-22) -->
+                            <field name="team_id" options="{'no_open': True}" invisible="not partner_id"/>
+                            <field name="salesperson_id" options="{'no_open': True}" invisible="not partner_id"/>
                             <field name="clinic_name" readonly="state != 'draft'" invisible="not clinic_name"/>
                             <field name="doctor_email" readonly="state != 'draft'" widget="email" invisible="not doctor_email"/>
                             <field name="ref" readonly="state != 'draft'" placeholder="The platform's own case number"
@@ -313,6 +317,12 @@
                                     <field name="product_id" readonly="parent.state in ('done', 'cancel') or sale_order_id"
                                            placeholder="Needed to make the order" options="{'no_quick_create': True}"/>
                                     <field name="arch" readonly="parent.state != 'draft'" optional="show"/>
+                                    <!-- what the order's line carries beside the product
+                                         (client, 2026-12-22) -->
+                                    <field name="teeth" readonly="parent.state != 'draft'" widget="fdi_teeth" optional="show"/>
+                                    <field name="quantity" readonly="parent.state != 'draft'" string="Qty" optional="show"/>
+                                    <field name="shade_id" readonly="parent.state != 'draft'" optional="show"
+                                           options="{'no_create': True, 'no_open': True}"/>
                                     <field name="date_delivery" readonly="parent.state != 'draft'"/>
                                     <field name="note" readonly="parent.state != 'draft'" optional="hide"/>
                                     <field name="print_state" widget="badge" optional="show"
@@ -387,6 +397,12 @@
                             </field>
                         </page>
                         <page string="Notes" name="notes">
+                            <!-- the order's "Anything special", asked on the register
+                                 (client, 2026-12-22) -->
+                            <group>
+                                <field name="modification" readonly="state != 'draft'" placeholder="e.g. extra clasp on 16"/>
+                                <field name="instruction" readonly="state != 'draft'" placeholder="e.g. deliver before Friday"/>
+                            </group>
                             <field name="note" readonly="state != 'draft'" placeholder="Anything the doctor said…"/>
                         </page>
                         <page string="WhatsApp Message" name="message"
