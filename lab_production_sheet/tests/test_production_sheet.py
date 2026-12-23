@@ -105,7 +105,8 @@ class TestProductionSheet(TransactionCase):
         self.assertEqual([s['title'] for s in sheet['sections']],
                          ['CAD/CAM', 'WAX UP', 'METAL', 'CERAMIC'])
         rows = {s['title']: [r['label'] for r in s['rows']] for s in sheet['sections']}
-        self.assertEqual(rows['CAD/CAM'], ['Scanning', 'Designing', 'Printing', 'Light Curing'])
+        self.assertEqual(rows['CAD/CAM'], ['Scanning', 'Designing', 'Milling', 'Model Creation', 'Printing',
+                                           'Light Curing'])
         self.assertEqual(rows['WAX UP'], ['Spruing', 'Investing', 'Checking'])
         self.assertEqual(rows['METAL'], ['Sintering', 'Casting', 'Printing', 'Trimming', 'Polishing'])
         self.assertEqual(rows['CERAMIC'], ['Opaque', 'Buildup', 'Trimming', 'Finishing'])
@@ -119,19 +120,31 @@ class TestProductionSheet(TransactionCase):
         _order, production = self._order('ZR-BSC')
         sheet = production._lab_sheet()
         self.assertEqual([(s['title'], s['subtitle']) for s in sheet['sections']],
-                         [('CAD/CAM', 'Zirconia'), ('CERAMIC', 'Metal free Ceramic')])
+                         [('CAD/CAM', '3D / Zirconia'), ('CERAMIC', 'Metal free Ceramic')])
+        self.assertEqual([r['label'] for r in sheet['sections'][0]['rows']],
+                         ['Scanning', 'Designing', 'Milling', 'Model Creation', 'Printing', 'Sintering'],
+                         "all three optional steps wherever a job is designed (client, 2026-12-23)")
+        # the bench said no model is to be printed: the sheet is the blue sheet again
+        production.workorder_ids.filtered(
+            lambda w: w.workcenter_id.name in ('Model Creation', 'Printing')).write({'state': 'cancel'})
+        sheet = production._lab_sheet()
+        self.assertEqual(sheet['sections'][0]['subtitle'], 'Zirconia')
         self.assertEqual([r['label'] for r in sheet['sections'][0]['rows']],
                          ['Scanning', 'Designing', 'Milling', 'Sintering'])
 
     def test_the_other_two_sheets(self):
         _order, hawley = self._order('OR-HAW')
         ortho = hawley._lab_sheet()['sections']
-        self.assertEqual([s['title'] for s in ortho], ['ORTHODONTIC'])
-        self.assertEqual([r['label'] for r in ortho[0]['rows']],
+        # every orthodontic and acrylic job starts on CAD/CAM since 2026-12-18
+        start = ['Scanning', 'Designing', 'Milling', 'Model Creation', 'Printing']
+        self.assertEqual([(s['title'], s['subtitle']) for s in ortho], [('CAD/CAM', '3D'), ('ORTHODONTIC', '')])
+        self.assertEqual([r['label'] for r in ortho[0]['rows']], start)
+        self.assertEqual([r['label'] for r in ortho[1]['rows']],
                          ['Wire Bending', 'Acrylization', 'Trimming'])
         _order, denture = self._order('AC-RPD')
         acrylic = denture._lab_sheet()['sections']
-        self.assertEqual([r['label'] for r in acrylic[0]['rows']],
+        self.assertEqual([r['label'] for r in acrylic[0]['rows']], start)
+        self.assertEqual([r['label'] for r in acrylic[1]['rows']],
                          ['Special Tray', 'Wax Bite', 'Teeth Setting', 'Trail Carving', 'Wax Up',
                           'Flasking', 'Trimming', 'Polishing'])
 

@@ -218,14 +218,17 @@ FOOT = ['final_check', 'packing']
 # "Add operation Milling after designing in all MOs and BoMs has designing
 # operation"). Milling, Model Creation and Printing are optional: the bench that
 # hands the job on says which of them it needs (lab_optional_steps).
-DIGITAL = ['scanning', 'designing', 'milling', 'model_creation', 'printing']
+# All three wherever a job is designed, zirconia too (client, 2026-12-23: "Add
+# these 3 optional operations in all BoMs and and MOs has the operation Designing").
+AFTER_DESIGNING = ['milling', 'model_creation', 'printing']
+DIGITAL = ['scanning', 'designing'] + AFTER_DESIGNING
 DIGITAL_CATEGORIES = ('ACRYLIC', 'ORTHODONTIC')
 
 # The rows of each sheet, in the order the sheet prints them.
 ROUTES = {
     # the blue sheet
-    'zirconia': ['model_preparation', 'scooping', 'blocking', 'scanning', 'designing', 'milling', 'sintering',
-                 'opaque', 'buildup', 'ceramic_trimming', 'ceramic_finishing'] + FOOT,
+    'zirconia': ['model_preparation', 'scooping', 'blocking', 'scanning', 'designing', 'milling', 'model_creation', 'printing',
+                 'sintering', 'opaque', 'buildup', 'ceramic_trimming', 'ceramic_finishing'] + FOOT,
     # the white sheet, every section of it
     'metal_ceramic': ['model_preparation', 'scooping', 'blocking', 'scanning', 'designing', 'milling', 'model_creation', 'printing', 'light_curing',
                       'spruing', 'investing', 'wax_checking', 'metal_sintering', 'casting', 'metal_printing', 'metal_trimming', 'metal_polishing',
@@ -781,6 +784,45 @@ class LabMastersLoader(models.AbstractModel):
                      len(boms))
         return len(boms)
 
+    @api.model
+    def _floor_add_optional_steps(self):
+        """Milling, Model Creation and Printing after Designing, in that order, in
+        every bill of materials that designs (client, 2026-12-23). Each is optional
+        on the floor: the bench that hands the job on says which of them it needs.
+        Only the ones a bill of materials lacks are added, each behind the one
+        that comes before it on every sheet. No minutes on any step added - nobody
+        has timed it - so no product's cost moves. Returns how many were changed."""
+        benches = self._floor_benches()
+        designing = benches['designing']
+        optional = [benches[key] for key in AFTER_DESIGNING]
+        Operation = self.env['mrp.routing.workcenter'].sudo()
+        changed = self.env['mrp.bom'].sudo()
+
+        def place(op):
+            return (op.sequence, op.id)
+
+        for bom in changed.search([('operation_ids.workcenter_id', '=', designing.id)]):
+            if all(bench in bom.operation_ids.workcenter_id for bench in optional):
+                continue
+            previous = bom.operation_ids.filtered(lambda o: o.workcenter_id == designing).sorted(place)[-1:]
+            for bench in optional:
+                have = bom.operation_ids.filtered(lambda o: o.workcenter_id == bench).sorted(place)[-1:]
+                if have:
+                    # one standing before Designing is not the one that follows it
+                    if place(have) > place(previous):
+                        previous = have
+                    continue
+                previous = Operation.create({
+                    'bom_id': bom.id, 'name': bench.name, 'workcenter_id': bench.id,
+                    'sequence': self._floor_slot_after(bom.operation_ids, previous),
+                    'time_mode': 'manual', 'time_cycle_manual': 0.0,
+                })
+                bom.invalidate_recordset(['operation_ids'])
+            changed |= bom
+        _logger.info("lab_masters: Milling, Model Creation and Printing after Designing in %s "
+                     "bills of materials", len(changed))
+        return len(changed)
+
     # ------------------------------------------- the jobs already on the floor
     @api.model
     def _floor_insert_step(self, after, bench, operation, minutes=0.0):
@@ -1123,6 +1165,87 @@ class LabMastersLoader(models.AbstractModel):
             for design in steps:
                 self._floor_insert_step(Workorder.browse(design.id), milling, operation)
             job.invalidate_recordset(['workorder_ids'])
+            self._floor_job_is_current(job)
+        return max(0, len(todo) - (limit or len(todo)))
+
+    @api.model
+    def _floor_optional_plan(self, job, benches):
+        """What `add_open_optional_steps` does to one job: [(step, [benches])] - the
+        benches to add, in order, right after that step, in each arch.
+
+        A step is only added where somebody will still be asked whether the job
+        needs it: the step it follows is still to be handed on (that hand-on asks,
+        lab_optional_steps), and nothing after it has been started. A job past
+        that point has been decided, and a step put in behind it would pull it
+        back to a bench nobody chose. A step closed as not needed is still on the
+        job: it is not added a second time."""
+        designing = benches['designing']
+        optional = [benches[key] for key in AFTER_DESIGNING]
+        steps = job.workorder_ids
+        has_arch = 'arch' in steps._fields
+        accepted = 'accepted_at' in steps._fields
+
+        def started(step):
+            return step.state in ('progress', 'done') or bool(accepted and step.accepted_at)
+
+        chains = {}
+        for step in steps.sorted(lambda w: (w.sequence, w.id)):
+            chains.setdefault((step.arch or '') if has_arch else '', []).append(step)
+        plan = []
+        for chain in chains.values():
+            designs = [step for step in chain if step.workcenter_id == designing and step.state != 'cancel']
+            if not designs:
+                continue
+            there = {step.workcenter_id for step in chain}
+            after = chain[chain.index(designs[-1]) + 1:]
+            anchor, group = designs[-1], []
+            groups = []
+            for bench in optional:
+                have = [step for step in after if step.workcenter_id == bench]
+                if have:
+                    # the next one missing follows this one - never moved back
+                    # in front of a step already counted
+                    if chain.index(have[-1]) > chain.index(anchor):
+                        if group:
+                            groups.append((anchor, group))
+                        anchor, group = have[-1], []
+                elif bench not in there:
+                    group.append(bench)
+            if group:
+                groups.append((anchor, group))
+            for anchor, group in groups:
+                later = chain[chain.index(anchor) + 1:]
+                if anchor.state not in ('done', 'cancel') \
+                        and not any(started(step) for step in later if step.state != 'cancel'):
+                    plan.append((anchor, group))
+        return plan
+
+    @api.model
+    def add_open_optional_steps(self, limit=None, productions=None):
+        """The jobs on the floor, as their bills of materials now are: Milling,
+        Model Creation and Printing after Designing wherever one of them is missing
+        and the job has not gone past the point where it is chosen
+        (`_floor_optional_plan`). Returns how many jobs are left to do."""
+        benches = self._floor_benches()
+        Production = self.env['mrp.production'].sudo()
+        domain = [('state', 'in', ('draft',) + OPEN_MO_STATES),
+                  ('workorder_ids.workcenter_id', '=', benches['designing'].id)]
+        if productions is not None:
+            domain.append(('id', 'in', productions.ids))
+        todo = [(job, plan) for job in Production.search(domain, order='id desc')
+                for plan in [self._floor_optional_plan(job, benches)] if plan]
+        Workorder = self.env['mrp.workorder'].sudo()
+        for job, plan in (todo[:limit] if limit else todo):
+            # One job at a time, out of the prefetch of every open job (see
+            # add_open_milling).
+            job = Production.browse(job.id)
+            ops = job.bom_id.operation_ids
+            for anchor, group in plan:
+                previous = Workorder.browse(anchor.id)
+                for bench in group:
+                    previous = self._floor_insert_step(
+                        previous, bench, ops.filtered(lambda o: o.workcenter_id == bench)[:1])
+                    job.invalidate_recordset(['workorder_ids'])
             self._floor_job_is_current(job)
         return max(0, len(todo) - (limit or len(todo)))
 

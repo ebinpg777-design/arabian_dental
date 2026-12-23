@@ -764,3 +764,134 @@ class TestFloorLayout(TransactionCase):
         self.Loader._floor_add_milling()
         self.assertFalse(self.Loader.add_open_milling(productions=job))
         self.assertNotIn('Milling', job.workorder_ids.mapped('workcenter_id.name'))
+
+    # ------------------------------------- all three optional steps after Designing
+    ZIRCONIA_STEPS = [('wc_model_preparation', 6.0), ('wc_scanning', 5.0), ('wc_designing', 10.0),
+                      ('wc_milling', 4.0), ('wc_sintering', 7.0)]
+
+    def _step_at(self, job, name):
+        job.invalidate_recordset()
+        return job.workorder_ids.filtered(lambda w: w.workcenter_id.name == name)
+
+    def _finish(self, steps):
+        steps.write({'state': 'done'})
+        steps.production_id.workorder_ids.invalidate_recordset(['state'])
+
+    def test_every_designed_product_can_take_all_three_optional_steps(self):
+        """(client, 2026-12-23: "Add these 3 optional operations in all BoMs and and
+        MOs has the operation Designing")"""
+        after = ['Milling', 'Model Creation', 'Printing']
+        for bom in self.env['mrp.bom'].search([('operation_ids.workcenter_id.name', '=', 'Designing')]):
+            names = bom.operation_ids.mapped('workcenter_id.name')
+            self.assertFalse([name for name in after if name not in names], bom.display_name)
+        for xmlid in ('bom_zirconia_basic', 'bom_zirconia_premium', 'bom_metal_ceramic', 'bom_rpd', 'bom_hawleys'):
+            names = self._names(self.env.ref('lab_masters.%s' % xmlid).operation_ids)
+            at = names.index('Designing')
+            self.assertEqual(names[at + 1:at + 4], after, xmlid)
+            for name in after:
+                self.assertEqual(names.count(name), 1, xmlid)
+        names = self._names(self.env.ref('lab_masters.bom_zirconia_basic').operation_ids)
+        self.assertEqual(names[names.index('Printing') + 1], 'Sintering', "then the furnace, as before")
+
+    def test_adding_the_optional_steps_to_a_designed_product(self):
+        crown = self._digital_bom('ZIRCONIA', self.ZIRCONIA_STEPS)
+        coping = self._digital_bom('METAL CERAMIC', [('wc_designing', 10.0), ('wc_resin_printing', 3.0),
+                                                     ('wc_light_curing', 2.0)])
+        wax = self._wax_bom(8.0)
+        before = {bom: self.Loader._floor_labour(bom) for bom in crown | coping | wax}
+        self.assertEqual(self.Loader._floor_add_optional_steps(), 2)
+        self.assertFalse(self.Loader._floor_add_optional_steps(), "a second run finds nothing")
+        self.assertEqual(self._names(crown.operation_ids),
+                         ['Cutting', 'Scanning', 'Designing', 'Milling', 'Model Creation', 'Printing', 'Sintering'])
+        self.assertEqual(self._names(coping.operation_ids),
+                         ['Designing', 'Milling', 'Model Creation', 'Printing', 'Light Curing'])
+        self.assertNotIn('Milling', wax.operation_ids.mapped('workcenter_id.name'),
+                         "a product that is not designed keeps its own route")
+        for bom, labour in before.items():
+            self.assertAlmostEqual(self.Loader._floor_labour(bom), labour, places=2, msg="no minutes, no cost")
+        for bom in crown | coping:
+            self.assertEqual(bom.operation_ids.mapped('name'), bom.operation_ids.mapped('workcenter_id.name'))
+            self.assertEqual(len(set(bom.operation_ids.mapped('sequence'))), len(bom.operation_ids),
+                             "no two steps share a number")
+
+    def test_a_job_still_to_be_designed_gets_the_optional_steps(self):
+        bom = self._digital_bom('ZIRCONIA', self.ZIRCONIA_STEPS)
+        job = self._confirmed(bom)
+        self.Loader._floor_add_optional_steps()
+        self.assertFalse(self.Loader.add_open_optional_steps(productions=job))
+        self.assertFalse(self.Loader.add_open_optional_steps(productions=job), "and only once")
+        job.invalidate_recordset()
+        steps = job.workorder_ids.sorted(lambda w: (w.sequence, w.id))
+        self.assertEqual(steps.mapped('workcenter_id.name'), self._names(bom.operation_ids))
+        self.assertEqual(steps[0].state, 'ready')
+        for later, earlier in zip(steps[1:], steps[:-1]):
+            self.assertEqual(later.blocked_by_workorder_ids, earlier,
+                             "%s waits for %s" % (later.name, earlier.name))
+            self.assertEqual(later.state, 'blocked', later.name)
+        self.assertEqual(steps.operation_id, bom.operation_ids, "each step is its operation's")
+        self.assertEqual(len(set(steps.mapped('sequence'))), len(steps), "no two steps share a number")
+        self.assertFalse(job.is_outdated_bom)
+
+    def test_a_designed_job_waiting_at_milling_gets_the_other_two(self):
+        """A case that came as a scan is designed first, before its model is cut:
+        it stands at Milling, and Milling's hand-on is where the two are chosen."""
+        job = self._confirmed(self._digital_bom('ZIRCONIA', self.ZIRCONIA_STEPS))
+        self._finish(self._step_at(job, 'Designing'))
+        self.assertEqual(self._step_at(job, 'Milling').state, 'ready')
+        self.Loader._floor_add_optional_steps()
+        self.assertFalse(self.Loader.add_open_optional_steps(productions=job))
+        job.invalidate_recordset()
+        steps = job.workorder_ids.sorted(lambda w: (w.sequence, w.id))
+        self.assertEqual(steps.mapped('workcenter_id.name'),
+                         ['Cutting', 'Scanning', 'Designing', 'Milling', 'Model Creation', 'Printing', 'Sintering'])
+        milling, creation, printing, sintering = steps[3:]
+        self.assertEqual(creation.blocked_by_workorder_ids, milling)
+        self.assertEqual(printing.blocked_by_workorder_ids, creation)
+        self.assertEqual(sintering.blocked_by_workorder_ids, printing)
+        self.assertEqual((steps[0].state, milling.state, creation.state, printing.state, sintering.state),
+                         ('ready', 'ready', 'blocked', 'blocked', 'blocked'))
+        self.assertFalse(job.is_outdated_bom)
+
+    def test_a_job_past_the_choice_is_left_as_it_is(self):
+        bom = self._digital_bom('ZIRCONIA', self.ZIRCONIA_STEPS)
+        milled, moved_on, coping_bom = self._confirmed(bom), self._confirmed(bom), self._digital_bom(
+            'METAL CERAMIC', [('wc_designing', 10.0), ('wc_model_creation', 0.0), ('wc_resin_printing', 3.0)])
+        designed = self._confirmed(coping_bom)
+        # milled already: Milling's hand-on, where the two are chosen, is behind it
+        self._finish(self._step_at(milled, 'Designing') | self._step_at(milled, 'Milling'))
+        # Milling never scanned, but the furnace has it
+        self._finish(self._step_at(moved_on, 'Designing'))
+        self._step_at(moved_on, 'Sintering').write({'state': 'progress'})
+        # designed before Milling was a step: Designing's hand-on is behind it
+        self._finish(self._step_at(designed, 'Designing'))
+        self.Loader._floor_add_optional_steps()
+        self.assertFalse(self.Loader.add_open_optional_steps(productions=milled | moved_on | designed))
+        for job in milled | moved_on:
+            self.assertEqual(self._names(job.workorder_ids),
+                             ['Cutting', 'Scanning', 'Designing', 'Milling', 'Sintering'], job.name)
+        self.assertEqual(self._names(designed.workorder_ids), ['Designing', 'Model Creation', 'Printing'])
+
+    def test_a_step_taken_off_a_job_is_not_added_again(self):
+        """A step closed as not needed stays on the job, cancelled: it was decided."""
+        bom = self._digital_bom('METAL CERAMIC', [('wc_scanning', 5.0), ('wc_designing', 10.0), ('wc_milling', 0.0),
+                                                  ('wc_sintering', 7.0)])
+        job = self._confirmed(bom)
+        self._finish(self._step_at(job, 'Designing'))
+        self._step_at(job, 'Milling').write({'state': 'cancel'})
+        self.Loader._floor_add_optional_steps()
+        self.assertFalse(self.Loader.add_open_optional_steps(productions=job))
+        self.assertEqual(self._names(job.workorder_ids), ['Scanning', 'Designing', 'Milling', 'Sintering'])
+
+    def test_a_job_not_yet_designed_gets_whichever_it_lacks(self):
+        bom = self._digital_bom('METAL CERAMIC', [('wc_scanning', 5.0), ('wc_designing', 10.0),
+                                                  ('wc_model_creation', 0.0), ('wc_light_curing', 2.0)])
+        job = self._confirmed(bom)
+        self.Loader._floor_add_optional_steps()
+        self.assertFalse(self.Loader.add_open_optional_steps(productions=job))
+        job.invalidate_recordset()
+        steps = job.workorder_ids.sorted(lambda w: (w.sequence, w.id))
+        self.assertEqual(steps.mapped('workcenter_id.name'),
+                         ['Scanning', 'Designing', 'Milling', 'Model Creation', 'Printing', 'Light Curing'])
+        for later, earlier in zip(steps[1:], steps[:-1]):
+            self.assertEqual(later.blocked_by_workorder_ids, earlier)
+        self.assertFalse(job.is_outdated_bom)

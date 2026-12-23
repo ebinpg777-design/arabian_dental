@@ -226,3 +226,36 @@ class TestOptionalSteps(TransactionCase):
         for later, earlier in zip(steps[1:], steps[:-1]):
             self.assertEqual(later.blocked_by_workorder_ids, earlier, later.name)
             self.assertEqual(later.state, 'blocked', later.name)
+
+    # ------------------------------------------------ steps added on the floor
+    def test_steps_added_to_a_job_on_the_floor_are_asked_about(self):
+        """(client, 2026-12-23: all three wherever a job is designed) A zirconia job
+        designed already and waiting at Milling gets Model Creation and Printing
+        behind Milling - and Milling's hand-on asks about them."""
+        from ..models.mrp_workorder import OptionalStepsQuestion
+        ref = lambda x: self.env.ref('lab_masters.%s' % x)      # noqa: E731
+        scanning, designing, milling, sintering = (
+            ref(x) for x in ('wc_scanning', 'wc_designing', 'wc_milling', 'wc_sintering'))
+        creation, printing = ref('wc_model_creation'), ref('wc_resin_printing')
+        (milling | creation | printing).write({'optional_step': True})
+        mo = self._job(self._bom([scanning, designing, milling, sintering]))
+        self._step(mo, designing).write({'state': 'done'})
+        Loader = self.env['lab.masters.loader']
+        Loader._floor_add_optional_steps()
+        self.assertFalse(Loader.add_open_optional_steps(productions=mo))
+        self.assertEqual(self._steps(mo).mapped('workcenter_id.id'),
+                         [scanning.id, designing.id, milling.id, creation.id, printing.id, sintering.id])
+        mill = self._on_bench(self._step(mo, milling))
+        self.assertEqual(mill._lab_optional_after().mapped('workcenter_id.id'), [creation.id, printing.id])
+        with self.assertRaises(OptionalStepsQuestion):
+            mill.with_context(lab_ask_optional=True).action_station_handover()
+        # no model wanted: straight to the furnace, which waits for Milling alone
+        keep, skip = mill._lab_choose_optional([])
+        self.assertFalse(keep)
+        self.assertEqual(skip.mapped('workcenter_id.id'), [creation.id, printing.id])
+        furnace = self._step(mo, sintering)
+        self.assertEqual(furnace.blocked_by_workorder_ids, mill)
+        self.assertEqual(furnace.state, 'blocked')
+        # and a job that said no is not given the steps a second time
+        self.assertFalse(Loader.add_open_optional_steps(productions=mo))
+        self.assertEqual(len(self._steps(mo)), 6)

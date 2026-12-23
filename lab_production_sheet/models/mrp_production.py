@@ -227,7 +227,9 @@ class MrpProduction(models.Model):
         ref = lambda xmlid: self.env.ref(xmlid, raise_if_not_found=False)  # noqa: E731
         ceramic, metal = ref('lab_masters.dept_ceramic'), ref('lab_masters.dept_metal')
         cadcam = ref('lab_masters.dept_cadcam')
-        printing, milling = ref('lab_masters.wc_resin_printing'), ref('lab_masters.wc_milling')
+        # "Zirconia" is the furnace: Milling stands on every designed job until the
+        # bench says it is not needed (lab_masters, 2026-12-19), so it tells nothing
+        printing, furnace = ref('lab_masters.wc_resin_printing'), ref('lab_masters.wc_sintering')
         benches = steps.workcenter_id
         has_metal = bool(metal and metal in benches.department_id)
         materials = self._lab_sheet_materials()
@@ -242,7 +244,7 @@ class MrpProduction(models.Model):
                 elif cadcam and department == cadcam:
                     subtitle = ' / '.join(filter(None, [
                         printing and printing in benches and _('3D'),
-                        milling and milling in benches and _('Zirconia')]))
+                        furnace and furnace in benches and _('Zirconia')]))
                 sections.append({
                     'department_id': department.id,
                     'title': (department.name or _('Production')).upper(),
