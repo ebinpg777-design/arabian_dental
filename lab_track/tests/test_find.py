@@ -285,6 +285,68 @@ class TestFind(TransactionCase):
         self.assertEqual(ahead, ['In production', 'Ready', 'Out for delivery',
                                  'Delivered', 'Invoiced'])
 
+    # ------------------------------------------------------- reworks and trials
+    def _handed_over(self, order):
+        return self.env['lab.delivery'].create({
+            'sale_order_id': order.id, 'direction': 'out', 'state': 'delivered',
+            'delivered_datetime': fields.Datetime.now()})
+
+    def test_a_rework_or_a_trial_is_not_waited_on_for_a_bill(self):
+        """They are never billed: "Invoiced" still to come would stand there for good."""
+        rework = self._order('rework', [('15', False)], is_rework=True)
+        trial = self._order('trial', [('15', False)], is_trial=True)
+        for order in (rework, trial):
+            data = self.Track.get_work(order.id)
+            ahead = [e['label'] for e in data['timeline'] if e.get('todo')]
+            self.assertEqual(ahead, ['In production', 'Ready', 'Out for delivery', 'Delivered'])
+            self.assertTrue(data['order']['no_bill'])
+        self.assertTrue(self.Track.get_work(trial.id)['order']['is_trial'])
+        self.assertFalse(self.Track.get_work(self.front.id)['order']['no_bill'])
+
+    def test_a_delivered_rework_is_finished_work(self):
+        """A bill closes an order; a rework or a trial never gets one, so the hand-over
+        does. An ordinary order that was handed over is still owed its bill."""
+        rework = self._order('rework', [('15', False)], is_rework=True)
+        trial = self._order('trial', [('15', False)], is_trial=True)
+        open_work = lambda: self._ids({'period': 'open'})
+        self.assertTrue({rework.id, trial.id, self.front.id} <= open_work())
+        for order in (rework, trial, self.front):
+            self._handed_over(order)
+        still = open_work()
+        self.assertNotIn(rework.id, still)
+        self.assertNotIn(trial.id, still)
+        self.assertIn(self.front.id, still, "delivered and not billed is still open on the books")
+        self.assertIn(rework.id, self._ids({'period': 'all'}), "finished, not gone")
+        self.assertEqual(self.Track.get_work(rework.id)['now']['stage'], 'delivered')
+        self.assertFalse([e for e in self.Track.get_work(rework.id)['timeline'] if e.get('todo')],
+                         "nothing is ahead of a delivered rework")
+
+    def test_work_that_left_the_lab_stands_at_no_bench(self):
+        """A step nobody scanned on the way out is not where the case is."""
+        bench = self.env['mrp.workcenter'].create({'name': 'Qzfind Cutting'})
+        job = self._job(self.front)
+        job.action_confirm()
+        self.env['mrp.workorder'].create({
+            'name': 'Cutting', 'production_id': job.id, 'workcenter_id': bench.id})
+        data = self.Track.get_work(self.front.id)
+        self.assertTrue(data['standing'])
+        self.assertFalse(data['left_lab'])
+        self._handed_over(self.front)
+        data = self.Track.get_work(self.front.id)
+        self.assertEqual(data['now']['stage'], 'delivered')
+        self.assertTrue(data['left_lab'])
+        self.assertEqual(data['standing'], [])
+        self.assertEqual([e['label'] for e in data['timeline'] if e.get('todo')], ['Invoiced'])
+
+    def test_the_hand_over_is_read_without_delivery_rights(self):
+        rework = self._order('rework', [('15', False)], is_rework=True, user_id=self.staff.id)
+        self._handed_over(rework)
+        with self.assertRaises(AccessError):
+            self.env['lab.delivery'].with_user(self.staff).check_access('read')
+        Track = self.Track.with_user(self.staff)
+        self.assertNotIn(rework.id, self._ids({'period': 'open'}, Track))
+        self.assertIn(rework.id, self._ids({'period': 'all'}, Track))
+
     def test_a_cancelled_case_ends_there(self):
         self.lower._action_cancel()
         timeline = self.Track.get_work(self.lower.id)['timeline']

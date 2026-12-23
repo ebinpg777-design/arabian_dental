@@ -26,6 +26,8 @@ PAYMENT_ROWS = 8
 # The two pieces of a case sold as Upper & Lower, said the short way the
 # lab says them. (client, 2026-09-12)
 ARCH_SHORT = {'upper': 'U', 'lower': 'L'}
+# The stages at which the work is no longer in the lab (`lab.route.orders.STAGES`).
+LEFT_THE_LAB = ('out', 'delivered', 'billed')
 
 
 class LabTrack(models.AbstractModel):
@@ -236,7 +238,11 @@ class LabTrack(models.AbstractModel):
         # where the work stands this minute, said in one sentence.
         # (client, 2026-12-22)
         case = self._case(o)
-        standing = self._standing(o)
+        # Work that has left the lab stands at no bench, whatever its job says: a
+        # step nobody scanned on the way out read "waiting here, 8 days" right
+        # under "Delivered". (client, 2026-12-23)
+        left_lab = case['stage'] in LEFT_THE_LAB
+        standing = [] if left_lab else self._standing(o)
         deliveries = self._deliveries(o)
 
         return {
@@ -261,6 +267,9 @@ class LabTrack(models.AbstractModel):
                 'date': self._stamp(o.date_order, '%d %b %Y %H:%M'),
                 'priority': o.priority,
                 'is_rework': o.is_rework,
+                'is_trial': bool('is_trial' in o._fields and o.is_trial),
+                # No price and no bill to wait for: the page says so instead of "0".
+                'no_bill': self._never_billed(o),
                 # Taken back to draft to be amended, with its jobs going on: said, or
                 # "Quotation" beside a case on the benches reads as a mistake.
                 'amending': bool('lab_amending' in o._fields and o.lab_amending),
@@ -281,6 +290,7 @@ class LabTrack(models.AbstractModel):
             'case': case,
             'now': self._now(o, case, standing, deliveries),
             'standing': standing,
+            'left_lab': left_lab,
             'notes': self._notes(o),
             'timeline': self._timeline(o),
             'productions': self._productions(o),
@@ -441,22 +451,28 @@ class LabTrack(models.AbstractModel):
         if o.state == 'cancel':
             return [{'icon': 'fa-ban', 'label': _('Cancelled'), 'when': '',
                      'done': True, 'detail': '', 'stopped': True}]
+        boxes = o.delivery_ids.filtered(lambda d: d.state != 'cancel' and d.direction == 'out')
+        delivered = any(d.delivered_datetime for d in boxes)
+        out = delivered or any(d.out_datetime for d in boxes)
         ahead = []
         if o.state not in ('sale', 'done'):
             ahead.append(('fa-handshake-o', _('Confirmed')))
-        if not started:
-            ahead.append(('fa-cogs', _('In production')))
-        if not made:
-            ahead.append(('fa-check-square-o', _('Ready')))
-        boxes = o.delivery_ids.filtered(lambda d: d.state != 'cancel' and d.direction == 'out')
-        delivered = any(d.delivered_datetime for d in boxes)
+        # Once the work has left the lab, a bench step nobody scanned is behind it,
+        # not ahead: "In production" to come after "Delivered" reads as nonsense.
+        if not (out or invoiced):
+            if not started:
+                ahead.append(('fa-cogs', _('In production')))
+            if not made:
+                ahead.append(('fa-check-square-o', _('Ready')))
         # Not every route's boxes go through the delivery desk: once the case is
         # billed with no box on record, "to be delivered" would stand there for good.
         if not delivered and not invoiced:
-            if not any(d.out_datetime for d in boxes):
+            if not out:
                 ahead.append(('fa-truck', _('Out for delivery')))
             ahead.append(('fa-flag-checkered', _('Delivered')))
-        if not invoiced:
+        # A rework or a trial is never billed: its journey ends at the doctor's door,
+        # and "Invoiced" still to come would be waited for in vain.
+        if not invoiced and not self._never_billed(o):
             ahead.append(('fa-file-text-o', _('Invoiced')))
         return [{'icon': icon, 'label': label, 'when': '', 'done': False,
                  'detail': '', 'todo': True} for icon, label in ahead]

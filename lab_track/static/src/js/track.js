@@ -881,6 +881,9 @@ export class LabTrack extends Component {
      */
     chains(mo) {
         const standing = (this.state.data && this.state.data.standing) || [];
+        // Once the work has left the lab no step is "where it stands": the ones
+        // nobody scanned are shown as not done, and the card says why.
+        const gone = !!(this.state.data && this.state.data.left_lab);
         const groups = [];
         for (const wo of mo.workorders) {
             let group = groups.find((g) => g.arch === wo.arch);
@@ -895,7 +898,7 @@ export class LabTrack extends Component {
             // Where the piece stands: its first step not finished. The steps after
             // it have not been reached, and say nothing but their name - "Blocked,
             // here 8 days" on a bench the work has never seen was noise.
-            const current = !done && wo.state !== "cancel" && !group.open;
+            const current = !gone && !done && wo.state !== "cancel" && !group.open;
             if (current) {
                 group.open = true;
             }
@@ -923,6 +926,13 @@ export class LabTrack extends Component {
     }
 
     /** What a step says under its name: the bench's word once the work is there. */
+    /** The work has left the lab with bench steps nobody scanned. */
+    get leftUnscanned() {
+        const data = this.state.data;
+        return !!data && !!data.left_lab && data.productions.some((mo) =>
+            mo.workorders.some((wo) => !["done", "cancel"].includes(wo.state)));
+    }
+
     stepWords(step) {
         if (!step.reached) {
             return "";

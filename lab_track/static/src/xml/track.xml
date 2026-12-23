@@ -547,7 +547,12 @@
                         <span t-if="this.dueWords(this.state.data.case)" class="o_trk_duebox_w"
                               t-out="this.dueWords(this.state.data.case)"/>
                     </div>
-                    <div t-if="this.state.data.money" class="o_trk_amount">
+                    <!-- A rework or a trial carries no price: "0" beside it reads as a
+                         mistake, so the page says what it is instead. -->
+                    <div t-if="this.order.no_bill" class="o_trk_nobill">
+                        <i class="fa fa-ban me-1"/>No charge
+                    </div>
+                    <div t-elif="this.state.data.money" class="o_trk_amount">
                         <t t-out="this.order.currency"/><t t-out="this.order.amount.toLocaleString()"/>
                     </div>
                     <div class="o_trk_actions">
@@ -661,6 +666,10 @@
                 <!-- Production, step by step -->
                 <section class="o_trk_card o_trk_wide">
                     <h5><i class="fa fa-cogs me-2"/>In the lab</h5>
+                    <div t-if="this.leftUnscanned" class="o_trk_left_note">
+                        <i class="fa fa-info-circle me-1"/>This work has left the lab.
+                        The steps in grey were not scanned at the benches.
+                    </div>
                     <div t-if="!this.state.data.productions.length" class="o_trk_empty">
                         Not in production yet.
                     </div>
@@ -842,7 +851,11 @@
                 <!-- Money -->
                 <section t-if="this.state.data.money" class="o_trk_card">
                     <h5><i class="fa fa-inr me-2"/>Invoicing</h5>
-                    <div t-if="!this.state.data.invoices.length" class="o_trk_empty">
+                    <div t-if="!this.state.data.invoices.length and this.order.no_bill" class="o_trk_empty">
+                        <t t-if="this.order.is_trial">A trial is not billed.</t>
+                        <t t-else="">A rework is not billed.</t>
+                    </div>
+                    <div t-elif="!this.state.data.invoices.length" class="o_trk_empty">
                         Not invoiced yet.
                     </div>
                     <div t-foreach="this.state.data.invoices" t-as="i" t-key="i.id" class="o_trk_row">

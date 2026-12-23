@@ -190,9 +190,33 @@ class LabTrackFind(models.AbstractModel):
 
     @api.model
     def _open_domain(self):
-        """Still open on the books: not confirmed yet, or confirmed and not billed."""
+        """Still open: not confirmed yet, or confirmed and not finished.
+
+        An order is finished when it is billed. A rework or a trial never is
+        (`_never_billed_domain`), so the bill cannot be what closes it: it is
+        finished once it is delivered. Without this every delivered rework stood
+        in the open work, and among the late ones, for good."""
+        # `any!`: the reader's right to the order was settled by the search itself;
+        # whether its box was handed over is read whatever their delivery rights.
+        delivered = Domain('delivery_ids', 'any!', Domain('direction', '=', 'out')
+                           & Domain('state', '=', 'delivered'))
+        confirmed = Domain('state', 'in', ('sale', 'done')) & Domain('invoice_status', '!=', 'invoiced')
         return Domain('state', 'in', ('draft', 'sent')) | (
-            Domain('state', 'in', ('sale', 'done')) & Domain('invoice_status', '!=', 'invoiced'))
+            confirmed & ~(self._never_billed_domain() & delivered))
+
+    @api.model
+    def _never_billed_domain(self):
+        """Reworks and trials: made again, or sent to be tried in, at no charge.
+        "Reworks and trials are no need to be invoiced" (client, 2026-12-23), so
+        nothing on this screen waits for a bill on them."""
+        domain = Domain('is_rework', '=', True)
+        if 'is_trial' in self.env['sale.order']._fields:
+            domain |= Domain('is_trial', '=', True)
+        return domain
+
+    @api.model
+    def _never_billed(self, order):
+        return bool(order.is_rework or ('is_trial' in order._fields and order.is_trial))
 
     @api.model
     def _find_period(self, c):

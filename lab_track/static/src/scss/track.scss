@@ -108,6 +108,9 @@ $trk-line:    rgba(10, 53, 66, .10);
         &:disabled { opacity: .6; }
     }
     .o_trk_amount { font-size: 1.5rem; font-weight: 800; color: $trk-primary; }
+    .o_trk_nobill { font-size: .8rem; font-weight: 700; color: $trk-muted; white-space: nowrap; }
+    .o_trk_left_note { font-size: .8rem; color: $trk-muted; background: rgba(10, 53, 66, .05);
+        border-radius: .4rem; padding: .35rem .6rem; margin-bottom: .6rem; }
     .o_trk_badges { display: flex; gap: .35rem; justify-content: flex-end; flex-wrap: wrap; margin-top: .4rem; }
 
     .o_trk_progress {

@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 {
     'name': 'Lab Track a Work',
-    'version': '20.0.1.8.1',
+    'version': '20.0.1.8.2',
     'summary': "Find a case by number, name, teeth, bench or due date, and see everything about it on one screen (R18)",
     'description': """
 Track a Work
