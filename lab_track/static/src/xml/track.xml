@@ -387,12 +387,26 @@
                     </select>
                 </label>
             </div>
-            <!-- One tap narrows the list to a stage; the number is how many are there. -->
+            <!-- One tap narrows the list to a stage; the number is how many are there.
+                 A chip is white until it is pressed; pressed, it fills with its stage's
+                 colour and takes a tick, so what the list is narrowed to reads at a
+                 glance. "All" is the pressed one while no stage is picked. -->
             <div class="o_trk_filters" t-if="this.stageChips.length">
+                <span class="o_trk_filters_label">Stage</span>
+                <button class="o_trk_filter o_trk_filter_all"
+                        t-att-class="{ o_trk_filter_on: !this.stagesPicked }"
+                        t-att-aria-pressed="this.stagesPicked ? 'false' : 'true'"
+                        t-on-click="() => this.clearStages()">
+                    <i t-if="!this.stagesPicked" class="fa fa-check"/>
+                    <span>All</span><b t-out="this.stageTotal"/>
+                </button>
                 <button t-foreach="this.stageChips" t-as="stage" t-key="stage.key"
                         class="o_trk_filter" t-att-class="this.stageChipClass(stage)"
+                        t-att-aria-pressed="stage.on ? 'true' : 'false'"
                         t-on-click="() => this.toggleStage(stage.key)">
-                    <t t-out="stage.label"/><b class="ms-1" t-out="stage.count"/>
+                    <i t-if="stage.on" class="fa fa-check"/>
+                    <span t-else="" class="o_trk_filter_dot"/>
+                    <span t-out="stage.label"/><b t-out="stage.count"/>
                 </button>
             </div>
             <div t-if="this.state.results.capped" class="o_trk_res_capped">

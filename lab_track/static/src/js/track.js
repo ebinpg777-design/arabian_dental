@@ -351,6 +351,15 @@ export class LabTrack extends Component {
         return this.refind();
     }
 
+    /** The "All" chip: back to every stage. */
+    clearStages() {
+        if (!this.state.f.stages.length) {
+            return;
+        }
+        this.state.f.stages = [];
+        return this.refind();
+    }
+
     toggleFlag(key) {
         this.toggleIn(this.state.f.flags, key);
         return this.refind();
@@ -438,6 +447,16 @@ export class LabTrack extends Component {
                 on: pressed.includes(stage.key),
             }))
             .filter((stage) => stage.count || stage.on);
+    }
+
+    get stagesPicked() {
+        return this.state.f.stages.length > 0;
+    }
+
+    /** What the list holds before a stage is picked - the number on the "All" chip. */
+    get stageTotal() {
+        const counts = (this.state.results && this.state.results.counts) || {};
+        return Object.values(counts).reduce((sum, count) => sum + count, 0);
     }
 
     /** What is narrowing the list, as pills that can each be taken off. */

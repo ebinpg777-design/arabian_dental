@@ -287,13 +287,39 @@ $trk-line:    rgba(10, 53, 66, .10);
 // Live search: stage filter chips (2026-08-24)
 // ---------------------------------------------------------------------------
 .o_trk {
-    .o_trk_filters { display: flex; flex-wrap: wrap; gap: .35rem; margin: .1rem 0 .5rem; }
-    .o_trk_filter { border: 1px solid transparent; border-radius: 999px;
-        padding: .18rem .7rem; font-size: .78rem; font-weight: 600;
+    .o_trk_filters { display: flex; flex-wrap: wrap; align-items: center; gap: .35rem; margin: .1rem 0 .5rem; }
+    .o_trk_filters_label { font-size: .68rem; font-weight: 700; letter-spacing: .05em;
+        text-transform: uppercase; color: $trk-muted; margin-right: .1rem; }
+    // Off and on must not be told apart by a border alone (2026-12-23: a tinted chip
+    // with an outline read the same as a tinted chip without one). Off is a white
+    // chip with a dot of the stage's colour; on is the chip filled with that colour,
+    // white letters and a tick.
+    button.o_trk_filter {
+        --trk-stage: #{$trk-muted};
+        display: inline-flex; align-items: center; gap: .35rem;
+        border: 1px solid rgba(10, 53, 66, .2); border-radius: 999px;
+        background: #fff; color: $trk-deep;
+        padding: .2rem .7rem; font-size: .78rem; font-weight: 600; line-height: 1.35;
         cursor: pointer;
-        b { font-variant-numeric: tabular-nums; }
-        &.o_trk_filter_on { border-color: currentColor; box-shadow: inset 0 0 0 1px currentColor; }
-        &:hover { filter: brightness(.96); } }
+        b { font-variant-numeric: tabular-nums; color: $trk-muted; }
+        .fa { font-size: .68rem; }
+        .o_trk_filter_dot { flex: none; width: .5rem; height: .5rem; border-radius: 50%;
+            background: var(--trk-stage); }
+        &:hover { border-color: var(--trk-stage); }
+        &.o_trk_filter_on {
+            background: var(--trk-stage); border-color: var(--trk-stage); color: #fff;
+            b { color: #fff; }
+        }
+        &.o_trk_filter_all      { --trk-stage: #{$trk-deep}; }
+        &.o_trk_stage_registered { --trk-stage: #{$trk-muted}; }
+        &.o_trk_stage_waiting   { --trk-stage: #{darken($trk-warn, 18%)}; }
+        &.o_trk_stage_lab       { --trk-stage: #{$trk-accent}; }
+        &.o_trk_stage_ready     { --trk-stage: #{darken($trk-ok, 6%)}; }
+        &.o_trk_stage_sent      { --trk-stage: #{$trk-primary}; }
+        &.o_trk_stage_billed    { --trk-stage: #{lighten($trk-deep, 12%)}; }
+        &.o_trk_stage_delivered { --trk-stage: #{darken($trk-ok, 14%)}; }
+        &.o_trk_stage_cancel    { --trk-stage: #{$trk-danger}; }
+    }
     // Receipts sit under the invoices they cannot be tied to, so they are set apart
     // rather than listed as if they were payments OF those invoices.
     .o_trk_pay {
@@ -585,10 +611,13 @@ html .o_web_client > .o_action_manager > .o_action.o_trk {
     .o_trk_chart_quick { display: flex; flex-wrap: wrap; align-items: center; gap: .35rem; margin-top: .6rem; }
     .o_trk_chart_sep { width: 1px; height: 1.2rem; background: $trk-line; margin: 0 .2rem; }
     .o_trk_pick {
-        border: 1px solid $trk-line; border-radius: 999px; background: #fff; color: $trk-deep;
+        border: 1px solid rgba(10, 53, 66, .2); border-radius: 999px; background: #fff; color: $trk-deep;
         padding: .2rem .7rem; font-size: .78rem; font-weight: 600;
         &:hover { border-color: $trk-primary; }
         &.o_trk_pick_on { background: $trk-primary; border-color: $trk-primary; color: #fff; }
+        // The same tick the stage chips take, so "on" reads the same everywhere.
+        &.o_trk_pick_on::before { content: "\f00c"; font-family: FontAwesome; font-weight: 400;
+            font-size: .68rem; margin-right: .3rem; }
     }
     // The case's own chart: the same cross, smaller, nothing to press.
     .o_trk_chart_ro {
