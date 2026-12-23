@@ -243,6 +243,108 @@ class TestFieldwork(TransactionCase):
         self.assertEqual(trip.state, 'draft')
         self.assertFalse(trip.approved_by, "a claim back in draft is unsigned")
 
+    def _road_trip(self):
+        return self.env['lab.trip'].create({
+            'user_id': self.exec_user.id, 'odo_start': 12820.0, 'odo_end': 12934.7,
+            'state': 'open'})
+
+    def test_an_executive_takes_back_their_own_cancel(self):
+        """Cancel pressed when End the Day was meant left the executive with no
+        way back. Reset puts the day back On the Road, readings and all.
+        (client, 2026-12-23: "reset button is not showing to executives")"""
+        self.env['ir.config_parameter'].set_str('lab_fieldwork.require_odo_photo', 'False')
+        trip = self._road_trip().with_user(self.exec_user)
+        self.assertFalse(trip.can_reset, "no Reset while the day is on the road")
+        trip.action_cancel()
+        self.assertEqual((trip.state, trip.cancelled_by, trip.cancelled_from),
+                         ('cancel', self.exec_user, 'open'))
+        trip.invalidate_recordset(['can_reset'])
+        self.assertTrue(trip.can_reset)
+        trip.action_reset()
+        self.assertEqual(trip.state, 'open')
+        self.assertEqual((trip.odo_start, trip.odo_end), (12820.0, 12934.7))
+        self.assertFalse(trip.cancelled_by or trip.cancelled_from)
+        trip.action_close()
+        self.assertEqual(trip.state, 'closed')
+        self.assertAlmostEqual(trip.distance, 114.7, places=2)
+
+    def test_a_day_cancelled_before_it_started_comes_back_not_started(self):
+        trip = self.env['lab.trip'].create({'user_id': self.exec_user.id}).with_user(self.exec_user)
+        trip.action_cancel()
+        trip.action_reset()
+        self.assertEqual(trip.state, 'draft')
+
+    def test_a_managers_cancel_stays_the_managers(self):
+        trip = self._road_trip()
+        trip.with_user(self.manager).action_cancel()
+        mine = trip.with_user(self.exec_user)
+        self.assertFalse(mine.can_reset)
+        with self.assertRaises(UserError):
+            mine.action_reset()
+        with self.assertRaises(UserError):
+            mine.write({'state': 'open'})
+        self.assertEqual(trip.state, 'cancel')
+        self.assertTrue(trip.with_user(self.manager).can_reset)
+        trip.with_user(self.manager).action_reset()
+        self.assertEqual(trip.state, 'open')
+
+    def test_another_executive_cannot_take_back_a_cancel(self):
+        trip = self._road_trip()
+        trip.with_user(self.exec_user).action_cancel()
+        # what the record rules hide from them, the rule refuses as well
+        trip.sudo().user_id = self.other_user
+        with self.assertRaises(UserError):
+            trip.with_user(self.other_user).action_reset()
+
+    def test_a_cancelled_approved_claim_comes_back_to_be_approved_again(self):
+        trip = self.env['lab.trip'].create({
+            'user_id': self.exec_user.id, 'odo_start': 1000.0, 'odo_end': 1042.0,
+            'state': 'closed'})
+        trip.with_user(self.manager).action_approve()
+        trip.with_user(self.manager).action_cancel()
+        self.assertEqual(trip.cancelled_from, 'approved')
+        with self.assertRaises(UserError):
+            trip.with_user(self.exec_user).action_reset()
+        trip.with_user(self.manager).action_reset()
+        self.assertEqual(trip.state, 'closed')
+        self.assertFalse(trip.approved_by)
+
+    def test_a_submitted_claim_cannot_be_moved_by_writing_its_state(self):
+        """The buttons checked who may undo a claim; a plain write of the state
+        stepped around them."""
+        trip = self.env['lab.trip'].create({
+            'user_id': self.exec_user.id, 'odo_start': 1000.0, 'odo_end': 1042.0,
+            'state': 'closed'})
+        mine = trip.with_user(self.exec_user)
+        for state in ('draft', 'open', 'cancel'):
+            with self.assertRaises(UserError):
+                mine.write({'state': state})
+        with self.assertRaises(UserError):
+            mine.write({'cancelled_by': self.exec_user.id, 'cancelled_from': 'open'})
+        self.assertEqual(trip.state, 'closed')
+
+    def test_who_cancelled_the_old_trips_is_read_from_their_chatter(self):
+        if 'mail.tracking.value' not in self.env:
+            # the live server has it; run this on a copy of live to see it pass
+            self.skipTest("mail_tracking is not installed: no chatter values to read")
+        trip = self._road_trip()
+        # a record made in the same unsaved transaction is not tracked: the trip
+        # is made in the morning and cancelled later
+        self.env.flush_all()
+        self.env.cr.precommit.run()
+        trip.with_user(self.exec_user).action_cancel()
+        self.env.flush_all()
+        self.env.cr.precommit.run()
+        # as a trip cancelled before the two fields existed
+        self.env.cr.execute(
+            "UPDATE lab_trip SET cancelled_by = NULL, cancelled_from = NULL WHERE id = %s",
+            [trip.id])
+        trip.invalidate_recordset()
+        self.assertEqual(self.env['lab.trip']._fill_cancelled_from_tracking(), 1)
+        self.assertEqual((trip.cancelled_by, trip.cancelled_from), (self.exec_user, 'open'))
+        trip.with_user(self.exec_user).action_reset()
+        self.assertEqual(trip.state, 'open')
+
     # ------------------------------------------------------------------ targets
     def test_achievement_is_measured_not_typed(self):
         product = self.env['product.product'].create({'name': 'Plate', 'list_price': 50.0})

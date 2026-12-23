@@ -16,11 +16,14 @@
                     <button name="action_reject" type="object" string="Send Back"
                             invisible="state != 'closed'"
                             groups="lab_fieldwork.group_fieldwork_manager"/>
+                    <!-- Asked first: a day was cancelled minutes after its closing
+                         reading went in, when End the Day was meant. -->
                     <button name="action_cancel" type="object" string="Cancel"
-                            invisible="state in ('approved', 'cancel')"/>
+                            invisible="state in ('approved', 'cancel')"
+                            confirm="Cancel this day's travel? Nothing is claimed for a cancelled trip. To finish the day, press End the Day instead."/>
+                    <field name="can_reset" invisible="1"/>
                     <button name="action_reset" type="object" string="Reset"
-                            invisible="state == 'draft'"
-                            groups="lab_fieldwork.group_fieldwork_manager"/>
+                            invisible="not can_reset"/>
                     <field name="state" widget="statusbar"
                            statusbar_visible="draft,open,closed,approved"/>
                 </header>

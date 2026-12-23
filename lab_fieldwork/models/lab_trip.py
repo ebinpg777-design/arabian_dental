@@ -71,6 +71,15 @@ class LabTrip(models.Model):
                                       currency_field='currency_id')
     can_edit_rate = fields.Boolean(compute='_compute_can_edit_rate')
     approved_by = fields.Many2one('res.users', readonly=True, copy=False)
+    # Who pressed Cancel and where the trip stood then. An executive may take back
+    # their own Cancel, and Reset puts the trip back where it was: a day cancelled
+    # On the Road comes back On the Road with both readings, needing only End the
+    # Day. (client, 2026-12-23: "reset button is not showing to executives")
+    cancelled_by = fields.Many2one('res.users', readonly=True, copy=False)
+    cancelled_from = fields.Selection(
+        [('draft', 'Not Started'), ('open', 'On the Road'), ('closed', 'Submitted'),
+         ('approved', 'Approved')], readonly=True, copy=False)
+    can_reset = fields.Boolean(compute='_compute_can_reset')
     company_id = fields.Many2one(
         'res.company', default=lambda self: self.env.company, required=True)
     currency_id = fields.Many2one(related='company_id.currency_id', readonly=True)
@@ -222,6 +231,15 @@ class LabTrip(models.Model):
                 raise UserError(_(
                     "A travel claim is approved by a field work manager, not by the "
                     "person who made the journey."))
+            if 'cancelled_by' in vals or 'cancelled_from' in vals:
+                raise UserError(_("Who cancelled a trip is recorded by the Cancel button."))
+            # The buttons check who may undo a claim; a plain write of `state`
+            # stepped around them, so the same rule stands here.
+            if 'state' in vals and self.filtered(
+                    lambda t: t.state != vals['state'])._undo_needs_manager():
+                raise UserError(_(
+                    "Only a field work manager can change a submitted, approved or "
+                    "manager-cancelled travel claim."))
         return super().write(vals)
 
     def _check_may_approve(self, what):
@@ -255,6 +273,15 @@ class LabTrip(models.Model):
         # not thrown away, and the day's travel still happened.
         self.write({'state': 'open'})
 
+    def _undo_needs_manager(self):
+        """The trips only a manager may move back: submitted, approved, or
+        cancelled by anybody but the executive now asking. The executive's own
+        Cancel, pressed before the day was submitted, is theirs to take back."""
+        user = self.env.user
+        return self.filtered(lambda t: t.state in ('approved', 'closed') or (
+            t.state == 'cancel' and not (
+                t.cancelled_by == user and t.cancelled_from in ('draft', 'open'))))
+
     def _check_may_undo(self, what):
         """Undoing a submitted or signed claim is the approver's call.
 
@@ -262,22 +289,79 @@ class LabTrip(models.Model):
         approved claim back to draft, change the odometer and resubmit - with
         the old approver's name still on it. (2026-09-15)
         """
-        if self.filtered(lambda t: t.state in ('approved', 'closed')):
+        if self._undo_needs_manager():
             self._check_may_approve(what)
+
+    @api.depends('state', 'cancelled_by', 'cancelled_from')
+    @api.depends_context('uid')
+    def _compute_can_reset(self):
+        """Managers reset any trip that has started; an executive sees Reset only
+        on a trip they cancelled themselves."""
+        manager = self.env.user.has_group(self.MANAGER_GROUP)
+        theirs = self.filtered(lambda t: t.state == 'cancel') - self._undo_needs_manager()
+        for trip in self:
+            trip.can_reset = trip.state != 'draft' and (manager or trip in theirs)
 
     def action_cancel(self):
         self._check_may_undo(_('cancel'))
-        self.write({'state': 'cancel'})
+        todo = self.filtered(lambda t: t.state != 'cancel')
+        for state in set(todo.mapped('state')):
+            # sudo: the write guard keeps these two fields from everyone else
+            todo.filtered(lambda t: t.state == state).sudo().write({
+                'cancelled_by': self.env.user.id, 'cancelled_from': state})
+        todo.write({'state': 'cancel'})
 
     def action_reset(self):
+        """Back to Not Started; a cancelled trip back to where it stood when it
+        was cancelled (an approved one to Submitted, to be approved again)."""
         self._check_may_undo(_('reset'))
-        self.write({'state': 'draft'})
-        # A claim back in draft is unsigned: whoever approved it approved
+        for trip in self:
+            back = trip.cancelled_from if trip.state == 'cancel' else False
+            trip.write({'state': 'closed' if back == 'approved' else back or 'draft'})
+        # A claim moved back is unsigned: whoever approved it approved
         # different readings. sudo, because the write guard refuses the field
         # to an executive resetting a trip that was only ever rejected.
         signed = self.filtered('approved_by')
         if signed:
             signed.sudo().write({'approved_by': False})
+        stamped = self.filtered(lambda t: t.cancelled_by or t.cancelled_from)
+        if stamped:
+            stamped.sudo().write({'cancelled_by': False, 'cancelled_from': False})
+
+    @api.model
+    def _fill_cancelled_from_tracking(self):
+        """Who cancelled the trips cancelled before the two fields existed, and
+        from where, read from the state change in each trip's chatter. A trip whose
+        change cannot be read is left blank, and only a manager may reset it.
+
+        In Odoo 20 the changes are kept only while the optional `mail_tracking`
+        module is installed (it is on the live server); without it there is
+        nothing to read."""
+        if 'mail.tracking.value' not in self.env:
+            return 0
+        self.env.flush_all()
+        self.env.cr.execute("""
+            UPDATE lab_trip t
+               SET cancelled_by = u.id,
+                   cancelled_from = CASE last.old_label
+                       WHEN 'Not Started' THEN 'draft' WHEN 'On the Road' THEN 'open'
+                       WHEN 'Submitted' THEN 'closed' WHEN 'Approved' THEN 'approved' END
+              FROM (SELECT DISTINCT ON (m.res_id) m.res_id, m.author_id,
+                           v.old_value_char AS old_label
+                      FROM mail_message m
+                      JOIN mail_tracking_value v ON v.mail_message_id = m.id
+                      JOIN ir_model_fields f ON f.id = v.field_id
+                     WHERE m.model = 'lab.trip' AND f.model = 'lab.trip'
+                       AND f.name = 'state' AND v.new_value_char = 'Cancelled'
+                     ORDER BY m.res_id, m.id DESC) last
+              JOIN res_users u ON u.partner_id = last.author_id
+             WHERE t.id = last.res_id AND t.state = 'cancel'
+               AND t.cancelled_by IS NULL AND t.cancelled_from IS NULL
+               AND last.old_label IN ('Not Started', 'On the Road', 'Submitted', 'Approved')
+        """)
+        filled = self.env.cr.rowcount
+        self.invalidate_model(['cancelled_by', 'cancelled_from'])
+        return filled
 
     def action_view_visits(self):
         self.ensure_one()
