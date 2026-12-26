@@ -6,7 +6,6 @@ import { browser } from "@web/core/browser/browser";
 import { _t } from "@web/core/l10n/translation";
 
 const TOGETHER_KEY = "lab_station_together";
-const KEEP_KEY = "lab_station_keep";
 
 /** A remembered yes/no. A bench browser may refuse storage; then it is simply no. */
 function recall(key) {
@@ -41,6 +40,11 @@ function remember(key, value) {
  * tiles into ticks, the groups the bench lately worked in are one tap each, and
  * "Keep for the next scans" stops the same question being asked for every card
  * in the tray. One person is still one tap. (client, 2026-11-25)
+ *
+ * "Keep" is offered for a tray only, and starts unticked every time. It used to
+ * be remembered on the phone, so once ticked every answer quietly became the
+ * person all later scans went to - a single job's answer included.
+ * (client, 2026-12-26)
  */
 export class DoingItDialog extends Component {
     static template = "lab_workcenter_scan.DoingItDialog";
@@ -63,7 +67,7 @@ export class DoingItDialog extends Component {
         count: t.number().optional(),   // 'bulk': how many jobs
         teams: t.array().optional(),    // [{ids, names}] — groups lately worked in here
         preset: t.array().optional(),   // ids already chosen (the team being scanned for)
-        canKeep: t.boolean().optional(),// offer "Keep for the next scans"
+        canKeep: t.boolean().optional(),// offer "Keep for the next scans" (a tray only)
         canClear: t.boolean().optional(),// 'give': offer to take the job back from them
         onPick: t.function(),       // async (userIds, keep) => void
     });
@@ -80,7 +84,7 @@ export class DoingItDialog extends Component {
             together: this.allowsTeam && (preset.length > 1 || recall(TOGETHER_KEY)),
             // In the order they were tapped: the first is the job's technician.
             selected: preset,
-            keep: this.isTeamSetup || (!!this.props.canKeep && recall(KEEP_KEY)),
+            keep: this.isTeamSetup,
         });
         // 1..9 on a keyboard bench picks that tile; Enter gives the job to the
         // people ticked; Escape is the dialog's own.
@@ -245,7 +249,6 @@ export class DoingItDialog extends Component {
 
     setKeep(on) {
         this.state.keep = on;
-        remember(KEEP_KEY, on);
     }
 
     pickTeam(team) {

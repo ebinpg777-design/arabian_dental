@@ -3,6 +3,7 @@ from . import test_workcenter_scan
 from . import test_redo_and_report
 from . import test_production_to_close
 from . import test_finisher_popup
+from . import test_tray_scanning
 from . import test_stale_page
 from . import test_work_target
 from . import test_browser_domains

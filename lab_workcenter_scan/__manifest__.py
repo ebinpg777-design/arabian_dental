@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 {
     'name': 'Lab Work Centre Scanning',
-    'version': '20.0.4.7.1',
+    'version': '20.0.4.7.2',
     'summary': 'Move a work order to another work centre by scanning the station QR code',
     'description': """
 Work Centre Scanning
@@ -100,6 +100,7 @@ typing on a shared terminal.
         ],
         'web.assets_tests': [
             'lab_workcenter_scan/static/tests/tours/finisher_popup.js',
+            'lab_workcenter_scan/static/tests/tours/tray_scanning.js',
         ],
     },
     'post_init_hook': 'post_init_hook',

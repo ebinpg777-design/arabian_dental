@@ -9,6 +9,7 @@ import { user } from "@web/core/user";
 import { useService } from "@web/core/utils/hooks";
 import { scanBarcode } from "@web/core/barcode/barcode_dialog";
 import { isBarcodeScannerSupported } from "@web/core/barcode/barcode_video_scanner";
+import { isMobileOS } from "@web/core/browser/feature_detection";
 import { ConfirmationDialog } from "@web/core/confirmation_dialog/confirmation_dialog";
 import { DoingItDialog } from "@lab_workcenter_scan/js/doing_it_dialog";
 import { WhereDialog } from "@lab_workcenter_scan/js/where_dialog";
@@ -73,9 +74,15 @@ export class LabStation extends Component {
             query: "",
             sort: "oldest",
             // Who the lead is scanning FOR: the people working the tray in hand.
-            // Chosen once, and every scan after it goes to them instead of asking
-            // card by card. Kept on this device, for this bench, for today.
-            // (client, 2026-11-25)
+            // Chosen once, and every card of the tray after it goes to them
+            // instead of asking card by card. (client, 2026-11-25)
+            //
+            // FOR THE TRAY ONLY, AND ONLY WHILE THE BOARD IS OPEN. It used to be
+            // kept on the phone for the whole day: a person chosen for one tray
+            // came back after the app was cleared and took the single jobs
+            // scanned later, without anybody being asked. Now only Scan many (or
+            // a desk's hand scanner) uses it, a single scan ends it, and closing
+            // the app forgets it. (client, 2026-12-26)
             team: [],
             // The board is being read again while it stays on screen.
             refreshing: false,
@@ -97,6 +104,9 @@ export class LabStation extends Component {
             arr: signal.ref(), work: signal.ref(), wait: signal.ref(), done: signal.ref(),
         };
         this.findTimer = null;
+        // The bench the tray people were chosen at: another bench forgets them.
+        this.teamBench = false;
+        this.forgetSavedTeams();
         this.loadSeq = 0;
         onWillStart(() => this.load());
         // A DESK HAS A KEYBOARD, AND OFTEN A HAND SCANNER THAT TYPES. Either one
@@ -483,35 +493,34 @@ export class LabStation extends Component {
     }
 
     // ------------------------------------------------------- who the scans go to
-    /** Where this bench's team is remembered: per person, per bench, on this device. */
-    get teamKey() {
-        const id = this.state.data?.workcenter?.id;
-        return id ? `lab_station_team_${user.userId}_${id}` : null;
-    }
-
-    /** Today, as the device reads it: a team is for a day's trays, not for ever. */
-    get teamDay() {
-        const now = new Date();
-        return `${now.getFullYear()}-${now.getMonth() + 1}-${now.getDate()}`;
+    /**
+     * The tray people this phone used to keep for the day, thrown away. Nothing
+     * reads them any more, and a phone that still holds this morning's choice
+     * should not hold it at all. (client, 2026-12-26)
+     */
+    forgetSavedTeams() {
+        try {
+            const storage = browser.localStorage;
+            for (let i = storage.length - 1; i >= 0; i--) {
+                const key = storage.key(i);
+                if (key && (key.startsWith("lab_station_team_") || key === "lab_station_keep")) {
+                    storage.removeItem(key);
+                }
+            }
+        } catch {
+            // storage refused (a private window): there was nothing kept in it
+        }
     }
 
     /**
-     * The team chosen earlier today at this bench, if its people are still posted
-     * here. Read whenever the board is: the lead may have changed bench, and the
-     * bench its people.
+     * The tray people, checked whenever the board is read: only at the bench they
+     * were chosen at, only a lead's, and only those still posted to it.
      */
     recallTeam() {
-        const key = this.teamKey;
-        let ids = [];
-        if (key && this.state.data?.can_assign) {
-            try {
-                const kept = JSON.parse(browser.localStorage.getItem(key) || "null");
-                if (kept && kept.day === this.teamDay && Array.isArray(kept.ids)) {
-                    ids = kept.ids;
-                }
-            } catch {
-                ids = [];
-            }
+        const data = this.state.data;
+        let ids = this.state.team;
+        if (!data?.can_assign || (data.workcenter?.id || false) !== this.teamBench) {
+            ids = [];
         }
         const here = new Set(this.benchPeople.map((p) => p.id));
         ids = ids.filter((id) => here.has(id));
@@ -522,19 +531,33 @@ export class LabStation extends Component {
 
     setTeam(ids) {
         this.state.team = [...ids];
-        const key = this.teamKey;
-        if (!key) {
+        this.teamBench = this.state.data?.workcenter?.id || false;
+    }
+
+    /**
+     * A single scan: it names its own job, so the tray in hand is over. Said once,
+     * so the strip going away is never a surprise. (client, 2026-12-26: "the scan
+     * tray technician can be cleared in single scanning")
+     */
+    endTray() {
+        if (!this.state.team.length) {
             return;
         }
-        try {
-            if (ids.length) {
-                browser.localStorage.setItem(key, JSON.stringify({ day: this.teamDay, ids }));
-            } else {
-                browser.localStorage.removeItem(key);
-            }
-        } catch {
-            // storage refused (a private window): the team lasts until the page closes
-        }
+        const who = this.teamPeople.map((p) => p.name).join(", ");
+        this.setTeam([]);
+        this.notification.add(
+            _t("Stopped scanning for %s: a single scan asks who did the job.", who),
+            { type: "info" }
+        );
+    }
+
+    /**
+     * Whether a number typed into the box is part of a tray. At a desk it is: the
+     * hand scanner types every card of the tray there. On a phone it is a single
+     * job keyed in by hand, and a tray is Scan many.
+     */
+    get typedIsTray() {
+        return !isMobileOS();
     }
 
     /** The people being scanned for, as the strip shows them. */
@@ -580,8 +603,11 @@ export class LabStation extends Component {
             preset: [...this.state.team],
             onPick: async (userIds) => {
                 this.setTeam(userIds);
+                const who = this.teamPeople.map((p) => p.name).join(", ");
                 this.notification.add(
-                    _t("Scanning for %s.", this.teamPeople.map((p) => p.name).join(", ")),
+                    this.typedIsTray
+                        ? _t("Scanning for %s. A single camera scan still asks who.", who)
+                        : _t("Scan many now goes to %s. A single scan still asks who.", who),
                     { type: "success" }
                 );
             },
@@ -624,6 +650,10 @@ export class LabStation extends Component {
                 this.typedRef()?.focus();
                 return;
             }
+            // One card, not a tray: whoever the tray was for does not get it.
+            if (!keepGoing) {
+                this.endTray();
+            }
             if (!(await this.submitCode(code, keepGoing))) {
                 continue;
             }
@@ -636,9 +666,13 @@ export class LabStation extends Component {
         if (!code || this.state.busy) {
             return;
         }
+        const tray = this.typedIsTray;
+        if (!tray) {
+            this.endTray();
+        }
         this.state.busy = -1;
         try {
-            if (await this.submitCode(code, false)) {
+            if (await this.submitCode(code, false, false, tray)) {
                 this.state.typed = "";
             }
         } finally {
@@ -1223,7 +1257,11 @@ export class LabStation extends Component {
         });
     }
 
-    async submitCode(code, keepGoing, confirmed = false) {
+    /**
+     * `tray`: this card is one of a tray - Scan many, or a desk's hand scanner -
+     * so it goes to the people the tray is for. A single scan never does.
+     */
+    async submitCode(code, keepGoing, confirmed = false, tray = keepGoing) {
         let result;
         try {
             result = await this.orm.call("lab.station", "scan", [
@@ -1231,8 +1269,8 @@ export class LabStation extends Component {
                 this.state.data.workcenter.id,
                 this.state.person,
                 confirmed,
-                // who this scan is for, where the lead has said so
-                this.state.team.length ? [...this.state.team] : false,
+                // who this scan is for, where the lead has said so for the tray
+                tray && this.state.team.length ? [...this.state.team] : false,
             ]);
         } catch (error) {
             this.buzz(false);
@@ -1264,18 +1302,18 @@ export class LabStation extends Component {
                 });
                 return true;
             }
-            return await this.submitCode(result.code || code, keepGoing, true);
+            return await this.submitCode(result.code || code, keepGoing, true, tray);
         }
-        if (result.action === "needs_finisher") {
-            // The second name, at a finishing bench. Same popup, same one tap.
+        if (result.action === "needs_finisher" || result.action === "needs_person") {
+            // Not a refusal: a question. The scan found the job; the popup finishes
+            // it - and at a finishing bench asks the second name the same way.
             this.buzz(true);
-            this.askDoingIt(result);
-            return true;
-        }
-        if (result.action === "needs_person") {
-            // Not a refusal: a question. The scan found the job; the popup finishes it.
-            this.buzz(true);
-            this.askDoingIt(result);
+            const asked = this.askDoingIt(result, tray);
+            if (keepGoing) {
+                // "Scan many": the camera waits for the answer, not on top of it -
+                // the answer may be the people the rest of the tray goes to.
+                await asked;
+            }
             return true;
         }
         // What another module's scan means: a trial waiting for the doctor's
@@ -1567,64 +1605,87 @@ export class LabStation extends Component {
     /**
      * The "who did this?" popup. Picking a tile assigns the job and hands it on in
      * one server call, and the board is whatever comes back.
+     *
+     * `tray`: asked for a card of a tray (Scan many, a desk's hand scanner), and
+     * only then is the answer offered as the people the rest of the tray goes to.
+     * Asked for one job, it names that job and nothing else: an answer kept from a
+     * single scan is how one person's name went on jobs nobody asked about.
+     * (client, 2026-12-26)
+     *
+     * Settles once the popup is closed and any second question it led to (the
+     * finisher) is answered too, so a run of scans can wait for it.
      */
-    askDoingIt(ask) {
+    askDoingIt(ask, tray = false) {
         const job = ask.job;
         const handsOn = ask.stage !== "accepted";
         const isFinisher = ask.stage === "finisher";
-        this.dialog.add(DoingItDialog, {
-            job,
-            people: ask.people || [],
-            canAssign: !!ask.can_assign,
-            message: ask.message,
-            stage: ask.stage || "handover",
-            teams: ask.teams || this.state.data?.recent_teams || [],
-            // The people already being scanned for are ticked: a team that was not
-            // applied (the job was handed on from its card) is one tap to confirm.
-            preset: isFinisher ? [] : [...this.state.team],
-            // Naming who did it is the lead's call, so keeping the answer is too.
-            canKeep: !isFinisher && !!this.state.data?.can_assign,
-            onPick: async (userIds, keep) => {
-                const method = isFinisher
-                    ? "assign_finisher_and_handover"
-                    : handsOn
-                    ? "assign_and_handover"
-                    : "assign";
-                // One finisher; the work before it may have been several people's.
-                const who = isFinisher ? userIds[0] : userIds;
-                const answer = await this.orm.call("lab.station", method, [
-                    job.id, who, this.state.person]);
-                if (keep && !isFinisher) {
-                    this.setTeam(userIds);
-                }
-                if (answer && answer.action === "needs_finisher") {
-                    this.state.data = answer.board;
-                    this.askDoingIt(answer);
-                    return;
-                }
-                if (await this.askOther(answer)) {
-                    return;
-                }
-                const board = answer && answer.board ? answer.board : answer;
-                this.state.data = board;
-                this.buzz(true);
-                const name = this.namesOf(userIds);
-                const label = this.jobLabel(job);
-                this.notification.add(
-                    isFinisher
-                        ? _t("%(job)s: finished by %(who)s — handed on to %(next)s.", {
-                              job: label, who: name,
-                              next: job.next_station || _t("the last step"),
-                          })
-                        : handsOn
-                        ? _t("%(job)s: %(who)s — handed on to %(next)s.", {
-                              job: label, who: name,
-                              next: job.next_station || _t("the last step"),
-                          })
-                        : _t("%(job)s: %(who)s.", { job: label, who: name }),
-                    { type: "success" }
-                );
-            },
+        // The finisher's question, when this answer leads to one.
+        let next = null;
+        return new Promise((resolve) => {
+            this.dialog.add(
+                DoingItDialog,
+                {
+                    job,
+                    people: ask.people || [],
+                    canAssign: !!ask.can_assign,
+                    message: ask.message,
+                    stage: ask.stage || "handover",
+                    teams: ask.teams || this.state.data?.recent_teams || [],
+                    // A card of the tray has the tray's people ticked. A single
+                    // job has nobody ticked: in "Working together" a tap ADDS a
+                    // name, so a tray person ticked in advance stayed on a job
+                    // somebody else did. (client, 2026-12-26)
+                    preset: tray && !isFinisher ? [...this.state.team] : [],
+                    // Naming who did it is the lead's call, so keeping the answer
+                    // is too - and only for the tray.
+                    canKeep: tray && !isFinisher && !!this.state.data?.can_assign,
+                    onPick: async (userIds, keep) => {
+                        const method = isFinisher
+                            ? "assign_finisher_and_handover"
+                            : handsOn
+                            ? "assign_and_handover"
+                            : "assign";
+                        // One finisher; the work before it may have been several
+                        // people's.
+                        const who = isFinisher ? userIds[0] : userIds;
+                        const answer = await this.orm.call("lab.station", method, [
+                            job.id, who, this.state.person]);
+                        if (keep && tray && !isFinisher) {
+                            this.setTeam(userIds);
+                        }
+                        if (answer && answer.action === "needs_finisher") {
+                            this.state.data = answer.board;
+                            next = this.askDoingIt(answer, tray);
+                            return;
+                        }
+                        if (await this.askOther(answer)) {
+                            return;
+                        }
+                        const board = answer && answer.board ? answer.board : answer;
+                        this.state.data = board;
+                        this.buzz(true);
+                        const name = this.namesOf(userIds);
+                        const label = this.jobLabel(job);
+                        this.notification.add(
+                            isFinisher
+                                ? _t("%(job)s: finished by %(who)s — handed on to %(next)s.", {
+                                      job: label, who: name,
+                                      next: job.next_station || _t("the last step"),
+                                  })
+                                : handsOn
+                                ? _t("%(job)s: %(who)s — handed on to %(next)s.", {
+                                      job: label, who: name,
+                                      next: job.next_station || _t("the last step"),
+                                  })
+                                : _t("%(job)s: %(who)s.", { job: label, who: name }),
+                            { type: "success" }
+                        );
+                    },
+                },
+                // However it closes - a tile, "Not now", Escape: a promise
+                // resolved with another settles when that one does.
+                { onClose: () => resolve(next) }
+            );
         });
     }
 

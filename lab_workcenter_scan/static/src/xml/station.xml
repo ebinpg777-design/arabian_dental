@@ -87,7 +87,7 @@
                              names. (client, 2026-12-15) -->
                         <button t-if="this.state.data.can_assign and !this.state.team.length and this.benchPeople.length"
                                 class="o_sb_scan o_sb_scan_tray" t-on-click="() => this.chooseTeam()"
-                                title="Choose who is working on the tray once - one person or several together - and the scans stop asking">
+                                title="Choose who is working on the tray once - one person or several together - and Scan many stops asking. A single scan still asks.">
                             <i class="fa fa-users" title="Team"/>
                             <span>Scanning a tray?</span>
                         </button>
@@ -296,7 +296,10 @@
              board that asks "which one of you" for every card in it is answered
              with whoever is nearest. Chosen once here, every scan after it goes
              to them - and the strip says so the whole time it is on, so a job
-             never goes to a team nobody remembers choosing. (client, 2026-11-25) -->
+             never goes to a team nobody remembers choosing. (client, 2026-11-25)
+             The tray's cards only: Scan many, or a desk's hand scanner. A single
+             scan asks and ends it, and closing the app forgets it.
+             (client, 2026-12-26) -->
         <div t-if="this.state.data and this.state.data.workcenter and this.state.data.can_assign and this.benchPeople.length and this.state.team.length"
              class="o_sb_team">
             <span class="o_sb_team_l">
@@ -311,7 +314,7 @@
                 </span>
             </span>
             <button class="o_sb_team_b" t-on-click="() => this.chooseTeam()"
-                    title="Choose different people for the next scans">
+                    title="Choose different people for the rest of the tray">
                 <i class="fa fa-pencil" title="Change"/>Change
             </button>
             <button class="o_sb_team_b o_sb_team_x" t-on-click="() => this.stopTeam()"
@@ -467,7 +470,7 @@
                          it chooses from. (client, 2026-12-14) -->
                     <button t-if="!this.state.team.length and this.benchPeople.length"
                             class="o_sb_tray o_sb_tray_names" t-on-click="() => this.chooseTeam()"
-                            title="Choose who is working on the tray once - one person or several together - and the scans stop asking">
+                            title="Choose who is working on the tray once - one person or several together - and Scan many stops asking. A single scan still asks.">
                         <i class="fa fa-users" title="Team"/>Scanning a tray?
                     </button>
                 </div>

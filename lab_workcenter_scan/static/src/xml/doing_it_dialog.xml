@@ -28,8 +28,9 @@
         </div>
         <div t-elif="this.isTeamSetup" class="o_st_doing_note">
             <i class="fa fa-qrcode me-1" title="Scans"/>
-            Choose once: every job you scan after this goes to them, without asking
-            again. Change it or stop it from the board at any time.
+            For a tray: every card you scan with Scan many goes to them without
+            asking. A single scan still asks who did the job, and ends this.
+            Closing the app forgets it.
         </div>
 
         <t t-if="this.props.canAssign and this.props.people.length">
@@ -106,7 +107,7 @@
                            t-on-change="(ev) => this.setKeep(ev.target.checked)"/>
                     <span>
                         <strong>Keep for the next scans</strong>
-                        <span class="o_st_keep_hint">the jobs you scan next go to the same
+                        <span class="o_st_keep_hint">the rest of this tray goes to the same
                             people without asking</span>
                     </span>
                 </label>
