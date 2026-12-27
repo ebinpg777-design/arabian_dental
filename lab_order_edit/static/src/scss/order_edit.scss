@@ -1,0 +1,482 @@
+// EDIT ORDER at the bench. The board's drawing (lab_workcenter_scan board.scss):
+// flat fills and hairlines, no gradients, text 15px, nothing under 13px, a
+// control never under 38px tall, 600 the boldest weight. (client, 2026-12-27)
+// SCSS variables only: the backend defines no --bs-* custom properties.
+
+$oe-ink: #1c2530;
+$oe-ink-2: #4b5766;
+$oe-ink-3: #76818f;
+$oe-line: #dfe4ec;
+$oe-ctl: #c7cfda;
+$oe-page: #f2f4f8;
+$oe-soft: #f7f8fb;
+$oe-teal: #0d7c8a;
+$oe-teal-d: #0a5f6b;
+$oe-teal-t: #e0f2f4;
+$oe-blue: #2466a8;
+$oe-blue-t: #e6eff9;
+$oe-amber: #b45309;
+$oe-amber-d: #8a4306;
+$oe-amber-t: #fdf0d5;
+$oe-red: #b3261e;
+$oe-red-t: #fde9e7;
+$oe-green: #1b7f4d;
+$oe-green-t: #e2f4ea;
+$oe-violet: #5b3fa0;
+$oe-violet-t: #efeaf8;
+$oe-r: 12px;
+
+// the board's act, in the colour of the acts that put things right
+.o_sb .o_sb_act_edit .o_sb_act_i { background-color: $oe-teal-t; color: $oe-teal-d; }
+
+.o_oe_dlg {
+    .o_oe_body { background-color: $oe-page; }
+    .modal-footer {
+        .btn { min-height: 42px; font-size: 15px; font-weight: 600; border-radius: 10px; }
+        // flat: the theme's primary button is a gradient
+        .btn-primary { background-color: $oe-teal; background-image: none; border-color: $oe-teal; color: #fff; box-shadow: none; }
+        .btn-primary:hover:not(:disabled), .btn-primary:active { background-color: $oe-teal-d; background-image: none; border-color: $oe-teal-d; }
+        .btn-primary:disabled { background-color: #c9d2dc; background-image: none; border-color: #c9d2dc; color: #fff; opacity: 1; }
+    }
+}
+
+.o_oe {
+    color: $oe-ink;
+    font-size: 15px;
+
+    button { touch-action: manipulation; }
+    .o_oe_muted { color: $oe-ink-3; font-weight: 400; }
+    .o_oe_pad { display: block; padding: 14px 4px; }
+    .o_oe_link {
+        padding: 0 4px;
+        border: 0;
+        background: none;
+        color: $oe-teal-d;
+        font-weight: 600;
+        text-decoration: underline;
+        text-underline-offset: 2px;
+    }
+
+    // ---- the case
+    .o_oe_case {
+        padding: 12px 14px;
+        margin-bottom: 12px;
+        border: 1px solid $oe-line;
+        border-radius: $oe-r;
+        background-color: #fff;
+    }
+    .o_oe_case_top { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+    .o_oe_so { font-size: 24px; font-weight: 600; letter-spacing: .01em; margin-right: 4px; }
+    .o_oe_case_who { margin-top: 4px; color: $oe-ink-2; .fa { color: $oe-ink-3; margin-right: 4px; } }
+    .o_oe_chip {
+        display: inline-flex;
+        align-items: center;
+        gap: 4px;
+        height: 26px;
+        padding: 0 10px;
+        border-radius: 13px;
+        font-size: 13px;
+        font-weight: 600;
+        background-color: $oe-soft;
+        color: $oe-ink-2;
+    }
+    .o_oe_chip_ok { background-color: $oe-green-t; color: $oe-green; }
+    .o_oe_chip_draft { background-color: $oe-blue-t; color: $oe-blue; }
+    .o_oe_chip_inv { background-color: $oe-violet-t; color: $oe-violet; }
+    .o_oe_chip_rush { background-color: $oe-red-t; color: $oe-red; }
+    .o_oe_chip_amend { background-color: $oe-amber-t; color: $oe-amber-d; }
+
+    .o_oe_amend {
+        padding: 10px 14px;
+        margin-bottom: 12px;
+        border: 1px solid #f1d39b;
+        border-left: 4px solid $oe-amber;
+        border-radius: $oe-r;
+        background-color: $oe-amber-t;
+        color: $oe-amber-d;
+    }
+    .o_oe_amend_h { font-weight: 600; }
+    .o_oe_amend_by { font-weight: 400; }
+    .o_oe_amend_note { margin: 4px 0; color: $oe-ink; white-space: pre-wrap; }
+    .o_oe_amend_hint { font-size: 13px; }
+
+    // ---- sections
+    .o_oe_sec { margin-bottom: 14px; }
+    .o_oe_sec_h {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        margin: 0 0 8px;
+        padding: 0;
+        border: 0;
+        background: none;
+        font-size: 13px;
+        font-weight: 600;
+        letter-spacing: .04em;
+        text-transform: uppercase;
+        color: $oe-ink-2;
+    }
+    .o_oe_sec_toggle { width: 100%; min-height: 38px; text-align: left; }
+    .o_oe_count {
+        display: inline-grid;
+        place-items: center;
+        min-width: 22px;
+        height: 22px;
+        padding: 0 6px;
+        border-radius: 11px;
+        background-color: $oe-line;
+        color: $oe-ink;
+        font-size: 12.5px;
+        letter-spacing: 0;
+        text-transform: none;
+    }
+    .o_oe_count_on { background-color: $oe-amber-t; color: $oe-amber-d; }
+
+    .o_oe_grid {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 10px 12px;
+        padding: 12px 14px;
+        border: 1px solid $oe-line;
+        border-radius: $oe-r;
+        background-color: #fff;
+    }
+    .o_oe_field { display: flex; flex-direction: column; gap: 4px; margin: 0; }
+    .o_oe_field_wide { grid-column: 1 / -1; }
+    .o_oe_lbl { font-size: 13px; font-weight: 600; color: $oe-ink-2; }
+    .o_oe_input {
+        width: 100%;
+        min-height: 42px;
+        padding: 8px 10px;
+        border: 1.5px solid $oe-ctl;
+        border-radius: 10px;
+        background-color: #fff;
+        color: $oe-ink;
+        font-size: 15px;
+        &:focus { outline: 0; border-color: $oe-teal; box-shadow: 0 0 0 3px $oe-teal-t; }
+        &:disabled { background-color: $oe-soft; color: $oe-ink-3; }
+    }
+    .o_oe_patient { font-weight: 600; }
+    textarea.o_oe_text { resize: vertical; }
+
+    // a value that opens a picker
+    .o_oe_pick {
+        display: inline-flex;
+        align-items: center;
+        gap: 7px;
+        min-height: 42px;
+        padding: 0 12px;
+        border: 1.5px solid $oe-ctl;
+        border-radius: 10px;
+        background-color: #fff;
+        color: $oe-ink;
+        font-size: 15px;
+        text-align: left;
+        strong { font-weight: 600; }
+        > .fa:first-child { color: $oe-ink-3; }
+        &:hover:not(:disabled) { border-color: $oe-teal; }
+        &:disabled { background-color: $oe-soft; color: $oe-ink-3; }
+    }
+    .o_oe_pick_go { margin-left: auto; color: $oe-ink-3; }
+    .o_oe_pick_shade > .fa:first-child { color: #c2417a; }
+    .o_oe_pick_teeth > .fa:first-child { color: $oe-blue; }
+    .o_oe_head_shade { width: 100%; }
+
+    // ---- an item
+    .o_oe_items { display: flex; flex-direction: column; gap: 10px; }
+    .o_oe_item {
+        padding: 12px 14px;
+        border: 1px solid $oe-line;
+        border-left: 4px solid $oe-line;
+        border-radius: $oe-r;
+        background-color: #fff;
+    }
+    .o_oe_item_new { border-left-color: $oe-green; }
+    .o_oe_item_changed { border-left-color: $oe-blue; }
+    .o_oe_item_removed { border-left-color: $oe-red; background-color: $oe-soft; padding: 8px 14px; }
+    .o_oe_item_locked { background-color: $oe-soft; }
+    .o_oe_item_top { display: flex; align-items: flex-start; gap: 8px; }
+    .o_oe_product {
+        flex: 1 1 auto;
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        min-height: 38px;
+        padding: 0;
+        border: 0;
+        background: none;
+        color: $oe-ink;
+        text-align: left;
+        &:disabled { color: $oe-ink; }
+    }
+    .o_oe_product_n { font-size: 17px; font-weight: 600; line-height: 1.25; }
+    .o_oe_product_go {
+        flex: 0 0 auto;
+        display: grid;
+        place-items: center;
+        width: 28px;
+        height: 28px;
+        border-radius: 8px;
+        background-color: $oe-teal-t;
+        color: $oe-teal-d;
+        font-size: 13px;
+    }
+    .o_oe_remove {
+        flex: 0 0 auto;
+        width: 40px;
+        height: 40px;
+        border: 1.5px solid $oe-line;
+        border-radius: 10px;
+        background-color: #fff;
+        color: $oe-red;
+        font-size: 17px;
+        &:hover { background-color: $oe-red-t; border-color: #f0c4bf; }
+    }
+    .o_oe_job { margin: 2px 0 10px; }
+    .o_oe_jobchip {
+        display: inline-flex;
+        align-items: center;
+        gap: 5px;
+        min-height: 24px;
+        padding: 2px 9px;
+        border-radius: 12px;
+        background-color: $oe-soft;
+        color: $oe-ink-2;
+        font-size: 13px;
+        font-weight: 600;
+    }
+    .o_oe_jobchip_new { background-color: $oe-green-t; color: $oe-green; }
+    .o_oe_jobchip_lab { background-color: $oe-blue-t; color: $oe-blue; }
+    .o_oe_jobchip_waiting { background-color: $oe-violet-t; color: $oe-violet; }
+    .o_oe_jobchip_done { background-color: $oe-green-t; color: $oe-green; }
+    .o_oe_locked { margin-bottom: 8px; color: $oe-ink-2; font-size: 13.5px; }
+
+    .o_oe_ctl { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 8px; }
+    .o_oe_jaw { display: inline-flex; }
+    .o_oe_jaw_b {
+        min-height: 42px;
+        min-width: 74px;
+        padding: 0 12px;
+        border: 1.5px solid $oe-ctl;
+        background-color: #fff;
+        color: $oe-ink;
+        font-size: 15px;
+        font-weight: 600;
+        &:first-child { border-radius: 10px 0 0 10px; }
+        &:last-child { border-radius: 0 10px 10px 0; margin-left: -1.5px; }
+        &.o_oe_on { position: relative; background-color: $oe-blue; border-color: $oe-blue; color: #fff; }
+        &:disabled { opacity: .6; }
+    }
+    .o_oe_qty {
+        display: inline-flex;
+        align-items: stretch;
+        border: 1.5px solid #e7c58c;
+        border-radius: 10px;
+        overflow: hidden;
+        background-color: #fff;
+    }
+    .o_oe_qty_b {
+        width: 40px;
+        min-height: 39px;
+        border: 0;
+        background-color: $oe-amber-t;
+        color: $oe-amber-d;
+        font-size: 20px;
+        font-weight: 600;
+        line-height: 1;
+        &:disabled { opacity: .45; }
+    }
+    .o_oe_qty_n {
+        width: 52px;
+        border: 0;
+        text-align: center;
+        font-size: 17px;
+        font-weight: 600;
+        color: $oe-ink;
+        -moz-appearance: textfield;
+        &::-webkit-outer-spin-button, &::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
+        &:focus { outline: 0; background-color: $oe-amber-t; }
+    }
+    .o_oe_warn, .o_oe_hint {
+        margin-bottom: 8px;
+        padding: 6px 10px;
+        border-radius: 8px;
+        font-size: 13.5px;
+    }
+    .o_oe_warn { background-color: $oe-amber-t; color: $oe-amber-d; }
+    .o_oe_hint { background-color: $oe-blue-t; color: $oe-blue; }
+    .o_oe_note { min-height: 40px; font-size: 14.5px; }
+
+    .o_oe_item_gone { display: flex; align-items: center; gap: 8px; color: $oe-ink-3; }
+    .o_oe_item_gone_n { color: $oe-ink-2; text-decoration: line-through; font-weight: 600; }
+    .o_oe_item_gone_t { font-size: 13px; }
+    .o_oe_undo { margin-left: auto; min-height: 38px; }
+
+    .o_oe_add {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        gap: 8px;
+        width: 100%;
+        min-height: 48px;
+        margin-top: 10px;
+        border: 1.5px dashed $oe-teal;
+        border-radius: $oe-r;
+        background-color: #fff;
+        color: $oe-teal-d;
+        font-size: 15.5px;
+        font-weight: 600;
+        &:hover { background-color: $oe-teal-t; }
+    }
+
+    .o_oe_special {
+        display: flex;
+        flex-direction: column;
+        gap: 10px;
+        padding: 12px 14px;
+        border: 1px solid $oe-line;
+        border-radius: $oe-r;
+        background-color: #fff;
+    }
+
+    // ---- a picker in the dialog's place
+    .o_oe_sheet_h { display: flex; align-items: center; gap: 10px; margin-bottom: 12px; }
+    .o_oe_back {
+        flex: 0 0 auto;
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        min-height: 40px;
+        padding: 0 12px;
+        border: 1.5px solid $oe-ctl;
+        border-radius: 10px;
+        background-color: #fff;
+        color: $oe-ink;
+        font-weight: 600;
+    }
+    .o_oe_sheet_t { font-size: 17px; font-weight: 600; min-width: 0; overflow-wrap: anywhere; }
+    .o_oe_search { position: relative; margin-bottom: 10px;
+        > .fa { position: absolute; left: 12px; top: 50%; transform: translateY(-50%); color: $oe-ink-3; }
+        .o_oe_search_in { padding-left: 34px; }
+    }
+    .o_oe_cats { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 12px; }
+    .o_oe_cat, .o_oe_shade {
+        display: inline-flex;
+        align-items: center;
+        gap: 5px;
+        min-height: 38px;
+        padding: 0 12px;
+        border: 1.5px solid $oe-ctl;
+        border-radius: 19px;
+        background-color: #fff;
+        color: $oe-ink;
+        font-size: 14px;
+        font-weight: 600;
+        &.o_oe_on { background-color: $oe-teal; border-color: $oe-teal; color: #fff; }
+    }
+    .o_oe_shelf { margin-bottom: 14px; }
+    .o_oe_shelf_h { margin-bottom: 6px; font-size: 13px; font-weight: 600; letter-spacing: .04em; text-transform: uppercase; color: $oe-ink-2; }
+    .o_oe_plist {
+        display: grid;
+        grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+        gap: 8px;
+    }
+    .o_oe_prod {
+        position: relative;
+        display: flex;
+        flex-direction: column;
+        align-items: flex-start;
+        justify-content: center;
+        min-height: 56px;
+        padding: 8px 40px 8px 12px;
+        border: 1.5px solid $oe-line;
+        border-radius: 10px;
+        background-color: #fff;
+        color: $oe-ink;
+        text-align: left;
+        &:hover { border-color: $oe-teal; }
+        &.o_oe_prod_added { border-color: $oe-green; background-color: $oe-green-t; }
+    }
+    .o_oe_prod_n { font-size: 15px; font-weight: 600; line-height: 1.25; }
+    .o_oe_prod_c { font-size: 13px; color: $oe-ink-3; }
+    .o_oe_prod_tick {
+        position: absolute;
+        right: 10px;
+        top: 50%;
+        transform: translateY(-50%);
+        color: $oe-green;
+        font-weight: 600;
+    }
+    .o_oe_shades { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 12px; }
+    .o_oe_shade { min-width: 58px; justify-content: center; font-size: 15px; }
+    .o_oe_shade_order { border-color: $oe-teal; color: $oe-teal-d; }
+    .o_oe_noshade { min-height: 38px; }
+
+    // the lab's own teeth chart, made to fit a phone's width
+    .o_oe_teeth {
+        border: 1px solid $oe-line;
+        border-radius: $oe-r;
+        background-color: #fff;
+        overflow-x: auto;
+        .o_fdi_chart { min-width: 0; }
+    }
+
+    // ---- review
+    .o_oe_steps { list-style: none; margin: 0 0 12px; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+    .o_oe_step {
+        display: flex;
+        gap: 10px;
+        padding: 10px 12px;
+        border: 1px solid $oe-line;
+        border-radius: 10px;
+        background-color: #fff;
+    }
+    .o_oe_step_i { flex: 0 0 auto; margin-top: 3px; font-size: 16px; color: $oe-ink-3; }
+    .o_oe_step_add .o_oe_step_i { color: $oe-green; }
+    .o_oe_step_change .o_oe_step_i { color: $oe-blue; }
+    .o_oe_step_remove .o_oe_step_i { color: $oe-red; }
+    .o_oe_step_t { font-weight: 600; line-height: 1.35; }
+    .o_oe_step_e { margin-top: 2px; color: $oe-ink-2; font-size: 14px; }
+    .o_oe_warns { display: flex; flex-direction: column; gap: 6px; margin-bottom: 12px; .o_oe_warn { margin: 0; } }
+    .o_oe_done {
+        display: flex;
+        align-items: flex-start;
+        gap: 10px;
+        padding: 12px 14px;
+        border: 1.5px solid #f1d39b;
+        border-radius: 10px;
+        background-color: $oe-amber-t;
+        color: $oe-amber-d;
+        cursor: pointer;
+        input { width: 22px; height: 22px; margin-top: 1px; accent-color: $oe-amber; flex: 0 0 auto; }
+    }
+    .o_oe_err {
+        margin-top: 12px;
+        padding: 10px 12px;
+        border-radius: 10px;
+        background-color: $oe-red-t;
+        color: $oe-red;
+        font-weight: 600;
+    }
+}
+
+// ---- a phone: one column, and the teeth fit the screen
+@media (max-width: 575.98px) {
+    .o_oe {
+        .o_oe_grid { grid-template-columns: 1fr; padding: 10px 12px; }
+        .o_oe_item { padding: 10px 12px; }
+        .o_oe_so { font-size: 21px; }
+        .o_oe_ctl { gap: 6px; }
+        .o_oe_jaw { flex: 1 1 100%; }
+        .o_oe_jaw_b { flex: 1 1 50%; }
+        .o_oe_pick_teeth { flex: 1 1 auto; }
+        .o_oe_plist { grid-template-columns: 1fr; }
+        .o_oe_teeth {
+            .o_fdi_chart { padding: 8px; }
+            .o_fdi_arch { flex-wrap: wrap; }
+            .o_fdi_archname { flex: 1 1 100%; flex-direction: row; gap: 6px; margin-bottom: 3px; }
+            .o_fdi_row { flex: 1 1 100%; gap: 2px; }
+            .o_fdi_tooth, .o_fdi_tooth.o_fdi_primary { flex: 1 1 0; width: auto; min-width: 0; padding: 0; font-size: 11.5px; }
+        }
+    }
+}

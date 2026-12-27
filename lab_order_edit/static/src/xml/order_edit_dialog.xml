@@ -1,0 +1,371 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<templates xml:space="preserve">
+
+<t t-name="lab_order_edit.OrderEditDialog">
+    <Dialog title="'Edit order ' + this.props.sheet.name" size="'lg'"
+            contentClass="'o_oe_dlg'" bodyClass="'o_oe_body'">
+        <div class="o_oe" t-ref="this.bodyRef">
+
+            <!-- ============================================ THE ORDER -->
+            <t t-if="!this.state.sheet">
+                <!-- Which case: a wrong card must be obvious before anything changes. -->
+                <div class="o_oe_case">
+                    <div class="o_oe_case_top">
+                        <span class="o_oe_so" t-out="this.props.sheet.name"/>
+                        <span class="o_oe_chip" t-att-class="this.props.sheet.confirmed ? 'o_oe_chip_ok' : 'o_oe_chip_draft'"
+                              t-out="this.props.sheet.state_label"/>
+                        <span t-if="this.props.sheet.invoiced" class="o_oe_chip o_oe_chip_inv">
+                            <i class="fa fa-file-text-o" aria-hidden="true"/> Invoiced
+                        </span>
+                        <span t-if="this.props.sheet.rush" class="o_oe_chip o_oe_chip_rush">
+                            <i class="fa fa-bolt" aria-hidden="true"/> Rush
+                        </span>
+                        <span t-if="this.props.sheet.amending" class="o_oe_chip o_oe_chip_amend">Being amended</span>
+                    </div>
+                    <div class="o_oe_case_who">
+                        <i class="fa fa-hospital-o" aria-hidden="true"/>
+                        <t t-out="this.props.sheet.clinic"/>
+                    </div>
+                </div>
+
+                <div t-if="this.props.sheet.amendment" class="o_oe_amend" role="note">
+                    <div class="o_oe_amend_h">
+                        <i class="fa fa-pencil-square-o" aria-hidden="true"/> Amendment waiting
+                        <span t-if="this.props.sheet.amendment.by" class="o_oe_amend_by">
+                            · <t t-out="this.props.sheet.amendment.by"/>
+                            <t t-if="this.props.sheet.amendment.on">, <t t-out="this.props.sheet.amendment.on"/></t>
+                        </span>
+                    </div>
+                    <div class="o_oe_amend_note" t-out="this.props.sheet.amendment.note or '(not written)'"/>
+                    <div class="o_oe_amend_hint">Make the change below, then tick <strong>Amendment done</strong> when you save.</div>
+                </div>
+
+                <!-- PATIENT & ORDER -->
+                <section class="o_oe_sec">
+                    <h3 class="o_oe_sec_h">Patient &amp; order</h3>
+                    <div class="o_oe_grid">
+                        <label class="o_oe_field o_oe_field_wide">
+                            <span class="o_oe_lbl">Patient</span>
+                            <input type="text" class="o_oe_input o_oe_patient" maxlength="120"
+                                   t-att-value="this.state.head.patient" placeholder="Patient's name"
+                                   t-on-input="(ev) => this.state.head.patient = ev.target.value"/>
+                        </label>
+                        <div class="o_oe_field">
+                            <span class="o_oe_lbl">Shade of the order</span>
+                            <button type="button" class="o_oe_pick o_oe_pick_shade o_oe_head_shade"
+                                    t-on-click="() => this.openShades('head')">
+                                <i class="fa fa-tint" aria-hidden="true"/>
+                                <t t-if="this.state.head.shade"><strong t-out="this.state.head.shade.name"/></t>
+                                <span t-else="" class="o_oe_muted">No shade</span>
+                                <i class="fa fa-angle-right o_oe_pick_go" aria-hidden="true"/>
+                            </button>
+                        </div>
+                        <label class="o_oe_field">
+                            <span class="o_oe_lbl">Due date</span>
+                            <input type="date" class="o_oe_input o_oe_due" t-att-value="this.state.head.date_due"
+                                   t-on-change="(ev) => this.state.head.date_due = ev.target.value"/>
+                        </label>
+                    </div>
+                </section>
+
+                <!-- THE ITEMS -->
+                <section class="o_oe_sec">
+                    <h3 class="o_oe_sec_h">Items <span class="o_oe_count" t-out="this.keptCount"/></h3>
+                    <div class="o_oe_items">
+                        <t t-foreach="this.state.items" t-as="item" t-key="item.key">
+                            <div class="o_oe_item" t-att-class="this.itemClass(item)" t-att-data-item="item.key">
+                                <!-- taken off: one line, and the way back -->
+                                <t t-if="item.remove">
+                                    <div class="o_oe_item_gone">
+                                        <i class="fa fa-minus-circle" aria-hidden="true"/>
+                                        <span class="o_oe_item_gone_n" t-out="item.product.name"/>
+                                        <span class="o_oe_item_gone_t">taken off</span>
+                                        <button type="button" class="o_oe_link o_oe_undo" t-on-click="() => this.undoRemove(item)">
+                                            <i class="fa fa-undo" aria-hidden="true"/> Undo
+                                        </button>
+                                    </div>
+                                </t>
+                                <t t-else="">
+                                    <div class="o_oe_item_top">
+                                        <button type="button" class="o_oe_product" t-att-disabled="item.locked"
+                                                t-on-click="() => this.openProducts(item.key)"
+                                                t-att-title="item.locked ? 'The job is finished' : 'Change what is made'">
+                                            <span class="o_oe_product_n" t-out="item.product.name"/>
+                                            <i t-if="!item.locked" class="fa fa-exchange o_oe_product_go" aria-hidden="true"/>
+                                        </button>
+                                        <button t-if="!item.locked" type="button" class="o_oe_remove"
+                                                t-on-click="() => this.removeItem(item)" title="Take this item off the order">
+                                            <i class="fa fa-trash-o" aria-hidden="true"/>
+                                        </button>
+                                    </div>
+                                    <div class="o_oe_job">
+                                        <t t-if="!item.orig">
+                                            <span class="o_oe_jobchip o_oe_jobchip_new"><i class="fa fa-plus" aria-hidden="true"/> New item</span>
+                                        </t>
+                                        <t t-elif="item.job">
+                                            <span class="o_oe_jobchip" t-attf-class="o_oe_jobchip_{{ item.job.state }}">
+                                                <i t-att-class="item.job.state === 'done' ? 'fa fa-check' : 'fa fa-cog'" aria-hidden="true"/>
+                                                <t t-out="item.job.names"/>
+                                                <t t-if="item.job.where"> · <t t-out="item.job.where"/></t>
+                                            </span>
+                                        </t>
+                                        <span t-else="" class="o_oe_jobchip o_oe_jobchip_none">No job yet</span>
+                                    </div>
+                                    <div t-if="item.locked" class="o_oe_locked">
+                                        <i class="fa fa-lock" aria-hidden="true"/> Finished: this item cannot be changed here.
+                                    </div>
+                                    <div class="o_oe_ctl">
+                                        <div class="o_oe_jaw" role="group" aria-label="Jaw">
+                                            <button type="button" class="o_oe_jaw_b" t-att-class="{ o_oe_on: this.jawOn(item, 'upper') }"
+                                                    t-att-disabled="item.locked" t-on-click="() => this.toggleJaw(item, 'upper')">
+                                                <i t-if="this.jawOn(item, 'upper')" class="fa fa-check" aria-hidden="true"/> Upper
+                                            </button>
+                                            <button type="button" class="o_oe_jaw_b" t-att-class="{ o_oe_on: this.jawOn(item, 'lower') }"
+                                                    t-att-disabled="item.locked" t-on-click="() => this.toggleJaw(item, 'lower')">
+                                                <i t-if="this.jawOn(item, 'lower')" class="fa fa-check" aria-hidden="true"/> Lower
+                                            </button>
+                                        </div>
+                                        <button type="button" class="o_oe_pick o_oe_pick_teeth" t-att-disabled="item.locked"
+                                                t-on-click="() => this.openTeeth(item)">
+                                            <i class="fa fa-th" aria-hidden="true"/>
+                                            <t t-if="item.teeth"><strong t-out="item.teeth"/></t>
+                                            <span t-else="" class="o_oe_muted">Teeth</span>
+                                        </button>
+                                        <div class="o_oe_qty" role="group" aria-label="Quantity">
+                                            <button type="button" class="o_oe_qty_b" t-att-disabled="item.locked or item.qty &lt;= 1"
+                                                    t-on-click="() => this.step(item, -1)" title="One less">−</button>
+                                            <input type="number" class="o_oe_qty_n" min="1" max="999" step="1"
+                                                   t-att-value="this.qtyText(item.qty)" t-att-disabled="item.locked"
+                                                   t-on-change="(ev) => this.onQty(item, ev)" aria-label="Quantity"/>
+                                            <button type="button" class="o_oe_qty_b" t-att-disabled="item.locked"
+                                                    t-on-click="() => this.step(item, 1)" title="One more">+</button>
+                                        </div>
+                                        <button type="button" class="o_oe_pick o_oe_pick_shade" t-att-disabled="item.locked"
+                                                t-on-click="() => this.openShades(item.key)">
+                                            <i class="fa fa-tint" aria-hidden="true"/>
+                                            <t t-if="item.shade"><strong t-out="item.shade.name"/></t>
+                                            <span t-else="" class="o_oe_muted">Shade</span>
+                                        </button>
+                                    </div>
+                                    <div t-if="this.jawClash(item)" class="o_oe_warn">
+                                        <i class="fa fa-exclamation-triangle" aria-hidden="true"/>
+                                        Tooth <t t-out="this.jawClash(item)"/> is not in the <t t-out="item.ul === 'upper' ? 'upper' : 'lower'"/> jaw.
+                                        <button type="button" class="o_oe_link" t-on-click="() => item.ul = 'ul'">Make it both</button>
+                                    </div>
+                                    <div t-if="!item.locked and this.suggestQty(item)" class="o_oe_hint">
+                                        <t t-out="this.teethCount(item)"/> teeth, quantity <t t-out="this.qtyText(item.qty)"/>.
+                                        <button type="button" class="o_oe_link o_oe_qty_fix" t-on-click="() => this.qtyFromTeeth(item)">
+                                            Make quantity <t t-out="this.teethCount(item)"/>
+                                        </button>
+                                    </div>
+                                    <input type="text" class="o_oe_input o_oe_note" maxlength="500" t-att-disabled="item.locked"
+                                           t-att-value="item.note" placeholder="Remark for this item (optional)"
+                                           t-on-input="(ev) => item.note = ev.target.value"/>
+                                </t>
+                            </div>
+                        </t>
+                    </div>
+                    <button type="button" class="o_oe_add" t-on-click="() => this.openProducts('new')">
+                        <i class="fa fa-plus" aria-hidden="true"/> Add item
+                    </button>
+                </section>
+
+                <!-- ANYTHING SPECIAL -->
+                <section class="o_oe_sec">
+                    <button type="button" class="o_oe_sec_h o_oe_sec_toggle" t-on-click="() => this.state.special = !this.state.special">
+                        <i t-att-class="this.state.special ? 'fa fa-angle-down' : 'fa fa-angle-right'" aria-hidden="true"/>
+                        Anything special
+                        <span t-if="!this.state.special and (this.state.head.modification or this.state.head.instruction or this.state.head.lab_note)"
+                              class="o_oe_count o_oe_count_on">written</span>
+                    </button>
+                    <div t-if="this.state.special" class="o_oe_special">
+                        <label class="o_oe_field">
+                            <span class="o_oe_lbl">Modifications</span>
+                            <textarea class="o_oe_input o_oe_text" rows="2" maxlength="500" t-att-value="this.state.head.modification"
+                                      t-on-input="(ev) => this.state.head.modification = ev.target.value"/>
+                        </label>
+                        <label class="o_oe_field">
+                            <span class="o_oe_lbl">Special instructions</span>
+                            <textarea class="o_oe_input o_oe_text" rows="2" maxlength="500" t-att-value="this.state.head.instruction"
+                                      t-on-input="(ev) => this.state.head.instruction = ev.target.value"/>
+                        </label>
+                        <label class="o_oe_field">
+                            <span class="o_oe_lbl">Notes for the lab</span>
+                            <textarea class="o_oe_input o_oe_text" rows="3" maxlength="4000" t-att-value="this.state.head.lab_note"
+                                      t-on-input="(ev) => this.state.head.lab_note = ev.target.value"/>
+                        </label>
+                    </div>
+                </section>
+            </t>
+
+            <!-- ============================================ WHAT IS MADE -->
+            <t t-elif="this.state.sheet === 'product'">
+                <div class="o_oe_sheet_h">
+                    <button type="button" class="o_oe_back" t-on-click="() => this.back()">
+                        <i class="fa fa-arrow-left" aria-hidden="true"/> Back
+                    </button>
+                    <span class="o_oe_sheet_t" t-out="this.state.target === 'new' ? 'Add items' : 'Change what is made'"/>
+                </div>
+                <div class="o_oe_search">
+                    <i class="fa fa-search" aria-hidden="true"/>
+                    <input type="search" class="o_oe_input o_oe_search_in" placeholder="Search a product or its code"
+                           t-att-value="this.state.picker.query" t-on-input="(ev) => this.onSearch(ev)"/>
+                </div>
+                <t t-set="pd" t-value="this.state.picker.data"/>
+                <div t-if="pd and pd.categories.length" class="o_oe_cats">
+                    <button t-foreach="pd.categories" t-as="cat" t-key="cat.id" type="button" class="o_oe_cat"
+                            t-att-class="{ o_oe_on: this.state.picker.categ === cat.id }" t-on-click="() => this.pickCategory(cat)">
+                        <i t-if="this.state.picker.categ === cat.id" class="fa fa-check" aria-hidden="true"/>
+                        <t t-out="cat.name"/>
+                    </button>
+                </div>
+                <div t-if="this.state.picker.loading and !pd" class="o_oe_muted o_oe_pad">Loading…</div>
+                <t t-if="pd">
+                    <t t-foreach="[['clinic', 'This clinic orders'], ['frequent', 'Most made'], ['results', 'Found']]" t-as="shelf" t-key="shelf[0]">
+                        <div t-if="pd[shelf[0]] and pd[shelf[0]].length" class="o_oe_shelf">
+                            <div class="o_oe_shelf_h" t-out="shelf[1]"/>
+                            <div class="o_oe_plist">
+                                <button t-foreach="pd[shelf[0]]" t-as="p" t-key="shelf[0] + p.id" type="button" class="o_oe_prod"
+                                        t-att-class="{ o_oe_prod_added: this.addedCount(p) }" t-on-click="() => this.pickProduct(p)">
+                                    <span class="o_oe_prod_n" t-out="p.name"/>
+                                    <span class="o_oe_prod_c" t-out="p.categ"/>
+                                    <span t-if="this.addedCount(p)" class="o_oe_prod_tick">
+                                        <i class="fa fa-check" aria-hidden="true"/>
+                                        <t t-if="this.addedCount(p) > 1">×<t t-out="this.addedCount(p)"/></t>
+                                    </span>
+                                </button>
+                            </div>
+                        </div>
+                    </t>
+                    <div t-if="(this.state.picker.query or this.state.picker.categ) and !pd.results.length and !this.state.picker.loading"
+                         class="o_oe_muted o_oe_pad">Nothing found. Try fewer letters.</div>
+                </t>
+            </t>
+
+            <!-- ============================================ TEETH -->
+            <t t-elif="this.state.sheet === 'teeth'">
+                <div class="o_oe_sheet_h">
+                    <button type="button" class="o_oe_back" t-on-click="() => this.back()">
+                        <i class="fa fa-arrow-left" aria-hidden="true"/> Back
+                    </button>
+                    <span class="o_oe_sheet_t" t-out="this.teethItem ? this.teethItem.product.name : 'Teeth'"/>
+                </div>
+                <div class="o_oe_teeth">
+                    <FdiTeethChart value="this.state.teethDraft" onChange="(v) => this.setTeethDraft(v)"
+                                   close="() => this.back()"/>
+                </div>
+            </t>
+
+            <!-- ============================================ SHADE -->
+            <t t-elif="this.state.sheet === 'shade'">
+                <div class="o_oe_sheet_h">
+                    <button type="button" class="o_oe_back" t-on-click="() => this.back()">
+                        <i class="fa fa-arrow-left" aria-hidden="true"/> Back
+                    </button>
+                    <span class="o_oe_sheet_t" t-out="this.state.target === 'head' ? 'Shade of the order' : 'Shade of this item'"/>
+                </div>
+                <div class="o_oe_search">
+                    <i class="fa fa-search" aria-hidden="true"/>
+                    <input type="search" class="o_oe_input o_oe_search_in" placeholder="Search a shade, e.g. A2"
+                           t-att-value="this.state.shadeQuery" t-on-input="(ev) => this.onShadeSearch(ev)"/>
+                </div>
+                <div t-if="this.state.target !== 'head' and this.state.head.shade" class="o_oe_shelf">
+                    <button type="button" class="o_oe_shade o_oe_shade_order" t-on-click="() => this.pickShade(this.state.head.shade)">
+                        Same as the order: <strong t-out="this.state.head.shade.name"/>
+                    </button>
+                </div>
+                <div class="o_oe_shades">
+                    <t t-if="this.state.shadeList">
+                        <button t-foreach="this.state.shadeList" t-as="sh" t-key="sh.id" type="button" class="o_oe_shade"
+                                t-att-class="{ o_oe_on: this.shadeCurrent and this.shadeCurrent.id === sh.id }"
+                                t-on-click="() => this.pickShade(sh)">
+                            <i t-if="this.shadeCurrent and this.shadeCurrent.id === sh.id" class="fa fa-check" aria-hidden="true"/>
+                            <t t-out="sh.name"/>
+                        </button>
+                    </t>
+                    <span t-else="" class="o_oe_muted o_oe_pad">Loading…</span>
+                </div>
+                <button type="button" class="o_oe_link o_oe_noshade" t-on-click="() => this.pickShade(false)">No shade</button>
+            </t>
+
+            <!-- ============================================ REVIEW -->
+            <t t-elif="this.state.sheet === 'review'">
+                <div class="o_oe_sheet_h">
+                    <button type="button" class="o_oe_back" t-on-click="() => this.back()">
+                        <i class="fa fa-arrow-left" aria-hidden="true"/> Back to the order
+                    </button>
+                    <span class="o_oe_sheet_t">Check before saving</span>
+                </div>
+                <t t-set="rv" t-value="this.state.review"/>
+                <div t-if="rv and rv.nothing" class="o_oe_muted o_oe_pad">Nothing on the order is changed.</div>
+                <ul t-if="rv and rv.steps.length" class="o_oe_steps">
+                    <li t-foreach="rv.steps" t-as="st" t-key="st_index" class="o_oe_step" t-attf-class="o_oe_step_{{ st.kind }}">
+                        <i t-att-class="'fa ' + this.stepIcon(st.kind) + ' o_oe_step_i'" aria-hidden="true"/>
+                        <div class="o_oe_step_b">
+                            <div class="o_oe_step_t" t-out="st.text"/>
+                            <div t-if="st.effect" class="o_oe_step_e" t-out="st.effect"/>
+                        </div>
+                    </li>
+                </ul>
+                <div t-if="rv and rv.warnings.length" class="o_oe_warns">
+                    <div t-foreach="rv.warnings" t-as="w" t-key="w_index" class="o_oe_warn">
+                        <i class="fa fa-info-circle" aria-hidden="true"/> <t t-out="w"/>
+                    </div>
+                </div>
+                <label t-if="this.canMarkDone" class="o_oe_done">
+                    <input type="checkbox" t-att-checked="this.state.amendmentDone"
+                           t-on-change="(ev) => this.state.amendmentDone = ev.target.checked"/>
+                    <span><strong>Amendment done</strong> — what was asked is made on the order: it may be invoiced again.</span>
+                </label>
+            </t>
+
+            <div t-if="this.state.error" class="o_oe_err" role="alert">
+                <i class="fa fa-exclamation-triangle" aria-hidden="true"/> <t t-out="this.state.error"/>
+            </div>
+        </div>
+
+        <t t-set-slot="footer">
+            <t t-if="!this.state.sheet">
+                <button type="button" class="btn btn-primary o_oe_review"
+                        t-att-disabled="this.state.busy or (!this.changeCount and !this.canMarkDone)"
+                        t-on-click="() => this.openReview()">
+                    <t t-if="this.state.busy === 'review'">Checking…</t>
+                    <t t-elif="this.changeCount">Review changes (<t t-out="this.changeCount"/>)</t>
+                    <t t-elif="this.canMarkDone">Review</t>
+                    <t t-else="">No changes yet</t>
+                </button>
+                <button type="button" class="btn btn-secondary" t-on-click="() => this.props.close()">Close</button>
+            </t>
+            <t t-elif="this.state.sheet === 'product'">
+                <button t-if="this.state.target === 'new'" type="button" class="btn btn-primary o_oe_added_done"
+                        t-on-click="() => this.back()">
+                    <t t-if="this.state.picker.added.length">Done · <t t-out="this.state.picker.added.length"/> added</t>
+                    <t t-else="">Done</t>
+                </button>
+                <button t-else="" type="button" class="btn btn-secondary" t-on-click="() => this.back()">Back</button>
+            </t>
+            <t t-elif="this.state.sheet === 'teeth'">
+                <button type="button" class="btn btn-primary o_oe_teeth_done" t-on-click="() => this.applyTeeth(false)">Done</button>
+                <button t-if="this.draftQtyDiffers"
+                        type="button" class="btn btn-secondary o_oe_teeth_qty" t-on-click="() => this.applyTeeth(true)">
+                    Done · quantity <t t-out="this.draftCount"/>
+                </button>
+                <button type="button" class="btn btn-link" t-on-click="() => this.back()">Cancel</button>
+            </t>
+            <t t-elif="this.state.sheet === 'shade'">
+                <button type="button" class="btn btn-secondary" t-on-click="() => this.back()">Back</button>
+            </t>
+            <t t-elif="this.state.sheet === 'review'">
+                <button type="button" class="btn btn-primary o_oe_save"
+                        t-att-disabled="this.state.busy or (this.state.review and this.state.review.nothing and !this.state.amendmentDone)"
+                        t-on-click="() => this.save()">
+                    <t t-if="this.state.busy === 'save'">Saving…</t>
+                    <t t-else="">Save to order</t>
+                </button>
+                <button type="button" class="btn btn-secondary" t-on-click="() => this.back()">Back to the order</button>
+            </t>
+        </t>
+    </Dialog>
+</t>
+
+</templates>
