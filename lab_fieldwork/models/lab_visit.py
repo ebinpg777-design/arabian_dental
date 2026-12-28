@@ -237,6 +237,8 @@ class LabVisit(models.Model):
     gps_reason = fields.Char(
         'Reason', tracking=True,
         help="Required when checking in away from the clinic.")
+    # For the form: the reason is asked for only while the place is checked.
+    fw_place_check = fields.Boolean(compute='_compute_fw_place_check')
     # The SECOND fix. A visit had one location - where it started - so a phone
     # carried to the door, checked in and then driven away still produced a
     # clean record, and nothing said how long the executive really stayed or
@@ -411,6 +413,18 @@ class LabVisit(models.Model):
             v.out_distance_m, v.out_gps_state = v._judge_fix(
                 v.check_out, v.out_gps_lat, v.out_gps_lon, clinic, radius,
                 exempt=exempt)
+
+    @api.model
+    def _fw_place_check_on(self):
+        """Whether a visit's position is compared with the clinic's place (Field Work
+        settings, on unless switched off). Off, the position is recorded all the same
+        and nothing is said or asked about how far it was. (client, 2026-12-28:
+        "disable the checking of check in and check out location are near")"""
+        return self.env['ir.config_parameter'].sudo().get_str(
+            'lab_fieldwork.place_check', 'True') not in ('False', 'false', '0')
+
+    def _compute_fw_place_check(self):
+        self.fw_place_check = self._fw_place_check_on()
 
     def _judge_fix(self, when, lat, lon, clinic, radius, exempt=False):
         """(metres, state) for one end of the visit — start or finish.
@@ -670,7 +684,7 @@ class LabVisit(models.Model):
         # Being in the WRONG place is still recorded rather than blocked - the
         # executive may legitimately be at the doctor's other branch - but it
         # has to be explained before the visit can close.
-        if self.gps_state == 'far':
+        if self.gps_state == 'far' and self._fw_place_check_on():
             self.message_post(body=_(
                 "Checked in %(m)s m from the clinic.", m=int(self.distance_m)))
         return True
@@ -691,7 +705,8 @@ class LabVisit(models.Model):
         auto = self.env.context.get('fw_auto_close')
         if not auto:
             self._require_fix(latitude, longitude, _("finish a visit"))
-        if self.gps_state == 'far' and not self.gps_reason:
+        checked = self._fw_place_check_on()
+        if checked and self.gps_state == 'far' and not self.gps_reason:
             raise UserError(_(
                 "This check-in was %(m)s m from the clinic. Add a short reason before "
                 "closing.", m=int(self.distance_m)))
@@ -719,7 +734,7 @@ class LabVisit(models.Model):
         # Said out loud, the same way the arrival is: a visit started at the
         # door and closed two towns away is the shape this whole change exists
         # to make visible.
-        if self.out_gps_state == 'far':
+        if checked and self.out_gps_state == 'far':
             self.message_post(body=_(
                 "Finished %(m)s m from the clinic.", m=int(self.out_distance_m)))
         return True

@@ -1,5 +1,7 @@
 /** @odoo-module **/
 
+import { session } from "@web/session";
+
 /**
  * One way to ask the browser where the executive is, used by every screen that needs it.
  *
@@ -86,8 +88,71 @@ function attempt(options, guardMs) {
 const FAST = {
     day: { gpsAge: 300000, netAge: 300000, preferGpsMs: 0, netEnoughM: Infinity },
     visit: { gpsAge: 30000, netAge: 60000, preferGpsMs: 8000, netEnoughM: 150 },
+    // A visit whose place the lab does not check (Field Work settings, "Check the
+    // Place of a Visit" off): the position goes on the map and nothing is measured
+    // against it, so GPS is given a moment and then any position will do.
+    mark: { gpsAge: 60000, netAge: 120000, preferGpsMs: 2500, netEnoughM: Infinity },
 };
 const HARD_MS = 15000;
+
+/**
+ * The position somebody already holds (client, 2026-12-28: "make the I'm at the
+ * clinic and finish visit buttons fast"). The server answers either button at once;
+ * what the executive waited for was the phone finding itself again at every tap -
+ * read off the gap between the form's save and the button's call in the server
+ * log, usually short and now and then many seconds. But while the day runs the
+ * recorder is already following the phone: ADL Pro takes a fix every ten seconds
+ * on the move and every minute at rest, a browser keeps a watch open. So a button
+ * asks the recorder first and looks for a position itself only when what the
+ * recorder holds is too old or too vague for the purpose.
+ *
+ * `offerPosition(source)` is called once by the recorder's service; `source()`
+ * answers {latitude, longitude, accuracy_m, at, resting, stale} or null.
+ */
+const HAND = {
+    day: { ageMs: 300000, withinM: Infinity },
+    visit: { ageMs: 30000, withinM: 150 },
+    mark: { ageMs: 90000, withinM: 250 },
+};
+// ADL Pro at rest takes a fix a minute and wakes the moment the phone moves: its
+// last fix is where the phone still is, whatever the rule says about age.
+const RESTING_AGE_MS = 75000;
+const CLOCK_SLACK_MS = 60000;
+let inHand = null;
+
+export function offerPosition(source) {
+    inHand = source;
+}
+
+function fromHand(rule) {
+    let fix = null;
+    try {
+        fix = inHand ? inHand() : null;
+    } catch {
+        fix = null;
+    }
+    if (!fix || fix.stale || !fix.at || (!fix.latitude && !fix.longitude)) {
+        return null;
+    }
+    const age = Date.now() - fix.at;
+    const limit = HAND[rule] || HAND.visit;
+    // A fix "from the future" is a phone whose clock is behind its GPS: how old the
+    // fix really is cannot be told, so it is not taken.
+    if (age < -CLOCK_SLACK_MS
+            || age > (fix.resting ? Math.max(limit.ageMs, RESTING_AGE_MS) : limit.ageMs)
+            || (fix.accuracy_m || 0) > limit.withinM) {
+        return null;
+    }
+    return {
+        coords: { latitude: fix.latitude, longitude: fix.longitude, accuracy: fix.accuracy_m || 0 },
+        inHand: true,
+    };
+}
+
+/** Which rule a purpose is read by: a visit nobody measures is only marked. */
+function ruleFor(purpose) {
+    return purpose === "visit" && session.fw_place_check === false ? "mark" : purpose;
+}
 
 async function race(purpose, guardMs) {
     const rule = FAST[purpose] || FAST.visit;
@@ -148,6 +213,12 @@ async function race(purpose, guardMs) {
 
 /** Where is this browser? Resolves {coords} or {error}; never rejects, never hangs. */
 export async function locate({ purpose = "visit" } = {}) {
+    const rule = ruleFor(purpose);
+    // The recorder's own fix first: it needs no permission of the page's, and no wait.
+    const held = fromHand(rule);
+    if (held) {
+        return held;
+    }
     if (!navigator.geolocation) {
         return { error: "unsupported" };
     }
@@ -161,7 +232,7 @@ export async function locate({ purpose = "visit" } = {}) {
     }
     // While Chrome's question is on screen the executive is reading it: the guard
     // waits for them, as before.
-    return race(purpose, state !== "granted" ? WHILE_ASKING_MS : HARD_MS);
+    return race(rule, state !== "granted" ? WHILE_ASKING_MS : HARD_MS);
 }
 
 const REASONS = {

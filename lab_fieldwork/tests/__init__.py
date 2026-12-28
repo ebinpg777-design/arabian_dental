@@ -41,3 +41,4 @@ from . import test_ignore_foot
 from . import test_quick_visit
 from . import test_route_orders
 from . import test_order_ack
+from . import test_position_js

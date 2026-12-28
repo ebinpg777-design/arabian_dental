@@ -461,7 +461,7 @@ class LabDesk(models.AbstractModel):
                 'model': 'lab.cash.handover', 'ids': waiting.ids,
                 'label': self.env._('Count them')})
         far = done.filtered(lambda v: v.gps_state == 'far')
-        if far:
+        if far and self.env['lab.visit']._fw_place_check_on():
             out.append({
                 'key': 'far', 'level': 'warning', 'icon': 'fa-map-marker',
                 'title': self.env._('GPS far from the clinic'),

@@ -236,8 +236,12 @@
                                    decoration-info="gps_state == 'exempt'"/>
                             <field name="distance_m" readonly="1"
                                    invisible="gps_state not in ('ok', 'far')"/>
-                            <field name="gps_reason" invisible="gps_state != 'far'"
-                                   required="gps_state == 'far' and state == 'done'"
+                            <!-- Asked for only while the lab checks the place of a
+                                 visit; one already written stays readable. -->
+                            <field name="fw_place_check" invisible="1"/>
+                            <field name="gps_reason"
+                                   invisible="gps_state != 'far' or (not fw_place_check and not gps_reason)"
+                                   required="fw_place_check and gps_state == 'far' and state == 'done'"
                                    readonly="state == 'done'"
                                    placeholder="e.g. met the doctor at their other branch"/>
                             <!-- Where the visit ENDED. Shown beside where it began,

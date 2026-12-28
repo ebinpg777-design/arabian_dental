@@ -180,7 +180,7 @@ class LabMyDayQuick(models.AbstractModel):
                     if isinstance(started, dict) and started.get('fw_warning'):
                         warnings.append(started['fw_warning'])
                 reason = (reason or '').strip()
-                if visit.gps_state == 'far' and not visit.gps_reason:
+                if visit.gps_state == 'far' and not visit.gps_reason and Visit._fw_place_check_on():
                     if not reason:
                         raise _FarFromClinic(int(visit.distance_m))
                     visit.gps_reason = reason

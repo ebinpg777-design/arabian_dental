@@ -24,8 +24,11 @@
 
                     <group string="Proof of Visit"
                            name="proof">
+                        <!-- Off: the position is still recorded, nothing is compared,
+                             nobody is warned or asked for a reason. (client, 2026-12-28) -->
+                        <field name="fw_place_check"/>
                         <field name="fw_visit_radius_m"/>
-                        <field name="fw_usual_place_warn_m"/>
+                        <field name="fw_usual_place_warn_m" invisible="not fw_place_check"/>
                         <field name="fw_pin_after_visits"/>
                         <field name="fw_pin_within_m" invisible="not fw_pin_after_visits"/>
                         <field name="fw_require_odo_photo"/>

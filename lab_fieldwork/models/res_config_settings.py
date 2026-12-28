@@ -10,6 +10,9 @@ class ResConfigSettings(models.TransientModel):
     fw_visit_radius_m = fields.Float(
         'Default Visit Radius (m)', default=300.0,
         config_parameter='lab_fieldwork.visit_radius_m')
+    fw_place_check = fields.Boolean(
+        'Check the Place of a Visit', default=True,
+        config_parameter='lab_fieldwork.place_check')
     fw_require_odo_photo = fields.Boolean(
         'Require Odometer Photos', default=True,
         config_parameter='lab_fieldwork.require_odo_photo')
@@ -108,6 +111,7 @@ class ResConfigSettings(models.TransientModel):
     # straight to set_param, which deletes the key — and a missing key then reads as the
     # default, so unticking any of these did nothing at all.
     _FW_TRUE_BY_DEFAULT = (
+        ('fw_place_check', 'lab_fieldwork.place_check'),
         ('fw_require_odo_photo', 'lab_fieldwork.require_odo_photo'),
         ('fw_require_attendance', 'lab_fieldwork.require_attendance'),
         ('fw_auto_close_day', 'lab_fieldwork.auto_close_day'),

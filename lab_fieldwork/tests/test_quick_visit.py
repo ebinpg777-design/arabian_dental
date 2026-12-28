@@ -98,7 +98,16 @@ class TestNoRequirementToday(TransactionCase):
         self.assertEqual(self.env['lab.visit'].sudo().search_count(
             [('partner_id', '=', self.clinic.id), ('date', '=', self.today)]), 1)
 
+    def test_far_from_the_clinic_is_just_recorded_when_the_lab_does_not_check_the_place(self):
+        self.env['ir.config_parameter'].sudo().set_str('lab_fieldwork.place_check', 'False')
+        answer = self._mark(lat=FAR_LAT)
+        self.assertEqual(answer['status'], 'done')
+        self.assertFalse(answer.get('warning'))
+        visit = self._visit(answer)
+        self.assertEqual((visit.state, visit.gps_state, visit.gps_reason), ('done', 'far', False))
+
     def test_far_from_the_clinic_records_nothing_until_a_reason_is_given(self):
+        self.env['ir.config_parameter'].sudo().set_str('lab_fieldwork.place_check', 'True')
         answer = self._mark(lat=FAR_LAT)
         self.assertEqual(answer['status'], 'far')
         self.assertGreater(answer['metres'], 1500)

@@ -9,6 +9,8 @@ back. Two things come from it here (client, 2026-12-15):
   default) from where the same clinic was visited before tells the executive so, on
   the phone, at that moment - the wrong clinic picked from the list, or the button
   pressed on the road. The visit is recorded all the same, with the distance on it.
+  Not measured and not said when the lab has switched "Check the Place of a Visit"
+  off (2026-12-28).
 * **The pin, by itself.** When a clinic's last visits (five by default) all started
   and finished at the same spot (within 100 m of their middle), that spot becomes its
   pin. A pin somebody set by hand is never moved; one set from visits follows the
@@ -177,6 +179,8 @@ class LabVisit(models.Model):
         was visited before, keep the distance, and return the words for the phone when
         it is far - or False. Never raises: the visit is already recorded."""
         self.ensure_one()
+        if not self._fw_place_check_on():
+            return False                           # the lab does not check the place
         lat, lon = (self.gps_lat, self.gps_lon) if end == 'in' else (self.out_gps_lat, self.out_gps_lon)
         if not has_fix(lat, lon):
             return False

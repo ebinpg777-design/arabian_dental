@@ -44,6 +44,7 @@ export class FwGeoButton extends Component {
         // used to queue another request, and the moment Allow was pressed they all
         // reached the server together: one opened the visit, the next was told "This
         // visit is not waiting to be started". (client, 2026-09-29)
+        // `busy` is false, "position" (the phone is being found) or "saving".
         this.state = proxy({ busy: false });
     }
 
@@ -55,9 +56,24 @@ export class FwGeoButton extends Component {
         if (this.state.busy) {
             return;
         }
-        this.state.busy = true;
+        this.state.busy = "position";
         try {
             const record = this.props.record;
+            // An excused phone is not asked, and not warned. (client, 2026-09-28)
+            const exempt = Boolean(session.fw_location_exception);
+            // The phone is asked where it is WHILE the visit is being saved, not after:
+            // the two waits used to run one behind the other. `locate()` never
+            // rejects, so a save that stops here leaves nothing behind. (client,
+            // 2026-12-28)
+            const looking = exempt ? null : locate();
+            if (looking) {
+                // the position is in hand: what is left is the saving
+                looking.then((found) => {
+                    if (found.coords && this.state.busy) {
+                        this.state.busy = "saving";
+                    }
+                });
+            }
             // A visit must exist before it can be started. save() answers false when a
             // required field is empty (no clinic chosen) - the form then shows what is
             // missing, and nothing is sent: sending anyway asked the server to start
@@ -72,11 +88,9 @@ export class FwGeoButton extends Component {
             if (!record.resId) {
                 return;
             }
-            // An excused phone is not asked, and not warned. (client, 2026-09-28)
-            const exempt = Boolean(session.fw_location_exception);
             let coords = null;
             if (!exempt) {
-                const found = await locate();
+                const found = await looking;
                 if (!found.coords) {
                     warnNoPosition(this.notification, found.error,
                         "A visit cannot be recorded without it.");
@@ -85,6 +99,7 @@ export class FwGeoButton extends Component {
                 clearPositionWarning();
                 coords = found.coords;
             }
+            this.state.busy = "saving";
             const done = await this.orm.call(record.resModel, this.props.method, [[record.resId]], {
                 latitude: coords ? coords.latitude : false,
                 longitude: coords ? coords.longitude : false,

@@ -12,6 +12,7 @@ from datetime import timedelta
 from freezegun import freeze_time
 
 from odoo import fields
+from odoo.exceptions import UserError
 from odoo.tests import TransactionCase, tagged
 
 from ..models import location_live
@@ -49,7 +50,7 @@ class TestClinicPlace(TransactionCase):
         params = env['ir.config_parameter']
         params.set_str('lab_fieldwork.track_live', 'True')
         params.set_str('lab_fieldwork.halt_minutes', '10')
-        for key in ('usual_place_warn_m', 'pin_after_visits', 'pin_within_m'):
+        for key in ('usual_place_warn_m', 'pin_after_visits', 'pin_within_m', 'place_check'):
             params.search([('key', '=', 'lab_fieldwork.%s' % key)]).unlink()     # the defaults
         cls.Ping = env['lab.location.ping']
         cls.Live = env['lab.field.live']
@@ -367,3 +368,90 @@ class TestClinicPlace(TransactionCase):
         again = self.Visit._fw_backfill_place_checks()
         self.assertEqual(again[0], measured + 1)
         self.assertAlmostEqual(visit.usual_m, far.usual_m, delta=60)
+
+    # --------------------------------- a lab that does not check the place of a visit
+    def _place_check(self, on):
+        self.env['ir.config_parameter'].sudo().set_str('lab_fieldwork.place_check', 'True' if on else 'False')
+
+    def _said_about_distance(self, visit):
+        return [m.body for m in visit.sudo().message_ids
+                if 'visited before' in (m.body or '') or 'from the clinic' in (m.body or '')]
+
+    def test_with_the_check_off_a_far_visit_says_nothing_and_measures_nothing(self):
+        """Client, 2026-12-28: "disable the checking of check in and check out location
+        are near"."""
+        self._on_duty()
+        other = self.env['res.partner'].sudo().create({'name': 'CP Second', 'is_clinic': True})
+        for clinic in (self.clinic, other):
+            for days_ago in (9, 6, 3):
+                self._made(clinic, days_ago, LAT, LON)
+        self._place_check(False)
+        visit = self._planned()
+        self.assertFalse(visit.fw_place_check)
+        self.assertTrue(visit.do_check_in(latitude=north(2400), longitude=LON) is True, "no warning to show")
+        visit.outcome = 'absent'
+        self.assertTrue(visit.do_check_out(latitude=north(8500), longitude=LON) is True)
+        self.assertEqual(visit.state, 'done')
+        self.assertEqual((visit.usual_m, visit.usual_far, visit.out_usual_m, visit.out_usual_far),
+                         (0.0, False, 0.0, False), "not measured")
+        self.assertFalse(visit.place_note)
+        self.assertFalse(self._said_about_distance(visit))
+        # where it was is kept all the same: the map and the trail draw it
+        self.assertAlmostEqual(visit.gps_lat, north(2400), places=5)
+        self.assertAlmostEqual(visit.out_gps_lat, north(8500), places=5)
+        card = next(v for v in self.env['lab.my.day'].with_user(self.exec_user).get_day()['visits']
+                    if v['id'] == visit.id)
+        self.assertFalse(card['place_note'])
+        # switched on again, the next visit is measured as before
+        self._place_check(True)
+        again = self._planned(other)
+        self.assertTrue(again.fw_place_check)
+        self.assertIn('2.4 km', again.do_check_in(latitude=north(2400), longitude=LON)['fw_warning'])
+
+    def test_with_the_check_off_finish_asks_for_no_reason_at_a_pinned_clinic(self):
+        self._on_duty()
+        other = self.env['res.partner'].sudo().create({'name': 'CP Pinned Too', 'is_clinic': True})
+        (self.clinic | other).sudo().write({'partner_latitude': LAT, 'partner_longitude': LON})
+        # checked: a check-in away from the pin must be explained before Finish
+        visit = self._planned(other)
+        visit.do_check_in(latitude=north(900), longitude=LON)
+        visit.outcome = 'absent'
+        with self.assertRaises(UserError):
+            visit.do_check_out(latitude=north(900), longitude=LON)
+        self.assertEqual(visit.state, 'open')
+        # not checked: the same visit closes, and so does a new one - nothing asked, nothing said
+        self._place_check(False)
+        self.assertTrue(visit.do_check_out(latitude=north(900), longitude=LON) is True)
+        self.assertEqual((visit.state, visit.gps_reason), ('done', False))
+        fresh = self._planned()
+        self.assertTrue(fresh.do_check_in(latitude=north(900), longitude=LON) is True)
+        fresh.outcome = 'absent'
+        self.assertTrue(fresh.do_check_out(latitude=north(1200), longitude=LON) is True)
+        self.assertEqual((fresh.state, fresh.gps_state, fresh.out_gps_state), ('done', 'far', 'far'),
+                         "the distance stays on the visit for whoever looks")
+        self.assertAlmostEqual(fresh.distance_m, 900, delta=10)
+        self.assertFalse(self._said_about_distance(fresh))
+
+    def test_with_the_check_off_the_office_is_not_alerted(self):
+        self._on_duty()
+        self.clinic.sudo().write({'partner_latitude': LAT, 'partner_longitude': LON})
+        visit = self._planned()
+        visit.do_check_in(latitude=north(900), longitude=LON)
+        visit.write({'outcome': 'absent', 'gps_reason': 'met at the other branch'})
+        visit.do_check_out(latitude=north(900), longitude=LON)
+        self.assertIn('far', [alert['key'] for alert in self._me()['alerts']])
+        self._place_check(False)
+        self.assertNotIn('far', [alert['key'] for alert in self._me()['alerts']])
+
+    def test_the_clinic_still_pins_itself_with_the_check_off(self):
+        """The pin comes from where the visits were made, not from the check."""
+        self._on_duty()
+        for days_ago in (12, 9, 6, 3):
+            self._made(self.clinic, days_ago, LAT, LON)
+        self._place_check(False)
+        visit = self._planned()
+        visit.do_check_in(latitude=north(15), longitude=LON)
+        visit.outcome = 'absent'
+        visit.do_check_out(latitude=north(10), longitude=LON)
+        self.assertTrue(self.clinic.fw_pin_auto)
+        self.assertTrue(self.clinic.is_geolocated)

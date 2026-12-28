@@ -4,7 +4,7 @@ import { usePlugin } from "@odoo/owl";
 import { NotificationPlugin } from "@web/core/notifications/notification_plugin";
 import { registry } from "@web/core/registry";
 import { user } from "@web/core/user";
-import { warnNoPosition } from "@lab_fieldwork/js/position";
+import { offerPosition, warnNoPosition } from "@lab_fieldwork/js/position";
 
 /**
  * The trail between the doors.
@@ -154,6 +154,35 @@ export class LiveTracker {
             battery: this.battery,
             gap: this.lastGap,
         };
+    }
+
+    /**
+     * Where the phone is, as the recorder last saw it - for a button that needs a
+     * position now (position.js, `offerPosition`). Null unless the recorder is
+     * running and holds a fix with its own time on it: an old fix dressed as a new
+     * one would put a visit where the phone was an hour ago.
+     */
+    positionInHand() {
+        if (this.native) {
+            let s = {};
+            try {
+                s = JSON.parse(this.native.status() || "{}") || {};
+            } catch {
+                s = {};
+            }
+            const fix = s.running ? s.last_fix : null;
+            return fix && fix.at
+                ? {
+                      latitude: fix.latitude,
+                      longitude: fix.longitude,
+                      accuracy_m: fix.accuracy_m || 0,
+                      at: fix.at,
+                      resting: s.gps === "resting",
+                      stale: false,
+                  }
+                : null;
+        }
+        return this.recording && this.seen ? { ...this.seen, stale: Boolean(this.seenStale) } : null;
     }
 
     /** The native recorder's numbers in the same shape, plus what only it knows. */
@@ -748,6 +777,8 @@ export const liveTrackService = {
             notification = null;
         }
         const tracker = new LiveTracker(orm, notification);
+        // The visit buttons take the recorder's fix instead of looking for their own.
+        offerPosition(() => tracker.positionInHand());
 
         // Ask once at load, then on a slow timer. Five minutes is the outside delay
         // between ending a day somewhere else and this phone noticing — short enough

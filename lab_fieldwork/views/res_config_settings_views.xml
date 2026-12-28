@@ -21,6 +21,10 @@
 
                     <block title="Proof of Visit" name="fw_proof_block"
                            help="How the lab satisfies itself that a visit really happened.">
+                        <setting id="fw_place_check" string="Check the Place of a Visit"
+                                 help="Compare where a visit is started and finished with where the clinic is. Switched off, the position is still recorded on every visit, but nobody is warned about the distance, Finish never asks for a reason, and the office is not alerted.">
+                            <field name="fw_place_check"/>
+                        </setting>
                         <setting id="fw_radius" string="Visit Radius"
                                  help="How close an executive must be for a check-in to count as being at the clinic. A check-in outside it is recorded and must be explained — never blocked, because a blocked visit is simply an unrecorded one.">
                             <div class="content-group mt-2">

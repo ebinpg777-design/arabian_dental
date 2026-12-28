@@ -624,7 +624,7 @@ class LabFieldLive(models.AbstractModel):
                 add('long_visit', 'info', _('At %(clinic)s for %(minutes)s min',
                                             clinic=here['name'], minutes=minutes),
                     _('checked in, not out'))
-        if row.get('far'):
+        if row.get('far') and self.env['lab.visit']._fw_place_check_on():
             add('far', 'info', _('GPS far from the clinic'),
                 _('%s visit(s) today, each with a written reason') % row['far'])
         if trip and trip.state in ('closed', 'approved') and trip.gps_km \

@@ -1952,6 +1952,7 @@ class TestFieldwork(TransactionCase):
         nothing at all, on either settings page."""
         Param = self.env['ir.config_parameter'].sudo()
         field = 'fw_require_attendance'
+        Visit = self.env['lab.visit']
         # Each page is reached by the role that owns it: the field-work page by the
         # Field Work Administrator, General Settings by a system administrator.
         pages = (('lab.fieldwork.settings', self.admin_user, 'action_save'),
@@ -1966,18 +1967,24 @@ class TestFieldwork(TransactionCase):
                 # the routings are in use.
                 cfg.group_mrp_routings = True
             cfg[field] = False
+            cfg.fw_place_check = False
             getattr(cfg, save)()
             self.assertEqual(
                 Param.get_str('lab_fieldwork.require_attendance'), 'False',
                 "%s must store 'off' as a value, not an absence" % model)
             self.assertFalse(self.env.user._fw_attendance_required(), model)
+            self.assertEqual(Param.get_str('lab_fieldwork.place_check'), 'False', model)
+            self.assertFalse(Visit._fw_place_check_on(), model)
 
             cfg = self.env[model].with_user(who).create({})
             if 'group_mrp_routings' in cfg._fields:
                 cfg.group_mrp_routings = True
+            self.assertFalse(cfg.fw_place_check, "%s shows it off" % model)
             cfg[field] = True
+            cfg.fw_place_check = True
             getattr(cfg, save)()
             self.assertTrue(self.env.user._fw_attendance_required(), model)
+            self.assertTrue(Visit._fw_place_check_on(), model)
 
     def test_the_attendance_card_shows_a_local_clock_time(self):
         """A raw UTC stamp is hours off whatever the phone's own clock says, which reads

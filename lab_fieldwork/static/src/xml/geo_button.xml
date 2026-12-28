@@ -3,9 +3,13 @@
     <t t-name="lab_fieldwork.GeoButton">
         <button type="button" class="btn me-1"
                 t-att-class="this.props.btn_class || 'btn-primary'"
-                t-att-disabled="this.state.busy"
+                t-att-disabled="!!this.state.busy"
                 t-on-click="this.onClick">
-            <t t-if="this.state.busy">
+            <t t-if="this.state.busy === 'saving'">
+                <i class="fa fa-circle-o-notch fa-spin me-1" title="Saving"/>
+                Saving…
+            </t>
+            <t t-elif="this.state.busy">
                 <i class="fa fa-circle-o-notch fa-spin me-1" title="Finding your location"/>
                 Finding your location…
             </t>

@@ -30,6 +30,8 @@ PARAMS = (
     # Cash in the field (2026-09-18): held cash past these is chased.
     ('fw_cash_max_days',         'cash_max_days',         2,       'int'),
     ('fw_cash_ceiling',          'cash_ceiling',          10000.0, 'float'),
+    # Whether a visit's position is compared with the clinic's place at all (2026-12-28).
+    ('fw_place_check',           'place_check',           True,    'bool'),
     # Where a clinic is, learnt from its visits (2026-12-15, models/clinic_place.py).
     ('fw_usual_place_warn_m',    'usual_place_warn_m',    1000.0,  'float'),
     ('fw_pin_after_visits',      'pin_after_visits',      5,       'int'),
@@ -62,6 +64,12 @@ class LabFieldworkSettings(models.TransientModel):
         help="How close an executive must be for a check-in to count as being at the "
              "clinic. A check-in outside it is recorded and must be explained, never "
              "blocked — a blocked visit is simply an unrecorded one.")
+    fw_place_check = fields.Boolean(
+        'Check the Place of a Visit',
+        help="Compare where a visit is started and finished with where the clinic is. "
+             "Switched off, the position is still recorded on every visit - for the map, "
+             "the trail and the clinic's pin - but nobody is warned about the distance, "
+             "Finish never asks for a reason, and the office is not alerted.")
     fw_usual_place_warn_m = fields.Float(
         'Warn beyond (m)',
         help="A visit started or finished farther than this from where the same clinic "

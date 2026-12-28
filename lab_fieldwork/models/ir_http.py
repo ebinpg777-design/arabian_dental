@@ -23,6 +23,10 @@ class IrHttp(models.AbstractModel):
         flags = self.env.user._fw_phone_exceptions()
         info['fw_location_exception'] = flags['location']
         info['fw_camera_exception'] = flags['camera']
+        # Whether a visit's position is compared with the clinic's place: off, the
+        # visit buttons take the position in hand instead of waiting for a precise
+        # one. (client, 2026-12-28)
+        info['fw_place_check'] = self.env['lab.visit']._fw_place_check_on()
         # "ADL Pro only", for the one person it is switched on for: My Day reads
         # it before it draws anything. (client, 2026-12-15)
         info['fw_app_only'] = self.env.user._fw_app_only()
