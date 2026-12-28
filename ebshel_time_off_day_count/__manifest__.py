@@ -1,7 +1,7 @@
 # Part of ebshel_time_off_day_count. See LICENSE file for full copyright and licensing details.
 {
     "name": "Time Off Day Count per Request",
-    "version": "20.0.1.0.0",
+    "version": "20.0.1.0.1",
     "category": "Human Resources/Time Off",
     "summary": "Count time off in calendar days and let the approver leave the weekly "
     "days off or the public holidays out of one request. Switch a time off type to "
@@ -28,6 +28,9 @@ deserves an exception.
   requests would change. Here the old requests keep the count they were made
   with (they are marked *Weekly days off not counted*), and only new requests
   are counted in calendar days.
+* The Time Off report by employee counts calendar-days requests day by day,
+  and the days of each request add up to what it charges. In Odoo the report
+  failed as soon as a calendar-days request existed.
     """,
     "author": "Ebshel Technologies LLP",
     "maintainer": "Ebshel Technologies LLP",

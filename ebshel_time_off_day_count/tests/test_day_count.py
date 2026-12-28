@@ -1,5 +1,5 @@
 # Part of ebshel_time_off_day_count. See LICENSE file for full copyright and licensing details.
-from datetime import date, datetime, time
+from datetime import UTC, date, datetime, time
 from zoneinfo import ZoneInfo
 
 from odoo.exceptions import AccessError, ValidationError
@@ -297,3 +297,71 @@ class TestDayCount(TransactionCase):
         self.request(self.asha, kind, SAT, MON)
         with self.assertRaises(ValidationError):
             kind.count_days_as = 'working'
+
+    # ------------------------------------------------------------ the report
+    def report(self, employee):
+        """Time Off > Reporting > by Employee: {day: (days, hours)} of the employee's rows."""
+        tz = ZoneInfo('Asia/Kolkata')
+        rows = self.env['hr.leave.employee.report'].search_read(
+            [('employee_id', '=', employee.id)],
+            ['working_schedule_aligned_date_from', 'number_of_days', 'number_of_hours'])
+        figures = {}
+        for row in rows:
+            day = row['working_schedule_aligned_date_from'].replace(tzinfo=UTC).astimezone(tz).date()
+            days, hours = figures.get(day, (0, 0))
+            figures[day] = (round(days + row['number_of_days'], 2), round(hours + row['number_of_hours'], 2))
+        return figures
+
+    def test_the_report_counts_every_day_of_a_calendar_days_request(self):
+        """Odoo counts each day of a request through a draft that has no dates of its
+        own; for a calendar-days type the draft took today, and the report failed
+        (KeyError) as soon as such a request existed."""
+        self.env['hr.leave.employee.report'].get_views([(False, 'pivot'), (False, 'search')])
+        leave = self.request(self.asha, self.kinds['calendar', True, 'half_day'], SAT, NEXT_MON)
+        self.assertEqual((leave.number_of_days, leave.number_of_hours), (10, 90))
+        self.env['hr.leave.employee.report'].get_views([(False, 'pivot'), (False, 'search')])
+        figures = self.report(self.asha)
+        self.assertEqual(sorted(figures), [date(2031, 12, day) for day in range(20, 30)])
+        self.assertEqual(set(figures.values()), {(1, 9)}, "the Sunday and the holiday are a day each")
+
+    def test_the_report_leaves_out_the_days_the_approver_left_out(self):
+        leave = self.request(self.binu, self.kinds['calendar', True, 'half_day'], TUE, NEXT_MON)
+        leave.skip_weekly_offs = True
+        figures = self.report(self.binu)
+        self.assertNotIn(date(2031, 12, 28), figures, "the Sunday")
+        self.assertEqual(figures[THU], (1, 9), "the holiday is a working day of the week")
+        self.assertEqual(sum(days for days, _hours in figures.values()), leave.number_of_days)
+        leave.skip_public_holidays = True
+        figures = self.report(self.binu)
+        self.assertEqual(sorted(figures), [TUE, WED, FRI, NEXT_SAT, NEXT_MON])
+        self.assertEqual(sum(days for days, _hours in figures.values()), leave.number_of_days)
+
+    def test_the_report_halves_the_half_days(self):
+        kind = self.kinds['calendar', True, 'half_day']
+        self.request(self.asha, kind, SAT, MON, request_date_from_period='pm', request_date_to_period='am')
+        self.request(self.binu, kind, NEXT_SAT, NEXT_SAT,
+                     request_date_from_period='am', request_date_to_period='am')
+        self.assertEqual({day: days for day, (days, _hours) in self.report(self.asha).items()},
+                         {SAT: 0.5, SUN: 1, MON: 0.5})
+        self.assertEqual({day: days for day, (days, _hours) in self.report(self.binu).items()},
+                         {NEXT_SAT: 0.5})
+
+    def test_the_report_adds_up_to_what_each_request_charges(self):
+        spans = [(SAT, MON, {}), (TUE, NEXT_MON, {}), (SUN, TUE, {}), (THU, THU, {}),
+                 (SAT, MON, {'request_date_from_period': 'pm', 'request_date_to_period': 'am'})]
+        for (count, holidays, unit), kind in self.kinds.items():
+            for first, last, more in spans:
+                if more and unit != 'half_day':
+                    continue
+                with self.subTest(type=kind.name, first=first, last=last, **more):
+                    try:
+                        with self.env.cr.savepoint():
+                            leave = self.request(self.asha, kind, first, last, **more)
+                    except ValidationError:
+                        continue    # a request of no day at all: Odoo refuses it
+                    figures = self.report(self.asha)
+                    self.assertAlmostEqual(sum(days for days, _hours in figures.values()),
+                                           leave.number_of_days, places=2)
+                    self.assertAlmostEqual(sum(hours for _days, hours in figures.values()),
+                                           leave.number_of_hours, places=2)
+                    leave.unlink()

@@ -90,6 +90,27 @@ class HrLeave(models.Model):
             return False, True
         return None
 
+    def _calendar_day_share(self, day, holiday_days):
+        """What one day of a calendar-days request charges: a day, half a day at a
+        half-day end, nothing when the type or the approver leaves the day out (a
+        public holiday in ``holiday_days``, a day the employee does not work)."""
+        self.ensure_one()
+        kind = self.work_entry_type_id
+        weekly_out, holidays_out = self._day_count_decision() \
+            or (False, not kind.include_public_holidays_in_duration)
+        if holidays_out and day in holiday_days:
+            return 0
+        calendar = self.resource_calendar_id or self.employee_id.resource_calendar_id
+        if weekly_out and calendar and not calendar._works_on_date(day):
+            return 0
+        share = 1
+        if self.work_entry_type_request_unit == 'half_day':
+            if day == self.request_date_from and self.request_date_from_period == 'pm':
+                share -= 0.5
+            if day == self.request_date_to and self.request_date_to_period == 'am':
+                share -= 0.5
+        return share
+
     def _working_days_window(self):
         """The first and the last moment of the request as a working-days type has
         them: the hours of the employee's schedule. A calendar-days type centres a
@@ -255,7 +276,7 @@ class HrLeave(models.Model):
             day_hours = min(day_end, self.request_hour_to) - max(day_start, self.request_hour_from)
             hours += max(0, day_hours)
             days += day_hours / calendar.hours_per_day
-            off.discard(self.date_from.date())
+            off.discard(start)
         else:
             if start in off:
                 days += 0.5 if self.request_date_from_period == 'pm' else 1
