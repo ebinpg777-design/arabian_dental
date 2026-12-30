@@ -57,15 +57,41 @@ class TestCategoryBoms(TransactionCase):
 
     def test_what_gets_no_job(self):
         products = [self._service(name, category) for name, category in (
-            ('ZZ RPD ADDITIONAL PER UNIT', 'ACRYLIC'), ('ZZ CLASP ADDING', 'ACRYLIC'),
-            ('ZZ ADDING TOOTH', 'ORTHODONTIC'), ('ZZ COURIER CHARGES', 'ZIRCONIA'), ('ZZ CERAMIC (MATERIAL COST)', 'METAL CERAMIC'),
-            ('ZZ FACE BOW KIT', 'ORTHODONTIC'), ('ZZ CUSTOMISED ABUTMENT', 'IMPLANT PROSTHEIS'),
-            ('ZZ COMPOSITE MOCKUP', 'CERAMIC'), ('ZZ STAPLER', self.other))]
+            ('ZZ COURIER CHARGES', 'ZIRCONIA'), ('ZZ COURIER CHARGE', 'ACRYLIC'), ('ZZ STAPLER', self.other))]
         result = self.Loader.make_category_boms(self.env['product.template'].concat(*products))
         self.assertFalse(result['made'])
         for product in products:
             self.assertFalse(product.bom_ids, product.name)
             self.assertEqual(product.type, 'service', "%s is left as it was" % product.name)
+
+    def test_the_name_does_not_keep_a_product_out_of_its_category(self):
+        """Add-ons, material-cost lines, kits, implant parts, mock-ups and videos went
+        through the lab with no job: most of their orders hold nothing else. They are
+        made on their category's steps like everything beside them (client, 2026-12-31)."""
+        cases = {
+            'ZZ RPD ADDITIONAL PER UNIT': ('ACRYLIC', 'Flasking', None),
+            'ZZ CLASP ADDING': ('ACRYLIC', 'Flasking', None),
+            'ZZ IVOCLAR TEETH SET': ('ACRYLIC', 'Teeth Setting', None),
+            'ZZ MESH CHARGE': ('ACRYLIC', 'Flasking', None),
+            'ZZ BPS DENTURE (MATERIAL COST)': ('ACRYLIC', 'Flasking', None),
+            'ZZ ADDING TOOTH': ('ORTHODONTIC', 'Wire Bending', None),
+            'ZZ FACE BOW KIT': ('ORTHODONTIC', 'Wire Bending', None),
+            'ZZ ALIGNER VIDEO': ('ORTHODONTIC', 'Acrylization', 'Wire Bending'),      # formed, no wire
+            'ZZ CERAMIC (MATERIAL COST)': ('METAL CERAMIC', 'Buildup', None),
+            'ZZ CUSTOMISED ABUTMENT': ('IMPLANT PROSTHEIS', 'Milling', 'Metal/Casting'),
+            'ZZ COMPOSITE MOCKUP': ('CERAMIC', 'Sintering', 'Metal/Casting'),
+            'ZZ WAX MOCK UP 3D MODEL': ('CERAMIC', 'Light Curing', 'Sintering'),      # a model
+        }
+        products = {name: self._service(name, category) for name, (category, _on, _off) in cases.items()}
+        result = self.Loader.make_category_boms(self.env['product.template'].concat(*products.values()))
+        self.assertEqual(len(result['made']), len(cases))
+        for name, (_category, on, off) in cases.items():
+            product = products[name]
+            self.assertEqual(len(product.bom_ids), 1, name)
+            self.assertEqual((product.type, product.is_storable), ('consu', False), name)
+            self.assertIn(on, self._route(product), name)
+            if off:
+                self.assertNotIn(off, self._route(product), name)
 
     def test_the_routes_that_are_not_a_whole_sheet(self):
         model = self._service('ZZ PRINTED MODEL', 'ACRYLIC')
@@ -149,13 +175,33 @@ class TestCategoryBoms(TransactionCase):
         self.assertEqual(jobs.bom_id, product.bom_ids)
 
     def test_what_the_rule_leaves_is_left_when_saved(self):
-        for name, category in (('ZZ COURIER CHARGES', 'ZIRCONIA'), ('ZZ BPS (MATERIAL COST)', 'ACRYLIC'),
-                               ('ZZ CLASP ADDING', 'ACRYLIC'), ('ZZ FACE BOW KIT', 'ORTHODONTIC'),
-                               ('ZZ STAPLER', self.other)):
+        for name, category in (('ZZ COURIER CHARGES', 'ZIRCONIA'), ('ZZ STAPLER', self.other)):
             product = self._new(name, category)
             self.assertFalse(product.bom_ids, name)
             self.assertEqual(product.type, 'service', name)
             self.assertFalse(product.route_ids, name)
+
+    def test_a_new_add_on_or_material_line_is_made_when_it_is_saved(self):
+        for name, category, bench in (('ZZ BPS (MATERIAL COST)', 'ACRYLIC', 'Flasking'),
+                                      ('ZZ CLASP ADDING', 'ACRYLIC', 'Flasking'),
+                                      ('ZZ FACE BOW KIT', 'ORTHODONTIC', 'Wire Bending')):
+            product = self._new(name, category)
+            self.assertEqual(product.type, 'consu', name)
+            self.assertEqual(len(product.bom_ids), 1, name)
+            self.assertIn(bench, self._route(product), name)
+
+    def test_an_order_with_an_extra_unit_line_raises_a_job_for_each_line(self):
+        first = self._new('ZZ HIGH IMPACT RPD SINGLE UNIT', 'ACRYLIC')
+        more = self._new('ZZ HIGH IMPACT RPD ADDITIONAL PER UNIT', 'ACRYLIC')
+        partner = self.env['res.partner'].create({'name': 'ZZ Extra Unit Clinic'})
+        order = self.env['sale.order'].create({
+            'partner_id': partner.id,
+            'order_line': [(0, 0, {'product_id': first.product_variant_id.id, 'product_uom_qty': 1}),
+                           (0, 0, {'product_id': more.product_variant_id.id, 'product_uom_qty': 3})]})
+        order.action_confirm()
+        jobs = self.env['mrp.production'].search([('sale_id', '=', order.id)])
+        self.assertEqual(sorted(jobs.mapped('product_qty')), [1, 3])
+        self.assertEqual(jobs.mapped('product_id'), first.product_variant_id | more.product_variant_id)
 
     def test_goods_ticked_tracked_by_default_are_made_when_nobody_can_buy_them(self):
         """New Goods arrive with "Track Inventory" ticked here. One that cannot be

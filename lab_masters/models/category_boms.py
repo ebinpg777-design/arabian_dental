@@ -9,23 +9,23 @@ is manufactured to order. (client, 2026-11-24)
 
 The lab's answers that decide a product:
 
-* Add-ons to an appliance on the same order - "ADDITIONAL PER UNIT", "CLASP
-  ADDING", a set of teeth - get no job of their own: they are part of the
-  appliance's job.
-* Adding a tooth to a denture the patient already wears is a repair, sent in on
-  its own: nearly every such order has no other job to ride on, and it went
-  through the lab unseen. It walks the route of its category like any repair.
-  (client, 2026-12-30; the office had made the product Goods by hand, which
-  gives it no steps.) "ADDING TOOTH" on an orthodontic plate stays an add-on:
-  it comes with its appliance.
+* Everything on sale in a production category is made on that category's steps,
+  whatever its name says: an "ADDITIONAL PER UNIT" line, a clasp or a tooth
+  added, a set of teeth, a "(MATERIAL COST)" line, a kit, an abutment, a
+  mock-up, a video. (client, 2026-12-31: "Change the product types of the
+  service products to goods and add bill of material ... Only change service
+  products those product categories has operations lists".) Until then the
+  rule left these out by their names - add-ons as part of the appliance's job,
+  the rest as not made here - and they went through the lab with no job: most
+  of their orders hold nothing else.
+* A courier charge is the one thing left out: nobody makes it, and a job for it
+  would hold the order's delivery for good.
 * Repairs and relines walk the full route of their category.
 * A printed or 3D model is a CAD/CAM job (scanning to light curing), whatever
   category the product sits in.
-* In Implant Prosthesis and Ceramic, crowns go by material - metal on the full
-  metal route, the rest (implant crowns, e.max, veneers) on the zirconia route;
-  abutments, implant screws and composite mock-ups get no job. A mock trial is
-  work of its own and follows its category (client, 2026-12-30).
-* Charges, material-cost lines, videos and bought kits are not made here.
+* In Implant Prosthesis and Ceramic, products go by material - metal on the full
+  metal route, the rest (implant crowns, e.max, veneers, abutments, mock-ups) on
+  the zirconia route.
 
 Operations only: the minutes are those of the costed product of the same route,
 and no components are listed - a bill of materials with components is a costed
@@ -89,18 +89,10 @@ ROUTE_CODE = {'zirconia': 'ZR', 'metal_ceramic': 'MC', 'full_metal': 'FM', 'acry
               'orthodontic': 'OR', 'splint': 'SP', 'model': 'MD', 'special_tray': 'ST',
               'bite_registration': 'BR'}
 
+# The one thing a production category holds that nobody makes.
 NOT_MADE = [
-    (re.compile(r'COURIER|CHARGE'), 'a charge'),
-    (re.compile(r'MATERIAL'), 'a material line'),
-    (re.compile(r'VIDEO'), 'not made in the lab'),
-    # a kit on its own is bought; an RME sold WITH a headgear kit is still made here
-    (re.compile(r'^(?!.*\bR ?M ?E\b).*\bKITS?\b'), 'a bought kit'),
-    (re.compile(r'ABUTMENT|ABUDMENT|IMPLANT SCREW'), 'a bought implant part'),
-    (re.compile(r'MOCK ?UP|MOCKUP'), 'a mock-up'),
+    (re.compile(r'COURIER'), 'a courier charge'),
 ]
-ADD_ON = re.compile(r'ADDITIONAL|ADDING|TEETH SET')
-# ... except the repair that comes in alone, by the name the lab gives it
-OWN_WORK = re.compile(r'TOOTH ADDING')
 MODEL = re.compile(r'PRINTED MODEL|\b3 ?D +MODEL')
 SPLINT = re.compile(r'ESSIX|SPLINT|ALIGN|ALIGHN|ORAL SCREEN|BLEACHING TRAY')
 SPECIAL_TRAY = re.compile(r'SPECIAL TRAY')
@@ -125,8 +117,6 @@ class LabMastersLoader(models.AbstractModel):
         for pattern, why in NOT_MADE:
             if pattern.search(name):
                 return False, why
-        if ADD_ON.search(name) and not OWN_WORK.search(name):
-            return False, _('an add-on to an appliance on the same order')
         if MODEL.search(name):
             return 'model', _('a printed model')
         if base == 'by_material':
@@ -286,8 +276,7 @@ class ProductTemplate(models.Model):
         The rule's own candidates (`_is_category_candidate`): on sale, in a
         production category, a Service or Goods that are not stock-tracked (a tracked
         product there is a material - unless it is `new` and cannot be purchased), no
-        bill of materials yet, and not a charge, a material line, a kit or an add-on
-        by its name.
+        bill of materials yet, and not a courier charge.
 
         Only when a product is created or moved to another category - a product
         somebody then sets back by hand stays as they set it, and unticking "Track
