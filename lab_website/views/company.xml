@@ -4,8 +4,7 @@
     <!-- ================================================================== ABOUT -->
     <template id="page_about" name="About">
         <t t-call="website.layout"
-            additional_title.f="About"
-            website_meta_description.f="Arabian Dental Lab is a full-service dental laboratory in Manjeri, Kerala, home of the ADL Dental Academy and the Crown Conference Hall.">
+            additional_title.f="About">
             <div id="wrap" class="oe_structure o_lab">
                 <t t-call="lab_website.page_hero"
                     hero_img.f="/lab_website/static/src/img/work/front-desk-bridge.jpg"
@@ -124,8 +123,7 @@
     <!-- ============================================================= TECHNOLOGY -->
     <template id="page_technology" name="Technology">
         <t t-call="website.layout"
-            additional_title.f="Technology"
-            website_meta_description='"Intra-oral scan intake, CAD design, milling, 3D printing and hand-layered ceramics: how Arabian Dental Lab makes a case."'>
+            additional_title.f="Technology">
             <div id="wrap" class="oe_structure o_lab">
                 <t t-call="lab_website.page_hero"
                     hero_img.f="/lab_website/static/src/img/work/crowns-printed-model.jpg"
@@ -200,8 +198,7 @@
     <!-- ================================================================ GALLERY -->
     <template id="page_gallery" name="Gallery">
         <t t-call="website.layout"
-            additional_title.f="Gallery"
-            website_meta_description.f="Crowns, bridges, veneers and implant work from the bench at Arabian Dental Lab, Manjeri.">
+            additional_title.f="Gallery">
             <div id="wrap" class="oe_structure o_lab">
                 <t t-call="lab_website.page_hero"
                                         hero_kicker.f="Gallery"
@@ -236,8 +233,7 @@
     <!-- ============================================================ SEND A CASE -->
     <template id="page_send_case" name="Send a case">
         <t t-call="website.layout"
-            additional_title.f="Send a case"
-            website_meta_description.f="Three ways to send a case to Arabian Dental Lab: our own collection routes, courier, or a digital scan.">
+            additional_title.f="Send a case">
             <div id="wrap" class="oe_structure o_lab">
                 <t t-call="lab_website.page_hero"
                     hero_img.f="/lab_website/static/src/img/work/packed-for-dispatch.jpg"
@@ -325,8 +321,7 @@
     <!-- ================================================================ CAREERS -->
     <template id="page_careers" name="Careers">
         <t t-call="website.layout"
-            additional_title.f="Careers"
-            website_meta_description.f="Ceramists, CAD designers, denture and model technicians, field executives: the roles Arabian Dental Lab hires for in Manjeri.">
+            additional_title.f="Careers">
             <div id="wrap" class="oe_structure o_lab">
                 <t t-call="lab_website.page_hero"
                     hero_img.f="/lab_website/static/src/img/work/bridge-polishing.jpg"
@@ -396,8 +391,7 @@
     <!-- ==================================================================== FAQ -->
     <template id="page_faq" name="FAQ">
         <t t-call="website.layout"
-            additional_title.f="FAQ"
-            website_meta_description.f="How to send a case, scans, shade, turnaround, remakes and doctor login: questions clinics ask Arabian Dental Lab.">
+            additional_title.f="FAQ">
             <div id="wrap" class="oe_structure o_lab">
                 <t t-call="lab_website.page_hero"
                     hero_img.f="/lab_website/static/src/img/work/checked-against-photo.jpg"

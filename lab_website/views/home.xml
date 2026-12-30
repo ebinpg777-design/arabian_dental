@@ -10,8 +10,7 @@
         <t t-set="content" t-value="env['website'].sudo().lab_content()"/>
         <t t-set="services" t-value="env['website'].sudo().lab_services()"/>
         <t t-set="stats" t-value="env['website'].sudo().lab_stats()"/>
-        <t t-call="website.layout"
-            website_meta_description.f="Arabian Dental Lab, Manjeri, since 2000: crowns, bridges, implant work, dentures and Clario aligners, collected from your clinic and delivered on the promised date.">
+        <t t-call="website.layout">
             <div id="wrap" class="oe_structure o_lab o_lab_home">
 
                 <!-- ============================================== HERO -->
@@ -90,7 +89,9 @@
                             </div>
                             <a href="/gallery" class="o_lab_link">Full gallery <i class="fa fa-long-arrow-right ms-1"/></a>
                         </div>
-                        <t t-call="lab_website.work_wall" items="content['home_more']" categories="content['categories']" no_filters="True"/>
+                        <t t-call="lab_website.work_wall" items="content['home_more']" categories="content['categories']" no_filters="True"
+                           more_href.f="/gallery" more_icon.f="fa-th-large" more_title.f="The whole gallery"
+                           more_text="'%d photographs' % len(content['work'])"/>
                         <div class="text-center mt-4">
                             <a href="/gallery" class="btn o_lab_btn_outline">See all <t t-out="len(content['work'])"/> photographs</a>
                         </div>

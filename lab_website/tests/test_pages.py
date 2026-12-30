@@ -1,15 +1,19 @@
 # -*- coding: utf-8 -*-
 """The public pages answer, say where the lab is, and the hook filled in the blanks."""
+import json
 import re
 
 from markupsafe import escape
+from PIL import Image
 
 from odoo.tests import HttpCase, TransactionCase, tagged
 from odoo.tools import file_open
 from odoo.tools.binary import BinaryBytes
 
-from ..hooks import _set_favicon, post_init_hook
-from ..models.website import LAB, REELS, SERVICES, STORY, WORK
+from ..controllers.main import _sitemap_services
+from ..hooks import _set_favicon, _tidy_stock_pages, post_init_hook
+from ..models.website import (FAQ, LAB, REELS, SEO, SERVICES, STOCK_DESCRIPTIONS, STORY, WORK,
+                              _design, _designs, _readable, _round_down)
 
 PAGES = ('/', '/services', '/technology', '/gallery', '/academy', '/about-us',
          '/send-a-case', '/careers', '/faq', '/contactus', '/contactus-thank-you')
@@ -152,28 +156,243 @@ class TestPublicPages(HttpCase):
         html = self.url_open('/technology').text
         self.assertIn('href="/send-a-case" class="oe_unremovable btn btn-primary btn_cta"', html)
         self.assertIn('o_lab_footer', html)
-        self.assertIn('logo-white.png', html)
+        self.assertIn('logo-h-white.png', html[html.index('<footer'):], 'the mark with the name beside it')
+
+    def _meta(self, html, name):
+        """A meta tag's content, by `name` or `property`."""
+        found = re.search(r'<meta (?:name|property)="%s" content="([^"]*)"' % re.escape(name), html)
+        return found and found.group(1)
+
+    def test_every_page_says_what_it_is_to_a_search_engine(self):
+        """A page's own title and description, not the template's name over nothing.
+
+        Odoo 20 no longer reads a description handed to the layout; it asks the page's
+        record, which has none until somebody types one. The lab's lines fill that."""
+        website = self.env['website']
+        titles = set()
+        for url in tuple(SEO) + tuple('/services/%s' % s['slug'] for s in SERVICES):
+            seo = website.lab_seo(url)
+            html = self.url_open(url).text
+            self.assertIn('<title>%s</title>' % escape(seo['title']), html, url)
+            self.assertEqual(self._meta(html, 'description'), escape(seo['description']), url)
+            self.assertEqual(self._meta(html, 'og:title'), escape(seo['title']), url)
+            self.assertEqual(self._meta(html, 'og:description'), escape(seo['description']), url)
+            for tag in ('og:image', 'twitter:image'):
+                self.assertTrue(self._meta(html, tag).endswith(seo['image']), '%s %s' % (url, tag))
+                self.assertTrue(self._meta(html, tag).startswith('http'), 'a full address: %s %s' % (url, tag))
+            titles.add(seo['title'])
+            self.assertLessEqual(len(seo['title']), 65, 'a title a result shows whole: %s' % url)
+            self.assertTrue(60 <= len(seo['description']) <= 160, 'a description a result shows whole: %s' % url)
+        self.assertEqual(len(titles), len(SEO) + len(SERVICES), 'no two pages share a title')
+
+    def test_a_description_typed_in_the_editor_wins(self):
+        view = self.env.ref('lab_website.page_services')
+        view.write({'website_meta_title': 'Typed by the lab', 'website_meta_description': 'Typed by the lab too.'})
+        html = self.url_open('/services').text
+        self.assertIn('<title>Typed by the lab</title>', html)
+        self.assertEqual(self._meta(html, 'description'), 'Typed by the lab too.')
+
+    def test_every_share_picture_is_in_the_module_and_the_size_a_chat_app_wants(self):
+        website = self.env['website']
+        for url in tuple(SEO) + tuple('/services/%s' % s['slug'] for s in SERVICES):
+            with file_open(website.lab_seo(url)['image'].lstrip('/'), 'rb') as fh:
+                self.assertEqual(Image.open(fh).size, (1200, 630), url)
+
+    def _graph(self, url):
+        blocks = re.findall(r'<script type="application/ld\+json">(.*?)</script>', self.url_open(url).text, re.S)
+        self.assertEqual(len(blocks), 1, 'one block of structured data: %s' % url)
+        return {node['@type']: node for node in json.loads(blocks[0])['@graph']}
+
+    def test_the_structured_data_names_the_lab(self):
+        lab = self._graph('/')['LocalBusiness']
+        self.assertEqual(lab['name'], LAB['name'])
+        self.assertEqual(lab['address']['postalCode'], LAB['zip'])
+        self.assertTrue(lab['telephone'].startswith('+91'))
+        self.assertNotIn('aggregateRating', lab, 'a business does not mark up its own reviews')
+        faq = self._graph('/faq')
+        self.assertEqual(len(faq['FAQPage']['mainEntity']), len(FAQ))
+        self.assertEqual(faq['LocalBusiness']['name'], LAB['name'])
+        trail = self._graph('/services/%s' % SERVICES[0]['slug'])['BreadcrumbList']['itemListElement']
+        self.assertEqual([step['name'] for step in trail], ['Home', 'Services', SERVICES[0]['title']])
+
+    def test_the_sitemap_is_told_about_every_service_page(self):
+        """One route serves the six pages, so Odoo cannot list them unless told."""
+        want = {'/services/%s' % s['slug'] for s in SERVICES}
+        self.assertEqual({p['loc'] for p in _sitemap_services(self.env, None, None)}, want)
+        self.assertEqual({p['loc'] for p in _sitemap_services(self.env, None, 'IMPLANT')},
+                         {'/services/implant-prosthetics'})
+        website = self.env['website'].search([], limit=1)
+        listed = {p['loc'] for p in website._enumerate_pages(query_string='/services/')}
+        self.assertTrue(want <= listed, sorted(want - listed))
+
+    def test_a_page_asks_no_other_site_for_its_fonts(self):
+        for url in ('/', '/services', '/contactus', '/web/login'):
+            html = self.url_open(url).text
+            self.assertNotIn('fonts.googleapis.com', html, url)
+            self.assertNotIn('fonts.gstatic.com', html, url)
+        for font in re.findall(r'<link rel="preload" as="font"[^>]*href="(/lab_website/[^"]+)"', self.url_open('/').text):
+            with file_open(font.lstrip('/'), 'rb') as fh:
+                self.assertEqual(fh.read(4), b'wOF2', font)
+        self.assertEqual(self.env['website'].search([], limit=1)._get_font_urls(), [])
+
+    def test_the_footer_is_the_labs_own(self):
+        """No "Powered by Odoo - Create a free website", no switch between two kinds
+        of English, and a way to the privacy page."""
+        for url in ('/', '/contactus'):
+            html = self.url_open(url).text
+            footer = html[html.index('<footer'):]
+            self.assertNotIn('o_brand_promotion', html, url)
+            self.assertNotIn('Powered by', html, url)
+            self.assertIn('href="/privacy"', footer, url)
+            languages = {code.split('_')[0] for code in self.env['res.lang']._get_frontend()}
+            if len(languages) < 2:
+                self.assertNotIn('js_language_selector', html, url)
+
+    def test_the_language_switch_comes_back_with_a_second_language(self):
+        """Two kinds of English are one language to a reader; English and another are not."""
+        self.env['res.lang']._activate_lang('fr_FR')
+        website = self.env['website'].search([], limit=1)
+        website.language_ids |= self.env['res.lang'].search([('code', '=', 'fr_FR')])
+        self.assertIn('js_language_selector', self.url_open('/').text)
+
+    def test_the_privacy_page_says_what_the_site_keeps(self):
+        html = self.url_open('/privacy').text
+        self.assertIn('o_lab_prose', html)
+        for said in ('What you send us', 'Cookies', 'Google Maps', LAB['email']):
+            self.assertIn(said, html)
+        for stock in STOCK_DESCRIPTIONS:
+            self.assertNotIn(stock, html)
+
+    def test_page_not_found_still_looks_like_the_lab(self):
+        answer = self.url_open('/no-such-page-here')
+        self.assertEqual(answer.status_code, 404)
+        self.assertIn('o_lab_notfound', answer.text)
+        for url in ('/services', '/send-a-case', '/contactus', '/my/cases'):
+            self.assertIn('href="%s"' % url, answer.text)
+        self.assertIn('class="o_lab_fab"', answer.text, 'WhatsApp is still one tap away')
+
+    def test_the_contact_form_asks_a_clinic_not_john_doe(self):
+        html = self.url_open('/contactus').text
+        for demo in ('John Doe', 'ACME', 'business days'):
+            self.assertNotIn(demo, html)
+        self.assertIn('Clinic / practice', html)
+
+    def test_a_wall_ends_with_its_closing_tile(self):
+        """The tile that takes the cells the photographs leave on the last row. It
+        is in the page hidden; the wall's script decides whether it shows."""
+        for url, href in (('/gallery', LAB['instagram']), ('/', '/gallery'),
+                          ('/services/%s' % SERVICES[0]['slug'], '/gallery')):
+            html = self.url_open(url).text
+            tiles = re.findall(r'<a [^>]*class="o_lab_wall_more"[^>]*>', html)
+            self.assertEqual(len(tiles), 1, url)
+            self.assertIn('hidden="hidden"', tiles[0], url)
+            self.assertIn('href="%s"' % href, tiles[0], url)
+            self.assertNotIn('src=""', html, 'an empty src makes a browser fetch the page again: %s' % url)
+
+    def test_a_service_page_shows_its_own_photographs(self):
+        for service in SERVICES:
+            html = self.url_open('/services/%s' % service['slug']).text
+            shown = [re.search(r'href="([^"]+)"', a).group(1)
+                     for a in re.findall(r'<a [^>]*class="o_lab_wall_item[^>]*>', html)]
+            self.assertEqual([src.rsplit('/', 1)[1][:-4] for src in shown], service.get('photos', []), service['slug'])
+            self.assertNotIn(service['img'], shown, 'not the photograph the page opens with')
 
 
 class TestServices(TransactionCase):
 
-    def test_a_service_counts_only_saleable_products_in_matching_categories(self):
+    def _made(self, name, category, **values):
+        """A product the lab makes: where Manufacturing is installed, one with a bill
+        of materials - which is how the site tells a design from a purchase."""
+        product = self.env['product.template'].create(dict(
+            {'name': name, 'categ_id': category.id, 'sale_ok': True}, **values))
+        if 'bom_ids' in product._fields:
+            self.env['mrp.bom'].create({'product_tmpl_id': product.id})
+        return product
+
+    def test_a_service_counts_only_what_the_lab_makes_in_matching_categories(self):
         # measured against what the database already has, so a lab's own catalogue
         # does not decide the result
-        before = {s['slug']: s['count'] for s in self.env['website'].lab_services()}
+        website = self.env['website']
+        before = {s['slug']: s['count'] for s in website.lab_services()}
         Category = self.env['product.category']
         crowns = Category.create({'name': 'Zirconia Crowns'})
         other = Category.create({'name': 'Consumables'})
-        Product = self.env['product.template']
-        Product.create({'name': 'Anterior zirconia', 'categ_id': crowns.id, 'sale_ok': True})
-        Product.create({'name': 'Posterior zirconia', 'categ_id': crowns.id, 'sale_ok': True})
-        Product.create({'name': 'Old design', 'categ_id': crowns.id, 'sale_ok': False})
-        Product.create({'name': 'Alginate', 'categ_id': other.id, 'sale_ok': True})
+        self._made('Anterior zirconia', crowns)
+        self._made('Posterior zirconia', crowns)
+        self._made('Old design', crowns, sale_ok=False)
+        self._made('Alginate', other)
 
-        svc = {s['slug']: s for s in self.env['website'].lab_services()}
+        svc = {s['slug']: s for s in website.lab_services()}
         self.assertEqual(svc['crown-and-bridge']['count'] - before['crown-and-bridge'], 2)
         self.assertIn(crowns.id, svc['crown-and-bridge']['category_ids'])
         self.assertNotIn(other.id, svc['crown-and-bridge']['category_ids'])
+
+    def test_what_the_lab_buys_is_not_a_design(self):
+        """A price list keeps zirconia blanks next to zirconia crowns. The blank is
+        bought, has no bill of materials, and is neither counted nor named."""
+        if 'bom_ids' not in self.env['product.template']._fields:
+            self.skipTest('Manufacturing is not installed: every saleable product counts')
+        website = self.env['website']
+        crowns = self.env['product.category'].create({'name': 'Zirconia Crowns'})
+        self._made('TESTWORK CROWN', crowns)
+        before = website.lab_service('crown-and-bridge')['count']
+        self.env['product.template'].create({'name': 'TESTWORK BLANK 98MM', 'categ_id': crowns.id, 'sale_ok': True})
+        service = website.lab_service('crown-and-bridge')
+        self.assertEqual(service['count'], before)
+        names = website.lab_service_designs(service, 10000)
+        self.assertIn('Testwork Crown', names)
+        self.assertFalse([n for n in names if 'Blank' in n])
+
+    def test_a_design_under_two_services_is_counted_once_in_the_total(self):
+        website = self.env['website']
+        Product = self.env['product.template']
+        crowns = self.env['product.category'].create({'name': 'Zirconia Crowns'})
+        before = {s['slug']: s['count'] for s in website.lab_services()}
+        total = Product.search_count(website._lab_made())
+        self._made('TESTWORK PRINTED VENEER', crowns)
+        after = {s['slug']: s['count'] for s in website.lab_services()}
+        for slug in ('crown-and-bridge', 'veneers-and-aesthetics', 'digital-dentistry'):
+            self.assertEqual(after[slug] - before[slug], 1, slug)
+        self.assertEqual(Product.search_count(website._lab_made()) - total, 1)
+
+    def test_a_catalogue_name_reads_as_a_name(self):
+        self.assertEqual(_readable('FULL  METAL (DMLS)'), 'Full Metal (DMLS)')
+        self.assertEqual(_readable('[XX0001]-C BASIC ZIRCONIA '), 'Basic Zirconia')
+        self.assertEqual(_readable('PLATE WITH PBP & Z SPRING'), 'Plate with PBP & Z Spring')
+        self.assertEqual(_readable('CROWN (E MAX)'), 'Crown (e.max)')
+        self.assertEqual(_readable('BAR ( CO CR)'), 'Bar (Co-Cr)')
+        self.assertEqual(_readable('SPLINT(PER JAW) 1.5MM'), 'Splint (per Jaw) 1.5MM')
+        self.assertEqual(_readable(None), '')
+        # the size of the case is not part of the design
+        for name in ('BASIC ZIRCONIA ABOVE 6 UNIT BRIDGE/Units', 'Basic Zirconia  SINGLE UNIT',
+                     'BASIC ZIRCONIA UP TO 6 UNIT BRIDGE/Units', 'BASIC ZIRCONIA'):
+            self.assertEqual(_design(name), 'Basic Zirconia')
+        self.assertEqual(_design('CAST PARTIAL DENTURE FIVE TO SIX UNITS'), 'Cast Partial Denture')
+        self.assertEqual(_design('HARD SPLINT(PER JAW) 2MM'), 'Hard Splint')
+
+    def test_the_designs_named_on_a_page_are_each_there_once(self):
+        names = ['3 D MODEL', '3D  MODEL', 'BASIC ZIRCONIA', 'BASIC ZIRCONIA SINGLE UNIT', '', None, 'METAL COPING']
+        self.assertEqual(_designs(names, 12), ['3D Model', 'Basic Zirconia', 'Metal Coping'])
+        many = ['DESIGN %02d' % n for n in range(40)]
+        picked = _designs(many, 8)
+        self.assertEqual(len(picked), 8)
+        self.assertEqual(len(set(picked)), 8)
+        self.assertEqual(picked[0], 'Design 00')
+        self.assertGreater(picked[-1], 'Design 30', 'taken through the whole list, not its first letters')
+
+    def test_a_counted_figure_is_never_rounded_up(self):
+        self.assertEqual([_round_down(n) for n in (7, 99, 100, 119, 1238)], [7, 99, 100, 110, 1230])
+
+    def test_a_page_is_looked_up_without_its_language(self):
+        website = self.env['website']
+        self.assertEqual(website.lab_seo('/')['title'], SEO['/'][0])
+        self.assertEqual(website.lab_seo('/services/')['title'], SEO['/services'][0])
+        code = next(iter(self.env['res.lang']._get_frontend().values())).url_code
+        self.assertEqual(website.lab_seo('/%s/services' % code)['title'], SEO['/services'][0])
+        self.assertEqual(website.lab_seo('/%s' % code)['title'], SEO['/'][0])
+        self.assertIsNone(website.lab_seo('/services/no-such-thing'))
+        self.assertIsNone(website.lab_seo('/my/cases'))
+        self.assertEqual(website.lab_structured_data('/my/cases'), '')
 
     def test_a_service_with_no_category_still_shows(self):
         """A lab that has not typed its catalogue in yet must not lose the page."""
@@ -238,6 +457,21 @@ class TestHook(TransactionCase):
         _set_favicon(self.env, website)
         self.assertEqual(bytes(website.favicon), uploaded)
         self.assertTrue(own)
+
+    def test_odoo_stock_descriptions_make_way_and_a_typed_one_stays(self):
+        contact = self.env.ref('website.contactus')
+        privacy = self.env.ref('website.privacy_policy')
+        contact.website_meta_description = sorted(STOCK_DESCRIPTIONS)[0]
+        privacy.website_meta_description = 'Written by the lab.'
+        _tidy_stock_pages(self.env)
+        self.assertFalse(contact.website_meta_description)
+        self.assertEqual(privacy.website_meta_description, 'Written by the lab.')
+
+    def test_the_search_box_is_switched_off_once_and_can_be_switched_back(self):
+        box = self.env.ref('website.header_search_box')
+        box.active = True
+        _tidy_stock_pages(self.env)
+        self.assertFalse(box.active, 'it cannot find this site\'s pages')
 
     def test_a_placeholder_company_is_named_after_the_lab(self):
         company = self.env.company

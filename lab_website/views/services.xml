@@ -4,8 +4,7 @@
     <!-- ================================================================ OVERVIEW -->
     <template id="page_services" name="Services">
         <t t-call="website.layout"
-            additional_title.f="What we make"
-            website_meta_description.f="Crown and bridge, implant prosthetics, veneers, dentures, digital dentistry and orthodontic appliances from Arabian Dental Lab, Manjeri.">
+            additional_title.f="What we make">
             <div id="wrap" class="oe_structure o_lab">
                 <t t-call="lab_website.page_hero"
                     hero_img.f="/lab_website/static/src/img/work/full-arch-flower.jpg"
@@ -59,8 +58,7 @@
     <template id="page_service" name="Service">
         <t t-set="lab" t-value="env['website'].sudo().lab_info()"/>
         <t t-call="website.layout"
-            additional_title="service['title']"
-            website_meta_description="service['summary']">
+            additional_title="service['title']">
             <div id="wrap" class="oe_structure o_lab">
                 <t t-call="lab_website.page_hero"
                     hero_img="service['img']"
@@ -87,7 +85,7 @@
 
                                 <t t-if="service.get('products')">
                                     <h3 class="o_lab_h3 mt-5">From the catalogue</h3>
-                                    <p class="text-muted">A few of the <t t-out="service['count']"/> designs in this line, straight from the lab's own price list.</p>
+                                    <p class="text-muted">A few of the <t t-out="service['count']"/> designs in this line, from the lab's own price list.</p>
                                     <div class="o_lab_chips">
                                         <span t-foreach="service['products']" t-as="p" class="o_lab_chip" t-out="p"/>
                                         <span t-if="service['count'] &gt; len(service['products'])" class="o_lab_chip o_lab_chip_ghost">+<t t-out="service['count'] - len(service['products'])"/> more</span>
@@ -112,6 +110,23 @@
                                 </div>
                             </div>
                         </div>
+                    </div>
+                </section>
+
+                <!-- The line's own photographs, in one row. The tile after them leads to
+                     the gallery; it shows only where the row would otherwise end short. -->
+                <section t-if="service.get('photos')" class="o_lab_sec o_lab_sec_paper">
+                    <div class="container">
+                        <div class="o_lab_sec_head o_lab_sec_head_row o_lab_reveal">
+                            <div>
+                                <span class="o_lab_kicker">From the bench</span>
+                                <h2 class="o_lab_h2">Photographed at the lab</h2>
+                            </div>
+                            <a href="/gallery" class="o_lab_link">The whole gallery <i class="fa fa-long-arrow-right ms-1"/></a>
+                        </div>
+                        <t t-call="lab_website.work_wall" items="service['photos']" categories="content['categories']" no_filters="True"
+                           more_href.f="/gallery" more_icon.f="fa-th-large" more_title.f="The whole gallery"
+                           more_text="'%d photographs' % len(content['work'])"/>
                     </div>
                 </section>
 

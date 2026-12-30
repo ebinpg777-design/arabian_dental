@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 {
     'name': 'Arabian Dental Lab Website',
-    'version': '20.0.4.1.1',
+    'version': '20.0.4.2.0',
     'summary': "The lab's public site — services, technology, academy, gallery, doctor login",
     'description': """
 Arabian Dental Lab Website
@@ -28,6 +28,14 @@ Enquiry forms use Odoo's own website form mechanics and land in the lab's inbox;
 extra app is needed. The lab's facts live in one place (`models/website.py`), and the
 service counts are read from the product catalogue at request time.
 
+Found and shared: every page has its own title, description and share picture (`SEO`
+in `models/website.py`; anything typed in the editor's "Optimize SEO" box still wins),
+search engines are told the lab is a local business with an address and hours, and the
+sitemap lists the six service pages. The fonts are served from the module, so a page
+asks no other site for them, and the theme under the pages carries the lab's red and
+grey, so the login, the forms and "page not found" match the rest. A service's designs
+are what the lab makes - products with a bill of materials - and never what it buys.
+
 On install the hook names the website after the company, points "/" at the new
 homepage, sets the lab's shield as the favicon, and fills in the lab's address, phone,
 email and Instagram wherever those fields are still blank — never over something typed
@@ -49,6 +57,9 @@ in by hand.
         'views/menus.xml',
     ],
     'assets': {
+        'web._assets_primary_variables': [
+            'lab_website/static/src/scss/primary_variables.scss',
+        ],
         'web.assets_frontend': [
             'lab_website/static/src/scss/site.scss',
             'lab_website/static/src/js/site.js',

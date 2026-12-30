@@ -1,0 +1,59 @@
+// Arabian Dental Lab - theme values.
+//
+// Registered as a website colour palette and values palette, the way theme modules do
+// it. Until this file the site's own pages were painted by site.scss while the theme
+// underneath was still Odoo's default, so every page Odoo draws itself - the doctor
+// login, the contact form's button, "page not found", the thank-you page, the portal -
+// came out in Odoo's purple with Odoo's fonts. With the palette set, those pages wear
+// the lab's colours too, and the website builder's Theme tab shows them (anything
+// changed there still wins: user values are applied on top in website's secondary
+// variables).
+//
+// Colours straight off the lab's brand sheet (img/brand/): the red of the mark for
+// actions, its grey as the second colour, the site's paper and white for the light
+// bands, the footer's deep grey for the dark ones.
+$o-color-palettes: map-merge($o-color-palettes, (
+    'adl': (
+        'o-color-1': #ed1c24,
+        'o-color-2': #606a70,
+        'o-color-3': #f3f4f1,
+        'o-color-4': #FFFFFF,
+        'o-color-5': #2b3135,
+        'menu': 1,
+        'footer': 5,
+        'copyright': 5,
+    ),
+));
+$o-selected-color-palettes-names: append($o-selected-color-palettes-names, 'adl');
+
+// The two families the site is set in. No 'url': the files are the module's own
+// (static/src/fonts, declared in site.scss), so no page asks Google for a font - and
+// because nothing is left pointing at the theme's default families, Odoo stops
+// linking those from every page as well.
+$o-theme-font-configs: map-merge($o-theme-font-configs, (
+    'Sora': (
+        'family': ('Sora', 'Segoe UI', system-ui, -apple-system, sans-serif),
+    ),
+    'Manrope': (
+        'family': ('Manrope', 'Segoe UI', system-ui, -apple-system, sans-serif),
+    ),
+));
+
+$o-website-values-palettes: (
+    (
+        'color-palettes-name': 'adl',
+        'font': 'Manrope',
+        'headings-font': 'Sora',
+        'navbar-font': 'Manrope',
+        'buttons-font': 'Manrope',
+        'headings-font-weight': 600,
+        'btn-font-weight': 700,
+        'link-underline': 'never',
+        'btn-border-radius': .75rem,
+        'btn-border-radius-sm': .6rem,
+        'btn-border-radius-lg': .75rem,
+        'input-border-radius': .6rem,
+        'input-border-radius-sm': .5rem,
+        'input-border-radius-lg': .6rem,
+    ),
+);

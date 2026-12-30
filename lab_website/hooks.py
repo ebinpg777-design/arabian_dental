@@ -9,7 +9,7 @@ installing on a configured database changes nothing but the homepage.
 """
 import logging
 
-from .models.website import LAB
+from .models.website import LAB, STOCK_DESCRIPTIONS
 
 _logger = logging.getLogger(__name__)
 
@@ -175,9 +175,36 @@ def _set_favicon(env, website):
         _logger.info("lab_website: set the favicon")
 
 
+def _tidy_stock_pages(env):
+    """Two things Odoo ships that a visitor to this site should not meet.
+
+    The contact and privacy pages come with a description that reads "This is the
+    contact us page of the website", and that line is what a search engine shows under
+    the link. It is cleared - only while it is still Odoo's - so the lab's own line
+    (SEO in models/website.py) takes its place.
+
+    The magnifier in the header searches Odoo's page records, and this site's pages
+    are drawn from the lab's own data rather than kept as such records: a search for
+    "crown" finds the home page and nothing else. A search that cannot find the site's
+    pages is worse than none, so the box is switched off. It is one switch in the
+    website editor (Header > Search) to bring back, and nothing here turns it off a
+    second time.
+    """
+    View = env['ir.ui.view'].with_context(active_test=False)
+    stale = View.search([('website_meta_description', 'in', sorted(STOCK_DESCRIPTIONS))])
+    if stale:
+        stale.write({'website_meta_description': False})
+        _logger.info("lab_website: cleared Odoo's stock description on %s", ', '.join(stale.mapped('key')))
+    box = env.ref('website.header_search_box', raise_if_not_found=False)
+    if box and box.active:
+        box.active = False
+        _logger.info("lab_website: switched the header search box off")
+
+
 def post_init_hook(env):
     _configure_company(env)
     _fix_contact_thanks_page(env)
+    _tidy_stock_pages(env)
 
     website = env['website'].search([], limit=1)
     if not website:

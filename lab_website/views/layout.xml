@@ -1,16 +1,38 @@
 <?xml version="1.0" encoding="utf-8"?>
 <odoo>
 
-    <!-- Type. Two families the theme does not ship: Sora, a geometric sans, for the
-         headlines and the numbers, and Manrope for everything else. Linked from the head rather than
-         @imported from SCSS, which the bundler would leave mid-file where a
-         browser ignores it. -->
+    <!-- Type. Sora, a geometric sans, for the headlines and the numbers, and Manrope
+         for everything else - both served from the site itself (static/src/fonts,
+         declared in site.scss, named to the theme in primary_variables.scss). The two
+         files nearly every page needs are preloaded, so the words do not wait for the
+         stylesheet to be read before their type is fetched. -->
     <template id="lab_head" inherit_id="website.layout" name="Arabian Dental Lab: head">
+        <!-- The page's title, from the lab's own list (SEO in models/website.py) unless
+             one was typed into the editor's "Optimize SEO" box for the page. Set before
+             the layout works its own out, which would be the template's name and the
+             company's in capitals.
+
+             The layout names the record it describes (`seo_object`) inside the block
+             that works the title out, and skips that block when a title is already
+             set - leaving the page with no description and no sharing tags at all. So
+             the record is named here too.
+
+             The layout prints one block of structured data and takes it from
+             `structured_data` when a page gives one: the lab's (a local business with
+             an address and hours, the questions on the FAQ page, the trail on a
+             service page) goes there, in place of Odoo's bare "Organization". -->
+        <xpath expr="//head/*[1]" position="before">
+            <t t-set="lab_seo" t-value="website.sudo().lab_seo(request.httprequest.path)"/>
+            <t t-set="seo_object" t-value="seo_object or main_object"/>
+            <t t-if="lab_seo and not title and not (seo_object and 'website_meta_title' in seo_object and seo_object.sudo().website_meta_title)"
+               t-set="title" t-value="lab_seo['title']"/>
+            <t t-if="lab_seo and not structured_data"
+               t-set="structured_data" t-value="website.sudo().lab_structured_data(request.httprequest.path)"/>
+        </xpath>
         <xpath expr="//head" position="inside">
             <script>document.documentElement.classList.add('o_lab_js');</script>
-            <link rel="preconnect" href="https://fonts.googleapis.com"/>
-            <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin="anonymous"/>
-            <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Sora:wght@500;600;700&amp;family=Manrope:wght@400;500;600;700&amp;display=swap"/>
+            <link rel="preload" as="font" type="font/woff2" crossorigin="anonymous" href="/lab_website/static/src/fonts/sora-latin.woff2"/>
+            <link rel="preload" as="font" type="font/woff2" crossorigin="anonymous" href="/lab_website/static/src/fonts/manrope-latin.woff2"/>
         </xpath>
     </template>
 
@@ -81,7 +103,7 @@
                 <div class="container">
                     <div class="row g-4 g-lg-5">
                         <div class="col-lg-4">
-                            <img src="/lab_website/static/src/img/logo-white.png" alt="Arabian Dental Lab" class="o_lab_footer_logo" loading="lazy"/>
+                            <img src="/lab_website/static/src/img/logo-h-white.png" alt="Arabian Dental Lab" class="o_lab_footer_logo" width="755" height="160" loading="lazy"/>
                             <p class="o_lab_footer_tag"><t t-out="lab['tagline']"/></p>
                             <p class="o_lab_footer_text">
                                 A full-service dental laboratory in Manjeri, Kerala — crowns,
@@ -113,6 +135,7 @@
                                 <li><a href="/faq">FAQ</a></li>
                                 <li><a href="/careers">Careers</a></li>
                                 <li><a href="/my/cases">Doctor login</a></li>
+                                <li><a href="/privacy">Privacy</a></li>
                             </ul>
                         </div>
                         <div class="col-lg-4">
@@ -147,6 +170,28 @@
             <span class="o_footer_copyright_name me-2 small">
                 Copyright &amp;copy; <span t-field="res_company.name" itemprop="name"/>
             </span>
+        </xpath>
+    </template>
+    <!-- "Powered by Odoo - Create a free website", at the foot of every page of a
+         dental laboratory's site, is an advertisement for somebody else. The line goes;
+         the copyright beside it stays. -->
+    <template id="brand_promotion_lab" inherit_id="web.brand_promotion" name="Footer: no platform advertisement">
+        <xpath expr="//div[hasclass('o_brand_promotion')]" position="replace"/>
+    </template>
+
+    <!-- The language switcher. The site answers in two languages only because the
+         office works in English (India) - for its dates - while the site's own is
+         English (US): to a visitor the choice between them is no choice, and it sat in
+         the header and again in the footer. A switcher is shown when the languages
+         are actually different ones; both stay installed, so nobody's dates change. -->
+    <template id="language_selector_lab" inherit_id="portal.language_selector" name="Language selector: only between different languages">
+        <xpath expr="//t[@t-set='language_selector_visible']" position="attributes">
+            <attribute name="t-value">len(frontend_languages) &gt; 1 and len(set(code.split('_')[0] for code in frontend_languages)) &gt; 1</attribute>
+        </xpath>
+    </template>
+    <template id="header_language_selector_lab" inherit_id="website.header_language_selector" name="Header language selector: only between different languages">
+        <xpath expr="//li[@data-name='Language Selector']" position="attributes">
+            <attribute name="t-if">len(frontend_languages) &gt; 1 and len(set(code.split('_')[0] for code in frontend_languages)) &gt; 1</attribute>
         </xpath>
     </template>
 

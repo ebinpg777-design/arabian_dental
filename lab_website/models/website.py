@@ -7,6 +7,9 @@ a renamed service is one edit. Where a number can be measured from the database 
 many designs are in the catalogue, how many clinics are served — it is, so the site
 cannot quietly drift from what the lab actually does.
 """
+import json
+import re
+
 from markupsafe import Markup
 
 from odoo import api, fields, models
@@ -135,7 +138,10 @@ TECH_IMG = {
 
 # The services, in the order they are presented. `match` are the words that identify
 # their product categories in the catalogue (case-insensitive "contains"), so the site
-# can count and list the lab's real designs without anyone typing them twice.
+# can count and list the lab's real designs without anyone typing them twice. `names`
+# are words in a design's own name, for a line the catalogue keeps no category for.
+# `photos` are the photographs shown on the service's own page: never the one a service
+# opens with, because the row of other services under them shows those.
 SERVICES = [
     {
         'slug': 'crown-and-bridge',
@@ -158,6 +164,7 @@ SERVICES = [
         'send': ['Impression or intra-oral scan', 'Opposing arch and bite',
                  'Shade (photo in daylight helps)', 'Prescription with the material'],
         'match': ['CROWN', 'BRIDGE', 'ZIRCONIA', 'PFM', 'METAL', 'EMAX', 'E.MAX', 'CERAMIC'],
+        'photos': ['molar-crown', 'long-span-bridge', 'bridge-heliconia'],
     },
     {
         'slug': 'implant-prosthetics',
@@ -180,6 +187,7 @@ SERVICES = [
         'send': ['Implant system and platform', 'Open or closed-tray impression, or scan body',
                  'Bite registration', 'Screw-retained or cemented'],
         'match': ['IMPLANT', 'ABUTMENT', 'HYBRID', 'BAR'],
+        'photos': ['implant-crowns-screw', 'checked-against-photo', 'packed-for-dispatch'],
     },
     {
         'slug': 'veneers-and-aesthetics',
@@ -200,7 +208,9 @@ SERVICES = [
                       'Diagnostic wax-ups', 'Mock-ups & temporaries'],
         'send': ['Impression or scan', 'Shade tab photos in daylight', 'Face and smile photographs',
                  'The look the patient wants'],
-        'match': ['VENEER', 'LAMINATE', 'AESTHETIC', 'ESTHETIC', 'WAX'],
+        'match': ['VENEER', 'LAMINATE', 'AESTHETIC', 'ESTHETIC'],
+        'names': ['VENEER', 'LAMINATE', 'TABLE TOP'],
+        'photos': ['anterior-crown-flower', 'anterior-layering', 'anterior-bridge-leaf'],
     },
     {
         'slug': 'removable-prosthetics',
@@ -223,6 +233,7 @@ SERVICES = [
         'send': ['Primary or final impression', 'Bite blocks / jaw relation', 'Shade and mould',
                  'Design for partials'],
         'match': ['DENTURE', 'REMOVABLE', 'PARTIAL', 'FLEXIBLE', 'ACRYLIC', 'RELINE', 'REPAIR'],
+        'photos': ['cast-partial-leaves', 'bridge-polishing', 'packed-for-dispatch'],
     },
     {
         'slug': 'digital-dentistry',
@@ -245,6 +256,8 @@ SERVICES = [
         'send': ['Scan export (STL / PLY) from any scanner', 'Bite scan', 'Shade and photographs',
                  'Prescription'],
         'match': ['DIGITAL', 'CAD', 'CAM', 'MILL', 'PRINT', 'SCAN'],
+        'names': ['MODEL', 'PRINTED', 'MILLED', 'DMLS', 'SURGICAL GUIDE'],
+        'photos': ['crown-printed-model', 'crowns-printed-model', 'pmma-disc'],
     },
     {
         'slug': 'orthodontic-appliances',
@@ -349,12 +362,227 @@ ROLES = [
 TESTIMONIALS = []
 
 
+# What a search result and a shared link say about each page: the title, the line
+# under it, and the picture a chat app shows beside the link (img/share/<name>.jpg,
+# 1200 x 630). Kept here rather than in the templates because Odoo 20 no longer reads a
+# description handed to the layout - it asks the page's record - so the lines that
+# used to be written on each template never reached a search engine. Anything typed
+# into the website editor's "Optimize SEO" box for a page still wins over these.
+SHARE_IMG = IMG + 'share/'
+SEO = {
+    '/': ('Arabian Dental Lab | Dental laboratory in Manjeri, Kerala',
+          'Dental laboratory in Manjeri, Kerala, since 2000. Crowns, bridges, implant work, dentures '
+          'and Clario aligners, collected from and delivered to your clinic.',
+          'home'),
+    '/services': ('Dental lab services | Arabian Dental Lab, Manjeri',
+                  'Crown and bridge, implant prosthetics, veneers, dentures, digital dentistry and '
+                  'orthodontic appliances from Arabian Dental Lab, Manjeri.',
+                  'services'),
+    '/technology': ('Lab technology: scan, CAD, mill, print | Arabian Dental Lab',
+                    'Intra-oral scan intake, CAD design, milling, 3D printing and hand-layered ceramics: '
+                    'how Arabian Dental Lab makes a case.',
+                    'technology'),
+    '/gallery': ('Gallery: crowns, bridges, implant work | Arabian Dental Lab',
+                 'Crowns, bridges, partials and implant work photographed at the bench at Arabian '
+                 'Dental Lab, Manjeri, before they ship.',
+                 'gallery'),
+    '/academy': ('ADL Dental Academy | Dental technology training, Manjeri',
+                 'ADL Dental Academy: hands-on dental technology training in a working laboratory in '
+                 'Manjeri, and the Crown Conference Hall for clinicians.',
+                 'academy'),
+    '/about-us': ('About Arabian Dental Lab | Manjeri, Kerala, since 2000',
+                  'Arabian Dental Lab is a full-service dental laboratory in Manjeri, Kerala, home of the '
+                  'ADL Dental Academy and the Crown Conference Hall.',
+                  'home'),
+    '/send-a-case': ('Send a case | Arabian Dental Lab, Manjeri',
+                     'Three ways to send a case to Arabian Dental Lab: our own collection routes, '
+                     'courier, or a digital scan.',
+                     'send-a-case'),
+    '/careers': ('Careers | Arabian Dental Lab, Manjeri',
+                 'Ceramists, CAD designers, denture and model technicians, field executives: the roles '
+                 'Arabian Dental Lab hires for in Manjeri.',
+                 'home'),
+    '/faq': ('Questions clinics ask | Arabian Dental Lab, Manjeri',
+             'How to send a case, scans, shade, turnaround, remakes and doctor login: questions clinics '
+             'ask Arabian Dental Lab.',
+             'home'),
+    '/contactus': ('Contact | Arabian Dental Lab, Manjeri, Kerala',
+                   'Call, WhatsApp or write to Arabian Dental Lab in Manjeri, Kerala. Open Monday to '
+                   'Saturday, 9 AM to 6 PM.',
+                   'home'),
+    '/privacy': ('Privacy | Arabian Dental Lab',
+                 'What the Arabian Dental Lab website collects when you send an enquiry or log in, '
+                 'and what it is used for.',
+                 'home'),
+}
+# The lines Odoo ships on its own home, contact and privacy pages. A page still carrying one
+# has never had a description written for it, so it gets the lab's.
+STOCK_DESCRIPTIONS = {
+    'This is the homepage of the website',
+    'This is the contact us page of the website',
+    'This is the privacy policy page of the website',
+}
+
+
+def _round_down(n):
+    """A counted figure shown with a "+": 1,238 reads as 1,230+, not as a count that
+    happens to be one short of the next - and never more than was counted."""
+    return n - n % 10 if n >= 100 else n
+
+
+# A price list is typed in capitals. On a page the names are put in reading case, and
+# these stay as they are because they are initials. A short word with no vowel in it is
+# kept too, so most new initials need no entry here.
+INITIALS = {'ABP', 'ADL', 'AIBP', 'CAD', 'CAM', 'IPS', 'PEEK', 'PMMA', 'RME', 'RPE', 'TPA', 'TMJ'}
+SMALL_WORDS = {'a', 'and', 'of', 'on', 'or', 'per', 'to', 'up', 'with', 'without'}
+# A stock code typed in front of a name: "[AB1234]-C Basic zirconia".
+NAME_CODE = re.compile(r'^\s*\[[^\]]*\]\S*\s*')
+# Where a name stops being the design and starts being the size of the case.
+NAME_SIZE = re.compile(
+    r'\b(above \d|up to \d|single unit|additional|(two|three|four|five|six|seven|eight) (to \w+ )?units?'
+    r'|per (jaw|unit)|full arch)\b.*$', re.I)
+
+
+def _readable(name):
+    """A catalogue name in reading case: "FULL  METAL (DMLS)" is "Full Metal (DMLS)"."""
+    words = iter(re.findall(r'[A-Za-z]+|[^A-Za-z]+', NAME_CODE.sub('', ' '.join((name or '').split()))))
+    out, first = [], True
+    for word in words:
+        if not word.isalpha():
+            out.append(word)
+            continue
+        upper = word.upper()
+        if upper in INITIALS or (len(word) <= 4 and not set(upper) & set('AEIOUY')):
+            word = upper
+        elif word.lower() in SMALL_WORDS and not first:
+            word = word.lower()
+        else:
+            word = word.capitalize()
+        out.append(word)
+        first = False
+    text = ''.join(out)
+    # the makers' own spellings
+    text = re.sub(r'\be[ .-]?max\b', 'e.max', text, flags=re.I)
+    text = re.sub(r'\b(co|ni)[ -]?cr\b', lambda m: m.group(1).capitalize() + '-Cr', text, flags=re.I)
+    text = re.sub(r'\(\s+', '(', re.sub(r'\s+\)', ')', text))
+    text = re.sub(r'(\w)\(', r'\1 (', text)
+    return ' '.join(text.split())
+
+
+def _design(name):
+    """The design a catalogue line is for, without the size of the case: three lines
+    for one, six and more than six units of a material are one design."""
+    return NAME_SIZE.sub('', _readable(name)).strip(' -/,(&')
+
+
+def _designs(names, limit):
+    """`limit` designs out of a line's catalogue names, each once, taken evenly through
+    the list so the page shows the range and not only the first letter."""
+    seen = {}
+    for name in names:
+        design = _design(name)
+        key = re.sub(r'[^a-z0-9]', '', design.lower())
+        # two spellings of one name ("3 D Model", "3D Model"): the shorter one
+        if key and (key not in seen or len(design) < len(seen[key])):
+            seen[key] = design
+    designs = sorted(seen.values(), key=str.lower)
+    if len(designs) <= limit:
+        return designs
+    return [designs[i * len(designs) // limit] for i in range(limit)]
+
+
 class Website(models.Model):
     _inherit = 'website'
 
     @api.model
     def lab_info(self):
         return dict(LAB)
+
+    @api.model
+    def lab_seo(self, path):
+        """Title, description and share picture for a public path, or None.
+
+        `path` is the request's own; a language prefix (/en_IN/services) is not part
+        of the page's name, so it is dropped before looking the page up.
+        """
+        path = '/' + (path or '').strip('/')
+        first = path.split('/')[1] if path != '/' else ''
+        if first and first in {lang.url_code for lang in self.env['res.lang']._get_frontend().values()}:
+            path = '/' + '/'.join(path.split('/')[2:])
+        if path.startswith('/services/'):
+            service = next((s for s in SERVICES if s['slug'] == path[len('/services/'):]), None)
+            if not service:
+                return None
+            return {'path': path, 'title': '%s | %s, %s' % (service['title'], LAB['name'], LAB['city']),
+                    'description': service['summary'], 'image': SHARE_IMG + service['slug'] + '.jpg',
+                    'service': service}
+        if path not in SEO:
+            return None
+        title, description, image = SEO[path]
+        return {'path': path, 'title': title, 'description': description,
+                'image': SHARE_IMG + image + '.jpg'}
+
+    @api.model
+    def lab_structured_data(self, path):
+        """What the page is, said the way a search engine reads it (schema.org JSON-LD).
+
+        Every page names the lab - address, phone, hours - so a search for the lab can
+        show them; the FAQ page adds its questions, and a service page says where it
+        sits. Only what the site itself states: no rating is declared here, because a
+        business marking up its own reviews is exactly what search engines ignore.
+        """
+        seo = self.lab_seo(path)
+        if not seo:
+            return ''
+        base = (self.env.website.get_base_url() if self.env.website else LAB['website']).rstrip('/')
+        days = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday']
+        graph = [{
+            '@type': 'LocalBusiness',
+            '@id': base + '/#lab',
+            'name': LAB['name'],
+            'slogan': LAB['tagline'],
+            'description': SEO['/'][1],
+            'url': base + '/',
+            'image': base + SHARE_IMG + 'home.jpg',
+            'logo': base + IMG + 'icon-512.png',
+            'telephone': LAB['phones'][0][1],
+            'email': LAB['email'],
+            'foundingDate': str(LAB['since']),
+            'address': {
+                '@type': 'PostalAddress',
+                'streetAddress': '%s, %s' % (LAB['street'], LAB['street2']),
+                'addressLocality': LAB['city'],
+                'addressRegion': LAB['state'],
+                'postalCode': LAB['zip'],
+                'addressCountry': 'IN',
+            },
+            'openingHoursSpecification': [{
+                '@type': 'OpeningHoursSpecification', 'dayOfWeek': days,
+                'opens': '09:00', 'closes': '18:00',
+            }],
+            'hasMap': LAB['maps'],
+            'sameAs': [LAB['instagram'], LAB['academy_instagram']],
+        }]
+        if seo['path'] == '/faq':
+            graph.append({
+                '@type': 'FAQPage',
+                '@id': base + '/faq#questions',
+                'mainEntity': [{
+                    '@type': 'Question', 'name': question,
+                    'acceptedAnswer': {'@type': 'Answer', 'text': answer},
+                } for question, answer in FAQ],
+            })
+        if seo.get('service'):
+            crumbs = [('Home', '/'), ('Services', '/services'), (seo['service']['title'], seo['path'])]
+            graph.append({
+                '@type': 'BreadcrumbList',
+                'itemListElement': [{
+                    '@type': 'ListItem', 'position': i, 'name': name, 'item': base + url,
+                } for i, (name, url) in enumerate(crumbs, 1)],
+            })
+        data = json.dumps({'@context': 'https://schema.org', '@graph': graph}, ensure_ascii=False)
+        # Inside a <script>: a "<" in a question must not be able to close the tag.
+        return Markup(data.replace('<', '\\u003c'))
 
     @api.model
     def lab_content(self):
@@ -367,7 +595,7 @@ class Website(models.Model):
                        'img': by_key[TECH_IMG[title]]['img'] if title in TECH_IMG else None}
                       for icon, title, text in TECHNOLOGY]
         return {
-            'work': work, 'categories': CATEGORIES, 'story': [by_key[k] for k in STORY],
+            'work': work, 'by_key': by_key, 'categories': CATEGORIES, 'story': [by_key[k] for k in STORY],
             'home_more': [by_key[k] for k in HOME_MORE],
             'reels': [self._lab_post(kind, code, date) for kind, code, date in REELS],
             'clario': CLARIO, 'technology': technology, 'process': PROCESS, 'reasons': REASONS,
@@ -386,17 +614,34 @@ class Website(models.Model):
                 'cover': REEL_IMG + code + '.jpg'}
 
     @api.model
+    def _lab_made(self):
+        """What the catalogue sells that the lab itself makes.
+
+        A price list also holds what the lab buys - wax, burs, resin, stock teeth - and
+        the site counted those as designs and named them on the service pages. Where
+        Manufacturing is in use, a design is a product with a bill of materials; where
+        it is not, every saleable product counts."""
+        domain = [('sale_ok', '=', True)]
+        if 'bom_ids' in self.env['product.template']._fields \
+                and self.env['mrp.bom'].sudo().search_count([], limit=1):
+            domain.append(('bom_ids', '!=', False))
+        return domain
+
+    @api.model
     def lab_services(self):
         """The services, each with a live count of the catalogue designs behind it."""
         Category = self.env['product.category'].sudo()
         Product = self.env['product.template'].sudo()
+        made = self._lab_made()
         out = []
         for service in SERVICES:
             words = service['match']
             cats = Category.search(['|'] * (len(words) - 1) + [('name', 'ilike', w) for w in words])
-            count = Product.search_count([
-                ('categ_id', 'child_of', cats.ids), ('sale_ok', '=', True)]) if cats else 0
-            out.append(dict(service, count=count, category_ids=cats.ids))
+            where = [('categ_id', 'child_of', cats.ids)] if cats else []
+            where += [('name', 'ilike', w) for w in service.get('names', ())]
+            domain = made + ['|'] * (len(where) - 1) + where if where else None
+            count = Product.search_count(domain) if domain else 0
+            out.append(dict(service, count=count, category_ids=cats.ids, domain=domain))
         return out
 
     @api.model
@@ -404,12 +649,27 @@ class Website(models.Model):
         return next((s for s in self.lab_services() if s['slug'] == slug), None)
 
     @api.model
+    def lab_service_designs(self, service, limit):
+        """A few of a service's designs by name, for its own page."""
+        if not service.get('domain'):
+            return []
+        names = self.env['product.template'].sudo().search(service['domain']).mapped('name')
+        return _designs(names, limit)
+
+    @api.model
+    def lab_service_photos(self, service):
+        """The service's photographs, as tiles of one size for a single row."""
+        by_key = self.lab_content()['by_key']
+        return [dict(by_key[key], wide=False) for key in service.get('photos', ())]
+
+    @api.model
     def lab_stats(self):
         """Four tiles, measured where a number exists and never shown as 0."""
         Product = self.env['product.template'].sudo()
         Partner = self.env['res.partner'].sudo()
-        services = self.lab_services()
-        designs = sum(s['count'] for s in services) or Product.search_count([('sale_ok', '=', True)])
+        # counted once each: a design can sit under two services, so their counts
+        # are not added up
+        designs = Product.search_count(self._lab_made())
         # `is_clinic` comes with the lab's own modules and `customer_rank` with
         # Accounting; with neither installed there is nothing to count, and the
         # tile is left out rather than the page going down.
@@ -422,9 +682,9 @@ class Website(models.Model):
         clinics = Partner.search_count(clinic_domain) if clinic_domain is not None else 0
         tiles = [{'n': self._lab_years(), 'suffix': '', 'l': 'Years at the bench, since %d' % LAB['since']}]
         if designs:
-            tiles.append({'n': designs, 'suffix': '+', 'l': 'Restoration designs in the catalogue'})
+            tiles.append({'n': _round_down(designs), 'suffix': '+', 'l': 'Restoration designs in the catalogue'})
         if clinics:
-            tiles.append({'n': clinics, 'suffix': '+', 'l': 'Clinics served'})
+            tiles.append({'n': _round_down(clinics), 'suffix': '+', 'l': 'Clinics served'})
         tiles += [
             {'n': LAB['google_rating'], 'suffix': ' ★', 'l': 'Google rating, %d reviews' % LAB['google_reviews'], 'text': True},
             {'n': 6, 'suffix': '', 'l': 'Service lines under one roof'},

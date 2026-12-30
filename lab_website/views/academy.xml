@@ -3,8 +3,7 @@
 
     <template id="page_academy" name="Academy">
         <t t-call="website.layout"
-            additional_title="lab['academy']"
-            website_meta_description.f="ADL Dental Academy: hands-on dental technology training in a working laboratory in Manjeri, and the Crown Conference Hall for clinicians.">
+            additional_title="lab['academy']">
             <div id="wrap" class="oe_structure o_lab o_lab_academy">
                 <t t-call="lab_website.page_hero"
                     hero_img.f="/lab_website/static/src/img/work/anterior-layering.jpg"

@@ -350,16 +350,59 @@ export class LabSvcPanels extends Interaction {
     }
 }
 
+/* Where the wall's tiles leave cells empty. The grid places each tile in the first
+   cells it fits (CSS "dense"), every tile is one row tall, and a wide one takes two
+   cells side by side - so the same walk here finds the same gaps. Returns each run of
+   empty neighbours in a row, as its length. */
+export function wallGaps(spans, cols) {
+    const rows = [];
+    for (const span of spans) {
+        const want = Math.min(span, cols);
+        for (let r = 0, placed = false; !placed; r++) {
+            const row = rows[r] || (rows[r] = new Array(cols).fill(false));
+            for (let c = 0; c + want <= cols && !placed; c++) {
+                if (row.slice(c, c + want).every((taken) => !taken)) {
+                    row.fill(true, c, c + want);
+                    placed = true;
+                }
+            }
+        }
+    }
+    const gaps = [];
+    for (const row of rows) {
+        let run = 0;
+        row.forEach((taken, c) => {
+            run += taken ? 0 : 1;
+            if (run && (taken || c === cols - 1)) {
+                gaps.push(run);
+                run = 0;
+            }
+        });
+    }
+    return gaps;
+}
+
 /* The work wall: the chips filter the tiles; a tile opens the viewer on its photograph,
-   with the arrows (and a swipe) stepping through the tiles still showing. */
+   with the arrows (and a swipe) stepping through the tiles still showing. The last row
+   never ends short: the tile after the photographs takes the cells they leave. */
 export class LabWall extends Interaction {
     static selector = ".o_lab_wall";
 
     start() {
         this.chips = [...this.el.querySelectorAll(".o_lab_fchip")];
         this.items = [...this.el.querySelectorAll(".o_lab_wall_item")];
+        this.grid = this.el.querySelector(".o_lab_wall_grid");
+        this.more = this.el.querySelector(".o_lab_wall_more");
         this.viewer = this.el.querySelector(".o_lab_viewer");
         this.current = -1;
+        this.cols = 0;
+        this.fill();
+        this.addListener(window, "resize", () => {
+            // only a change in the number of columns moves the gap
+            if (this.columns() !== this.cols) {
+                this.fill();
+            }
+        });
         for (const chip of this.chips) {
             this.addListener(chip, "click", () => this.filter(chip));
         }
@@ -414,6 +457,35 @@ export class LabWall extends Interaction {
         return this.items.filter((i) => !i.classList.contains("is-hidden"));
     }
 
+    columns() {
+        const tracks = this.grid ? getComputedStyle(this.grid).gridTemplateColumns : "";
+        return tracks && tracks !== "none" ? tracks.trim().split(/\s+/).length : 0;
+    }
+
+    /* Size the closing tile to the cells the photographs leave, or hide it where they
+       leave none. Wide tiles can leave gaps in two places; one tile cannot close both,
+       so the wall then shows every photograph at one size, which leaves one gap. */
+    fill() {
+        if (!this.grid || !this.more) {
+            return;
+        }
+        this.cols = this.columns();
+        if (!this.cols) {
+            return;
+        }
+        const shown = this.shown();
+        const wide = (i) => (i.classList.contains("o_lab_wall_wide") ? 2 : 1);
+        let gaps = wallGaps(shown.map(wide), this.cols);
+        const plain = gaps.length > 1;
+        if (plain) {
+            gaps = wallGaps(shown.map(() => 1), this.cols);
+        }
+        this.grid.classList.toggle("is-plain", plain);
+        this.more.hidden = !shown.length || !gaps.length;
+        this.more.style.gridColumn = gaps.length ? `span ${gaps[0]}` : "";
+        this.more.classList.toggle("is-wide", gaps.length > 0 && gaps[0] > 1);
+    }
+
     filter(chip) {
         const cat = chip.dataset.cat || "";
         for (const c of this.chips) {
@@ -430,6 +502,7 @@ export class LabWall extends Interaction {
                 item.classList.add("is-shown");
             }
         }
+        this.fill();
     }
 
     open(item) {

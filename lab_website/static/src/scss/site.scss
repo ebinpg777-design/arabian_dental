@@ -34,6 +34,24 @@ $lab-sans:       "Manrope", "Segoe UI", system-ui, -apple-system, sans-serif;
 
 $lab-ease: cubic-bezier(.2, .7, .2, 1);
 
+// ------------------------------------------------------------------ type
+// The two families, from the module's own files (see static/src/fonts/README.md).
+// Variable fonts: one file carries every weight the site uses. The -ext files hold the
+// less common Latin letters and are only fetched by a page that shows one.
+$lab-latin: "U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD";
+$lab-latin-ext: "U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF";
+@mixin lab-face($family, $file, $weights, $range) {
+    @font-face {
+        font-family: $family; font-style: normal; font-weight: $weights; font-display: swap;
+        src: url("/lab_website/static/src/fonts/#{$file}.woff2") format("woff2");
+        unicode-range: unquote($range);
+    }
+}
+@include lab-face("Sora", "sora-latin", 500 700, $lab-latin);
+@include lab-face("Sora", "sora-latin-ext", 500 700, $lab-latin-ext);
+@include lab-face("Manrope", "manrope-latin", 400 700, $lab-latin);
+@include lab-face("Manrope", "manrope-latin-ext", 400 700, $lab-latin-ext);
+
 // ------------------------------------------------------------------ site chrome
 #wrapwrap {
     font-family: $lab-sans;
@@ -74,12 +92,12 @@ $lab-ease: cubic-bezier(.2, .7, .2, 1);
     background: $lab-foot; color: rgba(255, 255, 255, .78);
     a { color: rgba(255, 255, 255, .78); text-decoration: none; &:hover { color: #fff; } }
     h5 { color: #fff; font-family: $lab-display; font-weight: 600; font-size: 1rem; margin-bottom: 1rem; }
-    .o_footer_copyright { border-top: 1px solid $lab-night-line; background: $lab-foot; }
+    .o_footer_copyright { border-top: 1px solid $lab-night-line; background: $lab-foot; color: rgba(255, 255, 255, .62); }
 }
 .o_lab_footer {
     padding: 3.5rem 0 2rem;
     ul li { padding: .22rem 0; font-size: .95rem; }
-    .o_lab_footer_logo { height: 74px; width: auto; margin-bottom: 1rem; }
+    .o_lab_footer_logo { height: 46px; width: auto; margin-bottom: 1.1rem; }
     .o_lab_footer_tag { font-family: $lab-display; font-weight: 600; font-size: 1.15rem; color: #fff; margin-bottom: .6rem; }
     .o_lab_footer_text { font-size: .92rem; line-height: 1.65; max-width: 30em; }
     .o_lab_footer_social {
@@ -372,9 +390,34 @@ html.o_lab_js .o_lab_hero2_title span:nth-child(3) { animation-delay: .24s; }
     position: relative; display: block; grid-row: span 3; border-radius: 14px; overflow: hidden; background: $lab-night;
     img { width: 100%; height: 100%; object-fit: cover; transition: transform .6s $lab-ease; }
     &.o_lab_wall_wide { grid-column: span 2; grid-row: span 3; }
+    .o_lab_wall_grid.is-plain &.o_lab_wall_wide { grid-column: span 1; }
     &.is-hidden { display: none; }
     &.is-shown { animation: lab-pop .35s $lab-ease both; }
     &:hover img, &:focus img { transform: scale(1.05); }
+    &:focus-visible { outline: 3px solid $lab-red; outline-offset: 2px; }
+}
+// The tile that closes the last row: a link, as wide as the cells the photographs
+// leave (the wall's script sets that), hidden where they leave none. Tinted on a white
+// band and white on a tinted one, so it reads as a tile and not as a hole.
+.o_lab_wall_more {
+    grid-row: span 3; display: flex; flex-direction: column; justify-content: flex-end; gap: .5rem;
+    padding: 1.1rem; border-radius: 14px; background: $lab-paper; border: 1px solid $lab-line; color: $lab-ink;
+    text-decoration: none; transition: border-color .15s, color .15s;
+    .o_lab_sec_paper &, .o_lab_sec_dark & { background: #fff; }
+    &[hidden] { display: none; }
+    > i:first-child { font-size: 1.5rem; color: $lab-red; margin-bottom: auto; }
+    strong { display: block; font-family: $lab-display; font-weight: 600; font-size: 1.05rem; line-height: 1.2; }
+    small { display: block; margin-top: .2rem; font-size: .82rem; color: $lab-muted; overflow-wrap: anywhere; }
+    .o_lab_wall_more_go { color: $lab-red; }
+    // two or three cells wide: one line across the middle, not a corner of a large box
+    &.is-wide {
+        flex-direction: row; align-items: center; justify-content: flex-start; gap: 1.4rem; padding: 1.5rem 2rem;
+        > i:first-child { font-size: 2.4rem; margin-bottom: 0; }
+        strong { font-size: clamp(1.3rem, calc(1rem + 1vw), 1.9rem); letter-spacing: -.02em; }
+        small { font-size: .95rem; }
+        .o_lab_wall_more_go { margin-left: auto; font-size: 1.5rem; }
+    }
+    &:hover, &:focus { border-color: $lab-red; color: $lab-red; text-decoration: none; }
     &:focus-visible { outline: 3px solid $lab-red; outline-offset: 2px; }
 }
 .o_lab_wall_cap {
@@ -791,7 +834,8 @@ html:not(.o_lab_js) .o_lab_batch li::after { transform: scaleX(1); }
 .o_lab_way {
     position: relative; height: 100%; padding: 1.8rem 1.5rem; border-radius: 18px; background: #fff; border: 1px solid $lab-line;
     .o_lab_way_n { position: absolute; right: 1.3rem; top: 1rem; font-family: $lab-display; font-weight: 600; font-size: 1.8rem; color: rgba(17, 22, 20, .1); }
-    i { font-size: 1.6rem; color: $lab-red; margin-bottom: 1rem; display: block; }
+    // the card's own icon only: the arrow inside its link stays on the link's line
+    > i { font-size: 1.6rem; color: $lab-red; margin-bottom: 1rem; display: block; }
     h3 { font-size: 1.12rem; } p { font-size: .92rem; color: $lab-muted; }
 }
 .o_lab_formcard { background: #fff; border-radius: 20px; padding: clamp(1.4rem, 3vw, 2.2rem); border: 1px solid $lab-line; }
@@ -843,6 +887,22 @@ html:not(.o_lab_js) .o_lab_batch li::after { transform: scaleX(1); }
     .o_lab_btn { background: #fff; border-color: #fff; color: $lab-red; &:hover, &:focus { background: $lab-paper; border-color: $lab-paper; color: $lab-red-deep; } }
     .o_lab_btn_ghost { border-color: rgba(255, 255, 255, .6); &:hover { background: rgba(255, 255, 255, .12); } }
     .o_lab_cta { margin-top: 0; }
+}
+
+// ------------------------------------------------------------------ plain reading pages
+// Privacy: headed paragraphs at a width a line can be read at.
+.o_lab_prose {
+    max-width: 44em;
+    h2 { font-size: 1.3rem; letter-spacing: -.01em; margin: 2.2rem 0 .5rem; &:first-child { margin-top: 0; } }
+    p { color: $lab-muted; line-height: 1.7; margin-bottom: .9rem; }
+    a { color: $lab-red; font-weight: 600; text-decoration: none; &:hover { text-decoration: underline; } }
+    .o_lab_prose_foot { margin-top: 2.2rem; padding-top: 1.2rem; border-top: 1px solid $lab-line; font-size: .9rem; }
+}
+// "Page not found": says so plainly and offers the pages people came for.
+.o_lab_notfound {
+    min-height: 52vh; display: flex; align-items: center;
+    h1 { font-size: clamp(2rem, calc(1.3rem + 2.6vw), 3.2rem); letter-spacing: -.03em; margin-bottom: .8rem; }
+    .o_lab_notfound_links { display: flex; flex-wrap: wrap; gap: .6rem; margin-top: 1.6rem; }
 }
 
 // ------------------------------------------------------------------ mobile menu

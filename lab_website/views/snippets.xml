@@ -216,18 +216,32 @@
                     <span class="o_lab_wall_cap"><small t-out="w['cat_label']"/><strong t-out="w['title']"/></span>
                     <span class="o_lab_wall_zoom" aria-hidden="true"><i class="fa fa-expand"/></span>
                 </a>
+                <!-- Closes the last row. The wall's script shows it only where the
+                     photographs leave cells empty, as wide as those cells; where they
+                     fill the row, and without script, it stays hidden. -->
+                <a t-att-href="more_href or lab['instagram']" t-att-target="None if more_href else '_blank'"
+                   t-att-rel="None if more_href else 'noopener'" class="o_lab_wall_more" hidden="hidden">
+                    <i t-attf-class="fa #{more_icon or 'fa-instagram'}" aria-hidden="true"/>
+                    <span>
+                        <strong t-out="more_title or 'More on Instagram'"/>
+                        <small t-out="more_text or lab['instagram_handle']"/>
+                    </span>
+                    <i class="fa fa-long-arrow-right o_lab_wall_more_go" aria-hidden="true"/>
+                </a>
             </div>
             <t t-call="lab_website.viewer"/>
         </div>
     </template>
 
-    <!-- Full-size viewer for any wall: arrows, swipe, Escape, and a count. -->
+    <!-- Full-size viewer for any wall: arrows, swipe, Escape, and a count. Its image
+         starts as one transparent dot: an empty address makes some browsers ask for
+         the page a second time, and an image with no address at all is not valid. -->
     <template id="viewer" name="Photo viewer">
         <div class="o_lab_viewer" role="dialog" aria-modal="true" aria-label="Photograph" hidden="hidden">
             <button type="button" class="o_lab_viewer_btn o_lab_viewer_close" aria-label="Close"><i class="fa fa-times"/></button>
             <button type="button" class="o_lab_viewer_btn o_lab_viewer_prev" aria-label="Previous"><i class="fa fa-angle-left"/></button>
             <figure class="o_lab_viewer_fig">
-                <img src="" alt="" class="o_lab_viewer_img"/>
+                <img src="data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw==" alt="" class="o_lab_viewer_img"/>
                 <figcaption><small class="o_lab_viewer_label"/><span class="o_lab_viewer_cap"/><b class="o_lab_viewer_n"/></figcaption>
             </figure>
             <button type="button" class="o_lab_viewer_btn o_lab_viewer_next" aria-label="Next"><i class="fa fa-angle-right"/></button>

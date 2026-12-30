@@ -28,9 +28,36 @@
         <xpath expr="//section[hasclass('s_form_aside')]//form[@id='contactus_form']/../../.." position="attributes">
             <attribute name="class">col-12 col-lg-7 order-lg-0</attribute>
         </xpath>
-        <!-- The placeholder is Odoo's demo number. -->
+        <!-- The form's own words were Odoo's demo: "John Doe" of "ACME Corp", a line
+             about "our company or services", and a reply promised "within 1-2 business
+             days" that nobody here promised. The fields say what a clinic would put in
+             them, and the note says when the office reads it. -->
+        <xpath expr="//section[hasclass('s_form_aside')]//p[hasclass('lead')]" position="replace">
+            <p class="lead">Write to the office. Tell us the clinic and what you need, and we will come back to you.</p>
+        </xpath>
+        <xpath expr="//input[@id='contact1']" position="attributes">
+            <attribute name="placeholder">Your name</attribute>
+        </xpath>
         <xpath expr="//input[@id='contact2']" position="attributes">
-            <attribute name="placeholder">+91 94478 49858</attribute>
+            <attribute name="placeholder">Phone or WhatsApp number</attribute>
+        </xpath>
+        <xpath expr="//input[@id='contact3']" position="attributes">
+            <attribute name="placeholder">you@clinic.com</attribute>
+        </xpath>
+        <xpath expr="//input[@id='contact4']/..//span[hasclass('s_website_form_label_content')]" position="replace">
+            <span class="s_website_form_label_content">Clinic / practice</span>
+        </xpath>
+        <xpath expr="//input[@id='contact4']" position="attributes">
+            <attribute name="placeholder">Clinic or practice</attribute>
+        </xpath>
+        <xpath expr="//input[@id='contact5']" position="attributes">
+            <attribute name="placeholder">A case, a material, a course</attribute>
+        </xpath>
+        <xpath expr="//textarea[@id='contact6']" position="attributes">
+            <attribute name="placeholder">Your question, or what you would like to send us</attribute>
+        </xpath>
+        <xpath expr="//textarea[@id='contact6']/..//span[hasclass('s_website_form_field_description')]" position="replace">
+            <span class="s_website_form_field_description small form-text text-muted">Read by the office on working days, <t t-out="lab['hours_short']"/>.</span>
         </xpath>
         <xpath expr="//img[@src='/web/image/website.s_form_aside_default_image']/.." position="replace">
             <div class="col-12 col-lg-4 offset-lg-1 mt-4 mt-lg-0 order-lg-0" style="order: 2;">
@@ -52,5 +79,66 @@
         <xpath expr="//section[hasclass('s_faq_list')]" position="replace"/>
         <xpath expr="//div[hasclass('s_hr')]" position="replace"/>
         <xpath expr="//section[hasclass('s_accordion_image')]" position="replace"/>
+    </template>
+
+    <!-- The privacy page. Odoo ships it as a heading over a stock photograph and
+         nothing else, and it is in the sitemap. It says what this site does with what
+         a visitor gives it - only things that can be checked against the site: the
+         forms, the login, the two cookies, the map. Still an editable page; the lab
+         can rewrite any of it in the website editor. -->
+    <template id="privacy_lab" inherit_id="website.privacy_policy" name="Privacy: Arabian Dental Lab">
+        <xpath expr="//div[@id='wrap']" position="replace">
+            <div id="wrap" class="oe_structure o_lab">
+                <t t-set="lab" t-value="env['website'].sudo().lab_info()"/>
+                <t t-call="lab_website.page_hero"
+                    hero_kicker.f="Privacy"
+                    hero_title.f="What this site knows about you"
+                    hero_text.f="What you send us through a form or a login, and nothing gathered behind your back."/>
+                <section class="o_lab_sec">
+                    <div class="container">
+                        <div class="o_lab_prose">
+                            <h2>What you send us</h2>
+                            <p>When you fill in a form on this site - the contact form, a call-back for a case, an academy enquiry - your name, clinic, phone number, email address and message go to the office of <t t-out="lab['name']"/>. They are there so the office can answer you and follow up on what you asked.</p>
+                            <h2>Doctor login</h2>
+                            <p>Clinics that send us work are given a login. Behind it are that clinic's cases, the stage each one is at, its dates and its invoices - the lab's own record of the work, shown to the clinic it belongs to. The login is created by the lab; ask the office if you would like yours changed or closed.</p>
+                            <h2>Cookies</h2>
+                            <p>The site sets two small cookies, and both are needed for it to work: one keeps your session, so that a form or a login holds together from one page to the next, and one remembers the language. The site shows no advertising and runs no advertising or analytics trackers.</p>
+                            <h2>Other services on these pages</h2>
+                            <p>The map is Google Maps, and it is fetched from Google when you scroll to it. Links to WhatsApp and Instagram open those services, which have terms of their own. The type and the photographs come from this site itself.</p>
+                            <h2>Visit records</h2>
+                            <p>Like any web server, ours keeps a technical record of visits - the page asked for, the time, the kind of browser - to keep the site running and safe.</p>
+                            <h2>Your questions</h2>
+                            <p>To ask what the lab holds about you, or to have it corrected or removed, write to <a t-attf-href="mailto:#{lab['email']}" t-out="lab['email']"/> or call <a t-attf-href="tel:#{lab['phones'][0][1]}" t-out="lab['phones'][0][0]"/>.</p>
+                            <p class="o_lab_prose_foot"><t t-out="lab['name']"/>, <t t-out="lab['street']"/>, <t t-out="lab['street2']"/>, <t t-out="lab['city']"/>, <t t-out="lab['state']"/> <t t-out="lab['zip']"/>.</p>
+                        </div>
+                    </div>
+                </section>
+            </div>
+        </xpath>
+    </template>
+
+    <!-- "Page not found". Odoo's is a cartoon ghost between two 4s and one button
+         home. A mistyped address on a lab's site should land somewhere that still
+         looks like the lab and offers the pages people came for. -->
+    <template id="page_404_lab" inherit_id="http_routing.404" name="Page not found: Arabian Dental Lab">
+        <xpath expr="//div[hasclass('oe_structure')]" position="replace">
+            <div class="o_lab">
+                <section class="o_lab_sec o_lab_notfound">
+                    <div class="container">
+                        <span class="o_lab_kicker">Page not found</span>
+                        <h1>That page is not here</h1>
+                        <p class="o_lab_lead">The address may have changed, or the link was mistyped. These are the pages people usually want.</p>
+                        <div class="o_lab_notfound_links">
+                            <a href="/" class="btn o_lab_btn">Home</a>
+                            <a href="/services" class="btn o_lab_btn_ghost">What we make</a>
+                            <a href="/send-a-case" class="btn o_lab_btn_ghost">Send a case</a>
+                            <a href="/gallery" class="btn o_lab_btn_ghost">Gallery</a>
+                            <a href="/contactus" class="btn o_lab_btn_ghost">Contact</a>
+                            <a href="/my/cases" class="btn o_lab_btn_ghost">Doctor login</a>
+                        </div>
+                    </div>
+                </section>
+            </div>
+        </xpath>
     </template>
 </odoo>

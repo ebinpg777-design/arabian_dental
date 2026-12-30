@@ -11,9 +11,20 @@ from odoo import http
 from odoo.http import request
 from werkzeug.exceptions import NotFound
 
+from ..models.website import SERVICES
+
 # How many example designs to name under each service. Enough to show the range, few
 # enough that the page stays a summary rather than a price list.
 SAMPLES = 12
+
+
+def _sitemap_services(env, rule, qs):
+    """The six service pages, for the sitemap: one route serves them all, so Odoo
+    cannot list them on its own and a search engine was never told they exist."""
+    for service in SERVICES:
+        loc = '/services/%s' % service['slug']
+        if not qs or qs.lower() in loc:
+            yield {'loc': loc}
 
 
 class LabWebsite(http.Controller):
@@ -26,21 +37,18 @@ class LabWebsite(http.Controller):
         return values
 
     def _with_products(self, service):
-        Product = request.env['product.template'].sudo()
-        names = []
-        if service.get('category_ids'):
-            names = Product.search([
-                ('categ_id', 'child_of', service['category_ids']),
-                ('sale_ok', '=', True),
-            ], limit=SAMPLES).mapped('name')
-        service['products'] = [n.strip() for n in names if n and n.strip()]
+        """The service with what only its own page shows: a few of its designs by
+        name, and its photographs."""
+        website = request.env['website'].sudo()
+        service['products'] = website.lab_service_designs(service, SAMPLES)
+        service['photos'] = website.lab_service_photos(service)
         return service
 
     @http.route('/services', type='http', auth='public', website=True, sitemap=True)
     def services(self, **kw):
         return request.render('lab_website.page_services', self._values())
 
-    @http.route('/services/<string:slug>', type='http', auth='public', website=True, sitemap=True)
+    @http.route('/services/<string:slug>', type='http', auth='public', website=True, sitemap=_sitemap_services)
     def service(self, slug, **kw):
         website = request.env['website'].sudo()
         service = website.lab_service(slug)
