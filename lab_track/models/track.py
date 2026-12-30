@@ -20,9 +20,6 @@ from odoo.exceptions import AccessError
 # rights they have no other use for. Nothing is written here, and the search itself is
 # scoped by what the user could already find.
 MAX_MATCHES = 12
-# How many of the clinic's receipts to show: enough to recognise "we paid you
-# last Tuesday", not a statement of account.
-PAYMENT_ROWS = 8
 # The two pieces of a case sold as Upper & Lower, said the short way the
 # lab says them. (client, 2026-09-12)
 ARCH_SHORT = {'upper': 'U', 'lower': 'L'}
@@ -191,8 +188,8 @@ class LabTrack(models.AbstractModel):
     # is the rest of this case" with a job card in hand, and 47 of the 49 people
     # posted to a bench hold no Sales role; where record rules are on, get_work
     # refuses them. So the floor gets its own door: manufacturing users only, never a
-    # link out to a record, and the money - price, invoices, the clinic's receipts -
-    # left off for anyone without a Sales or Invoicing role. Nothing here writes.
+    # link out to a record, and the money - the order's price - left off for anyone
+    # without a Sales or Invoicing role. Nothing here writes.
     @api.model
     def _floor_orders(self):
         # The full read-only tracker, for production heads and the office at a board.
@@ -248,7 +245,7 @@ class LabTrack(models.AbstractModel):
         return {
             'found': True,
             # False on the floor tracker for somebody with no Sales or Invoicing role:
-            # prices, invoices and the clinic's receipts are not a bench's business.
+            # the price is not a bench's business.
             'money': money,
             # A tracking screen is a photograph, and the lab moves work while it is
             # open. Refresh takes another one; this says when this one was taken.
@@ -295,9 +292,8 @@ class LabTrack(models.AbstractModel):
             'timeline': self._timeline(o),
             'productions': self._productions(o),
             'deliveries': deliveries,
-            'pickings': self._pickings(o),
-            'invoices': self._invoices(o) if money else [],
-            'payments': self._payments(o) if money else [],
+            # No warehouse delivery orders, invoices or receipts: the page stopped
+            # drawing them, so they are not read either. (client, 2026-12-30)
             'reworks': self._reworks(o),
             'calls': self._calls(o),
         }
@@ -573,119 +569,6 @@ class LabTrack(models.AbstractModel):
             'courier_expected': self._stamp(d.courier_expected_date, '%d %b %Y'),
             'courier_stale': d.courier_is_stale,
         } for d in o.delivery_ids.filtered(lambda d: d.direction == 'out')]
-
-    @api.model
-    def _pickings(self, o):
-        """The warehouse's own delivery note, which is a different piece of paper from
-        the field delivery above.
-
-        `lab.delivery` is the executive's round; `stock.picking` is what the store
-        packed and when. 27,162 of this database's pickings carry a sale order, so the
-        question "has it actually left the building?" has an answer here that the field
-        record cannot give — and often the picking is done while no field delivery was
-        ever raised. (client, 2026-08-29)
-        """
-        pickings = o.picking_ids.filtered(
-            lambda p: p.picking_type_id.code == 'outgoing') or o.picking_ids
-        return [{
-            'id': p.id,
-            'name': p.name,
-            'state': p.state,
-            'state_label': dict(p._fields['state'].selection).get(p.state, ''),
-            'scheduled': self._stamp(p.scheduled_date),
-            'done_at': self._stamp(p.date_done),
-            'origin': p.origin or '',
-            'backorder': p.backorder_id.name or '',
-            'weight': round(p.shipping_weight or 0.0, 2),
-            'lines': [{
-                'product': m.product_id.display_name,
-                'quantity': m.quantity,
-                'uom': m.uom_id.name or '',
-            } for m in p.move_ids[:8]],
-        } for p in pickings]
-
-    @api.model
-    def _open_by_move(self, o):
-        """What each invoice still owes, from the Collections countback.
-
-        `amount_residual` is dead on this database — 4 reconciled lines out of
-        1,88,462 — so an invoice reads "owed" for its whole face value forever, which
-        is exactly the number a doctor rings up to argue about. Collections already
-        works the truth out by paying receipts against receivable debits oldest-first
-        per clinic; this borrows that answer rather than forming a second opinion.
-        Returns {} when the Collections module is not installed, and the screen then
-        says nothing rather than something wrong. (client, 2026-08-29)
-        """
-        if not self.env.registry.get('lab.collection.performance'):
-            return {}
-        partner = o.partner_id.commercial_partner_id or o.partner_id
-        if not partner:
-            return {}
-        try:
-            items = self.env['lab.collection.performance'].sudo()._populate_open_items(
-                o.company_id or self.env.company, partner_ids=[partner.id])
-            return {item.move_id.id: item.open_amount for item in items}
-        except Exception:                       # noqa: BLE001 - never break the screen
-            return {}
-
-    @api.model
-    def _invoices(self, o):
-        open_by_move = self._open_by_move(o)
-        rows = []
-        for i in o.invoice_ids:
-            open_amount = open_by_move.get(i.id)
-            rows.append({
-                'id': i.id,
-                'name': i.name,
-                'date': self._stamp(i.invoice_date, '%d %b %Y'),
-                'due': self._stamp(i.invoice_date_due, '%d %b %Y'),
-                'amount': i.amount_total,
-                'residual': i.amount_residual,
-                # The honest figure, and whether there IS one: a paid invoice simply
-                # drops out of the countback, so 0.0 and "unknown" must not look alike.
-                'open_amount': open_amount or 0.0,
-                'open_known': open_amount is not None,
-                'state': i.state,
-                'payment_state': i.payment_state or '',
-                'currency': i.currency_id.symbol or '',
-            })
-        return rows
-
-    @api.model
-    def _payments(self, o):
-        """What the clinic has actually paid, newest first.
-
-        Deliberately the CLINIC's receipts and not "this invoice's payments": with no
-        reconciliation on this database nothing ties a receipt to an invoice, and a
-        list claiming otherwise would be invented. Receipts here are journal entries
-        rather than account.payment rows (2 of those exist in total), so this reads
-        the receivable credits themselves. The screen labels them as the clinic's.
-        (client, 2026-08-29)
-        """
-        partner = o.partner_id.commercial_partner_id or o.partner_id
-        if not partner:
-            return []
-        lines = self.env['account.move.line'].sudo().search(
-            [('partner_id', '=', partner.id),
-             ('account_id.account_type', '=', 'asset_receivable'),
-             ('parent_state', '=', 'posted'),
-             ('credit', '>', 0)],
-            order='date desc, id desc', limit=PAYMENT_ROWS)
-        return [{
-            'id': line.id,
-            'move_id': line.move_id.id,
-            'name': line.move_id.name or '',
-            'date': self._stamp(line.date, '%d %b %Y'),
-            'journal': line.journal_id.name or '',
-            'amount': line.credit,
-            'currency': (line.company_currency_id.symbol
-                         or line.currency_id.symbol or ''),
-            'label': line.name or '',
-            # A receipt dated after this order was raised is the one somebody on the
-            # phone is usually asking about.
-            'after_order': bool(o.date_order and line.date
-                                and line.date >= o.date_order.date()),
-        } for line in lines]
 
     @api.model
     def _reworks(self, o):

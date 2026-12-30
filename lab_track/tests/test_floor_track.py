@@ -45,7 +45,7 @@ class TestFloorTrack(TransactionCase):
                                   cls.env.ref('sales_team.group_sale_salesman').id])]})
 
     def test_a_plain_bench_user_is_refused_the_full_tracker(self):
-        """The full tracker names delivery executives, consignments and invoices; a
+        """The full tracker names delivery executives and consignments; a
         technician's Track Order is the bench tracker. (client, 2026-12-17)"""
         Track = self.Track.with_user(self.bench)
         with self.assertRaises(AccessError):
@@ -57,7 +57,8 @@ class TestFloorTrack(TransactionCase):
         data = self.Track.with_user(self.head).floor_get_work(self.order.id)
         self.assertTrue(data['money'])
         self.assertEqual(data['order']['amount'], self.order.amount_total)
-        self.assertEqual(len(data['invoices']), 1)
+        for gone in ('pickings', 'invoices', 'payments'):
+            self.assertNotIn(gone, data)
 
     def test_the_head_can_search_by_patient(self):
         rows = self.Track.with_user(self.head).floor_live_search('Floor Patient Anj')

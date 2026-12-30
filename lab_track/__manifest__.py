@@ -1,14 +1,14 @@
 # -*- coding: utf-8 -*-
 {
     'name': 'Lab Track a Work',
-    'version': '20.0.1.8.2',
+    'version': '20.0.1.9.0',
     'summary': "Find a case by number, name, teeth, bench or due date, and see everything about it on one screen (R18)",
     'description': """
 Track a Work
 ============
 One search box and one screen. Type a sale order, delivery, rework, invoice or patient
 name and get the whole journey at once — verification, doctor calls, every
-manufacturing order and its work orders, delivery with its outcome, invoices, reworks.
+manufacturing order and its work orders, delivery with its outcome, reworks.
 
 Built because the alternative is six screens and a dozen clicks: a manager on the phone
 to a doctor cannot navigate a menu tree while being asked "where is my case".

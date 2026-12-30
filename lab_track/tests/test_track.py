@@ -131,7 +131,7 @@ class TestTrackWork(TransactionCase):
         in the UI rather than a lazy load."""
         result = self.Track.get_work(self.order.id)
         for section in ('order', 'timeline', 'productions', 'deliveries',
-                        'invoices', 'reworks', 'calls'):
+                        'reworks', 'calls'):
             self.assertIn(section, result, "%s missing from the payload" % section)
 
     def test_the_journey_starts_at_registration_and_records_confirmation(self):
@@ -148,12 +148,19 @@ class TestTrackWork(TransactionCase):
         self.assertIn('near_place', row[0])
         self.assertIn('delayed', row[0])
 
-    def test_money_owed_is_shown_not_just_the_total(self):
+    def test_delivery_orders_invoices_and_receipts_are_not_on_the_page(self):
+        """Taken off the page, so not read or sent either; that the order was
+        invoiced is still said, as a stage. (client, 2026-12-30: "No need these
+        sections in the track order")"""
         invoice = self.order._create_invoices()
         invoice.action_post()
-        row = self.Track.get_work(self.order.id)['invoices'][0]
-        self.assertEqual(row['amount'], invoice.amount_total)
-        self.assertEqual(row['residual'], invoice.amount_residual)
+        result = self.Track.get_work(self.order.id)
+        for gone in ('pickings', 'invoices', 'payments'):
+            self.assertNotIn(gone, result)
+        stages = {e['label']: e for e in result['timeline']}
+        self.assertTrue(stages['Invoiced']['done'])
+        self.assertEqual(result['order']['amount'], self.order.amount_total,
+                         "the order's own price stays in the header")
 
     def test_a_dead_id_returns_not_found_rather_than_raising(self):
         self.assertFalse(self.Track.get_work(0)['found'])

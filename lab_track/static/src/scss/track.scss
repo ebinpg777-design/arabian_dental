@@ -163,6 +163,9 @@ $trk-line:    rgba(10, 53, 66, .10);
     }
     // A card that takes the whole row: the work and the benches need the room.
     .o_trk_wide { @media (min-width: 992px) { grid-column: 1 / -1; } }
+    // The last card, when the one before it took a whole row, has nothing to sit
+    // beside: it takes its row too instead of leaving half the page empty.
+    .o_trk_wide + .o_trk_card:last-child { @media (min-width: 992px) { grid-column: 1 / -1; } }
     .o_trk_empty { color: $trk-muted; font-size: .875rem; }
 
     // ---------------------------------------------------------------- journey
@@ -208,8 +211,6 @@ $trk-line:    rgba(10, 53, 66, .10);
     }
     .o_trk_row_main { display: flex; align-items: center; gap: .5rem; flex-wrap: wrap; }
     .o_trk_row_meta { font-size: .8rem; color: $trk-muted; margin-top: .15rem; }
-    .o_trk_money { font-weight: 700; color: $trk-deep; }
-    .o_trk_owed  { color: $trk-danger; }
     .o_trk_near  { color: $trk-primary; font-weight: 600; }
 
     .o_trk_link {
@@ -323,24 +324,6 @@ $trk-line:    rgba(10, 53, 66, .10);
         &.o_trk_stage_delivered { --trk-stage: #{darken($trk-ok, 14%)}; }
         &.o_trk_stage_cancel    { --trk-stage: #{$trk-danger}; }
     }
-    // Receipts sit under the invoices they cannot be tied to, so they are set apart
-    // rather than listed as if they were payments OF those invoices.
-    .o_trk_pay {
-        margin-top: .75rem;
-        padding-top: .6rem;
-        border-top: 1px dashed $trk-line;
-    }
-    .o_trk_pay_h {
-        font-size: .75rem;
-        font-weight: 700;
-        text-transform: uppercase;
-        letter-spacing: .04em;
-        color: $trk-muted;
-        margin-bottom: .35rem;
-    }
-    // A receipt that landed after this order was raised is the one the person on the
-    // phone is usually asking about.
-    .o_trk_row_new { background: rgba(15, 157, 88, .06); border-radius: .4rem; }
 
 }
 

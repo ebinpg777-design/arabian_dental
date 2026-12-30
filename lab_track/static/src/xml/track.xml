@@ -764,8 +764,12 @@
                     </div>
                 </section>
 
-                <!-- Delivery -->
-                <section class="o_trk_card">
+                <!-- Delivery: the round an executive or a courier carries it on. The
+                     warehouse's delivery orders and the invoices and receipts were
+                     taken off this page (client, 2026-12-30: "No need these sections
+                     in the track order"); the stages above still say Delivered and
+                     Invoiced. Full width, so it does not sit beside an empty half. -->
+                <section class="o_trk_card o_trk_wide">
                     <h5><i class="fa fa-truck me-2"/>Delivery</h5>
                     <div t-if="!this.state.data.deliveries.length" class="o_trk_empty">
                         No delivery raised yet.
@@ -807,116 +811,6 @@
                                 · left at <t t-out="d.near_place"/>
                             </span>
                             <span t-if="d.received_by"> · received by <t t-out="d.received_by"/></span>
-                        </div>
-                    </div>
-                </section>
-
-                <!-- The warehouse's own paper: packed and gone, which is a different
-                     question from whether an executive carried it. -->
-                <section class="o_trk_card">
-                    <h5><i class="fa fa-archive me-2"/>Delivery Orders</h5>
-                    <div t-if="!this.state.data.pickings.length" class="o_trk_empty">
-                        Nothing packed for this order yet.
-                    </div>
-                    <div t-foreach="this.state.data.pickings" t-as="p" t-key="p.id"
-                         class="o_trk_row">
-                        <div class="o_trk_row_main">
-                            <button t-if="!this.readonly" class="o_trk_link"
-                                    t-on-click="() => this.openRecord('stock.picking', p.id)">
-                                <t t-out="p.name"/>
-                            </button>
-                            <span t-else="" class="o_trk_ref">
-                                <t t-out="p.name"/>
-                            </span>
-                            <span t-attf-class="o_trk_chip #{p.state === 'done' ? 'o_trk_chip_ok' : ''}"
-                                  t-out="p.state_label"/>
-                            <span t-if="p.backorder" class="o_trk_chip">
-                                part of <t t-out="p.backorder"/>
-                            </span>
-                        </div>
-                        <div class="o_trk_row_meta">
-                            <span t-if="p.done_at">left <t t-out="p.done_at"/></span>
-                            <span t-elif="p.scheduled">due out <t t-out="p.scheduled"/></span>
-                            <span t-if="p.weight"> · <t t-out="p.weight"/> kg</span>
-                        </div>
-                        <div t-if="p.lines.length" class="o_trk_row_meta">
-                            <t t-foreach="p.lines" t-as="l" t-key="l_index">
-                                <span t-if="l_index"> · </span>
-                                <t t-out="l.quantity"/>&#160;<t t-out="l.product"/>
-                            </t>
-                        </div>
-                    </div>
-                </section>
-
-                <!-- Money -->
-                <section t-if="this.state.data.money" class="o_trk_card">
-                    <h5><i class="fa fa-inr me-2"/>Invoicing</h5>
-                    <div t-if="!this.state.data.invoices.length and this.order.no_bill" class="o_trk_empty">
-                        <t t-if="this.order.is_trial">A trial is not billed.</t>
-                        <t t-else="">A rework is not billed.</t>
-                    </div>
-                    <div t-elif="!this.state.data.invoices.length" class="o_trk_empty">
-                        Not invoiced yet.
-                    </div>
-                    <div t-foreach="this.state.data.invoices" t-as="i" t-key="i.id" class="o_trk_row">
-                        <div class="o_trk_row_main">
-                            <button t-if="!this.readonly" class="o_trk_link" t-on-click="() => this.openRecord('account.move', i.id)">
-                                <t t-out="i.name"/>
-                            </button>
-                            <span t-else="" class="o_trk_ref">
-                                <t t-out="i.name"/>
-                            </span>
-                            <span class="o_trk_chip" t-out="i.payment_state or i.state"/>
-                            <span class="o_trk_money">
-                                <t t-out="i.currency"/><t t-out="i.amount.toLocaleString()"/>
-                            </span>
-                            <!-- The countback's figure, not amount_residual: this
-                                 ledger has no reconciliation, so the residual reads as
-                                 the whole face value for ever. When Collections cannot
-                                 answer, the screen says nothing rather than a number
-                                 the doctor can disprove. (client, 2026-08-29) -->
-                            <span t-if="i.open_known and i.open_amount"
-                                  class="o_trk_money o_trk_owed">
-                                owed <t t-out="i.currency"/><t t-out="i.open_amount.toLocaleString()"/>
-                            </span>
-                            <span t-elif="i.open_known" class="o_trk_chip o_trk_chip_ok">
-                                settled
-                            </span>
-                        </div>
-                        <div class="o_trk_row_meta">
-                            <span t-if="i.date">dated <t t-out="i.date"/></span>
-                            <span t-if="i.due"> · due <t t-out="i.due"/></span>
-                        </div>
-                    </div>
-                    <!-- Receipts. The CLINIC's, said plainly: nothing on this ledger
-                         ties a receipt to one invoice, so a per-invoice payment list
-                         would be invented. (client, 2026-08-29) -->
-                    <div t-if="this.state.data.payments.length" class="o_trk_pay">
-                        <div class="o_trk_pay_h">
-                            Recent receipts from this clinic
-                        </div>
-                        <div t-foreach="this.state.data.payments" t-as="pm" t-key="pm.id"
-                             t-attf-class="o_trk_row #{pm.after_order ? 'o_trk_row_new' : ''}">
-                            <div class="o_trk_row_main">
-                                <button t-if="!this.readonly" class="o_trk_link"
-                                        t-on-click="() => this.openRecord('account.move', pm.move_id)">
-                                    <t t-out="pm.name"/>
-                                </button>
-                                <span t-else="" class="o_trk_ref">
-                                    <t t-out="pm.name"/>
-                                </span>
-                                <span class="o_trk_money">
-                                    <t t-out="pm.currency"/><t t-out="pm.amount.toLocaleString()"/>
-                                </span>
-                                <span t-if="pm.after_order" class="o_trk_chip o_trk_chip_ok">
-                                    since this order
-                                </span>
-                            </div>
-                            <div class="o_trk_row_meta">
-                                <span t-out="pm.date"/>
-                                <span t-if="pm.journal"> · <t t-out="pm.journal"/></span>
-                                <span t-if="pm.label"> · <t t-out="pm.label"/></span>
-                            </div>
                         </div>
                     </div>
                 </section>
