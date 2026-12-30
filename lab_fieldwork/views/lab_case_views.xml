@@ -229,6 +229,13 @@
                                 <field name="colour_id"/>
                                 <field name="teeth"/>
                                 <field name="cast"/>
+                                <!-- aligners: the trays of each jaw, counted on the
+                                     card's tray pad (client, 2026-12-30) -->
+                                <field name="tray_priced"/>
+                                <field name="tray_rate"/>
+                                <field name="tray_price_included"/>
+                                <field name="tray_upper"/>
+                                <field name="tray_lower"/>
                                 <field name="is_urgent"/>
                                 <field name="note"/>
                                 <field name="company_id"/>

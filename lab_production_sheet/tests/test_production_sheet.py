@@ -75,6 +75,19 @@ class TestProductionSheet(TransactionCase):
         self.assertEqual(self.env['mrp.production']._lab_sheet_teeth('upper arch')['rest'],
                          'upper arch', "no tooth at all: the text is printed as written")
 
+    def test_an_aligner_job_says_its_trays(self):
+        """Work priced by the tray: the sheet says how many to make for each jaw."""
+        order, production = self._order('MC-BSC')
+        self.assertFalse(production.lab_trays, "other work has no trays")
+        self.assertEqual(production._lab_sheet()['trays'], '')
+        production.product_id.tray_priced = True
+        order.order_line.write({'tray_upper': 14, 'tray_lower': 12})
+        self.assertEqual(production.lab_trays, 'Upper 14 + Lower 12 = 26 trays')
+        self.assertEqual(production._lab_sheet()['trays'], 'Upper 14 + Lower 12 = 26 trays')
+        html = self.env['ir.actions.report']._render_qweb_html(
+            'lab_production_sheet.report_job_sheet', production.ids)[0].decode()
+        self.assertIn('Upper 14 + Lower 12 = 26 trays', html)
+
     def test_the_priority_and_the_day_the_work_is_owed(self):
         order, production = self._order('MC-BSC')
         order.date_due = '2026-11-26'

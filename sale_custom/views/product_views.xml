@@ -10,6 +10,11 @@
                 <field name="hsn_number"/>
                 <field name="taxable_percentage"/>
                 <field name="appliance_style"/>
+                <!-- Aligners: the order line asks for the upper and lower trays and
+                     prices itself at so much a tray. -->
+                <field name="tray_priced"/>
+                <field name="tray_price" invisible="not tray_priced"/>
+                <field name="tray_price_included" invisible="not tray_priced"/>
             </field>
         </field>
     </record>

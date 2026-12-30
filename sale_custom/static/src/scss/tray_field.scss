@@ -1,0 +1,343 @@
+// Aligner trays: the cell on the line, and the pad that counts them.
+// Flat: one border, solid fills, no shadows of its own.
+$tray-upper: #1d5fbf;
+$tray-lower: #0f7f72;
+$tray-ink: #1f2937;
+$tray-mute: #6b7280;
+$tray-line: #d9dee4;
+$tray-warn: #b45309;
+
+.o_tray_field {
+    min-height: 1.6rem;
+    line-height: 1.15;
+
+    .o_tray_counts {
+        display: inline-flex;
+        align-items: baseline;
+        gap: 6px;
+        white-space: nowrap;
+        font-size: 0.82rem;
+    }
+    .o_tray_u { color: $tray-upper; }
+    .o_tray_l { color: $tray-lower; }
+    .o_tray_warn { color: $tray-warn; font-size: 0.75rem; }
+    .o_tray_sub {
+        display: block;
+        font-size: 0.7rem;
+        color: $tray-mute;
+        white-space: nowrap;
+    }
+    .o_tray_btn {
+        display: block;
+        width: 100%;
+        padding: 1px 4px;
+        border: 1px solid transparent;
+        border-radius: 3px;
+        background: transparent;
+        color: inherit;
+        text-align: left;
+        cursor: pointer;
+
+        &:hover, &:focus-visible { border-color: $tray-line; background: #f6f8fa; outline: none; }
+        &:focus-visible { border-color: $tray-upper; }
+    }
+    .o_tray_nocount {
+        padding: 0 6px;
+        border: 1px dashed #b6bec7;
+        border-radius: 3px;
+        color: $tray-mute;
+        font-size: 0.74rem;
+        white-space: nowrap;
+    }
+    .o_tray_btn_empty {
+        width: auto;
+        padding: 1px 8px;
+        border: 1px dashed #9aa5b1;
+        color: #3b4754;
+        font-size: 0.78rem;
+        font-weight: 600;
+        white-space: nowrap;
+
+        .fa { font-size: 0.65rem; margin-right: 2px; }
+        &:hover, &:focus-visible { border-style: solid; }
+    }
+}
+
+.o_tray_pad {
+    width: 22.5rem;
+    max-width: calc(100vw - 16px);
+    padding: 10px 12px 12px;
+    color: $tray-ink;
+    font-size: 0.82rem;
+
+    button { font: inherit; }
+
+    .o_tray_pad_h {
+        display: flex;
+        align-items: flex-start;
+        justify-content: space-between;
+        gap: 10px;
+        padding-bottom: 8px;
+        border-bottom: 1px solid $tray-line;
+    }
+    .o_tray_pad_t {
+        min-width: 0;
+        b { display: block; font-size: 0.9rem; }
+        span {
+            display: block;
+            overflow: hidden;
+            color: $tray-mute;
+            font-size: 0.72rem;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+        }
+    }
+    .o_tray_pad_n {
+        flex: none;
+        padding: 2px 8px;
+        border: 1px solid $tray-line;
+        border-radius: 3px;
+        color: $tray-mute;
+        white-space: nowrap;
+        b { font-size: 0.95rem; }
+        &.on { border-color: $tray-ink; color: $tray-ink; }
+    }
+
+    // ---------------------------------------------------------------- a jaw
+    .o_tray_jaw {
+        --tray-tone: #{$tray-upper};
+        padding: 8px 0;
+        border-bottom: 1px solid $tray-line;
+    }
+    .o_tray_jaw_lower { --tray-tone: #{$tray-lower}; }
+    .o_tray_jaw_h {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        margin-bottom: 6px;
+    }
+    .o_tray_jaw_n {
+        display: inline-flex;
+        align-items: center;
+        gap: 5px;
+        margin-right: auto;
+        color: var(--tray-tone);
+        font-size: 0.75rem;
+        font-weight: 700;
+        letter-spacing: 0.04em;
+        text-transform: uppercase;
+        svg { width: 22px; height: 13px; }
+    }
+    .o_tray_same {
+        padding: 1px 7px;
+        border: 1px solid $tray-line;
+        border-radius: 3px;
+        background: #fff;
+        color: #3b4754;
+        font-size: 0.72rem;
+        &:hover { border-color: var(--tray-tone); color: var(--tray-tone); }
+    }
+    .o_tray_step {
+        display: inline-flex;
+        border: 1px solid $tray-line;
+        border-radius: 3px;
+
+        button {
+            width: 26px;
+            height: 26px;
+            padding: 0;
+            border: 0;
+            background: #f3f5f7;
+            color: #3b4754;
+            font-size: 0.7rem;
+            &:hover:not(:disabled) { background: #e6eaee; }
+            &:disabled { color: #b6bec7; }
+        }
+        input {
+            width: 38px;
+            height: 26px;
+            padding: 0;
+            border: 0;
+            border-left: 1px solid $tray-line;
+            border-right: 1px solid $tray-line;
+            background: #fff;
+            color: var(--tray-tone);
+            font-size: 0.95rem;
+            font-weight: 700;
+            text-align: center;
+            &:focus { outline: 2px solid var(--tray-tone); outline-offset: -2px; }
+        }
+    }
+    .o_tray_rack {
+        display: grid;
+        grid-template-columns: repeat(10, 1fr);
+        gap: 3px;
+    }
+    .o_tray_tile {
+        height: 24px;
+        padding: 0;
+        border: 1px solid $tray-line;
+        border-radius: 3px;
+        background: #fff;
+        color: #8c96a1;
+        font-size: 0.72rem;
+        font-variant-numeric: tabular-nums;
+        line-height: 1;
+
+        &:hover { border-color: var(--tray-tone); color: var(--tray-tone); }
+        &.on {
+            border-color: var(--tray-tone);
+            background: var(--tray-tone);
+            color: #fff;
+        }
+        // the count itself: the tray the eye lands on
+        &.last { font-weight: 700; outline: 2px solid var(--tray-tone); outline-offset: 1px; }
+    }
+
+    // ---------------------------------------------------------------- the price
+    .o_tray_price {
+        display: flex;
+        align-items: flex-end;
+        gap: 6px;
+        padding-top: 9px;
+    }
+    .o_tray_box {
+        display: flex;
+        flex: 1 1 0;
+        flex-direction: column;
+        min-width: 0;
+        margin: 0;
+
+        > span {
+            color: $tray-mute;
+            font-size: 0.66rem;
+            font-weight: 600;
+            letter-spacing: 0.03em;
+            text-transform: uppercase;
+            white-space: nowrap;
+        }
+        input, > b {
+            height: 28px;
+            padding: 0 7px;
+            border: 1px solid $tray-line;
+            border-radius: 3px;
+            background: #fff;
+            color: $tray-ink;
+            font-size: 0.9rem;
+            font-weight: 600;
+            line-height: 26px;
+            text-align: right;
+            font-variant-numeric: tabular-nums;
+        }
+        input {
+            width: 100%;
+            &:focus { border-color: $tray-ink; outline: none; }
+            &:disabled { background: #f3f5f7; color: #9aa5b1; }
+        }
+        > b { background: #f3f5f7; text-align: center; }
+    }
+    .o_tray_box_n { flex: 0 0 3rem; }
+    .o_tray_box_sum { flex: 1.25 1 0; }
+    .o_tray_x {
+        flex: none;
+        padding-bottom: 5px;
+        color: $tray-mute;
+        font-weight: 700;
+    }
+    .o_tray_rates {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 5px;
+        padding-top: 7px;
+    }
+    .o_tray_rate {
+        padding: 2px 8px;
+        border: 1px solid $tray-line;
+        border-radius: 3px;
+        background: #fff;
+        color: #3b4754;
+        font-size: 0.72rem;
+
+        b { color: $tray-ink; }
+        small { margin-left: 3px; color: $tray-mute; }
+        &:hover { border-color: $tray-ink; }
+        &.on { border-color: $tray-ink; background: $tray-ink; color: #fff; b, small { color: #fff; } }
+    }
+    .o_tray_rates_h {
+        flex-basis: 100%;
+        color: $tray-mute;
+        font-size: 0.7rem;
+    }
+    .o_tray_gap {
+        display: flex;
+        align-items: center;
+        gap: 7px;
+        margin-top: 8px;
+        padding: 6px 8px;
+        border: 1px solid #e8c48a;
+        border-radius: 3px;
+        background: #fdf6e8;
+        color: #6b4a12;
+        font-size: 0.74rem;
+
+        .fa { flex: none; color: $tray-warn; }
+        span { flex: 1; }
+        button {
+            flex: none;
+            padding: 2px 8px;
+            border: 1px solid $tray-warn;
+            border-radius: 3px;
+            background: #fff;
+            color: $tray-warn;
+            font-weight: 600;
+            white-space: nowrap;
+            &:hover { background: $tray-warn; color: #fff; }
+        }
+    }
+
+    // ---------------------------------------------------------------- the foot
+    .o_tray_pad_f {
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        margin-top: 10px;
+        padding-top: 9px;
+        border-top: 1px solid $tray-line;
+    }
+    .o_tray_sum {
+        flex: 1;
+        min-width: 0;
+        color: $tray-mute;
+        font-size: 0.78rem;
+        font-variant-numeric: tabular-nums;
+        b { color: $tray-ink; font-size: 0.92rem; }
+    }
+    .o_tray_clear, .o_tray_done {
+        flex: none;
+        height: 28px;
+        padding: 0 12px;
+        border: 1px solid $tray-line;
+        border-radius: 3px;
+        background: #fff;
+        color: #3b4754;
+        font-weight: 600;
+        &:disabled { color: #b6bec7; }
+    }
+    .o_tray_clear:hover:not(:disabled) { border-color: $tray-ink; }
+    .o_tray_done {
+        border-color: $tray-ink;
+        background: $tray-ink;
+        color: #fff;
+        &:hover { background: #111827; }
+    }
+}
+
+// In a list the column is a number column: its heading sits on the right, and so
+// does what is under it.
+.o_list_renderer td.o_list_number .o_tray_field {
+    text-align: right;
+
+    .o_tray_btn:not(.o_tray_btn_empty) { text-align: right; }
+    .o_tray_btn_empty { display: inline-block; }
+}

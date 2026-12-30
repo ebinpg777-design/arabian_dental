@@ -7,7 +7,9 @@ import { registry } from "@web/core/registry";
 import { useService } from "@web/core/utils/hooks";
 import { useDebounced } from "@web/core/utils/timing";
 import { standardFieldProps } from "@web/views/fields/standard_field_props";
+import { formatCurrency } from "@web/core/currency";
 import { ARCHES, formatTeeth, parseTeeth } from "@sale_custom/js/fdi_teeth_field";
+import { clampTrays, parseAmount, rackSize, trayJaw, trayShort } from "@sale_custom/js/tray_field";
 
 /**
  * What is being made, entered with a thumb.
@@ -43,7 +45,8 @@ export class FwCaseItems extends Component {
         this.orm = useService("orm");
         this.notification = usePlugin(NotificationPlugin);
         this.state = proxy({
-            sheet: null,            // null | "product" | "shade" | "teeth"
+            sheet: null,            // null | "product" | "shade" | "teeth" | "trays"
+            trayFor: null, trayUpper: 0, trayLower: 0,
             teethFor: null, teeth: [], extras: [], primary: false, follow: true,
             query: "", categ: null, catalog: null, loading: false, added: 0, lastAdded: "",
             shadeFor: null, shades: [], shadeQuery: "", addingShade: false,
@@ -75,6 +78,11 @@ export class FwCaseItems extends Component {
                 urgent: !!d.is_urgent, note: d.note || "",
                 // "3–5 units": one price for the range, so no quantity is asked
                 unitRange: d.unit_range_label || "",
+                // aligners: priced by the tray, so the card counts trays, not units
+                trayPriced: !!d.tray_priced,
+                trayUpper: d.tray_upper || 0, trayLower: d.tray_lower || 0,
+                trays: (d.tray_upper || 0) + (d.tray_lower || 0),
+                trayRate: d.tray_rate || 0, trayIncluded: !!d.tray_price_included,
                 tone: this.tone(product ? product.id : 0),
             };
         });
@@ -86,6 +94,7 @@ export class FwCaseItems extends Component {
             units: lines.reduce((t, l) => t + l.qty, 0),
             urgent: lines.filter((l) => l.urgent).length,
             teeth: lines.reduce((t, l) => t + l.teethCount, 0),
+            trays: lines.reduce((t, l) => t + (l.trayPriced ? l.trays : 0), 0),
         };
     }
     tone(n) {
@@ -308,6 +317,91 @@ export class FwCaseItems extends Component {
         await record.update({ teeth: formatTeeth(lower) });
     }
 
+    // ------------------------------------------------------------ the trays
+    // Aligners: how many trays for each jaw. Two racks of numbered trays - tap
+    // tray 14 and the jaw has fourteen - and what they come to at the product's
+    // price per tray, so the doctor can be told on the spot. The office can agree
+    // another rate on the order; the slip only counts. (client, 2026-12-30)
+    get trayLine() {
+        return this.lines.find((l) => l.key === this.state.trayFor);
+    }
+    openTrays(line) {
+        if (this.readonly) {
+            return;
+        }
+        this.state.trayFor = line.key;
+        this.state.trayUpper = line.trayUpper;
+        this.state.trayLower = line.trayLower;
+        this.state.sheet = "trays";
+    }
+    get trayJaws() {
+        return [
+            { key: "upper", name: _t("Upper"), count: this.state.trayUpper },
+            { key: "lower", name: _t("Lower"), count: this.state.trayLower },
+        ];
+    }
+    trayRack(jaw) {
+        return Array.from({ length: rackSize(jaw.count) }, (_, i) => i + 1);
+    }
+    setTrays(jaw, count) {
+        this.state[jaw === "upper" ? "trayUpper" : "trayLower"] = clampTrays(count);
+    }
+    /** Tap tray N: N trays. Tap the last one again: one less. */
+    tapTray(jaw, n) {
+        this.setTrays(jaw.key, jaw.count === n ? n - 1 : n);
+    }
+    stepTrays(jaw, by) {
+        this.setTrays(jaw.key, jaw.count + by);
+    }
+    onTrayCount(jaw, ev) {
+        this.setTrays(jaw.key, parseAmount(ev.target.value));
+        ev.target.value = String(jaw.key === "upper" ? this.state.trayUpper : this.state.trayLower);
+    }
+    traysSame() {
+        this.state.trayLower = this.state.trayUpper;
+    }
+    clearTrays() {
+        this.state.trayUpper = 0;
+        this.state.trayLower = 0;
+    }
+    get trayTotal() {
+        return this.state.trayUpper + this.state.trayLower;
+    }
+    get currencyId() {
+        const currency = this.props.record.data.currency_id;
+        return currency ? currency.id : undefined;
+    }
+    money(amount, whole = false) {
+        return formatCurrency(amount || 0, this.currencyId, whole ? { digits: [16, 0] } : {});
+    }
+    rateText(rate) {
+        const rounded = Math.round((rate || 0) * 100) / 100;
+        return this.money(rounded, Number.isInteger(rounded));
+    }
+    /** What a count of trays comes to at the line's price per tray. */
+    trayAmount(line, trays) {
+        return Math.round(trays * (line.trayRate || 0) * 100) / 100;
+    }
+    trayShort(line) {
+        return trayShort(line.trayUpper, line.trayLower);
+    }
+    trayTaxWord(line) {
+        return line.trayIncluded ? _t("incl. tax") : _t("plus tax");
+    }
+    async saveTrays() {
+        const line = this.trayLine;
+        if (line) {
+            const vals = { tray_upper: this.state.trayUpper, tray_lower: this.state.trayLower };
+            // the jaw follows the trays, as it follows the teeth
+            const jaw = trayJaw(this.state.trayUpper, this.state.trayLower);
+            if (jaw) {
+                vals.ul = jaw;
+            }
+            line.record.update(vals);
+        }
+        this.closeSheet();
+    }
+
     // ------------------------------------------------------------ the product picker
     get partnerId() {
         const p = this.props.record.data.partner_id;
@@ -388,6 +482,7 @@ export class FwCaseItems extends Component {
         this.state.sheet = null;
         this.state.shadeFor = null;
         this.state.teethFor = null;
+        this.state.trayFor = null;
     }
 
     // ------------------------------------------------------------ the shade of the case

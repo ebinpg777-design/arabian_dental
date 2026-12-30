@@ -1,0 +1,130 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<templates xml:space="preserve">
+
+    <!-- The cell: the counts as the lab writes them, the sum under it. -->
+    <t t-name="sale_custom.TrayField">
+        <div class="o_tray_field" t-ref="this.rootRef"
+             t-att-class="{ o_tray_readonly: this.props.readonly, o_tray_none: !this.priced }">
+            <t t-if="this.priced">
+                <t t-if="this.props.readonly">
+                    <div t-if="this.count" class="o_tray_val" t-att-title="this.off ? this.offTitle : ''">
+                        <span class="o_tray_counts">
+                            <span t-if="this.upper" class="o_tray_u">U <b t-out="this.upper"/></span>
+                            <span t-if="this.lower" class="o_tray_l">L <b t-out="this.lower"/></span>
+                            <i t-if="this.off" class="fa fa-exclamation-triangle o_tray_warn" role="img" aria-label="Price typed by hand"/>
+                        </span>
+                        <span class="o_tray_sub" t-out="this.sub"/>
+                    </div>
+                    <!-- said, not left blank: the office looks for the cases still to be counted -->
+                    <span t-else="" class="o_tray_nocount">No count</span>
+                </t>
+                <button t-else="" type="button" class="o_tray_btn" t-ref="this.buttonRef"
+                        t-att-class="{ o_tray_btn_empty: !this.count }"
+                        t-att-title="this.off ? this.offTitle : 'Count the trays'"
+                        t-on-click="this.open" t-on-focus="this.onFocus" t-on-keydown="this.onKeydown">
+                    <t t-if="this.count">
+                        <span class="o_tray_counts">
+                            <span t-if="this.upper" class="o_tray_u">U <b t-out="this.upper"/></span>
+                            <span t-if="this.lower" class="o_tray_l">L <b t-out="this.lower"/></span>
+                            <i t-if="this.off" class="fa fa-exclamation-triangle o_tray_warn" role="img" aria-label="Price typed by hand"/>
+                        </span>
+                        <span class="o_tray_sub" t-out="this.sub"/>
+                    </t>
+                    <t t-else=""><i class="fa fa-plus" role="img" aria-label="Add"/> Trays</t>
+                </button>
+            </t>
+        </div>
+    </t>
+
+    <!-- The pad: two racks of numbered trays, the rate, the sum. -->
+    <t t-name="sale_custom.TrayPad">
+        <div class="o_tray_pad" t-on-keydown="this.onKeydown">
+            <div class="o_tray_pad_h">
+                <div class="o_tray_pad_t">
+                    <b>Aligner trays</b>
+                    <span t-if="this.props.title" t-out="this.props.title"/>
+                </div>
+                <span class="o_tray_pad_n" t-att-class="{ on: this.total }">
+                    <b t-out="this.total"/> <t t-if="this.total === 1">tray</t><t t-else="">trays</t>
+                </span>
+            </div>
+
+            <div t-foreach="this.jaws" t-as="jaw" t-key="jaw.key" t-attf-class="o_tray_jaw o_tray_jaw_#{jaw.key}">
+                <div class="o_tray_jaw_h">
+                    <span class="o_tray_jaw_n">
+                        <svg viewBox="0 0 60 34" aria-hidden="true">
+                            <path t-if="jaw.key === 'upper'" d="M6 30 A24 26 0 0 1 54 30" fill="none" stroke="currentColor" stroke-width="8" stroke-linecap="round"/>
+                            <path t-else="" d="M6 4 A24 26 0 0 0 54 4" fill="none" stroke="currentColor" stroke-width="8" stroke-linecap="round"/>
+                        </svg>
+                        <t t-out="jaw.name"/>
+                    </span>
+                    <button t-if="jaw.key === 'lower' and this.state.upper and this.state.lower !== this.state.upper"
+                            type="button" class="o_tray_same" t-on-click="this.sameAsUpper">
+                        Same as upper (<t t-out="this.state.upper"/>)
+                    </button>
+                    <span class="o_tray_step">
+                        <button type="button" aria-label="One less" t-att-disabled="!jaw.count" t-on-click="() => this.step(jaw, -1)"><i class="fa fa-minus" role="img" aria-label="One less"/></button>
+                        <input type="text" inputmode="numeric" t-att-value="jaw.count" t-att-aria-label="jaw.name + ' trays'"
+                               t-on-change="(ev) => this.onCount(jaw, ev)" t-on-focus="(ev) => ev.target.select()"/>
+                        <button type="button" aria-label="One more" t-on-click="() => this.step(jaw, 1)"><i class="fa fa-plus" role="img" aria-label="One more"/></button>
+                    </span>
+                </div>
+                <div class="o_tray_rack" role="group" t-att-aria-label="jaw.name + ' trays'">
+                    <button t-foreach="this.rack(jaw)" t-as="n" t-key="n" type="button" class="o_tray_tile"
+                            t-att-class="{ on: n &lt;= jaw.count, last: n === jaw.count }"
+                            t-on-click="() => this.tap(jaw, n)" t-out="n"/>
+                </div>
+            </div>
+
+            <div class="o_tray_price" t-if="this.showPrice">
+                <label class="o_tray_box">
+                    <span>Price per tray</span>
+                    <input type="text" inputmode="decimal" t-att-value="this.rateValue" placeholder="0"
+                           t-on-change="this.onRate" t-on-focus="(ev) => ev.target.select()"/>
+                </label>
+                <span class="o_tray_x">×</span>
+                <span class="o_tray_box o_tray_box_n">
+                    <span>Trays</span>
+                    <b t-out="this.total"/>
+                </span>
+                <span class="o_tray_x">=</span>
+                <label class="o_tray_box o_tray_box_sum">
+                    <span>Total <t t-out="this.taxWord"/></span>
+                    <input type="text" inputmode="decimal" t-att-value="this.amountValue" placeholder="0.00"
+                           t-att-disabled="!this.total" t-on-change="this.onAmount" t-on-focus="(ev) => ev.target.select()"/>
+                </label>
+            </div>
+            <div class="o_tray_rates" t-if="this.showPrice and this.state.hint and (this.standard or this.last)">
+                <button t-if="this.standard" type="button" class="o_tray_rate" t-att-class="{ on: this.isRate(this.standard) }"
+                        t-on-click="() => this.setRate(this.standard)">
+                    Standard <b t-out="this.rateText(this.standard)"/>
+                </button>
+                <button t-if="this.last" type="button" class="o_tray_rate" t-att-class="{ on: this.isRate(this.last.rate) }"
+                        t-on-click="() => this.setRate(this.last.rate)" t-att-title="'Charged on ' + this.last.order">
+                    Last for this customer <b t-out="this.rateText(this.last.rate)"/>
+                    <small t-out="this.last.order"/>
+                </button>
+                <span class="o_tray_rates_h">An agreed amount? Type it in Total.</span>
+            </div>
+            <div class="o_tray_gap" t-if="this.showPrice and this.state.gap">
+                <i class="fa fa-exclamation-triangle" role="img" aria-label="Check"/>
+                <span>The unit price on the line was typed by hand:
+                    <b t-out="this.money(this.state.gap &lt; 0 ? -this.state.gap : this.state.gap)"/>
+                    <t t-if="this.state.gap &lt; 0"> less</t><t t-else=""> more</t> than the trays come to.</span>
+                <button type="button" t-on-click="this.reprice">Use the tray price</button>
+            </div>
+
+            <div class="o_tray_pad_f">
+                <span class="o_tray_sum" t-if="this.showPrice and this.total and this.state.rate">
+                    <t t-out="this.total"/> × <t t-out="this.rateText(this.state.rate)"/> =
+                    <b t-out="this.money(this.amount)"/>
+                </span>
+                <span class="o_tray_sum" t-elif="!this.total">Tap the number of trays for each jaw.</span>
+                <span class="o_tray_sum" t-else=""/>
+                <button type="button" class="o_tray_clear" t-att-disabled="!this.total" t-on-click="this.clear">Clear</button>
+                <button type="button" class="o_tray_done" t-on-click="this.done">Done</button>
+            </div>
+        </div>
+    </t>
+
+</templates>

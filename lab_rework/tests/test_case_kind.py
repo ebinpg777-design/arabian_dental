@@ -55,6 +55,26 @@ class TestCaseKind(TransactionCase):
         self.assertEqual(order.order_line.price_unit, 0.0, "a rework is not charged")
         self.assertFalse(order.repeat_patient_note, "a rework IS the same patient again")
 
+    def test_a_rework_or_trial_of_tray_work_is_still_free(self):
+        """Aligners are priced by the tray; redone or tried in, they cost nothing
+        all the same, and the free line is not called a hand-typed price."""
+        aligner = self.env['product.product'].create({
+            'name': 'ZZ Kind Aligners', 'sale_ok': True, 'list_price': 0.0,
+            'tray_priced': True, 'tray_price': 1000.0})
+        trays = [(0, 0, {'product_id': aligner.id, 'ul': 'ul',
+                         'tray_upper': 10, 'tray_lower': 8})]
+        charged = self._order(self._case(line_ids=trays)).order_line
+        self.assertEqual(charged.tray_count, 18)
+        self.assertTrue(charged.price_unit, "new work is charged by the tray")
+        rework = self._order(self._case(
+            case_kind='rework', rework_reason_id=self.reason.id, line_ids=trays)).order_line
+        self.assertEqual((rework.tray_count, rework.price_unit, rework.price_total), (18, 0.0, 0.0))
+        self.assertFalse(rework.tray_off)
+        rework.write({'tray_upper': 12})
+        self.assertEqual(rework.price_unit, 0.0, "more trays on a rework: still free")
+        trial = self._order(self._case(case_kind='trial', line_ids=trays)).order_line
+        self.assertEqual((trial.tray_count, trial.price_unit), (18, 0.0))
+
     def test_a_rework_needs_its_reason(self):
         case = self._case(case_kind='rework')
         with self.assertRaises(UserError):

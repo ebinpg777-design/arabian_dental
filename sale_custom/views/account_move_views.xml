@@ -48,6 +48,10 @@
                        column_invisible="parent.move_type not in ('out_invoice', 'out_refund', 'out_receipt')"/>
                 <field name="teeth" string="Teeth" optional="show" widget="fdi_teeth"
                        column_invisible="parent.move_type not in ('out_invoice', 'out_refund', 'out_receipt')"/>
+                <field name="tray_upper" optional="hide"
+                       column_invisible="parent.move_type not in ('out_invoice', 'out_refund', 'out_receipt')"/>
+                <field name="tray_lower" optional="hide"
+                       column_invisible="parent.move_type not in ('out_invoice', 'out_refund', 'out_receipt')"/>
             </xpath>
         </field>
     </record>

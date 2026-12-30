@@ -27,3 +27,4 @@ from . import test_order_shade
 from . import test_order_product_categories
 from . import test_route_membership
 from . import test_order_invoiced_date
+from . import test_tray_pricing

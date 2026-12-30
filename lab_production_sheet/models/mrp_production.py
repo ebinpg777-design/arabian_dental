@@ -51,6 +51,16 @@ class MrpProduction(models.Model):
         string='Impression Tray', compute='_compute_lab_order_answers',
         inverse=lambda self: self._lab_write_order_answer('lab_impression_tray'))
     lab_teeth = fields.Char(related='sale_line_id.teeth', string='Teeth (FDI)')
+    # Aligners: how many trays the job is for, upper and lower - what the bench
+    # prints and trims by. (client, 2026-12-30)
+    lab_trays = fields.Char(string='Trays', compute='_compute_lab_trays', compute_sudo=True)
+
+    @api.depends('sale_line_id.tray_upper', 'sale_line_id.tray_lower', 'sale_line_id.product_id')
+    def _compute_lab_trays(self):
+        for production in self:
+            line = production.sale_line_id
+            production.lab_trays = (
+                line.product_id.tray_priced and line._tray_text()) or False
     # the case slip's "Anything special", as the order holds it (client, 2026-12-16)
     lab_modification = fields.Char(related='sale_id.modification', string='Modifications')
     lab_instruction = fields.Char(related='sale_id.instruction', string='Special Instructions')
@@ -344,6 +354,8 @@ class MrpProduction(models.Model):
             'uom': self.uom_id.name or '',
             'arch': dict(self._fields['ul']._description_selection(self.env)).get(self.ul, ''),
             'teeth': self._lab_sheet_teeth(line.teeth),
+            # aligners: the trays of each jaw, in words
+            'trays': self.lab_trays or '',
             'shade': self.color_scheme or '',
             # the day the work is owed: the order's Due Date (sale_custom sets it on
             # confirming - the same day for rushed work, two days later otherwise)

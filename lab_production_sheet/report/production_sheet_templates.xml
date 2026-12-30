@@ -173,6 +173,8 @@
                         <t t-if="s['arch']"> · <t t-out="s['arch']"/></t>
                     </div>
                     <div t-if="s['teeth']['rest']" class="ps-teeth-rest" t-out="s['teeth']['rest']"/>
+                    <!-- aligners: how many trays to make for each jaw -->
+                    <div t-if="s.get('trays')" class="ps-kv" style="clear:both;">Trays : <b t-out="s['trays']"/></div>
                     <div class="ps-kv" style="clear:both;">Expected Date : <b t-out="s['due']"/></div>
                     <div class="ps-kv">Priority : <b t-out="s['priority']"/></div>
                     <div class="ps-kv">Shade : <b t-out="s['shade']"/></div>

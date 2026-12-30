@@ -1245,6 +1245,22 @@ class LabCaseLine(models.Model):
                             help="The cast received for this work: upper, lower, or both.")
     is_urgent = fields.Boolean('Urgent')
     note = fields.Char('Remark')
+    # Aligners are priced by the tray (sale_custom): so many for the upper jaw, so
+    # many for the lower. The slip counts them; the order line takes the counts
+    # and prices itself. Left empty when the doctor has not said yet - the office
+    # fills them on the order. (client, 2026-12-30)
+    tray_priced = fields.Boolean(related='product_id.tray_priced')
+    tray_rate = fields.Float(related='product_id.tray_price', string='Price per Tray')
+    tray_price_included = fields.Boolean(related='product_id.tray_price_included')
+    tray_upper = fields.Integer('Upper Trays')
+    tray_lower = fields.Integer('Lower Trays')
+
+    @api.constrains('tray_upper', 'tray_lower')
+    def _check_trays(self):
+        for line in self:
+            if line.tray_upper < 0 or line.tray_lower < 0:
+                raise ValidationError(_("The number of trays cannot be negative."))
+
     # The order line this line became, so correcting the case changes that line
     # and no other. (client, 2026-11-24)
     sale_line_id = fields.Many2one('sale.order.line', string='Order line', copy=False,
@@ -1322,6 +1338,11 @@ class LabCaseLine(models.Model):
             'cast': self.cast or False,
             'is_urgent': self.is_urgent or self.case_id.priority == 'urgent',
         }
+        # only for work priced by the tray: the order line of any other work has
+        # no trays to be told about
+        if self.product_id.tray_priced:
+            vals['tray_upper'] = self.tray_upper
+            vals['tray_lower'] = self.tray_lower
         # `name` is left out unless the executive wrote a remark, so Odoo computes the
         # product's own sale description — including variant values and translations,
         # which a hand-set name would silently discard.

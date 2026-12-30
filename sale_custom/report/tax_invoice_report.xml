@@ -267,7 +267,12 @@
                                  most products); the product's own name comes from the helper, as
                                  the standard print-out's `label` does (client, 2026-10-20:
                                  "Description is not coming in the invoice printout"). -->
-                            <td><span t-out="o._dental_label(l)" style="white-space:pre-line"/></td>
+                            <td>
+                                <span t-out="o._dental_label(l)" style="white-space:pre-line"/>
+                                <!-- aligners: how many trays the line bills -->
+                                <t t-set="trays" t-value="l._tray_print()"/>
+                                <div t-if="trays" class="oi-trays" t-out="trays"/>
+                            </td>
                             <td t-if="show_hsn" class="mid oi-hsn"><span t-field="l.product_id.hsn_number"/></td>
                             <td t-if="show_patient"><span t-field="l.patient"/></td>
                             <td t-if="show_teeth" class="mid oi-teethcell">

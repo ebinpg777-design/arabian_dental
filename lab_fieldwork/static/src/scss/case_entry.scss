@@ -364,3 +364,47 @@ $fwc-line: #e2e8f0;
     &.o_fwci_warn_bad { background: #fef2f2; color: #991b1b; border-color: #fecaca; }
 }
 
+
+// ---------------------------------------------------------------- aligner trays
+// Counted, not typed: two racks of numbered trays, BLUE upper and TEAL lower as
+// everywhere on the slip. Flat - solid fills, one border. (client, 2026-12-30)
+.o_fwci_pill.o_fwci_p_trays { background: #ecfeff; color: #0e7490; }
+.o_fwci_tag.o_fwci_tag_trays { background: #ecfeff; color: #0e7490; font-variant-numeric: tabular-nums; }
+.o_fwci_range.o_fwci_range_trays { background: #ecfeff; border-color: #a5f3fc; color: #155e75; }
+.o_fwci_teethbtn.o_fwci_traybtn { border-color: #a5f3fc; background: #ecfeff; color: #0e7490;
+    > .fa-clone { font-size: 1.125rem; flex: 0 0 auto; }
+    em { white-space: normal; }
+    &.on { border-color: #0e7490; background: #0e7490; color: #fff; } }
+.o_fwci_sheet_h.o_fwci_sh_trays { background: #155e75; }
+.o_fwci_trays_now { flex: 0 0 auto; margin: .625rem .75rem 0; padding: .5rem .75rem; border-radius: .5rem; border: 1px solid #a5f3fc;
+    background: #ecfeff; color: #155e75; font-size: .875rem; min-height: 44px; display: flex; flex-wrap: wrap; align-items: baseline; gap: .25rem .5rem;
+    font-variant-numeric: tabular-nums;
+    b { font-size: 1.125rem; }
+    strong { font-size: 1.0625rem; }
+    em { font-style: normal; font-size: .75rem; opacity: .85; margin-left: .25rem; } }
+.o_fwci_trays_b { padding: .625rem .75rem 1rem; }
+.o_fwci_tjaw { --tray-tone: #2563eb; background: #fff; border: 1px solid $fwc-line; border-radius: .625rem; padding: .625rem; margin-bottom: .625rem;
+    &.o_fwci_tjaw_lower { --tray-tone: #0d9488; } }
+.o_fwci_tjaw_h { display: flex; align-items: center; justify-content: space-between; gap: .5rem; margin-bottom: .5rem; }
+.o_fwci_tjaw_n { display: inline-flex; align-items: center; gap: .375rem; color: var(--tray-tone); font-weight: 800; font-size: .875rem; text-transform: uppercase; letter-spacing: .04em;
+    svg { width: 30px; height: 17px; } }
+.o_fwci_tstep { display: inline-flex; align-items: stretch; border: 1.5px solid $fwc-line; border-radius: .625rem; overflow: hidden;
+    button { width: 46px; min-height: 46px; border: 0; background: #f1f5f9; color: $fwc-ink; font-size: .875rem;
+        &:disabled { color: #cbd5e1; }
+        &:active:not(:disabled) { background: #e2e8f0; } }
+    input { width: 58px; border: 0; border-left: 1.5px solid $fwc-line; border-right: 1.5px solid $fwc-line; background: #fff; color: var(--tray-tone);
+        font-size: 1.375rem; font-weight: 800; text-align: center; padding: 0; font-variant-numeric: tabular-nums;
+        &:focus { outline: 2px solid var(--tray-tone); outline-offset: -2px; } } }
+// ten to a row: the eye counts in tens, and ten fit a phone at a size a thumb hits
+.o_fwci_track { display: grid; grid-template-columns: repeat(10, minmax(0, 1fr)); gap: 4px; }
+.o_fwci_ttile { min-height: 40px; padding: 0; border: 1.5px solid $fwc-line; border-radius: .375rem; background: #fff; color: #94a3b8;
+    font-size: .8125rem; font-weight: 600; font-variant-numeric: tabular-nums; line-height: 1;
+    &.on { border-color: var(--tray-tone); background: var(--tray-tone); color: #fff; }
+    &.last { font-weight: 800; font-size: .9375rem; outline: 2px solid var(--tray-tone); outline-offset: 1px; }
+    &:active { filter: brightness(.94); } }
+.o_fwci_tsame { margin-top: .5rem; min-height: 44px; width: 100%; border: 1.5px solid #99f6e4; border-radius: .625rem; background: #f0fdfa; color: #0f766e; font-weight: 700; font-size: .875rem; }
+.o_fwci_trays_h { color: $fwc-muted; font-size: .75rem; line-height: 1.35; padding: 0 .125rem; }
+.o_fwci_teeth_f.o_fwci_trays_f { display: flex; gap: .5rem; }
+.o_fwci_trays_clear { flex: 0 0 auto; min-height: 52px; padding: 0 1rem; border: 1.5px solid $fwc-line; border-radius: .875rem; background: #fff; color: $fwc-ink; font-weight: 700;
+    &:disabled { color: #cbd5e1; } }
+.o_fwci_teeth_go.o_fwci_trays_go { flex: 1 1 auto; width: auto; background: #155e75; }

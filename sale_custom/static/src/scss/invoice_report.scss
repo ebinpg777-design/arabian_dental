@@ -157,6 +157,8 @@
         td.ul, td.ll { text-align: left; }
     }
     .oi-teethrest { font-size: 8pt; font-weight: 400; color: $muted; margin-top: 2px; }
+    // aligners: the trays a line bills, under its description
+    .oi-trays { font-size: 8pt; color: $muted; margin-top: 1px; }
 
     // ---- words + totals ---------------------------------------------------
     .oi-words { font-size: 12pt; font-weight: 700; color: $head; margin-top: 3px; }

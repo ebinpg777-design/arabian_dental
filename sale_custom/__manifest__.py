@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 {
     'name': 'Sales Custom',
-    'version': '20.0.1.71.0',
+    'version': '20.0.1.72.0',
     'category': 'Sales',
     'summary': 'Dental lab customization: per-patient orders, MRP job cards, GST invoicing, daily sales',
     'description': """
@@ -16,6 +16,7 @@ Re-implemented for Odoo 19. Provides:
 * Courier / dispatch details on transfers
 * India GST invoicing fields (GSTIN / PAN / HSN / DCI) + custom Tax Invoice & Job Card PDFs
 * Daily Sales field-reporting for sales officers
+* Aligners priced by the tray: upper and lower tray counts on the order line, a price per tray on the product, and a tray pad that prices the line
 """,
     'author': 'Migrated to Odoo 19',
     'website': '',
@@ -87,6 +88,9 @@ Re-implemented for Odoo 19. Provides:
             'sale_custom/static/src/scss/technician_tags_field.scss',
             'sale_custom/static/src/js/technician_tags_field.js',
             'sale_custom/static/src/xml/technician_tags_field.xml',
+            'sale_custom/static/src/scss/tray_field.scss',
+            'sale_custom/static/src/js/tray_field.js',
+            'sale_custom/static/src/xml/tray_field.xml',
         ],
         'web.report_assets_common': [
             'sale_custom/static/src/scss/letterhead.scss',

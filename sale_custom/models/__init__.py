@@ -16,3 +16,4 @@ from . import impression_material
 from . import technician
 from . import sales_route_labels
 from . import route_place_of_supply
+from . import tray_pricing

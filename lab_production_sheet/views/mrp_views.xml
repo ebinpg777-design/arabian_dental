@@ -47,6 +47,10 @@
                                 <span class="o_lps_chip_k">Teeth</span>
                                 <field name="lab_teeth" readonly="1" nolabel="1" widget="fdi_teeth"/>
                             </div>
+                            <div class="o_lps_chip" invisible="not lab_trays">
+                                <span class="o_lps_chip_k">Trays</span>
+                                <field name="lab_trays" readonly="1" nolabel="1"/>
+                            </div>
                         </div>
                     </div>
                     <div class="o_lps_answers">

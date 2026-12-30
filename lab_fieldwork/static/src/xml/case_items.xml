@@ -24,6 +24,7 @@
         <div class="o_fwci_sum" t-if="this.lines.length">
             <span class="o_fwci_pill o_fwci_p_items"><i class="fa fa-cubes me-1" title="Items"/><b t-out="this.summary.items"/> item<t t-if="this.summary.items !== 1">s</t></span>
             <span class="o_fwci_pill o_fwci_p_units"><i class="fa fa-hashtag me-1" title="Units"/><b t-out="this.qtyLabel(this.summary.units)"/> unit<t t-if="this.summary.units !== 1">s</t></span>
+            <span class="o_fwci_pill o_fwci_p_trays" t-if="this.summary.trays"><i class="fa fa-clone me-1" title="Trays"/><b t-out="this.summary.trays"/> <t t-if="this.summary.trays === 1">tray</t><t t-else="">trays</t></span>
             <span class="o_fwci_pill o_fwci_p_teeth" t-if="this.summary.teeth"><i class="fa fa-th me-1" title="Teeth"/><b t-out="this.summary.teeth"/> <t t-if="this.summary.teeth === 1">tooth</t><t t-else="">teeth</t></span>
             <span class="o_fwci_pill o_fwci_p_urgent" t-if="this.summary.urgent"><i class="fa fa-bolt me-1" title="Urgent"/><b t-out="this.summary.urgent"/> urgent</span>
         </div>
@@ -43,6 +44,7 @@
                     <div class="o_fwci_meta">
                         <span t-if="l.ul" class="o_fwci_tag o_fwci_tag_arch" t-out="this.archLabel(l)"/>
                         <span t-else="" class="o_fwci_tag o_fwci_tag_nojaw"><i class="fa fa-hand-pointer-o me-1" title="Jaw"/>Tap the jaw</span>
+                        <span class="o_fwci_tag o_fwci_tag_trays" t-if="l.trayPriced and l.trays"><i class="fa fa-clone me-1" title="Trays"/><t t-out="this.trayShort(l)"/> · <t t-out="l.trays"/> <t t-if="l.trays === 1">tray</t><t t-else="">trays</t></span>
                         <span class="o_fwci_tag o_fwci_tag_teeth" t-if="l.teeth"><i class="fa fa-th me-1" title="Teeth"/><t t-out="l.teeth"/></span>
                         <span class="o_fwci_tag o_fwci_tag_cast" t-if="l.cast"><i class="fa fa-cube me-1" title="Cast"/>Cast <t t-out="{upper: 'U', lower: 'L', ul: 'U+L'}[l.cast]"/></span>
                         <span class="o_fwci_tag o_fwci_tag_shade" t-if="l.shade"><i class="fa fa-tint me-1" title="Shade"/><t t-out="l.shade"/></span>
@@ -77,6 +79,14 @@
                     <b><t t-out="this.qtyLabel(l.qty)"/> × <t t-out="l.unitRange"/></b>
                     <em>One price · tap the teeth</em>
                 </div>
+                <!-- aligners: priced by the tray, so the trays are counted and the
+                     quantity stays one (client, 2026-12-30) -->
+                <div class="o_fwci_range o_fwci_range_trays" t-elif="l.trayPriced">
+                    <b t-if="l.trays"><t t-out="l.trays"/> <t t-if="l.trays === 1">tray</t><t t-else="">trays</t></b>
+                    <b t-else="">Trays</b>
+                    <em t-if="l.trays and l.trayRate"><t t-out="this.money(this.trayAmount(l, l.trays))"/></em>
+                    <em t-else="">Priced per tray</em>
+                </div>
                 <div class="o_fwci_qty" role="group" aria-label="Quantity" t-else="">
                     <button type="button" class="o_fwci_qbtn" aria-label="One less" t-att-disabled="l.qty &lt;= 1" t-on-click="() => this.step(l, -1)"><i class="fa fa-minus" title="One less"/></button>
                     <input type="text" inputmode="decimal" class="o_fwci_qin" t-att-value="this.qtyLabel(l.qty)" aria-label="Quantity" t-on-change="(ev) => this.onQty(l, ev)"/>
@@ -86,7 +96,18 @@
 
             <!-- the teeth, off a chart; and the cast that came with the case -->
             <div class="o_fwci_mouth" t-if="!this.readonly">
-                <button type="button" t-att-class="'o_fwci_teethbtn' + (l.teeth ? ' on' : '')" t-on-click="() => this.openTeeth(l)">
+                <!-- aligners have trays where other work has teeth -->
+                <button t-if="l.trayPriced" type="button" t-att-class="'o_fwci_teethbtn o_fwci_traybtn' + (l.trays ? ' on' : '')" t-on-click="() => this.openTrays(l)">
+                    <i class="fa fa-clone" title="Trays"/>
+                    <span class="o_fwci_teethbtn_t">
+                        <b t-if="l.trays" t-out="this.trayShort(l)"/>
+                        <b t-else="">How many trays?</b>
+                        <em t-if="l.trays"><t t-out="l.trays"/> <t t-if="l.trays === 1">tray</t><t t-else="">trays</t><t t-if="l.trayRate"> × <t t-out="this.rateText(l.trayRate)"/> = <t t-out="this.money(this.trayAmount(l, l.trays))"/></t> · tap to change</em>
+                        <em t-else="">Tap to count the upper and lower trays. Not known yet? Leave it: the office fills it.</em>
+                    </span>
+                    <i class="fa fa-angle-right" title="Open"/>
+                </button>
+                <button t-else="" type="button" t-att-class="'o_fwci_teethbtn' + (l.teeth ? ' on' : '')" t-on-click="() => this.openTeeth(l)">
                     <i class="fa fa-th" title="Teeth"/>
                     <span class="o_fwci_teethbtn_t">
                         <b t-if="l.teeth" t-out="l.teeth"/>
@@ -286,6 +307,70 @@
                 <button type="button" class="o_fwci_teeth_go" t-on-click="this.saveTeeth">
                     <i class="fa fa-check me-1" title="Done"/>
                     <t t-if="this.state.teeth.length">Put <t t-out="this.state.teeth.length"/> on the case</t><t t-else="">Done</t>
+                </button>
+            </div>
+        </div>
+
+        <!-- ═════════ the trays of an aligner case ═════════ -->
+        <div class="o_fwci_sheet o_fwci_sheet_trays" t-if="this.state.sheet === 'trays'" role="dialog" aria-label="Count the trays">
+            <div class="o_fwci_sheet_h o_fwci_sh_trays">
+                <button type="button" class="o_fwci_back" aria-label="Close" t-on-click="this.closeSheet"><i class="fa fa-arrow-left" title="Back"/></button>
+                <div class="o_fwci_sheet_t">
+                    <div>Aligner trays</div>
+                    <small t-if="this.trayLine" t-out="this.trayLine.product"/>
+                </div>
+                <button type="button" class="o_fwci_done" t-on-click="this.saveTrays">Done<t t-if="this.trayTotal"> (<t t-out="this.trayTotal"/>)</t></button>
+            </div>
+            <div class="o_fwci_trays_now">
+                <t t-if="this.trayTotal">
+                    <b><t t-out="this.trayTotal"/> <t t-if="this.trayTotal === 1">tray</t><t t-else="">trays</t></b>
+                    <span t-if="this.trayLine and this.trayLine.trayRate">
+                        × <t t-out="this.rateText(this.trayLine.trayRate)"/> =
+                        <strong t-out="this.money(this.trayAmount(this.trayLine, this.trayTotal))"/>
+                        <em t-out="this.trayTaxWord(this.trayLine)"/>
+                    </span>
+                </t>
+                <span t-else="">Tap the number of trays for each jaw.</span>
+            </div>
+            <div class="o_fwci_sheet_b o_fwci_trays_b">
+                <div t-foreach="this.trayJaws" t-as="jaw" t-key="jaw.key" t-att-class="'o_fwci_tjaw o_fwci_tjaw_' + jaw.key">
+                    <div class="o_fwci_tjaw_h">
+                        <span class="o_fwci_tjaw_n">
+                            <svg viewBox="0 0 60 34" aria-hidden="true">
+                                <path t-if="jaw.key === 'upper'" d="M6 30 A24 26 0 0 1 54 30" fill="none" stroke="currentColor" stroke-width="8" stroke-linecap="round"/>
+                                <path t-else="" d="M6 4 A24 26 0 0 0 54 4" fill="none" stroke="currentColor" stroke-width="8" stroke-linecap="round"/>
+                            </svg>
+                            <t t-out="jaw.name"/>
+                        </span>
+                        <span class="o_fwci_tstep">
+                            <button type="button" aria-label="One less" t-att-disabled="!jaw.count" t-on-click="() => this.stepTrays(jaw, -1)"><i class="fa fa-minus" title="One less"/></button>
+                            <input type="text" inputmode="numeric" t-att-value="jaw.count" t-att-aria-label="jaw.name + ' trays'"
+                                   t-on-change="(ev) => this.onTrayCount(jaw, ev)" t-on-focus="(ev) => ev.target.select()"/>
+                            <button type="button" aria-label="One more" t-on-click="() => this.stepTrays(jaw, 1)"><i class="fa fa-plus" title="One more"/></button>
+                        </span>
+                    </div>
+                    <div class="o_fwci_track" role="group" t-att-aria-label="jaw.name + ' trays'">
+                        <button type="button" t-foreach="this.trayRack(jaw)" t-as="n" t-key="n"
+                                t-att-class="'o_fwci_ttile' + (n &lt;= jaw.count ? ' on' : '') + (n === jaw.count ? ' last' : '')"
+                                t-on-click="() => this.tapTray(jaw, n)" t-out="n"/>
+                    </div>
+                    <button t-if="jaw.key === 'lower' and this.state.trayUpper and this.state.trayLower !== this.state.trayUpper"
+                            type="button" class="o_fwci_tsame" t-on-click="this.traysSame">
+                        <i class="fa fa-clone me-1" title="Same"/>Same as upper (<t t-out="this.state.trayUpper"/>)
+                    </button>
+                </div>
+                <div class="o_fwci_trays_h">
+                    The lab bills aligners by the tray. The price shown is the standard one;
+                    the office can agree another on the order.
+                </div>
+            </div>
+            <div class="o_fwci_teeth_f o_fwci_trays_f">
+                <button type="button" class="o_fwci_trays_clear" t-att-disabled="!this.trayTotal" t-on-click="this.clearTrays">
+                    <i class="fa fa-eraser me-1" title="Clear"/>Clear
+                </button>
+                <button type="button" class="o_fwci_teeth_go o_fwci_trays_go" t-on-click="this.saveTrays">
+                    <i class="fa fa-check me-1" title="Done"/>
+                    <t t-if="this.trayTotal">Put <t t-out="this.trayTotal"/> <t t-if="this.trayTotal === 1">tray</t><t t-else="">trays</t> on the case</t><t t-else="">Done</t>
                 </button>
             </div>
         </div>

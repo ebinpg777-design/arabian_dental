@@ -222,6 +222,13 @@
                 <field name="ul" optional="show"/>
                 <field name="teeth" optional="show" widget="fdi_teeth"/>
                 <field name="cast" optional="show"/>
+                <!-- Aligner trays: a column only an order with such work has. The pad
+                     writes the lower count and the rate as well, so both are named
+                     here - a field the widget merely depends on is never saved. -->
+                <field name="tray_upper" string="Trays" widget="lab_trays"
+                       column_invisible="not parent.has_tray_lines"/>
+                <field name="tray_lower" column_invisible="1"/>
+                <field name="tray_price" column_invisible="1"/>
             </xpath>
             <!-- Shade after Quantity (client, 2026-11-24). Shades are picked, not
                  invented: typing a new name here created a shade for every spelling of
@@ -235,6 +242,13 @@
                 <field name="teeth" widget="fdi_teeth"/>
                 <field name="cast"/>
                 <field name="color_scheme" options="{'no_create': True}"/>
+                <field name="tray_priced" invisible="1"/>
+                <field name="tray_upper" string="Trays" widget="lab_trays" invisible="not tray_priced"/>
+                <field name="tray_lower" invisible="1"/>
+                <field name="tray_price" invisible="1"/>
+            </xpath>
+            <xpath expr="//field[@name='order_line']" position="before">
+                <field name="has_tray_lines" invisible="1"/>
             </xpath>
         </field>
     </record>
