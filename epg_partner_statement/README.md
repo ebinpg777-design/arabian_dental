@@ -11,6 +11,7 @@ that same data.
 | Item-wise: each invoice's items under its row (product, patient, qty, rate, amount with tax; qty total), landscape PDF, Excel and on screen - replaces the Odoo 17 *Itemwise Account Statement Report* | wizard option *Item-wise* |
 | Patient-wise: the period's works grouped by patient (band with the patient's total, items under it, credit notes negative), payments and other entries listed apart; *Patient* narrows it to one patient (no clinic balance shown then) | wizard option *Patient-wise* |
 | Ageing summary (Not due / 1-30 / 31-60 / 61-90 / 90+) | on the statement |
+| Confirmation of balance: a polite request above a place for the partner's name, designation, date, signature and seal, naming the balance and the date; sent by e-mail it goes with a covering letter of its own. Wording in Settings | wizard switch *Ask for confirmation of balance* |
 | Excel workbook (sheet per partner) | wizard → *Export Excel* |
 | E-mail with PDF attached, logged in the partner chatter | wizard → *Send by E-mail* |
 | Every partner with an open balance in one run | wizard checkbox |

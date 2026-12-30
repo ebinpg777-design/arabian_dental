@@ -18,6 +18,22 @@
                                placeholder="Pick one or many partners…"/>
                         <field name="partner_count" string="Partners selected"/>
                         <field name="email_count" string="…with an e-mail"/>
+                        <!-- The request to confirm the balance: a switch of its own under
+                             the counts, with what it does spelled out, because it changes
+                             what the partner is asked to do with the page.
+                             Utility classes and one inline style only, so nothing here
+                             needs the backend bundle rebuilt. The frame is drawn from the
+                             tablet width up: on a phone the cell already has a frame of
+                             its own, and two frames read as a box in a box. clamp() turns
+                             "wider than 768px" into 0 or the full value. (client, 2026-12-30) -->
+                        <div colspan="2" class="o_epg_ask_confirmation d-flex align-items-center gap-3 border rounded mt-md-2"
+                             style="border-width: clamp(0px, calc((100vw - 768px) * 9999), 1px) !important; padding: clamp(0px, calc((100vw - 768px) * 9999), .5rem) clamp(0px, calc((100vw - 768px) * 9999), 1rem);">
+                            <field name="ask_confirmation" widget="boolean_toggle" nolabel="1" class="m-0 w-auto flex-shrink-0"/>
+                            <div class="flex-grow-1">
+                                <label for="ask_confirmation" string="Ask for confirmation of balance" class="fw-bold mb-0"/>
+                                <div class="text-muted small">Each statement carries a polite request to confirm the balance, with a place to sign and seal.</div>
+                            </div>
+                        </div>
                     </group>
                     <group string="What">
                         <field name="statement_type"/>

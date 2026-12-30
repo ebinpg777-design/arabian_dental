@@ -19,5 +19,31 @@
 </div>
             </field>
         </record>
+
+        <!-- The letter that goes with a statement asking for the balance to be
+             confirmed (client, 2026-12-30): the request is the point of the e-mail. -->
+        <record id="mail_template_statement_confirmation" model="mail.template">
+            <field name="name">Statement of Account: Confirmation of Balance</field>
+            <field name="model_id" ref="base.model_res_partner"/>
+            <field name="subject">{{ object.company_id.name or user.company_id.name }} - Confirmation of balance as on {{ ctx.get('statement_to', '') }}</field>
+            <field name="email_from">{{ (user.email_formatted or user.company_id.email_formatted) }}</field>
+            <field name="email_to">{{ object.email_formatted }}</field>
+            <field name="auto_delete" eval="False"/>
+            <field name="body_html" type="html">
+<div style="margin: 0px; padding: 0px; font-size: 13px;">
+    <p>Dear <t t-out="object.name or ''"/>,</p>
+    <p>As part of our periodic review of accounts, please find attached your statement of account
+       for the period <strong><t t-out="ctx.get('statement_from', '')"/></strong> to
+       <strong><t t-out="ctx.get('statement_to', '')"/></strong>.</p>
+    <p>We request you to kindly verify it with your records, sign the confirmation at the foot of the
+       statement and return a copy to us at your earliest convenience. You may also confirm the
+       balance by replying to this e-mail.</p>
+    <p>If any entry differs from your records, kindly let us know the details so that we can
+       reconcile it promptly.</p>
+    <p>Thank you for your continued trust and support.</p>
+    <p>Yours faithfully,<br/><t t-out="user.company_id.name or ''"/></p>
+</div>
+            </field>
+        </record>
     </data>
 </odoo>

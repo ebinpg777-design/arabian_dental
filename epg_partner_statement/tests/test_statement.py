@@ -877,3 +877,131 @@ class TestItemwiseStatement(TransactionCase):
             self.assertFalse(wizard.itemwise)
             wizard.itemwise = True
             self.assertFalse(wizard.patientwise)
+
+
+@tagged('post_install', '-at_install')
+class TestBalanceConfirmation(TransactionCase):
+    """A statement that asks the partner to confirm the balance and sign it: one
+    switch on the wizard, the same page with a request in readable type and a place
+    to sign. (client, 2026-12-30)"""
+
+    @classmethod
+    def setUpClass(cls):
+        super().setUpClass()
+        cls.company = cls.env.company
+        cls.partner = cls.env['res.partner'].create({
+            'name': 'Confirming Clinic', 'is_company': True, 'email': 'confirming@example.com',
+            'property_payment_term_id': False})
+        cls.product = cls.env['product.product'].create({'name': 'Appliance', 'type': 'service'})
+        cls.Engine = cls.env['epg.partner.statement']
+        cls.today = fields.Date.today()
+
+    def _move(self, amount, move_type='out_invoice'):
+        move = self.env['account.move'].create({
+            'move_type': move_type, 'partner_id': self.partner.id, 'invoice_date': self.today,
+            'invoice_date_due': self.today, 'date': self.today,
+            'invoice_line_ids': [(0, 0, {'product_id': self.product.id, 'quantity': 1, 'price_unit': amount,
+                                         'tax_ids': [(6, 0, [])]})]})
+        move.action_post()
+        return move
+
+    def _options(self, **kw):
+        return dict({'statement_type': 'receivable', 'date_from': self.today, 'date_to': self.today,
+                     'company': self.company, 'open_items_only': False, 'show_ageing': False}, **kw)
+
+    def _wizard(self, **vals):
+        return self.env['epg.partner.statement.wizard'].create(dict({
+            'partner_ids': [(6, 0, self.partner.ids)], 'statement_type': 'receivable', 'period': 'custom',
+            'date_from': self.today, 'date_to': self.today, 'company_id': self.company.id}, **vals))
+
+    def _html(self, **kw):
+        options = self._options(**kw)
+        report = self.Engine.report_for(options)
+        return self.env['ir.actions.report']._render_qweb_html(
+            report.report_name, self.partner.ids, data=self.Engine.report_data(self.partner, options))[0].decode()
+
+    @staticmethod
+    def _said(html):
+        """What the partner is asked to put a signature under, as it reads on the page."""
+        cell = html.split('epg-confirm-say')[1].split('</td>')[0].split('>', 1)[1]
+        return ' '.join(re.sub(r'<[^>]+>', '', cell).replace('\xa0', ' ').split())
+
+    def test_the_switch_reaches_the_print_and_only_when_it_is_on(self):
+        self._move(1300)
+        action = self._wizard(ask_confirmation=True).action_print()
+        self.assertEqual(action['report_name'], 'epg_partner_statement.report_statement')
+        self.assertTrue(action['data']['ask_confirmation'])
+        self.assertNotIn('ask_confirmation', self._wizard().action_print()['data'],
+                         "the plain statement prints from the address it always had")
+
+    def test_the_page_asks_politely_and_leaves_room_to_sign(self):
+        self._move(1300)
+        html = self._html(ask_confirmation=True)
+        for text in ('Request for confirmation of balance', 'Dear Sir / Madam', 'kindly verify',
+                     'Confirmation by', 'Confirming Clinic', '>Name<', '>Designation<', '>Date<',
+                     '>Signature and seal<', 'Please quote the document numbers'):
+            self.assertIn(text, html)
+        said = self._said(html)
+        self.assertIn('1,300.00', said, "the balance the partner signs for is the one the statement closes on")
+        self.assertRegex(said, r'the balance of \S+ ?1,300\.00 as on \S+ shown in this statement '
+                               r'is correct as per our books of account',
+                         "words and figures stand apart: no 'of₹'")
+        self.assertIn('If it differs', said)
+
+    def test_the_plain_statement_is_unchanged(self):
+        self._move(1300)
+        html = self._html()
+        self.assertNotIn('epg-confirm', html)
+        self.assertNotIn('Request for confirmation', html)
+        self.assertIn('Please quote the document numbers', html)
+
+    def test_open_items_confirm_what_is_still_open(self):
+        self._move(1300)
+        self._move(300, move_type='out_refund')
+        self.assertIn('1,000.00', self._said(self._html(ask_confirmation=True, open_items_only=True)))
+
+    def test_the_item_wise_page_carries_it_too(self):
+        self._move(1300)
+        html = self._html(ask_confirmation=True, itemwise=True)
+        self.assertIn('Item-wise', html)
+        self.assertIn('1,300.00', self._said(html))
+
+    def test_one_patients_statement_confirms_its_entries_not_the_clinics_balance(self):
+        self._move(1300)
+        said = self._said(self._html(ask_confirmation=True, patientwise=True, patient='nobody'))
+        self.assertIn('the entries shown in this statement agree with our records', said)
+        self.assertNotIn('1,300.00', said)
+
+    def test_the_office_can_write_its_own_request(self):
+        self._move(1300)
+        self.env['ir.config_parameter'].sudo().set_str(
+            'epg_partner_statement.confirmation_message', 'Dear Doctor, kindly confirm this balance.')
+        html = self._html(ask_confirmation=True)
+        self.assertIn('Dear Doctor, kindly confirm this balance.', html)
+        self.assertNotIn('Dear Sir / Madam', html)
+
+    def test_the_screen_keeps_the_request_when_it_prints(self):
+        self._move(1300)
+        data = self._wizard(ask_confirmation=True).action_view()['params']['data']
+        self.assertTrue(data['ask_confirmation'])
+        self.assertTrue(self.Engine.view_print(self.partner.ids, data)['data']['ask_confirmation'])
+        plain = self._wizard().action_view()['params']['data']
+        self.assertNotIn('ask_confirmation', plain)
+
+    def test_by_e_mail_it_goes_with_a_covering_letter(self):
+        self._move(1300)
+        Mail = self.env['mail.mail']
+        before = Mail.search([]).ids
+        self._wizard(ask_confirmation=True).action_send_email()
+        mail = Mail.search([('id', 'not in', before)])
+        self.assertEqual(len(mail), 1)
+        self.assertIn('Confirmation of balance', mail.subject)
+        self.assertIn('sign the confirmation', mail.body_html)
+        note = self.env['mail.message'].search(
+            [('model', '=', 'res.partner'), ('res_id', '=', self.partner.id)], order='id desc', limit=1)
+        self.assertIn('request to confirm the balance', note.body)
+        # and the ordinary statement still goes with the ordinary letter
+        before = Mail.search([]).ids
+        self._wizard().action_send_email()
+        plain = Mail.search([('id', 'not in', before)])
+        self.assertNotIn('Confirmation of balance', plain.subject)

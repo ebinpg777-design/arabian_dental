@@ -474,6 +474,7 @@ class PartnerStatement(models.AbstractModel):
             'itemwise': bool(data.get('itemwise')),
             'patientwise': bool(data.get('patientwise')),
             'patient': (data.get('patient') or '').strip() if data.get('patientwise') else '',
+            'ask_confirmation': bool(data.get('ask_confirmation')),
             # Optional, and None when absent: a falsy value must mean "no
             # bound", never "the epoch".
             'created_from': fields.Datetime.to_datetime(data['created_from'])
@@ -544,7 +545,27 @@ class PartnerStatement(models.AbstractModel):
             out['patientwise'] = True
             if options.get('patient'):
                 out['patient'] = options['patient']
+        if options.get('ask_confirmation'):
+            out['ask_confirmation'] = True
         return out
+
+    @api.model
+    def confirmation_message(self):
+        """The request printed above the place to sign.
+
+        The office's own wording when it has written one (Settings), else this. It
+        asks; it does not say what silence will be taken to mean - that is a term of
+        business, and a statement is not where one is introduced.
+        """
+        own = (self.env['ir.config_parameter'].sudo().get_str(
+            'epg_partner_statement.confirmation_message') or '').strip()
+        return own or _(
+            "Dear Sir / Madam, as part of our periodic review of accounts, we request "
+            "you to kindly verify this statement with your records and confirm the "
+            "balance shown above. Please sign below and return a copy of this statement "
+            "to us at your earliest convenience. If any entry differs from your records, "
+            "kindly let us know the details so that we can reconcile it promptly. "
+            "Thank you for your continued trust and support.")
 
     @api.model
     def print_action(self, partners, options):
@@ -716,6 +737,12 @@ class PartnerStatement(models.AbstractModel):
 
         Returns the partners actually mailed (those with an e-mail address).
         """
+        ask = bool(options.get('ask_confirmation'))
+        if not template and ask:
+            # a letter of its own: the request is the point of the e-mail, not a
+            # line under "please find attached"
+            template = self.env.ref('epg_partner_statement.mail_template_statement_confirmation',
+                                    raise_if_not_found=False)
         template = template or self.env.ref('epg_partner_statement.mail_template_statement')
         sent = self.env['res.partner']
         for partner in partners:
@@ -738,8 +765,12 @@ class PartnerStatement(models.AbstractModel):
                 email_values={'attachment_ids': [attachment.id]},
                 email_layout_xmlid='mail.mail_notification_light')
             partner.message_post(
-                body=_("Statement of account %(start)s to %(end)s e-mailed to %(email)s.",
-                       start=ctx['statement_from'], end=ctx['statement_to'], email=partner.email),
+                body=(_("Statement of account %(start)s to %(end)s, with a request to confirm "
+                        "the balance, e-mailed to %(email)s.",
+                        start=ctx['statement_from'], end=ctx['statement_to'], email=partner.email)
+                      if ask else
+                      _("Statement of account %(start)s to %(end)s e-mailed to %(email)s.",
+                        start=ctx['statement_from'], end=ctx['statement_to'], email=partner.email)),
                 attachment_ids=[attachment.id], message_type='comment', subtype_xmlid='mail.mt_note')
             partner.sudo().write({'statement_last_sent': fields.Date.context_today(self)})
             sent |= partner

@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 {
     'name': 'Partner Statement of Account',
-    'version': '20.0.1.15.1',
+    'version': '20.0.1.16.0',
     'category': 'Accounting/Accounting',
     'summary': 'Customer / vendor statements: ledger with running balance, open items, ageing, '
                'PDF & Excel, e-mail sending, monthly auto-send, portal self-service',
@@ -17,6 +17,9 @@ books - and every way of getting it to them.
   closing amount due. Multi-currency: one block per currency.
 * **Open items** - only what is still unpaid, with days overdue and the amount left.
 * **Ageing summary** - Not due / 1-30 / 31-60 / 61-90 / 90+ days, per currency.
+* **Confirmation of balance** - one switch adds a polite request to confirm the balance,
+  with a place for the partner's name, signature and seal; the e-mail becomes the
+  covering letter. The wording is a setting.
 * **Outputs** - PDF (branded letterhead, bank details, payment QR, signature),
   **Excel** workbook (one sheet per partner), **e-mail** with the PDF attached and the
   statement logged in the partner's chatter.

@@ -19,3 +19,8 @@ class ResConfigSettings(models.TransientModel):
         string='Auto-send Day of Month', default=1,
         config_parameter='epg_partner_statement.auto_send_day',
         help="Day of the month on which opted-in partners receive last month's statement.")
+    epg_statement_confirmation_message = fields.Char(
+        string='Balance Confirmation Wording',
+        config_parameter='epg_partner_statement.confirmation_message',
+        help="The request printed on a statement that asks the partner to confirm the "
+             "balance. Leave empty for the standard wording.")

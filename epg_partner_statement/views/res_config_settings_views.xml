@@ -13,6 +13,9 @@
                     <setting string="Monthly auto-send" help="Partners with 'Monthly Statement by E-mail' receive last month's statement on this day of the month.">
                         <field name="epg_statement_auto_send_day"/>
                     </setting>
+                    <setting string="Balance confirmation wording" help="The request printed above the place to sign when a statement asks the partner to confirm the balance (blank = the standard wording).">
+                        <field name="epg_statement_confirmation_message" placeholder="Dear Sir / Madam, …"/>
+                    </setting>
                     <setting string="Letterhead" help="QWeb layout template wrapping the statement (blank = standard document layout).">
                         <field name="epg_statement_layout" placeholder="web.external_layout"/>
                     </setting>

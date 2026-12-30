@@ -273,6 +273,36 @@
                                     </td>
                                 </tr>
                             </table>
+                            <!-- The request to confirm the balance (client, 2026-12-30): in the
+                                 space the fine print used to have to itself, at the size the
+                                 ledger is read at. A table for the sign-off row: wkhtmltopdf's
+                                 WebKit has no flexbox. `cb`, not `block`: the loop above is over. -->
+                            <div t-if="options.get('ask_confirmation')" class="epg-confirm">
+                                <div class="epg-confirm-title">Request for confirmation of balance</div>
+                                <div class="epg-confirm-text" t-out="confirmation_message"/>
+                                <table class="epg-confirm-box">
+                                    <tr>
+                                        <td colspan="4" class="epg-confirm-head">Confirmation by <span t-field="o.name"/></td>
+                                    </tr>
+                                    <tr>
+                                        <td colspan="4" class="epg-confirm-say">
+                                            <!-- one patient's works are not the clinic's balance -->
+                                            <t t-if="one_patient">We confirm that the entries shown in this statement agree with our records.</t>
+                                            <!-- the words and the figures on ONE line each: a line break
+                                                 between text and a <t> loses the space ("of₹") -->
+                                            <t t-else=""><span>We confirm that the balance of </span><t t-foreach="blocks" t-as="cb"><span t-if="not cb_first"> and </span><b t-out="cb['ageing_total'] if open_mode else cb['closing']" t-options="{'widget': 'monetary', 'display_currency': cb['currency']}"/></t><span> as on </span><b t-out="date_to" t-options="{'widget': 'date'}"/><span> shown in this statement is correct as per our books of account.</span>
+                                                <div class="epg-confirm-else">If it differs, the balance as per our books: <span class="epg-confirm-blank">&#160;</span></div>
+                                            </t>
+                                        </td>
+                                    </tr>
+                                    <tr class="epg-confirm-sign">
+                                        <td><div class="epg-confirm-line">Name</div></td>
+                                        <td><div class="epg-confirm-line">Designation</div></td>
+                                        <td><div class="epg-confirm-line">Date</div></td>
+                                        <td><div class="epg-confirm-line">Signature and seal</div></td>
+                                    </tr>
+                                </table>
+                            </div>
                             <div class="epg-note">Please quote the document numbers when paying. Figures come from posted entries as of the statement date — tell us if anything does not match your records.</div>
                         </t>
                     </div>

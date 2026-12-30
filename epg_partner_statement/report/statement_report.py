@@ -34,6 +34,7 @@ class ReportPartnerStatement(models.AbstractModel):
             'layout': Engine.layout_template(),
             'printed_on': fields.Date.context_today(self),
             'labels': Engine.labels(options['statement_type']),
+            'confirmation_message': Engine.confirmation_message() if options.get('ask_confirmation') else '',
             'payment_qr': company.payment_qr if 'payment_qr' in company._fields else False,
             'signature': company.invoice_signature if 'invoice_signature' in company._fields else False,
         }

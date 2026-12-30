@@ -83,6 +83,14 @@ class PartnerStatementWizard(models.TransientModel):
         string='Entered before',
         help="Only journal entries created in Odoo at or before this moment. Leave "
              "empty for no limit.")
+    # The year-end letter every auditor asks for, as an option of the statement the
+    # clinic already knows how to read: the same page, with a request to confirm the
+    # balance and a place to sign it. (client, 2026-12-30)
+    ask_confirmation = fields.Boolean(
+        string='Ask for confirmation of balance',
+        help="Each statement carries a polite request to confirm the balance, with a "
+             "place for the partner's name, signature and seal. Printed and e-mailed "
+             "statements both carry it.")
     partner_count = fields.Integer(compute='_compute_partner_count')
     email_count = fields.Integer(compute='_compute_partner_count')
 
@@ -144,6 +152,7 @@ class PartnerStatementWizard(models.TransientModel):
             'itemwise': self.itemwise and not self.patientwise,
             'patientwise': self.patientwise,
             'patient': (self.patient or '').strip() if self.patientwise else '',
+            'ask_confirmation': self.ask_confirmation,
             'created_from': self.created_from or None,
             'created_to': self.created_to or None,
         }
