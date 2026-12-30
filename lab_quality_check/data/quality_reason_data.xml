@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo noupdate="1">
+    <!-- The usual reasons a work goes back. The lab's own list: add, rename or
+         archive them under Quality Check > Configuration. -->
+    <record id="reason_shade" model="lab.quality.reason"><field name="name">Shade does not match</field><field name="sequence">10</field></record>
+    <record id="reason_fit" model="lab.quality.reason"><field name="name">Fit / margin</field><field name="sequence">20</field></record>
+    <record id="reason_contact" model="lab.quality.reason"><field name="name">Contact / bite</field><field name="sequence">30</field></record>
+    <record id="reason_shape" model="lab.quality.reason"><field name="name">Shape / anatomy</field><field name="sequence">40</field></record>
+    <record id="reason_finish" model="lab.quality.reason"><field name="name">Finishing / polishing</field><field name="sequence">50</field></record>
+    <record id="reason_damage" model="lab.quality.reason"><field name="name">Crack / damage</field><field name="sequence">60</field></record>
+    <record id="reason_wrong" model="lab.quality.reason"><field name="name">Not as ordered</field><field name="sequence">70</field></record>
+    <record id="reason_other" model="lab.quality.reason"><field name="name">Other</field><field name="sequence">99</field></record>
+</odoo>

@@ -1,0 +1,69 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <!-- The job says where it stands with the quality check. -->
+    <record id="mrp_production_form_quality" model="ir.ui.view">
+        <field name="name">mrp.production.form.quality.check</field>
+        <field name="model">mrp.production</field>
+        <field name="inherit_id" ref="mrp.mrp_production_form_view"/>
+        <field name="arch" type="xml">
+            <xpath expr="//page[@name='miscellaneous']" position="before">
+                <page string="Quality Check" name="quality_check" invisible="not quality_check_ids">
+                    <group>
+                        <group>
+                            <field name="quality_state" widget="badge"
+                                   decoration-success="quality_state == 'passed'"
+                                   decoration-danger="quality_state == 'failed'"/>
+                            <field name="quality_user_id"/>
+                        </group>
+                        <group>
+                            <field name="quality_date"/>
+                            <field name="quality_note" invisible="not quality_note"/>
+                        </group>
+                    </group>
+                    <field name="quality_check_ids" nolabel="1">
+                        <list create="0" edit="0" delete="0" decoration-muted="state == 'undone'">
+                            <field name="checked_at"/>
+                            <field name="result" widget="badge" decoration-success="result == 'passed'"
+                                   decoration-danger="result == 'failed'"/>
+                            <field name="reason_id"/>
+                            <field name="note"/>
+                            <field name="back_workcenter_id"/>
+                            <field name="back_user_id"/>
+                            <field name="user_id"/>
+                            <field name="state"/>
+                        </list>
+                    </field>
+                </page>
+            </xpath>
+        </field>
+    </record>
+
+    <record id="mrp_production_list_quality" model="ir.ui.view">
+        <field name="name">mrp.production.list.quality.check</field>
+        <field name="model">mrp.production</field>
+        <field name="inherit_id" ref="mrp.mrp_production_tree_view"/>
+        <field name="arch" type="xml">
+            <xpath expr="//field[@name='state']" position="after">
+                <field name="quality_state" optional="hide" widget="badge"
+                       decoration-success="quality_state == 'passed'"
+                       decoration-danger="quality_state == 'failed'"/>
+                <field name="quality_user_id" optional="hide"/>
+                <field name="quality_date" optional="hide"/>
+            </xpath>
+        </field>
+    </record>
+
+    <record id="mrp_production_search_quality" model="ir.ui.view">
+        <field name="name">mrp.production.search.quality.check</field>
+        <field name="model">mrp.production</field>
+        <field name="inherit_id" ref="mrp.view_mrp_production_filter"/>
+        <field name="arch" type="xml">
+            <xpath expr="//search" position="inside">
+                <separator/>
+                <filter name="quality_passed" string="Quality Checked" domain="[('quality_state', '=', 'passed')]"/>
+                <filter name="quality_failed" string="Sent Back by Quality Check" domain="[('quality_state', '=', 'failed')]"/>
+                <filter name="quality_none" string="Not Quality Checked" domain="[('quality_state', '=', False)]"/>
+            </xpath>
+        </field>
+    </record>
+</odoo>

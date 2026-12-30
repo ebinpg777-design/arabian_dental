@@ -1,0 +1,8 @@
+id,name,model_id,group_id/id,operation,domain
+access_quality_check_checker,quality check checker,lab.quality.check,lab_quality_check.group_quality_check,r,
+access_quality_check_mrp_user,quality check manufacturing,lab.quality.check,mrp.group_mrp_user,r,
+access_quality_check_system,quality check settings,lab.quality.check,base.group_system,r,
+access_quality_reason_checker,quality reason checker,lab.quality.reason,lab_quality_check.group_quality_check,r,
+access_quality_reason_mrp_user,quality reason manufacturing,lab.quality.reason,mrp.group_mrp_user,r,
+access_quality_reason_manager,quality reason production manager,lab.quality.reason,lab_workcenter_scan.group_production_manager,crud,
+access_quality_reason_system,quality reason settings,lab.quality.reason,base.group_system,crud,

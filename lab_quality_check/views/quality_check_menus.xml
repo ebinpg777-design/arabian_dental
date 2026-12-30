@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <!-- An app of its own on the home screen. The tile opens the screen. -->
+    <menuitem id="menu_quality_root"
+              name="Quality Check"
+              action="action_quality_desk"
+              web_icon="lab_quality_check,static/description/quality_check.png"
+              groups="lab_quality_check.group_quality_check"
+              sequence="7"/>
+    <menuitem id="menu_quality_desk"
+              name="Check"
+              parent="menu_quality_root"
+              action="action_quality_desk"
+              sequence="1"/>
+    <menuitem id="menu_quality_checks"
+              name="Checked Works"
+              parent="menu_quality_root"
+              action="action_quality_checks"
+              sequence="10"/>
+    <menuitem id="menu_quality_config"
+              name="Configuration"
+              parent="menu_quality_root"
+              groups="base.group_system,lab_workcenter_scan.group_production_manager"
+              sequence="90"/>
+    <menuitem id="menu_quality_reasons"
+              name="Reasons for Sending Back"
+              parent="menu_quality_config"
+              action="action_quality_reasons"
+              sequence="10"/>
+</odoo>

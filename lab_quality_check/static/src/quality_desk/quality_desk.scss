@@ -1,0 +1,295 @@
+// Quality Check (client, 2026-12-30). Flat and plain on purpose: large type, one
+// green action, colour only where it says something - green checked, red sent
+// back, amber not yet looked at.
+$qc-ink: #111827;
+$qc-muted: #6b7280;
+$qc-line: #e5e7eb;
+$qc-bg: #f3f4f6;
+$qc-teal: #0f766e;
+$qc-green: #16a34a;
+$qc-amber: #b45309;
+$qc-red: #dc2626;
+$qc-blue: #2563eb;
+
+// The webclient locks a client action's own box on a desktop, so the action never
+// scrolls: the full-width box inside it does, and the wheel works over the margins.
+.o_lab_qc {
+    height: 100%;
+    display: flex; flex-direction: column;
+    overflow: hidden;
+    background: $qc-bg;
+    color: $qc-ink;
+}
+.o_lab_qc_scroll {
+    flex: 1 1 auto; min-height: 0; width: 100%;
+    overflow-y: auto;
+}
+.o_lab_qc_wrap {
+    width: 100%;
+    display: flex; gap: 1.25rem; align-items: flex-start;
+    max-width: 1320px; margin: 0 auto; padding: 1rem 1rem 3rem;
+}
+.o_lab_qc_main { flex: 1 1 auto; min-width: 0; max-width: 860px; }
+.o_lab_qc_side {
+    flex: 0 0 400px; position: sticky; top: 1rem;
+    background: #fff; border: 1px solid $qc-line; border-radius: .75rem; padding: .75rem .875rem 1rem;
+    max-height: calc(100vh - 6.5rem); overflow-y: auto;
+}
+@media (max-width: 991.98px) {
+    .o_lab_qc_wrap { flex-direction: column; align-items: stretch; padding: .75rem .625rem 3rem; }
+    .o_lab_qc_main { max-width: none; width: 100%; }
+    .o_lab_qc_side { flex: 1 1 auto; width: 100%; position: static; max-height: none; }
+}
+
+// ── the head ──
+.o_lab_qc_top { display: flex; align-items: center; justify-content: space-between; gap: .75rem; flex-wrap: wrap; }
+.o_lab_qc_title { font-size: 1.625rem; font-weight: 700; margin: 0; }
+.o_lab_qc_score {
+    display: flex; gap: .375rem;
+    span { padding: .25rem .625rem; border-radius: 2rem; font-size: .875rem; font-weight: 600; white-space: nowrap; }
+    .o_lab_qc_score_ok { background: #dcfce7; color: #14532d; }
+    .o_lab_qc_score_no { background: #fee2e2; color: #7f1d1d; }
+}
+.o_lab_qc_lead { color: $qc-muted; font-size: .9375rem; margin: .25rem 0 .75rem; }
+
+// ── the box ──
+.o_lab_qc_find {
+    display: flex; align-items: center; gap: .5rem; position: relative;
+    .o_lab_qc_find_i { position: absolute; left: 1rem; color: $qc-muted; font-size: 1.25rem; }
+    .o_lab_qc_input {
+        flex: 1 1 auto; min-width: 0; height: 3.5rem; padding: 0 .75rem 0 3rem;
+        font-size: 1.375rem; font-weight: 600; letter-spacing: .02em;
+        border: 2px solid #cbd5e1; border-radius: .75rem; background: #fff; color: $qc-ink;
+        &:focus { outline: 0; border-color: $qc-teal; box-shadow: 0 0 0 3px rgba($qc-teal, .15); }
+        &::placeholder { font-weight: 400; font-size: 1.0625rem; letter-spacing: 0; color: #9ca3af; }
+    }
+    .o_lab_qc_scan_btn, .o_lab_qc_find_btn { height: 3.5rem; font-size: 1.125rem; font-weight: 700; border-radius: .75rem; white-space: nowrap; }
+    .o_lab_qc_scan_btn {
+        padding: 0 1rem; border: 2px solid #cbd5e1; background: #fff; color: $qc-ink;
+        i { margin-right: .5rem; }
+    }
+    .o_lab_qc_find_btn { padding: 0 1.5rem; }
+}
+
+// ── what happened ──
+.o_lab_qc_msg {
+    margin-top: .75rem; padding: .75rem 1rem; border-radius: .625rem; font-size: 1.0625rem;
+    border: 1px solid transparent; display: flex; align-items: flex-start;
+    i { margin-top: .2rem; }
+}
+.o_lab_qc_msg_success { background: #dcfce7; border-color: #86efac; color: #14532d; font-weight: 600; }
+.o_lab_qc_msg_danger { background: #fee2e2; border-color: #fca5a5; color: #7f1d1d; }
+.o_lab_qc_msg_warning { background: #fef3c7; border-color: #fcd34d; color: #78350f; font-weight: 600; }
+.o_lab_qc_msg_info { background: #e0f2fe; border-color: #7dd3fc; color: #0c4a6e; }
+
+// ── several works under one number ──
+.o_lab_qc_group {
+    margin-top: .875rem; display: flex; align-items: center; justify-content: space-between; gap: .75rem; flex-wrap: wrap;
+    background: #fff; border: 1px solid $qc-line; border-radius: .75rem; padding: .625rem .875rem;
+    .o_lab_qc_group_t { font-size: 1rem; }
+    .o_lab_qc_group_btn { font-size: 1.0625rem; font-weight: 700; padding: .625rem 1.25rem; border-radius: .625rem; }
+}
+
+// ── the work ──
+.o_lab_qc_card {
+    margin-top: .875rem; background: #fff; border: 1px solid $qc-line; border-left: 6px solid $qc-amber;
+    border-radius: .75rem; padding: 1rem 1.125rem;
+    &.o_lab_qc_card_passed { border-left-color: $qc-green; }
+    &.o_lab_qc_card_failed { border-left-color: $qc-red; }
+    &.o_lab_qc_card_cancel { border-left-color: #9ca3af; }
+}
+.o_lab_qc_card_head { display: flex; justify-content: space-between; align-items: flex-start; gap: .75rem; }
+.o_lab_qc_card_name { font-size: 1.875rem; font-weight: 800; line-height: 1.1; overflow-wrap: anywhere; }
+.o_lab_qc_card_order { color: $qc-muted; font-size: .9375rem; margin-top: .125rem; b { color: $qc-ink; } }
+.o_lab_qc_badge {
+    flex: 0 0 auto; padding: .375rem .875rem; border-radius: 2rem; font-weight: 700; font-size: .9375rem;
+    background: #fef3c7; color: #92400e; white-space: nowrap;
+    &.o_lab_qc_badge_ok { background: #dcfce7; color: #14532d; }
+    &.o_lab_qc_badge_no { background: #fee2e2; color: #991b1b; }
+}
+.o_lab_qc_work { margin-top: .75rem; }
+.o_lab_qc_product { font-size: 1.25rem; font-weight: 700; overflow-wrap: anywhere; }
+.o_lab_qc_chips { display: flex; flex-wrap: wrap; gap: .375rem; margin-top: .375rem; }
+.o_lab_qc_chip {
+    padding: .1875rem .625rem; border-radius: 2rem; background: $qc-bg; border: 1px solid $qc-line;
+    font-size: .875rem; font-weight: 600; color: #374151;
+    &.o_lab_qc_chip_shade { background: #ecfeff; border-color: #a5f3fc; color: #155e75; }
+}
+.o_lab_qc_body { display: flex; gap: 1rem; margin-top: .875rem; align-items: flex-start; }
+.o_lab_qc_facts {
+    flex: 1 1 auto; min-width: 0;
+    display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .625rem 1rem;
+    .o_lab_qc_fact_wide { grid-column: 1 / -1; }
+    .o_lab_qc_fact_v { font-size: 1.0625rem; font-weight: 600; overflow-wrap: anywhere; small { font-weight: 700; } }
+    .o_lab_qc_due_overdue { color: $qc-red; }
+    .o_lab_qc_due_today { color: $qc-amber; }
+}
+.o_lab_qc_fact_l, .o_lab_qc_sec_h {
+    font-size: .75rem; font-weight: 700; text-transform: uppercase; letter-spacing: .05em; color: $qc-muted;
+}
+.o_lab_qc_sec_h { margin-bottom: .375rem; small { text-transform: none; letter-spacing: 0; font-weight: 400; } }
+
+// the teeth, as the dentist draws them: a cross, the patient's right on the left
+.o_lab_qc_teeth { flex: 0 0 auto; }
+.o_lab_qc_cross {
+    display: grid; grid-template-columns: repeat(2, minmax(3.5rem, auto)); margin-top: .25rem;
+    font-size: 1.0625rem; font-weight: 700; letter-spacing: .08em;
+    .o_lab_qc_q { min-height: 1.875rem; padding: .1875rem .5rem; }
+    .o_lab_qc_q_ur { text-align: right; border-right: 2px solid $qc-ink; border-bottom: 2px solid $qc-ink; }
+    .o_lab_qc_q_ul { text-align: left; border-bottom: 2px solid $qc-ink; }
+    .o_lab_qc_q_lr { text-align: right; border-right: 2px solid $qc-ink; }
+    .o_lab_qc_q_ll { text-align: left; }
+}
+.o_lab_qc_teeth_rest { font-size: .8125rem; color: $qc-muted; margin-top: .25rem; max-width: 12rem; }
+
+.o_lab_qc_flags { display: flex; flex-direction: column; gap: .375rem; margin-top: .875rem; }
+.o_lab_qc_flag {
+    padding: .5rem .75rem; border-radius: .5rem; font-weight: 600; display: flex; align-items: flex-start;
+    i { margin-top: .2rem; }
+}
+.o_lab_qc_flag_danger { background: #fee2e2; color: #991b1b; }
+.o_lab_qc_flag_warning { background: #fef3c7; color: #92400e; }
+.o_lab_qc_flag_info { background: #eff6ff; color: #1e40af; }
+
+.o_lab_qc_asked, .o_lab_qc_made, .o_lab_qc_history { margin-top: .875rem; padding-top: .75rem; border-top: 1px solid $qc-line; }
+.o_lab_qc_note {
+    display: flex; gap: .625rem; padding: .1875rem 0; font-size: 1rem;
+    .o_lab_qc_note_l { flex: 0 0 9.5rem; color: $qc-muted; font-size: .875rem; padding-top: .0625rem; }
+    .o_lab_qc_note_t { flex: 1 1 auto; min-width: 0; font-weight: 600; white-space: pre-line; overflow-wrap: anywhere; }
+}
+.o_lab_qc_steps { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 1.25rem; }
+.o_lab_qc_step {
+    display: flex; align-items: baseline; gap: .5rem; padding: .25rem 0; border-bottom: 1px dashed $qc-line;
+    font-size: .9375rem; min-width: 0;
+    i { flex: 0 0 auto; color: $qc-green; font-size: .8125rem; }
+    .o_lab_qc_step_n { flex: 0 1 auto; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; small { color: $qc-muted; font-weight: 400; } }
+    .o_lab_qc_step_p { flex: 1 1 auto; min-width: 0; color: #374151; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .o_lab_qc_step_at { flex: 0 0 auto; color: $qc-muted; font-size: .8125rem; white-space: nowrap; }
+    &.o_lab_qc_step_open { i, .o_lab_qc_step_p { color: $qc-amber; } }
+}
+.o_lab_qc_hint { margin-top: .5rem; font-size: .875rem; color: #92400e; }
+
+.o_lab_qc_verdict {
+    margin-top: .875rem; padding: .625rem .875rem; border-radius: .625rem;
+    &.o_lab_qc_verdict_passed { background: #dcfce7; color: #14532d; }
+    &.o_lab_qc_verdict_failed { background: #fee2e2; color: #7f1d1d; }
+    .o_lab_qc_verdict_t { font-size: 1.0625rem; }
+    .o_lab_qc_verdict_at { margin-left: .5rem; font-size: .875rem; opacity: .8; }
+    .o_lab_qc_verdict_why { margin-top: .125rem; font-weight: 600; overflow-wrap: anywhere; }
+}
+.o_lab_qc_past {
+    display: flex; align-items: baseline; gap: .5rem; padding: .1875rem 0; font-size: .875rem;
+    .o_lab_qc_past_t { color: #374151; min-width: 0; overflow-wrap: anywhere; }
+    &.o_lab_qc_past_undone { opacity: .6; .o_lab_qc_past_t { text-decoration: line-through; } }
+}
+
+// ── the buttons ──
+.o_lab_qc_actions, .o_lab_qc_reject_btns {
+    display: flex; flex-wrap: wrap; align-items: center; gap: .625rem;
+}
+.o_lab_qc_actions { margin-top: 1rem; padding-top: .875rem; border-top: 1px solid $qc-line; }
+.o_lab_qc_big { font-size: 1.25rem; font-weight: 700; padding: .75rem 1.75rem; border-radius: .75rem; }
+.o_lab_qc_ok_btn { min-width: 12rem; }
+.o_lab_qc_no_btn {
+    font-size: 1rem; font-weight: 700; padding: .75rem 1.125rem; border-radius: .75rem;
+    background: #fff; color: #b91c1c; border: 2px solid #fca5a5;
+    &:hover, &:focus { background: #fef2f2; color: #991b1b; border-color: #f87171; }
+}
+.o_lab_qc_actions_2 { display: flex; gap: .5rem; flex-wrap: wrap; margin-left: auto; }
+.o_lab_qc_next { margin-top: .875rem; }
+
+// ── sending it back ──
+.o_lab_qc_reject {
+    margin-top: 1rem; padding: .875rem; border: 2px solid #fca5a5; border-radius: .75rem; background: #fffafa;
+    .o_lab_qc_sec_h { margin-top: .625rem; &:first-child { margin-top: 0; } }
+}
+.o_lab_qc_picks { display: flex; flex-wrap: wrap; gap: .5rem; }
+.o_lab_qc_pick {
+    padding: .5rem .875rem; border-radius: .625rem; border: 2px solid #d1d5db; background: #fff; color: $qc-ink;
+    font-size: 1rem; font-weight: 600; text-align: left; line-height: 1.2;
+    &:hover { border-color: #9ca3af; }
+    &.o_lab_qc_pick_on { border-color: $qc-red; background: #fee2e2; color: #7f1d1d; }
+    &.o_lab_qc_pick_step {
+        display: flex; flex-direction: column; font-size: .9375rem;
+        small { font-weight: 400; color: $qc-muted; }
+        &.o_lab_qc_pick_on small { color: #7f1d1d; }
+    }
+}
+.o_lab_qc_reject_note {
+    width: 100%; margin-top: .75rem; height: 2.875rem; padding: 0 .75rem; font-size: 1rem;
+    border: 2px solid #d1d5db; border-radius: .625rem; background: #fff; color: $qc-ink;
+    &:focus { outline: 0; border-color: $qc-red; }
+}
+.o_lab_qc_reject_btns { margin-top: .75rem; }
+
+// ── the lists ──
+.o_lab_qc_tabs { display: flex; align-items: center; gap: .25rem; border-bottom: 1px solid $qc-line; margin-bottom: .5rem; }
+.o_lab_qc_tab {
+    padding: .5rem .5rem .5625rem; background: transparent; border: 0; border-bottom: 3px solid transparent;
+    font-weight: 700; font-size: .9375rem; color: $qc-muted; white-space: nowrap;
+    &.o_lab_qc_tab_on { color: $qc-ink; border-bottom-color: $qc-teal; }
+}
+.o_lab_qc_refresh { margin-left: auto; }
+.o_lab_qc_count {
+    display: inline-block; min-width: 1.375rem; text-align: center; background: $qc-amber; color: #fff;
+    border-radius: 1rem; padding: 0 .375rem; font-size: .75rem; line-height: 1.25rem; margin-left: .125rem;
+    &.o_lab_qc_count_no { background: $qc-red; }
+    &.o_lab_qc_count_ok { background: $qc-green; }
+}
+.o_lab_qc_side_hint { color: $qc-muted; font-size: .8125rem; margin: .25rem 0 .5rem; b { color: $qc-ink; } }
+.o_lab_qc_empty { color: $qc-muted; padding: 1.25rem 0; text-align: center; }
+.o_lab_qc_choices { margin-top: .75rem; }
+.o_lab_qc_row {
+    display: flex; align-items: center; gap: .625rem; width: 100%; text-align: left;
+    background: #fff; border: 1px solid $qc-line; border-radius: .625rem; padding: .5rem .625rem;
+    margin-bottom: .375rem; color: $qc-ink;
+    &:hover { border-color: $qc-teal; }
+    .o_lab_qc_row_name {
+        flex: 0 0 auto; min-width: 5rem; font-weight: 800; display: flex; flex-direction: column; line-height: 1.2;
+        small { font-weight: 600; color: $qc-muted; font-size: .75rem; }
+    }
+    .o_lab_qc_row_body { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; }
+    .o_lab_qc_row_clinic { font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .o_lab_qc_row_meta { font-size: .75rem; color: $qc-muted; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .o_lab_qc_row_why { color: #991b1b; }
+    .o_lab_qc_row_end { flex: 0 0 auto; display: flex; flex-direction: column; align-items: flex-end; gap: .125rem; }
+    .o_lab_qc_row_since { font-size: .75rem; color: $qc-muted; white-space: nowrap; }
+}
+// a row with a button of its own beside the part that opens the work
+.o_lab_qc_row_done {
+    padding: 0; gap: 0;
+    .o_lab_qc_row_open {
+        flex: 1 1 auto; min-width: 0; display: flex; align-items: center; gap: .625rem; text-align: left;
+        background: transparent; border: 0; padding: .5rem .625rem; color: inherit;
+    }
+    .o_lab_qc_row_undo { flex: 0 0 auto; margin-right: .5rem; }
+}
+.o_lab_qc_tag { flex: 0 0 auto; font-size: .6875rem; font-weight: 700; padding: .0625rem .4375rem; border-radius: 1rem; white-space: nowrap; }
+.o_lab_qc_tag_ok { background: #dcfce7; color: #14532d; }
+.o_lab_qc_tag_no { background: #fee2e2; color: #991b1b; }
+.o_lab_qc_tag_warn { background: #fef3c7; color: #92400e; }
+.o_lab_qc_all { padding-left: 0; }
+
+// ── a phone ──
+@media (max-width: 575.98px) {
+    .o_lab_qc_title { font-size: 1.375rem; }
+    .o_lab_qc_lead { font-size: .875rem; margin-bottom: .5rem; }
+    .o_lab_qc_find {
+        gap: .375rem;
+        .o_lab_qc_input { font-size: 1.1875rem; height: 3.25rem; padding-left: 2.5rem; }
+        .o_lab_qc_find_i { left: .75rem; font-size: 1.0625rem; }
+        .o_lab_qc_scan_btn, .o_lab_qc_find_btn { height: 3.25rem; font-size: 1rem; }
+        .o_lab_qc_scan_btn { padding: 0 .875rem; i { margin-right: 0; font-size: 1.1875rem; } .o_lab_qc_scan_t { display: none; } }
+        .o_lab_qc_find_btn { padding: 0 1rem; }
+    }
+    .o_lab_qc_card { padding: .875rem .75rem; }
+    .o_lab_qc_card_name { font-size: 1.5rem; }
+    .o_lab_qc_product { font-size: 1.125rem; }
+    .o_lab_qc_body { flex-direction: column; gap: .75rem; }
+    .o_lab_qc_steps { grid-template-columns: minmax(0, 1fr); }
+    .o_lab_qc_note { flex-direction: column; gap: 0; .o_lab_qc_note_l { flex: 0 0 auto; } }
+    .o_lab_qc_ok_btn { flex: 1 1 100%; }
+    .o_lab_qc_no_btn { flex: 1 1 auto; }
+    .o_lab_qc_actions_2 { margin-left: 0; }
+    .o_lab_qc_reject_btns .o_lab_qc_big { flex: 1 1 auto; }
+}

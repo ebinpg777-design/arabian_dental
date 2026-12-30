@@ -1,0 +1,344 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<templates xml:space="preserve">
+
+<t t-name="lab_quality_check.QualityDesk">
+    <!-- `o_action_delegate_scroll`: the webclient locks a client action's own
+         scrolling on a desktop, so the page scrolls in the box inside it. -->
+    <div class="o_lab_qc o_action o_action_delegate_scroll">
+      <div class="o_lab_qc_scroll">
+        <div class="o_lab_qc_wrap">
+
+            <!-- ── the work: find it, look at it, mark it ── -->
+            <div class="o_lab_qc_main">
+                <div class="o_lab_qc_top">
+                    <h1 class="o_lab_qc_title">Quality Check</h1>
+                    <div class="o_lab_qc_score" title="Your checks today">
+                        <span class="o_lab_qc_score_ok"><b t-out="this.state.today.mine.passed"/> checked</span>
+                        <span class="o_lab_qc_score_no"><b t-out="this.state.today.mine.failed"/> sent back</span>
+                    </div>
+                </div>
+                <p class="o_lab_qc_lead">Scan the job sheet or the sticker, or type the number, a patient or a clinic.</p>
+
+                <div class="o_lab_qc_find">
+                    <i class="fa fa-search o_lab_qc_find_i" title="Search"/>
+                    <input type="text" class="o_lab_qc_input" t-ref="this.inputRef"
+                           t-att-value="this.state.query" t-on-input="this.onInput"
+                           t-on-keydown="this.onKeydown" autocomplete="off" enterkeyhint="search"
+                           placeholder="Job or order number"/>
+                    <button t-if="this.state.canScan" class="btn btn-light o_lab_qc_scan_btn"
+                            t-att-disabled="this.state.busy" t-on-click="() => this.scan()" title="Scan with the camera">
+                        <i class="fa fa-camera" title="Scan"/><span class="o_lab_qc_scan_t">Scan</span>
+                    </button>
+                    <button class="btn btn-primary o_lab_qc_find_btn" t-att-disabled="this.state.busy"
+                            t-on-click="() => this.find()">
+                        <i t-if="this.state.busy" class="fa fa-circle-o-notch fa-spin me-2" title="Working"/>Find
+                    </button>
+                </div>
+
+                <div t-if="this.state.message" class="o_lab_qc_msg"
+                     t-att-class="'o_lab_qc_msg_' + this.state.message.tone">
+                    <i t-if="this.state.message.tone === 'success'" class="fa fa-check-circle me-2" title="Done"/>
+                    <i t-elif="this.state.message.tone === 'danger'" class="fa fa-exclamation-circle me-2" title="Problem"/>
+                    <i t-elif="this.state.message.tone === 'warning'" class="fa fa-reply me-2" title="Sent back"/>
+                    <i t-else="" class="fa fa-info-circle me-2" title="Note"/>
+                    <span t-out="this.state.message.text"/>
+                </div>
+
+                <!-- several works match what was typed -->
+                <div t-if="this.state.choices.length" class="o_lab_qc_choices">
+                    <button t-foreach="this.state.choices" t-as="row" t-key="row.id" class="o_lab_qc_row"
+                            t-on-click="() => this.openJob(row.id)">
+                        <span class="o_lab_qc_row_name"><t t-out="row.name"/><small t-out="row.order"/></span>
+                        <span class="o_lab_qc_row_body">
+                            <span class="o_lab_qc_row_clinic" t-out="row.clinic"/>
+                            <span class="o_lab_qc_row_meta"><t t-out="row.product"/><t t-if="row.patient"> · <t t-out="row.patient"/></t></span>
+                        </span>
+                        <span t-if="row.quality === 'passed'" class="o_lab_qc_tag o_lab_qc_tag_ok">Checked</span>
+                        <span t-elif="row.quality === 'failed'" class="o_lab_qc_tag o_lab_qc_tag_no">Sent back</span>
+                    </button>
+                </div>
+
+                <!-- one number, several works: mark them together -->
+                <div t-if="this.state.jobs.length > 1" class="o_lab_qc_group">
+                    <div class="o_lab_qc_group_t">
+                        <b t-out="this.state.jobs.length"/> works under this number
+                        <t t-if="this.state.more"> (and <t t-out="this.state.more"/> more not shown)</t>
+                    </div>
+                    <button t-if="this.unchecked.length > 1" class="btn btn-success o_lab_qc_group_btn"
+                            t-att-disabled="this.state.busy" t-on-click="() => this.checkAll()">
+                        <i class="fa fa-check me-2" title="Checked"/>All <t t-out="this.unchecked.length"/> checked
+                    </button>
+                </div>
+
+                <!-- the work -->
+                <div t-foreach="this.state.jobs" t-as="job" t-key="job.id" class="o_lab_qc_card"
+                     t-att-class="'o_lab_qc_card_' + (job.state === 'cancel' ? 'cancel' : (job.quality.state || 'none'))">
+                    <div class="o_lab_qc_card_head">
+                        <div class="o_lab_qc_card_id">
+                            <div class="o_lab_qc_card_name" t-out="job.name"/>
+                            <div t-if="job.order" class="o_lab_qc_card_order">Order <b t-out="job.order"/></div>
+                        </div>
+                        <span t-if="job.quality.state === 'passed'" class="o_lab_qc_badge o_lab_qc_badge_ok">
+                            <i class="fa fa-check me-1" title="Checked"/>Checked
+                        </span>
+                        <span t-elif="job.quality.state === 'failed'" class="o_lab_qc_badge o_lab_qc_badge_no">
+                            <i class="fa fa-reply me-1" title="Sent back"/>Sent back
+                        </span>
+                        <span t-else="" class="o_lab_qc_badge">Not checked</span>
+                    </div>
+
+                    <div class="o_lab_qc_work">
+                        <div class="o_lab_qc_product" t-out="job.product or '—'"/>
+                        <div class="o_lab_qc_chips">
+                            <span t-if="job.category" class="o_lab_qc_chip" t-out="job.category"/>
+                            <span class="o_lab_qc_chip"><t t-out="job.qty"/> <t t-out="job.uom"/></span>
+                            <span t-if="job.arch" class="o_lab_qc_chip" t-out="job.arch"/>
+                            <span t-if="job.shade" class="o_lab_qc_chip o_lab_qc_chip_shade">Shade <b t-out="job.shade"/></span>
+                            <span t-if="job.trays" class="o_lab_qc_chip" t-out="job.trays"/>
+                        </div>
+                    </div>
+
+                    <div class="o_lab_qc_body">
+                        <div class="o_lab_qc_facts">
+                            <div class="o_lab_qc_fact o_lab_qc_fact_wide">
+                                <div class="o_lab_qc_fact_l">Clinic / Doctor</div>
+                                <div class="o_lab_qc_fact_v" t-out="job.clinic or '—'"/>
+                            </div>
+                            <div class="o_lab_qc_fact">
+                                <div class="o_lab_qc_fact_l">Patient</div>
+                                <div class="o_lab_qc_fact_v" t-out="job.patient or '—'"/>
+                            </div>
+                            <div class="o_lab_qc_fact">
+                                <div class="o_lab_qc_fact_l">Due</div>
+                                <div class="o_lab_qc_fact_v" t-att-class="'o_lab_qc_due_' + job.due_state">
+                                    <t t-out="job.due or '—'"/>
+                                    <small t-if="job.due_state === 'overdue'"> late</small>
+                                    <small t-elif="job.due_state === 'today'"> today</small>
+                                </div>
+                            </div>
+                        </div>
+                        <!-- the teeth, in the dentist's cross -->
+                        <div t-if="job.teeth" class="o_lab_qc_teeth">
+                            <div class="o_lab_qc_fact_l">Teeth</div>
+                            <div class="o_lab_qc_cross">
+                                <span class="o_lab_qc_q o_lab_qc_q_ur" t-out="job.teeth.upper_right"/>
+                                <span class="o_lab_qc_q o_lab_qc_q_ul" t-out="job.teeth.upper_left"/>
+                                <span class="o_lab_qc_q o_lab_qc_q_lr" t-out="job.teeth.lower_right"/>
+                                <span class="o_lab_qc_q o_lab_qc_q_ll" t-out="job.teeth.lower_left"/>
+                            </div>
+                            <div t-if="job.teeth.rest" class="o_lab_qc_teeth_rest" t-out="job.teeth.rest"/>
+                        </div>
+                    </div>
+
+                    <div t-if="job.flags.length" class="o_lab_qc_flags">
+                        <div t-foreach="job.flags" t-as="flag" t-key="flag_index" class="o_lab_qc_flag"
+                             t-att-class="'o_lab_qc_flag_' + flag.tone">
+                            <i t-if="flag.tone === 'danger'" class="fa fa-exclamation-triangle me-2" title="Important"/>
+                            <i t-elif="flag.tone === 'warning'" class="fa fa-exclamation-circle me-2" title="Note"/>
+                            <i t-else="" class="fa fa-info-circle me-2" title="Note"/>
+                            <span t-out="flag.text"/>
+                        </div>
+                    </div>
+
+                    <!-- what the doctor asked for: the thing a check is made against -->
+                    <div t-if="job.notes.length or job.bag" class="o_lab_qc_asked">
+                        <div class="o_lab_qc_sec_h">What was asked</div>
+                        <div t-foreach="job.notes" t-as="note" t-key="note_index" class="o_lab_qc_note">
+                            <span class="o_lab_qc_note_l" t-out="note.label"/>
+                            <span class="o_lab_qc_note_t" t-out="note.text"/>
+                        </div>
+                        <div t-if="job.bag" class="o_lab_qc_note">
+                            <span class="o_lab_qc_note_l">Came with the case</span>
+                            <span class="o_lab_qc_note_t" t-out="job.bag"/>
+                        </div>
+                    </div>
+
+                    <!-- who made it -->
+                    <div t-if="job.steps.length" class="o_lab_qc_made">
+                        <div class="o_lab_qc_sec_h">Made by</div>
+                        <div t-if="this.madeSteps(job).length" class="o_lab_qc_steps">
+                            <div t-foreach="this.madeSteps(job)" t-as="step" t-key="step.id" class="o_lab_qc_step"
+                                 t-att-class="{ o_lab_qc_step_open: !step.done }">
+                                <i t-if="step.done" class="fa fa-check" title="Finished"/>
+                                <i t-else="" class="fa fa-circle-o" title="Not scanned out"/>
+                                <span class="o_lab_qc_step_n"><t t-out="step.name"/><small t-if="step.arch"> · <t t-out="step.arch"/></small></span>
+                                <span class="o_lab_qc_step_p" t-out="step.people or '—'"/>
+                                <span class="o_lab_qc_step_at" t-out="step.at or (step.done ? '' : 'on the bench')"/>
+                            </div>
+                        </div>
+                        <div t-if="job.open_steps.length and job.quality.state !== 'passed'" class="o_lab_qc_hint">
+                            <t t-if="this.madeSteps(job).length">Not scanned out yet at <b t-out="this.openHint(job)"/>.</t>
+                            <t t-else="">No bench has scanned this work yet.</t>
+                            You can still mark it checked.
+                        </div>
+                    </div>
+
+                    <!-- where it stands with the check -->
+                    <div t-if="job.quality.state" class="o_lab_qc_verdict"
+                         t-att-class="'o_lab_qc_verdict_' + job.quality.state">
+                        <div class="o_lab_qc_verdict_t">
+                            <t t-if="job.quality.state === 'passed'">Checked by <b t-out="job.quality.by"/></t>
+                            <t t-else="">Sent back by <b t-out="job.quality.by"/></t>
+                            <span class="o_lab_qc_verdict_at" t-out="job.quality.at"/>
+                        </div>
+                        <div t-if="job.quality.why" class="o_lab_qc_verdict_why" t-out="job.quality.why"/>
+                        <div t-if="job.quality.back_to" class="o_lab_qc_verdict_why">Back to <b t-out="job.quality.back_to"/></div>
+                    </div>
+                    <div t-if="job.history.length > 1" class="o_lab_qc_history">
+                        <div class="o_lab_qc_sec_h">Earlier checks</div>
+                        <div t-foreach="job.history.slice(1)" t-as="past" t-key="past.id" class="o_lab_qc_past"
+                             t-att-class="{ o_lab_qc_past_undone: past.undone }">
+                            <span class="o_lab_qc_tag" t-att-class="past.result === 'passed' ? 'o_lab_qc_tag_ok' : 'o_lab_qc_tag_no'">
+                                <t t-if="past.result === 'passed'">Checked</t><t t-else="">Sent back</t>
+                            </span>
+                            <span class="o_lab_qc_past_t">
+                                <t t-out="past.by"/> · <t t-out="past.at"/>
+                                <t t-if="past.why"> · <t t-out="past.why"/></t>
+                                <t t-if="past.back_to"> · back to <t t-out="past.back_to"/></t>
+                                <t t-if="past.undone"> · taken back</t>
+                            </span>
+                        </div>
+                    </div>
+
+                    <!-- send it back: the reason, and where to -->
+                    <div t-if="this.state.reject and this.state.reject.jobId === job.id" class="o_lab_qc_reject">
+                        <div class="o_lab_qc_sec_h">What is wrong?</div>
+                        <div class="o_lab_qc_picks">
+                            <button t-foreach="this.state.reasons" t-as="reason" t-key="reason.id" class="o_lab_qc_pick"
+                                    t-att-class="{ o_lab_qc_pick_on: this.state.reject.reasonId === reason.id }"
+                                    t-on-click="() => this.pickReason(reason.id)" t-out="reason.name"/>
+                        </div>
+                        <t t-if="this.backSteps(job).length">
+                            <div class="o_lab_qc_sec_h">Send it back to <small>(if you know)</small></div>
+                            <div class="o_lab_qc_picks">
+                                <button t-foreach="this.backSteps(job)" t-as="step" t-key="step.id" class="o_lab_qc_pick o_lab_qc_pick_step"
+                                        t-att-class="{ o_lab_qc_pick_on: this.state.reject.stepId === step.id }"
+                                        t-on-click="() => this.pickStep(step.id)">
+                                    <b><t t-out="step.name"/><t t-if="step.arch"> · <t t-out="step.arch"/></t></b><small t-if="step.people" t-out="step.people"/>
+                                </button>
+                            </div>
+                        </t>
+                        <input type="text" class="o_lab_qc_reject_note" placeholder="A note for the technician (optional)"
+                               t-att-value="this.state.reject.note" t-on-input="this.onRejectNote" autocomplete="off"/>
+                        <div class="o_lab_qc_reject_btns">
+                            <button class="btn btn-danger o_lab_qc_big" t-att-disabled="this.state.busy"
+                                    t-on-click="() => this.sendBack()">
+                                <i class="fa fa-reply me-2" title="Send back"/>Send back
+                            </button>
+                            <button class="btn btn-light" t-on-click="() => this.cancelReject()">Cancel</button>
+                        </div>
+                    </div>
+
+                    <div t-else="" class="o_lab_qc_actions">
+                        <t t-if="job.can_check">
+                            <button t-if="job.quality.state !== 'passed'" class="btn btn-success o_lab_qc_big o_lab_qc_ok_btn"
+                                    t-att-disabled="this.state.busy" t-on-click="() => this.checkOne(job)">
+                                <t t-if="this.state.busy"><i class="fa fa-circle-o-notch fa-spin me-2" title="Working"/>Saving…</t>
+                                <t t-else=""><i class="fa fa-check me-2" title="Checked"/>Checked</t>
+                            </button>
+                            <button class="btn o_lab_qc_no_btn" t-att-disabled="this.state.busy"
+                                    t-on-click="() => this.startReject(job)">
+                                <i class="fa fa-reply me-2" title="Send back"/>Not right, send back
+                            </button>
+                        </t>
+                        <div class="o_lab_qc_actions_2">
+                            <button t-if="job.quality.can_undo" class="btn btn-light" t-att-disabled="this.state.busy"
+                                    t-on-click="() => this.undo(job.id)">
+                                <i class="fa fa-undo me-1" title="Undo"/>Undo
+                            </button>
+                            <button t-if="job.can_open" class="btn btn-light" t-on-click="() => this.openFullJob(job)">
+                                <i class="fa fa-external-link me-1" title="Open"/>Open job
+                            </button>
+                        </div>
+                    </div>
+                </div>
+
+                <button t-if="this.state.jobs.length" class="btn btn-light o_lab_qc_next" t-on-click="() => this.clear()">
+                    <i class="fa fa-arrow-right me-1" title="Next"/>Next work
+                </button>
+            </div>
+
+            <!-- ── what is waiting, what went back, what was done today ── -->
+            <aside class="o_lab_qc_side">
+                <div class="o_lab_qc_tabs">
+                    <button class="o_lab_qc_tab" t-att-class="{ o_lab_qc_tab_on: this.state.tab === 'waiting' }"
+                            t-on-click="() => this.setTab('waiting')">
+                        Ready <span class="o_lab_qc_count" t-out="this.state.waiting.count"/>
+                    </button>
+                    <button class="o_lab_qc_tab" t-att-class="{ o_lab_qc_tab_on: this.state.tab === 'back' }"
+                            t-on-click="() => this.setTab('back')">
+                        Sent back <span class="o_lab_qc_count o_lab_qc_count_no" t-out="this.state.sentBack.count"/>
+                    </button>
+                    <button class="o_lab_qc_tab" t-att-class="{ o_lab_qc_tab_on: this.state.tab === 'today' }"
+                            t-on-click="() => this.setTab('today')">
+                        Today <span class="o_lab_qc_count o_lab_qc_count_ok" t-out="this.state.today.mine.passed + this.state.today.mine.failed"/>
+                    </button>
+                    <button class="btn btn-link btn-sm o_lab_qc_refresh" t-on-click="() => this.refresh()" title="Refresh the lists">
+                        <i class="fa fa-refresh" title="Refresh"/>
+                    </button>
+                </div>
+
+                <t t-if="this.state.tab === 'waiting'">
+                    <div class="o_lab_qc_side_hint">Finished at the last bench and not checked yet. Rushed work first, then the oldest.</div>
+                    <div t-if="!this.state.waiting.rows.length" class="o_lab_qc_empty">Nothing is waiting.</div>
+                    <button t-foreach="this.state.waiting.rows" t-as="row" t-key="row.id" class="o_lab_qc_row"
+                            t-on-click="() => this.openJob(row.id)">
+                        <span class="o_lab_qc_row_name"><t t-out="row.name"/><small t-out="row.order"/></span>
+                        <span class="o_lab_qc_row_body">
+                            <span class="o_lab_qc_row_clinic" t-out="row.clinic"/>
+                            <span class="o_lab_qc_row_meta"><t t-out="row.product"/><t t-if="row.patient"> · <t t-out="row.patient"/></t></span>
+                        </span>
+                        <span class="o_lab_qc_row_end">
+                            <span t-if="row.rush === 'emergency'" class="o_lab_qc_tag o_lab_qc_tag_no">Emergency</span>
+                            <span t-elif="row.rush === 'urgent'" class="o_lab_qc_tag o_lab_qc_tag_warn">Urgent</span>
+                            <span class="o_lab_qc_row_since" t-out="row.since"/>
+                        </span>
+                    </button>
+                    <div t-if="this.state.waiting.count > this.state.waiting.rows.length" class="o_lab_qc_side_hint">
+                        Showing the first <t t-out="this.state.waiting.rows.length"/>. Scan or type a number to find any other.
+                    </div>
+                </t>
+
+                <t t-elif="this.state.tab === 'back'">
+                    <div class="o_lab_qc_side_hint">Sent back and not checked again yet.</div>
+                    <div t-if="!this.state.sentBack.rows.length" class="o_lab_qc_empty">Nothing is out for correction.</div>
+                    <button t-foreach="this.state.sentBack.rows" t-as="row" t-key="row.id" class="o_lab_qc_row"
+                            t-on-click="() => this.openJob(row.id)">
+                        <span class="o_lab_qc_row_name"><t t-out="row.name"/><small t-out="row.order"/></span>
+                        <span class="o_lab_qc_row_body">
+                            <span class="o_lab_qc_row_clinic" t-out="row.clinic"/>
+                            <span class="o_lab_qc_row_meta o_lab_qc_row_why" t-out="row.why or row.product"/>
+                        </span>
+                        <span class="o_lab_qc_row_end"><span class="o_lab_qc_row_since" t-out="row.since"/></span>
+                    </button>
+                </t>
+
+                <t t-else="">
+                    <div class="o_lab_qc_side_hint">
+                        You: <b t-out="this.state.today.mine.passed"/> checked, <b t-out="this.state.today.mine.failed"/> sent back.
+                        Everyone: <b t-out="this.state.today.all.passed"/> checked, <b t-out="this.state.today.all.failed"/> sent back.
+                    </div>
+                    <div t-if="!this.state.today.rows.length" class="o_lab_qc_empty">You have not checked anything today.</div>
+                    <div t-foreach="this.state.today.rows" t-as="row" t-key="row.id" class="o_lab_qc_row o_lab_qc_row_done">
+                        <button class="o_lab_qc_row_open" t-on-click="() => this.openJob(row.job_id)">
+                            <span class="o_lab_qc_row_name"><t t-out="row.job"/><small t-out="row.order"/></span>
+                            <span class="o_lab_qc_row_body">
+                                <span class="o_lab_qc_row_clinic" t-out="row.clinic"/>
+                                <span class="o_lab_qc_row_meta">
+                                    <t t-if="row.result === 'passed'">Checked</t><t t-else="">Sent back</t> · <t t-out="row.at"/>
+                                    <t t-if="row.why"> · <t t-out="row.why"/></t>
+                                </span>
+                            </span>
+                        </button>
+                        <button t-if="row.can_undo" class="btn btn-light btn-sm o_lab_qc_row_undo" t-att-disabled="this.state.busy"
+                                t-on-click="() => this.undo(row.job_id)">Undo</button>
+                    </div>
+                    <button class="btn btn-link o_lab_qc_all" t-on-click="() => this.openChecks()">See all checked works</button>
+                </t>
+            </aside>
+        </div>
+      </div>
+    </div>
+</t>
+
+</templates>
