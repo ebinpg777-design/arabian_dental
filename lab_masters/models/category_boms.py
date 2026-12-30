@@ -9,15 +9,22 @@ is manufactured to order. (client, 2026-11-24)
 
 The lab's answers that decide a product:
 
-* Add-ons to an appliance on the same order - "ADDITIONAL PER UNIT", "TOOTH
-  ADDING", "CLASP ADDING", a set of teeth - get no job of their own: they are
-  part of the appliance's job.
+* Add-ons to an appliance on the same order - "ADDITIONAL PER UNIT", "CLASP
+  ADDING", a set of teeth - get no job of their own: they are part of the
+  appliance's job.
+* Adding a tooth to a denture the patient already wears is a repair, sent in on
+  its own: nearly every such order has no other job to ride on, and it went
+  through the lab unseen. It walks the route of its category like any repair.
+  (client, 2026-12-30; the office had made the product Goods by hand, which
+  gives it no steps.) "ADDING TOOTH" on an orthodontic plate stays an add-on:
+  it comes with its appliance.
 * Repairs and relines walk the full route of their category.
 * A printed or 3D model is a CAD/CAM job (scanning to light curing), whatever
   category the product sits in.
 * In Implant Prosthesis and Ceramic, crowns go by material - metal on the full
   metal route, the rest (implant crowns, e.max, veneers) on the zirconia route;
-  abutments, implant screws and composite mock-ups get no job.
+  abutments, implant screws and composite mock-ups get no job. A mock trial is
+  work of its own and follows its category (client, 2026-12-30).
 * Charges, material-cost lines, videos and bought kits are not made here.
 
 Operations only: the minutes are those of the costed product of the same route,
@@ -89,9 +96,11 @@ NOT_MADE = [
     # a kit on its own is bought; an RME sold WITH a headgear kit is still made here
     (re.compile(r'^(?!.*\bR ?M ?E\b).*\bKITS?\b'), 'a bought kit'),
     (re.compile(r'ABUTMENT|ABUDMENT|IMPLANT SCREW'), 'a bought implant part'),
-    (re.compile(r'MOCK ?UP|MOCKUP|MOCK TRAIL|MOCK TRIAL'), 'a mock-up'),
+    (re.compile(r'MOCK ?UP|MOCKUP'), 'a mock-up'),
 ]
 ADD_ON = re.compile(r'ADDITIONAL|ADDING|TEETH SET')
+# ... except the repair that comes in alone, by the name the lab gives it
+OWN_WORK = re.compile(r'TOOTH ADDING')
 MODEL = re.compile(r'PRINTED MODEL|\b3 ?D +MODEL')
 SPLINT = re.compile(r'ESSIX|SPLINT|ALIGN|ALIGHN|ORAL SCREEN|BLEACHING TRAY')
 SPECIAL_TRAY = re.compile(r'SPECIAL TRAY')
@@ -116,7 +125,7 @@ class LabMastersLoader(models.AbstractModel):
         for pattern, why in NOT_MADE:
             if pattern.search(name):
                 return False, why
-        if ADD_ON.search(name):
+        if ADD_ON.search(name) and not OWN_WORK.search(name):
             return False, _('an add-on to an appliance on the same order')
         if MODEL.search(name):
             return 'model', _('a printed model')

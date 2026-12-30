@@ -40,6 +40,9 @@ class TestCategoryBoms(TransactionCase):
             'ZZ BEGGS': ('ORTHODONTIC', 'Wire Bending'),
             'ZZ FLEXIBLE RPD': ('ACRYLIC', 'Flasking'),
             'ZZ RPD REPAIR': ('ACRYLIC', 'Flasking'),        # repairs: the full route
+            # a tooth added to a denture already worn comes in alone: a repair too
+            'ZZ FLEXI TOOTH ADDING': ('ACRYLIC', 'Flasking'),
+            'ZZ MOCK TRAIL': ('METAL CERAMIC', 'Buildup'),
         }
         products = {name: self._service(name, category) for name, (category, _bench) in cases.items()}
         self.Loader.make_category_boms(self.env['product.template'].browse(
@@ -54,8 +57,8 @@ class TestCategoryBoms(TransactionCase):
 
     def test_what_gets_no_job(self):
         products = [self._service(name, category) for name, category in (
-            ('ZZ RPD ADDITIONAL PER UNIT', 'ACRYLIC'), ('ZZ TOOTH ADDING', 'ACRYLIC'),
-            ('ZZ COURIER CHARGES', 'ZIRCONIA'), ('ZZ CERAMIC (MATERIAL COST)', 'METAL CERAMIC'),
+            ('ZZ RPD ADDITIONAL PER UNIT', 'ACRYLIC'), ('ZZ CLASP ADDING', 'ACRYLIC'),
+            ('ZZ ADDING TOOTH', 'ORTHODONTIC'), ('ZZ COURIER CHARGES', 'ZIRCONIA'), ('ZZ CERAMIC (MATERIAL COST)', 'METAL CERAMIC'),
             ('ZZ FACE BOW KIT', 'ORTHODONTIC'), ('ZZ CUSTOMISED ABUTMENT', 'IMPLANT PROSTHEIS'),
             ('ZZ COMPOSITE MOCKUP', 'CERAMIC'), ('ZZ STAPLER', self.other))]
         result = self.Loader.make_category_boms(self.env['product.template'].concat(*products))
@@ -147,7 +150,7 @@ class TestCategoryBoms(TransactionCase):
 
     def test_what_the_rule_leaves_is_left_when_saved(self):
         for name, category in (('ZZ COURIER CHARGES', 'ZIRCONIA'), ('ZZ BPS (MATERIAL COST)', 'ACRYLIC'),
-                               ('ZZ TOOTH ADDING', 'ACRYLIC'), ('ZZ FACE BOW KIT', 'ORTHODONTIC'),
+                               ('ZZ CLASP ADDING', 'ACRYLIC'), ('ZZ FACE BOW KIT', 'ORTHODONTIC'),
                                ('ZZ STAPLER', self.other)):
             product = self._new(name, category)
             self.assertFalse(product.bom_ids, name)
