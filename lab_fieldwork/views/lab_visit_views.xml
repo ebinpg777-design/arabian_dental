@@ -13,7 +13,7 @@
         <field name="name">lab.visit.form</field>
         <field name="model">lab.visit</field>
         <field name="arch" type="xml">
-            <form class="o_fw_form">
+            <form class="o_fw_form o_fw_visit">
                 <header>
                     <widget name="fw_geo_button" method="do_check_in"
                             label="I'm at the Clinic" icon="fa-map-marker"
@@ -29,23 +29,24 @@
                     <!-- Always a NEW case: a doctor commonly hands over several in one
                          visit, and sending the executive back to the one they already
                          booked is the wrong answer at the counter. -->
-                    <button name="action_new_case" type="object" string="Add Case"
+                    <button name="action_new_case" type="object" string="Add Case" icon="fa-plus"
                             class="btn-secondary" invisible="state not in ('open', 'done')"/>
-                    <button name="action_cash_to_float" type="object"
+                    <button name="action_cash_to_float" type="object" icon="fa-money"
                             string="Cash into My Float" class="btn-secondary"
                             invisible="collected_cash &lt;= 0 or cash_banked"/>
-                    <button name="action_view_cash_txn" type="object"
+                    <button name="action_view_cash_txn" type="object" icon="fa-exchange"
                             string="View Cash Movement" class="btn-secondary"
                             invisible="not cash_banked"/>
-                    <button name="action_cancel" type="object" string="Cancel"
+                    <button name="action_cancel" type="object" string="Cancel" icon="fa-times"
+                            class="o_fw_act_quiet"
                             invisible="state in ('done', 'cancel')"/>
-                    <button name="action_reset" type="object" string="Reopen"
+                    <button name="action_reset" type="object" string="Reopen" icon="fa-undo"
                             invisible="state == 'planned'"
                             groups="lab_fieldwork.group_fieldwork_manager"/>
                     <!-- The way out of "clinic not pinned" for 2,178 clinics:
                          a manager confirming one real visit is a tap; geocoding
                          the address book is a project. (client, 2026-09-08) -->
-                    <button name="action_pin_clinic_here" type="object"
+                    <button name="action_pin_clinic_here" type="object" icon="fa-thumb-tack"
                             string="Pin Clinic Here" class="btn-secondary"
                             invisible="gps_state != 'nopin'"
                             groups="lab_fieldwork.group_fieldwork_manager"
@@ -155,142 +156,118 @@
                         </button>
                     </div>
 
-                    <div class="oe_title">
+                    <!-- An unsaved visit has no number yet: "New" in letters an inch
+                         high pushed the one thing to fill in off the top of a phone. -->
+                    <div class="oe_title o_fw_visit_title" invisible="not id">
                         <h1><field name="name" readonly="1"/></h1>
-                        <!-- Who and where, under the reference: the two things that
-                             identify a visit to a human being. -->
-                        <h2 class="text-muted mt-0">
-                            <field name="partner_id" readonly="1" nolabel="1"
-                                   options="{'no_open': True}"/>
-                        </h2>
-                        <div class="text-muted" invisible="not clinic_last_visit">
-                            <i class="fa fa-history me-1" title="Previously"/>
-                            Last seen <field name="clinic_last_visit" readonly="1"
-                                             nolabel="1" class="oe_inline"/>
-                        </div>
+                    </div>
+
+                    <!-- The clinic, once (client, 2026-12-30: "No need of 2 fields
+                         here"). It was on the page three times - a heading, a Clinic
+                         field and a Doctor / Contact field that had nothing to offer,
+                         no clinic of the lab having contacts under it. Now one
+                         control: a search while none is chosen, then a card that says
+                         where the clinic is. It searches on the phone itself.
+
+                         Correctable by the supervising role after check-in: an
+                         executive who checked in at the wrong door could not fix
+                         it and neither could anyone else, the field going
+                         read-only the moment the visit left 'planned' - before
+                         the mistake is usually noticed. The lock mixin already
+                         says who may edit a closed record (lock_can_edit), so the
+                         view asks it rather than inventing a second rule. It stays
+                         shut for the executive, whose GPS was judged against THIS
+                         clinic. (from the sister project, 2026-09-29) -->
+                    <field name="partner_id" widget="fw_clinic" nolabel="1"
+                           readonly="state != 'planned' and not lock_can_edit"
+                           placeholder="Search clinic, doctor, place or phone"/>
+                    <div class="text-muted small mt-1" invisible="not clinic_last_visit">
+                        <i class="fa fa-history me-1" title="Previously"/>
+                        Last seen <field name="clinic_last_visit" readonly="1"
+                                         nolabel="1" class="oe_inline"/>
                     </div>
 
                     <field name="map_url" invisible="1"/>
                     <field name="call_number" invisible="1"/>
                     <field name="whatsapp_number" invisible="1"/>
-                    <widget name="fw_contact_bar"/>
+                    <widget name="fw_contact_bar" invisible="not partner_id"/>
                     <!-- The field app is a plain WebView wrapper (no browser behind
                          it), so a geo: link it can't open must not be the only way
                          to find this place - the address stays readable regardless.
                          (client, 2026-08-29) -->
                     <field name="map_address" nolabel="1" readonly="1"
-                           class="text-muted small" invisible="not map_address"/>
+                           class="text-muted small o_fw_addr" invisible="not map_address"/>
 
-                    <group>
-                        <group>
-                            <!-- Correctable by the supervising role after check-in: an
-                                 executive who checked in at the wrong door could not fix
-                                 it and neither could anyone else, the field going
-                                 read-only the moment the visit left 'planned' - before
-                                 the mistake is usually noticed. The lock mixin already
-                                 says who may edit a closed record (lock_can_edit), so the
-                                 view asks it rather than inventing a second rule. It stays
-                                 shut for the executive, whose GPS was judged against THIS
-                                 clinic. (from the sister project, 2026-09-29) -->
-                            <field name="partner_id" readonly="state != 'planned' and not lock_can_edit"
-                                   options="{'no_create': True, 'no_quick_create': True, 'no_open': True}"/>
-                            <field name="contact_id" readonly="state == 'done'"
-                                   options="{'no_create': True, 'no_open': True}"/>
-                            <!-- purpose_ids IS the field now — one control, not the
-                                 old single-select plus a second tags block beside it.
-                                 `purpose` (scalar) stays in the model, derived from
-                                 whichever chip has the lowest sequence, for the code
-                                 that still reads it (day-close, the checkout gate). -->
-                            <field name="purpose" invisible="1"/>
-                            <field name="purpose_ids" widget="fw_choice_multi"
-                                   readonly="state == 'done'"/>
-                        </group>
-                        <group>
-                            <field name="allowed_user_ids" invisible="1"/>
-                            <field name="user_id" readonly="state != 'planned'"
+                    <!-- purpose_ids IS the field now - one control, not the
+                         old single-select plus a second tags block beside it.
+                         `purpose` (scalar) stays in the model, derived from
+                         whichever chip has the lowest sequence, for the code
+                         that still reads it (day-close, the checkout gate). -->
+                    <field name="purpose" invisible="1"/>
+                    <div class="o_fw_block">
+                        <label for="purpose_ids" class="o_fw_block_l"/>
+                        <field name="purpose_ids" widget="fw_choice_multi" nolabel="1"
+                               readonly="state == 'done'"/>
+                    </div>
+
+                    <!-- When, who, which beat: one line of three, not three boxes each
+                         the height of a thumb. -->
+                    <field name="allowed_user_ids" invisible="1"/>
+                    <field name="company_id" invisible="1"/>
+                    <field name="currency_id" invisible="1"/>
+                    <div class="o_fw_meta">
+                        <span class="o_fw_meta_i o_fw_meta_date" title="Visit Date">
+                            <field name="date" nolabel="1"
+                                   readonly="state != 'planned' and not lock_can_edit"/>
+                        </span>
+                        <span class="o_fw_meta_i o_fw_meta_who" title="Executive">
+                            <i class="fa fa-user-o" title="Executive"/>
+                            <field name="user_id" nolabel="1" readonly="state != 'planned'"
                                    domain="[('id', 'in', allowed_user_ids)]"
                                    options="{'no_create': True, 'no_open': True}"/>
-                            <field name="date" readonly="state != 'planned' and not lock_can_edit"/>
-                            <field name="beat_id" readonly="1"
+                        </span>
+                        <span class="o_fw_meta_i" title="Beat" invisible="not beat_id">
+                            <i class="fa fa-road" title="Beat"/>
+                            <field name="beat_id" nolabel="1" readonly="1"
                                    options="{'no_create': True, 'no_open': True}"/>
-                            <field name="company_id" invisible="1"/>
-                            <field name="currency_id" invisible="1"/>
-                        </group>
-                    </group>
+                        </span>
+                    </div>
 
-                    <!-- Everything below only matters once the executive is there. -->
-                    <group string="At the Clinic" invisible="state == 'planned'">
-                        <group>
-                            <field name="check_in" readonly="1"/>
-                            <field name="check_out" readonly="1"/>
-                            <field name="minutes" readonly="1"
-                                   invisible="state != 'done'"/>
-                        </group>
-                        <group>
-                            <!-- Location is a status, so it is never colour alone: the
-                                 badge carries its own words. -->
-                            <field name="gps_state" widget="badge" readonly="1"
-                                   decoration-success="gps_state == 'ok'"
-                                   decoration-danger="gps_state == 'far'"
-                                   decoration-warning="gps_state in ('nofix', 'nopin')"
-                                   decoration-info="gps_state == 'exempt'"/>
-                            <field name="distance_m" readonly="1"
-                                   invisible="gps_state not in ('ok', 'far')"/>
-                            <!-- Asked for only while the lab checks the place of a
-                                 visit; one already written stays readable. -->
-                            <field name="fw_place_check" invisible="1"/>
-                            <field name="gps_reason"
-                                   invisible="gps_state != 'far' or (not fw_place_check and not gps_reason)"
-                                   required="fw_place_check and gps_state == 'far' and state == 'done'"
-                                   readonly="state == 'done'"
-                                   placeholder="e.g. met the doctor at their other branch"/>
-                            <!-- Where the visit ENDED. Shown beside where it began,
-                                 because the pair is the story: same place is a
-                                 visit, two towns apart is not. -->
-                            <field name="out_gps_state" widget="badge" readonly="1"
-                                   invisible="not check_out"
-                                   decoration-success="out_gps_state == 'ok'"
-                                   decoration-danger="out_gps_state == 'far'"
-                                   decoration-warning="out_gps_state in ('nofix', 'nopin')"
-                                   decoration-info="out_gps_state == 'exempt'"/>
-                            <field name="out_distance_m" readonly="1"
-                                   invisible="out_gps_state not in ('ok', 'far')"/>
-                            <!-- Against where the same clinic was visited BEFORE - which
-                                 works for a clinic nobody has pinned: the distance as it
-                                 was when the button was pressed. (client, 2026-12-15) -->
-                            <field name="usual_far" invisible="1"/>
-                            <field name="out_usual_far" invisible="1"/>
-                            <field name="usual_m" readonly="1" invisible="not usual_m"
-                                   decoration-danger="usual_far"/>
-                            <field name="out_usual_m" readonly="1" invisible="not out_usual_m"
-                                   decoration-danger="out_usual_far"/>
-                        </group>
+                    <!-- At the clinic, in one line: when, and how the place compared.
+                         Location is a status, so it is never colour alone: the badge
+                         carries its own words. The rest of it - the finish, the
+                         minutes, the two positions - is on the "Place & Time" tab. -->
+                    <div class="o_fw_meta o_fw_meta_at" invisible="state == 'planned'">
+                        <span class="o_fw_meta_i" title="Check In" invisible="not check_in">
+                            <i class="fa fa-sign-in" title="Check In"/>
+                            <field name="check_in" nolabel="1" readonly="1"/>
+                        </span>
+                        <span class="o_fw_meta_i" title="Check Out" invisible="not check_out">
+                            <i class="fa fa-sign-out" title="Check Out"/>
+                            <field name="check_out" nolabel="1" readonly="1"/>
+                        </span>
+                        <field name="gps_state" widget="badge" readonly="1" nolabel="1"
+                               decoration-success="gps_state == 'ok'"
+                               decoration-danger="gps_state == 'far'"
+                               decoration-warning="gps_state in ('nofix', 'nopin')"
+                               decoration-info="gps_state == 'exempt'"/>
+                    </div>
+                    <!-- Asked for only while the lab checks the place of a
+                         visit; one already written stays readable. -->
+                    <field name="fw_place_check" invisible="1"/>
+                    <group invisible="gps_state != 'far' or (not fw_place_check and not gps_reason)">
+                        <field name="gps_reason"
+                               required="fw_place_check and gps_state == 'far' and state == 'done'"
+                               readonly="state == 'done'"
+                               placeholder="e.g. met the doctor at their other branch"/>
                     </group>
+                    <field name="usual_far" invisible="1"/>
+                    <field name="out_usual_far" invisible="1"/>
                     <div class="alert alert-warning py-2" role="alert"
                          invisible="not usual_far and not out_usual_far">
                         <i class="fa fa-exclamation-triangle me-1" title="Far from this clinic's usual place"/>
                         <field name="place_note" readonly="1" nolabel="1" class="oe_inline"/>
                     </div>
-
-                    <!-- The two fixes themselves, openable on a map. An executive
-                         asked "where were you" needs to be able to answer, and a
-                         supervisor needs to check without reading the database. -->
-                    <group string="Where This Visit Was Recorded" invisible="not check_in">
-                        <group string="Start">
-                            <field name="gps_lat" readonly="1" digits="[10, 7]"/>
-                            <field name="gps_lon" readonly="1" digits="[10, 7]"/>
-                            <field name="gps_map_url" widget="url" readonly="1"
-                                   text="Open on the map"
-                                   invisible="not gps_map_url"/>
-                        </group>
-                        <group string="Finish" invisible="not check_out">
-                            <field name="out_gps_lat" readonly="1" digits="[10, 7]"/>
-                            <field name="out_gps_lon" readonly="1" digits="[10, 7]"/>
-                            <field name="out_gps_map_url" widget="url" readonly="1"
-                                   text="Open on the map"
-                                   invisible="not out_gps_map_url"/>
-                        </group>
-                    </group>
 
                     <group string="What Happened" invisible="state == 'planned'">
                         <group>
@@ -387,7 +364,70 @@
                                 </list>
                             </field>
                         </page>
+                        <!-- What the visit was measured by, for whoever needs to
+                             check it: read-only, and so out of the way of the fields
+                             the executive fills in. (client, 2026-12-30: "less
+                             scrolling") -->
+                        <page string="Place &amp; Time" name="place" invisible="not check_in">
+                            <group>
+                                <group string="At the Clinic">
+                                    <field name="check_in" readonly="1"/>
+                                    <field name="check_out" readonly="1"/>
+                                    <field name="minutes" readonly="1"
+                                           invisible="state != 'done'"/>
+                                    <field name="gps_state" widget="badge" readonly="1"
+                                           decoration-success="gps_state == 'ok'"
+                                           decoration-danger="gps_state == 'far'"
+                                           decoration-warning="gps_state in ('nofix', 'nopin')"
+                                           decoration-info="gps_state == 'exempt'"/>
+                                    <field name="distance_m" readonly="1"
+                                           invisible="gps_state not in ('ok', 'far')"/>
+                                    <!-- Where the visit ENDED. Shown beside where it began,
+                                         because the pair is the story: same place is a
+                                         visit, two towns apart is not. -->
+                                    <field name="out_gps_state" widget="badge" readonly="1"
+                                           invisible="not check_out"
+                                           decoration-success="out_gps_state == 'ok'"
+                                           decoration-danger="out_gps_state == 'far'"
+                                           decoration-warning="out_gps_state in ('nofix', 'nopin')"
+                                           decoration-info="out_gps_state == 'exempt'"/>
+                                    <field name="out_distance_m" readonly="1"
+                                           invisible="out_gps_state not in ('ok', 'far')"/>
+                                    <!-- Against where the same clinic was visited BEFORE - which
+                                         works for a clinic nobody has pinned: the distance as it
+                                         was when the button was pressed. (client, 2026-12-15) -->
+                                    <field name="usual_m" readonly="1" invisible="not usual_m"
+                                           decoration-danger="usual_far"/>
+                                    <field name="out_usual_m" readonly="1" invisible="not out_usual_m"
+                                           decoration-danger="out_usual_far"/>
+                                </group>
+                                <!-- The two fixes themselves, openable on a map. An executive
+                                     asked "where were you" needs to be able to answer, and a
+                                     supervisor needs to check without reading the database. -->
+                                <group string="Start">
+                                    <field name="gps_lat" readonly="1" digits="[10, 7]"/>
+                                    <field name="gps_lon" readonly="1" digits="[10, 7]"/>
+                                    <field name="gps_map_url" widget="url" readonly="1"
+                                           text="Open on the map"
+                                           invisible="not gps_map_url"/>
+                                </group>
+                                <group string="Finish" invisible="not check_out">
+                                    <field name="out_gps_lat" readonly="1" digits="[10, 7]"/>
+                                    <field name="out_gps_lon" readonly="1" digits="[10, 7]"/>
+                                    <field name="out_gps_map_url" widget="url" readonly="1"
+                                           text="Open on the map"
+                                           invisible="not out_gps_map_url"/>
+                                </group>
+                            </group>
+                        </page>
                     </notebook>
+                    <!-- The form is filled in from the top down, so the way out of it
+                         is at the bottom too: no scrolling back up to finish. -->
+                    <div class="o_fw_finish" invisible="state != 'open'">
+                        <widget name="fw_geo_button" method="do_check_out"
+                                label="Finish Visit" icon="fa-flag-checkered"
+                                btn_class="btn-primary"/>
+                    </div>
                 </sheet>
                 <chatter/>
             </form>

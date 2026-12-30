@@ -746,6 +746,75 @@ class LabCase(models.Model):
         recent = recent.sorted(lambda p: order.get(p.id, 0))[:5]
         return {'query': '', 'results': [], 'starred': rows(starred), 'recent': rows(recent)}
 
+    @api.model
+    def clinic_book(self):
+        """Every clinic the picker may offer, in one answer.
+
+        The picker asked the server at every pause in the typing, and on a phone on
+        mobile data each answer needs the trip there and back: the list trailed the
+        thumb, while the server itself answered at once. A person's whole book is a
+        few hundred clinics, so it is sent once and searched on the phone itself -
+        nothing is waited for while typing.
+        (client, 2026-12-30: "some delay in typing the search")
+
+        A row carries what the search and the list need: name, place, phone, route,
+        whether it is starred, how lately this person was there (0 = the latest),
+        their visit there today, and where the clinic is - its pin, else where it was
+        last visited - so the list can be put in order of "near me".
+        """
+        Partner = self.env['res.partner']
+        partners = Partner.search([('lab_on_my_route', '=', True)], order='name')
+        starred = set(self.env['lab.clinic.favourite'].my_partner_ids())
+        today = fields.Date.context_today(self)
+        recent = {}
+        for model in ('lab.case', 'lab.visit'):
+            for rec in self.env[model].sudo().search_read(
+                    [('user_id', '=', self.env.uid), ('date', '>=', today - timedelta(days=45)),
+                     ('partner_id', '!=', False)],
+                    ['partner_id', 'date'], order='date desc, id desc', limit=80):
+                pid = rec['partner_id'][0]
+                if pid not in recent or rec['date'] > recent[pid]:
+                    recent[pid] = rec['date']
+        lately = {pid: rank for rank, pid in enumerate(
+            sorted(recent, key=lambda pid: recent[pid], reverse=True)[:12])}
+        Visit = self.env['lab.visit'].sudo()
+        mine_today = {}
+        for rec in Visit.search_read(
+                [('user_id', '=', self.env.uid), ('date', '=', today), ('state', '!=', 'cancel')],
+                ['partner_id', 'state'], order='id'):
+            if rec['partner_id']:
+                mine_today[rec['partner_id'][0]] = rec['state']
+        records = partners.sudo()
+        place = {p.id: (p.partner_latitude, p.partner_longitude) for p in records
+                 if p.partner_latitude or p.partner_longitude}
+        unpinned = [p.id for p in records if p.id not in place]
+        if unpinned:
+            Visit.flush_model(['partner_id', 'state', 'check_in', 'gps_lat', 'gps_lon'])
+            self.env.cr.execute("""
+                SELECT DISTINCT ON (partner_id) partner_id, gps_lat, gps_lon
+                  FROM lab_visit
+                 WHERE partner_id IN %s AND state IN ('open', 'done') AND check_in IS NOT NULL
+                   AND (gps_lat <> 0 OR gps_lon <> 0)
+                 ORDER BY partner_id, check_in DESC, id DESC""", [tuple(unpinned)])
+            place.update({pid: (lat, lon) for pid, lat, lon in self.env.cr.fetchall()})
+        rows = []
+        for p in records:
+            lat, lon = place.get(p.id, (0.0, 0.0))
+            rows.append({
+                'id': p.id,
+                'name': p.display_name,
+                'place': ', '.join(filter(None, [(p.city or '').strip(),
+                                                 (p.street or '').strip()]))[:60],
+                'phone': p.phone or '',
+                'route': p.team_id.name or '',
+                'starred': p.id in starred,
+                'recent': lately.get(p.id, -1),
+                'today': mine_today.get(p.id, ''),
+                'lat': round(lat, 5),
+                'lon': round(lon, 5),
+            })
+        return {'rows': rows}
+
     def action_another_case(self):
         """Another case from the same clinic, without going back to find it.
 

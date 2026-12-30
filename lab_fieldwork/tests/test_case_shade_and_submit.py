@@ -253,6 +253,43 @@ class TestCaseShadeAndSubmit(TransactionCase):
         self.assertNotIn(stranger.id, [r['id'] for r in Case.clinic_picker('ZZ Picker')['results']],
                          "only the clinics of the executive's own routes")
 
+    def test_the_clinic_book_is_every_clinic_of_my_routes_in_one_answer(self):
+        """The phone searches the book itself, so one answer has to carry all of it.
+        (client, 2026-12-30: "some delay in typing the search")"""
+        Partner = self.env['res.partner']
+        route = self.clinic.team_id
+        starred = Partner.create({
+            'name': 'ZZ Book Dental', 'is_clinic': True, 'city': 'Book Town', 'street': 'Mill Road',
+            'phone': '9000022222', 'team_id': route.id,
+            'partner_latitude': 11.123456789, 'partner_longitude': 75.987654321})
+        quiet = Partner.create({'name': 'ZZ Book Quiet', 'is_clinic': True, 'team_id': route.id})
+        stranger = Partner.create({'name': 'ZZ Book Elsewhere', 'is_clinic': True})
+        self.env['lab.clinic.favourite'].with_user(self.exec_user).toggle(starred.id)
+        visit = self._visit()
+        visit.write({'gps_lat': 11.2, 'gps_lon': 75.8})
+
+        rows = {r['id']: r for r in self.Case.clinic_book()['rows']}
+        self.assertNotIn(stranger.id, rows, "only the clinics of the executive's own routes")
+        self.assertEqual(
+            {key: rows[starred.id][key] for key in ('name', 'place', 'phone', 'route', 'starred',
+                                                    'recent', 'today', 'lat', 'lon')},
+            {'name': 'ZZ Book Dental', 'place': 'Book Town, Mill Road', 'phone': '9000022222',
+             'route': 'Shade Route', 'starred': True, 'recent': -1, 'today': '',
+             'lat': 11.12346, 'lon': 75.98765})
+        here = rows[self.clinic.id]
+        self.assertEqual((here['starred'], here['recent'], here['today']), (False, 0, 'open'),
+                         "the clinic I am at is the latest, and its visit today is under way")
+        self.assertEqual((here['lat'], here['lon']), (11.2, 75.8),
+                         "a clinic with no pin is placed where it was last visited")
+        self.assertEqual((rows[quiet.id]['lat'], rows[quiet.id]['lon'], rows[quiet.id]['recent']),
+                         (0.0, 0.0, -1), "never visited and not pinned: no place, and not recent")
+        names = [r['name'] for r in self.Case.clinic_book()['rows']]
+        self.assertEqual(names, sorted(names), "in the order of the name")
+
+        visit.write({'state': 'cancel'})
+        self.assertEqual({r['id']: r for r in self.Case.clinic_book()['rows']}[self.clinic.id]['today'],
+                         '', "a cancelled visit is not a visit today")
+
     # ---------------------------------------------------- the jaw, and its teeth
     def test_an_item_has_no_jaw_until_one_is_chosen_and_submit_asks_for_it(self):
         """A pre-filled Upper was left on lower work. (client, 2026-11-27: "Cast and

@@ -4,16 +4,17 @@
 <t t-name="lab_fieldwork.FwClinicPicker">
     <div class="o_fw_cp">
         <!-- The clinic chosen: a card that says where it is. -->
+        <t t-set="chosen" t-value="this.chosen"/>
         <div t-if="this.value and !this.state.open" class="o_fw_cp_card"
              t-att-class="{ o_fw_cp_card_ro: this.props.readonly }"
              t-on-click="() => this.openPicker()">
             <span class="o_fw_cp_ico"><i class="fa fa-hospital-o" title="Clinic"/></span>
             <span class="o_fw_cp_body">
                 <span class="o_fw_cp_name" t-out="this.chosenName"/>
-                <span t-if="this.state.chosen and (this.state.chosen.place or this.state.chosen.phone)" class="o_fw_cp_meta">
-                    <t t-if="this.state.chosen.place"><i class="fa fa-map-marker me-1" title="Place"/><t t-out="this.state.chosen.place"/></t>
-                    <t t-if="this.state.chosen.place and this.state.chosen.phone"> · </t>
-                    <t t-if="this.state.chosen.phone"><i class="fa fa-phone me-1" title="Phone"/><t t-out="this.state.chosen.phone"/></t>
+                <span t-if="chosen and (chosen.place or chosen.phone)" class="o_fw_cp_meta">
+                    <t t-if="chosen.place"><i class="fa fa-map-marker me-1" title="Place"/><t t-out="chosen.place"/></t>
+                    <t t-if="chosen.place and chosen.phone"> · </t>
+                    <t t-if="chosen.phone"><i class="fa fa-phone me-1" title="Phone"/><t t-out="chosen.phone"/></t>
                 </span>
             </span>
             <span t-if="!this.props.readonly" class="o_fw_cp_change">Change</span>
@@ -23,24 +24,60 @@
         <div t-if="this.state.open" class="o_fw_cp_sheet">
             <div class="o_fw_cp_search">
                 <i class="fa fa-search" title="Search"/>
-                <input type="search" class="o_fw_cp_input" t-att-value="this.state.query"
-                       t-on-input="this.onInput" autocomplete="off" enterkeyhint="search"
+                <input type="search" class="o_fw_cp_input" t-ref="this.inputRef"
+                       t-att-value="this.state.query"
+                       t-on-input="this.onInput" t-on-keydown="this.onKeydown"
+                       autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="search"
                        t-att-placeholder="this.props.placeholder or 'Search clinic, doctor, place or phone'"/>
-                <button t-if="this.state.query" class="o_fw_cp_clear" title="Clear"
+                <button t-if="this.state.query" type="button" class="o_fw_cp_clear" title="Clear"
                         t-on-click="() => this.clearQuery()"><i class="fa fa-times" title="Clear"/></button>
-                <i t-if="this.state.busy" class="fa fa-circle-o-notch fa-spin o_fw_cp_spin" title="Searching"/>
+            </div>
+
+            <!-- Which of them: a tap each, nothing to type. -->
+            <t t-set="counts" t-value="this.counts"/>
+            <div t-if="counts.all" class="o_fw_cp_chips">
+                <button type="button" class="o_fw_cp_chip"
+                        t-att-class="{ o_fw_cp_chip_on: this.state.filter === 'all' }"
+                        t-on-click="() => this.setFilter('all')">All</button>
+                <button t-if="counts.starred" type="button" class="o_fw_cp_chip"
+                        t-att-class="{ o_fw_cp_chip_on: this.state.filter === 'starred' }"
+                        t-on-click="() => this.setFilter('starred')">
+                    <i class="fa fa-star me-1" title="Starred"/>Starred <b t-out="counts.starred"/>
+                </button>
+                <button t-if="counts.recent" type="button" class="o_fw_cp_chip"
+                        t-att-class="{ o_fw_cp_chip_on: this.state.filter === 'recent' }"
+                        t-on-click="() => this.setFilter('recent')">
+                    <i class="fa fa-history me-1" title="Recent"/>Recent
+                </button>
+                <button type="button" class="o_fw_cp_chip"
+                        t-att-class="{ o_fw_cp_chip_on: this.state.filter === 'near' }"
+                        t-on-click="() => this.setFilter('near')">
+                    <i t-att-class="this.state.locating ? 'fa fa-circle-o-notch fa-spin me-1' : 'fa fa-location-arrow me-1'" title="Near me"/>Near me
+                </button>
+                <button t-foreach="this.routes" t-as="route" t-key="route" type="button" class="o_fw_cp_chip"
+                        t-att-class="{ o_fw_cp_chip_on: this.state.filter === 'route:' + route }"
+                        t-on-click="() => this.setFilter('route:' + route)" t-out="route"/>
             </div>
 
             <t t-set="list" t-value="this.shownRows"/>
-            <div t-if="this.listTitle and list.length" class="o_fw_cp_h"><i class="fa fa-history me-1" title="Recent"/><t t-out="this.listTitle"/></div>
             <div t-if="list.length" class="o_fw_cp_list">
                 <t t-call="lab_fieldwork.FwClinicRows"/>
             </div>
-            <button t-if="this.hiddenCount" class="o_fw_cp_more" t-on-click="() => this.state.more = true">
-                Show <t t-out="this.hiddenCount"/> more
-            </button>
-            <div t-if="this.showEmpty" class="o_fw_cp_empty" t-out="this.emptyText"/>
-            <button t-if="this.value" class="o_fw_cp_keep" t-on-click="() => this.closePicker()">
+            <div t-if="list.length" class="o_fw_cp_foot">
+                <button t-if="this.hiddenCount" type="button" class="o_fw_cp_more" t-on-click="() => this.showMore()">
+                    Show more
+                </button>
+                <span class="o_fw_cp_count" t-out="this.countText"/>
+            </div>
+            <div t-if="this.state.loading" class="o_fw_cp_empty">
+                <i class="fa fa-circle-o-notch fa-spin me-2" title="Loading"/>Getting your clinics…
+            </div>
+            <div t-if="this.state.failed" class="o_fw_cp_empty">
+                Your clinics could not be fetched. Check the connection.
+                <button type="button" class="o_fw_cp_more" t-on-click="() => this.loadBook(true)">Try again</button>
+            </div>
+            <div t-if="this.emptyText" class="o_fw_cp_empty" t-out="this.emptyText"/>
+            <button t-if="this.value" type="button" class="o_fw_cp_keep" t-on-click="() => this.closePicker()">
                 Keep <t t-out="this.chosenName"/>
             </button>
         </div>
@@ -48,12 +85,14 @@
 </t>
 
 <t t-name="lab_fieldwork.FwClinicRows">
-    <button t-foreach="list" t-as="row" t-key="row.id" class="o_fw_cp_row"
-            t-att-class="{ o_fw_cp_row_on: this.value and this.value.id === row.id }"
+    <button t-foreach="list" t-as="row" t-key="row.id" type="button" class="o_fw_cp_row"
+            t-att-class="{ o_fw_cp_row_on: this.value and this.value.id === row.id, o_fw_cp_row_at: row_index === this.state.cursor }"
             t-on-click="() => this.pick(row)">
         <span class="o_fw_cp_body">
-            <span class="o_fw_cp_name" t-out="row.name"/>
-            <span t-if="row.place or row.phone" class="o_fw_cp_meta">
+            <span class="o_fw_cp_name"><t t-foreach="this.nameParts(row)" t-as="part" t-key="part_index"><mark t-if="part.hit" t-out="part.text"/><t t-else="" t-out="part.text"/></t></span>
+            <span class="o_fw_cp_meta">
+                <span t-if="row.distance !== undefined" class="o_fw_cp_far"><i class="fa fa-location-arrow me-1" title="Distance"/><t t-out="this.distanceText(row)"/></span>
+                <span t-if="row.today" class="o_fw_cp_today" t-att-class="'o_fw_cp_today_' + row.today" t-out="this.todayText(row)"/>
                 <t t-out="row.place"/><t t-if="row.place and row.phone"> · </t><t t-out="row.phone"/>
             </span>
         </span>

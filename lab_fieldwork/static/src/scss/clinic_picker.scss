@@ -76,3 +76,44 @@ $fw-cp-accent: #4f46e5;
         background: transparent; color: $fw-cp-accent; font-weight: 700;
     }
 }
+
+// The search runs on the phone itself (client, 2026-12-30): chips narrow the book
+// with a tap, the words typed are marked in the names, and a line says how many
+// of the clinics are left.
+// The field is as wide as the form, wherever it stands: a row of chips that scrolls
+// sideways must not be what decides the width.
+.o_field_widget.o_field_fw_clinic { display: block; width: 100%; max-width: 100%; min-width: 0; }
+.o_fw_cp {
+    min-width: 0; max-width: 100%;
+    .o_fw_cp_sheet { min-width: 0; max-width: 100%; }
+    .o_fw_cp_search, .o_fw_cp_list { min-width: 0; max-width: 100%; }
+    .o_fw_cp_chips { max-width: 100%; }
+    .o_fw_cp_chips {
+        display: flex; gap: .375rem; overflow-x: auto; padding: .125rem 0;
+        scrollbar-width: none;
+        &::-webkit-scrollbar { display: none; }
+    }
+    .o_fw_cp_chip {
+        flex: 0 0 auto; min-height: 2.25rem; padding: .25rem .75rem;
+        border: 1px solid $fw-cp-line; border-radius: 1.25rem; background: #fff;
+        color: $fw-cp-muted; font-size: .8125rem; font-weight: 600; white-space: nowrap;
+        b { margin-left: .25rem; font-weight: 700; }
+        &.o_fw_cp_chip_on { border-color: $fw-cp-accent; background: $fw-cp-accent; color: #fff; }
+    }
+    .o_fw_cp_name mark {
+        padding: 0; background: rgba(#f59e0b, .28); color: inherit; border-radius: .125rem;
+    }
+    .o_fw_cp_row.o_fw_cp_row_at { background: rgba($fw-cp-accent, .08); }
+    .o_fw_cp_far { margin-right: .375rem; color: $fw-cp-accent; font-weight: 700; }
+    .o_fw_cp_today {
+        margin-right: .375rem; padding: 0 .375rem; border-radius: .25rem;
+        background: #dcfce7; color: #166534; font-weight: 700;
+        &.o_fw_cp_today_open { background: #dbeafe; color: #1e40af; }
+        &.o_fw_cp_today_planned { background: #f1f5f9; color: #475569; }
+    }
+    .o_fw_cp_foot {
+        display: flex; align-items: center; justify-content: space-between; gap: .5rem;
+        min-height: 1.5rem;
+    }
+    .o_fw_cp_count { margin-left: auto; font-size: .75rem; color: $fw-cp-muted; }
+}

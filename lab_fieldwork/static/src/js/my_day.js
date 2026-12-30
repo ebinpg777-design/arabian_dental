@@ -14,6 +14,7 @@ import { MyTrail } from "@lab_fieldwork/js/my_trail";
 import { RouteDutyDialog, routeColour } from "@lab_fieldwork/js/route_duty_dialog";
 import { PaymentQrDialog } from "@lab_fieldwork/js/payment_qr";
 import { NoRequirementSheet } from "@lab_fieldwork/js/quick_visit";
+import { warmClinicBook } from "@lab_fieldwork/js/clinic_picker";
 import { SCAN_ORDER_EVENT, ScanInboxSheet } from "@lab_fieldwork/js/scan_inbox";
 
 /** "1.2.10" is newer than "1.2.9": compared part by part, as numbers. */
@@ -84,6 +85,10 @@ export class LabMyDay extends Component {
                      now: Date.now(), syncing: false, synced: null } });
         this.state.where.dismissed = this.readDismissed();
         onMounted(() => this.scheduleWhere());
+        // The clinic search of a visit or a case answers from a list kept on the
+        // phone: it is fetched here, once the day is on screen, so the first search
+        // of the day does not wait for it either.
+        onMounted(() => setTimeout(() => warmClinicBook(this.orm), 2000));
         onWillUnmount(() => clearTimeout(this._whereTimer));
         // An order the lab makes for my route is said here the moment it is saved;
         // a phone that was asleep asks when it wakes, and every few minutes while

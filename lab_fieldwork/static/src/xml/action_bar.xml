@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<templates xml:space="preserve">
+
+<!--
+    The header buttons of a field-work form on a phone: all of them, none behind the
+    triangle. The same component and the same slots - only the folding is switched off
+    for these forms (see action_bar.js), so a button's rules of when it shows are
+    exactly the form's own.
+-->
+<t t-name="lab_fieldwork.StatusBarButtons" t-inherit="web.StatusBarButtons" t-inherit-mode="extension">
+    <xpath expr="//div[hasclass('o_statusbar_buttons')]" position="attributes">
+        <attribute name="t-att-class">{
+            'btn-group align-self-start': this.uiService.isSmall and !this.fwAllActions,
+            'flex-wrap align-content-around': !this.uiService.isSmall,
+            'o_fw_actions': this.fwAllActions,
+        }</attribute>
+    </xpath>
+    <xpath expr="//t[@t-if='this.uiService.isSmall']" position="attributes">
+        <attribute name="t-if">this.uiService.isSmall and !this.fwAllActions</attribute>
+    </xpath>
+</t>
+
+</templates>
