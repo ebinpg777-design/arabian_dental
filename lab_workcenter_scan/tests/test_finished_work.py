@@ -54,6 +54,16 @@ class TestFinishedWork(TransactionCase):
         self.env.flush_all()
         return wo
 
+    def _next_step(self, wo, bench=None, **stamps):
+        """Another step of the same job."""
+        more = self.env['mrp.workorder'].create({
+            'name': 'Fin Next Step', 'production_id': wo.production_id.id,
+            'workcenter_id': (bench or wo.workcenter_id).id})
+        if stamps:
+            more.write(stamps)
+        self.env.flush_all()
+        return more
+
     def _rows(self, wo, as_user=None):
         Work = self.Work.with_user(as_user) if as_user else self.Work
         return Work.search([('workorder_id', '=', wo.id)])
@@ -108,6 +118,112 @@ class TestFinishedWork(TransactionCase):
             [('technician_id', '=', self.ben.id)], ['categ_id'], ['works:sum'])
         self.assertEqual({categ: works for categ, works in groups},
                          {self.zirconia: 2, self.wire: 1})
+
+    # ------------------------------------------------------------------
+    # WHAT IS COUNTED. A row is a step; a work is a job, once in a person's day.
+    # (client, 2026-12-30: "Finished count is wrong" - somebody who had finished
+    # three steps of one job was shown three works and its units three times.)
+    # ------------------------------------------------------------------
+    def test_several_steps_of_one_job_are_one_work_in_a_persons_day(self):
+        first = self._step(self.crown, self.ceramic, qty=3.0, bench_user_id=self.asha.id,
+                           handed_over_at=datetime(2026, 12, 10, 6, 0))
+        second = self._next_step(first, bench_user_id=self.asha.id,
+                                 handed_over_at=datetime(2026, 12, 10, 7, 0))
+        third = self._next_step(first, bench=self.ortho, bench_user_id=self.asha.id,
+                                handed_over_at=datetime(2026, 12, 10, 8, 0))
+        rows = self._rows(first) | self._rows(second) | self._rows(third)
+        self.assertEqual(len(rows), 3, "every step is still listed")
+        self.assertEqual([(r.works, r.units, r.steps) for r in rows.sorted('finished_at')],
+                         [(1, 3.0, 1), (0, 0.0, 1), (0, 0.0, 1)],
+                         "the work and its units are on the first step she finished of it")
+        self.assertEqual(set(rows.mapped('job_units')), {3.0}, "the job's own units, on every step")
+        [(works, units, steps)] = self.Work._read_group(
+            [('id', 'in', rows.ids)], [], ['works:sum', 'units:sum', 'steps:sum'])
+        self.assertEqual((works, units, steps), (1, 3.0, 3), "what the list adds up under her name")
+        figures = self.Work._board_figures([('id', 'in', rows.ids)])
+        self.assertEqual(figures, {False: {'works': 1, 'units': 3, 'steps': 3}})
+        # The job passed two benches: it is one work at each of them.
+        by_bench = self.Work._board_figures([('id', 'in', rows.ids)], 'workcenter_id')
+        self.assertEqual(by_bench, {self.ceramic.id: {'works': 1, 'units': 3, 'steps': 2},
+                                    self.ortho.id: {'works': 1, 'units': 3, 'steps': 1}})
+
+    def test_a_job_through_two_hands_is_one_work_each_and_one_for_the_lab(self):
+        first = self._step(self.crown, self.ceramic, qty=2.0, bench_user_id=self.asha.id,
+                           handed_over_at=datetime(2026, 12, 10, 6, 0))
+        second = self._next_step(first, bench_user_id=self.ben.id,
+                                 handed_over_at=datetime(2026, 12, 10, 7, 0))
+        # and a step the two of them worked together, on another job
+        shared = self._step(self.hawley, self.ceramic, qty=4.0, bench_user_id=self.ben.id,
+                            bench_helper_ids=[(6, 0, self.asha.ids)],
+                            handed_over_at=datetime(2026, 12, 10, 8, 0))
+        rows = self._rows(first) | self._rows(second) | self._rows(shared)
+        self.assertEqual(len(rows), 4)
+        self.assertEqual(sorted(rows.mapped('works')), [1, 1, 1, 1],
+                         "each of them finished it for the first time that day")
+        by_person = self.Work._board_figures([('id', 'in', rows.ids)], 'technician_id')
+        self.assertEqual(by_person, {self.asha.id: {'works': 2, 'units': 6, 'steps': 2},
+                                     self.ben.id: {'works': 2, 'units': 6, 'steps': 2}})
+        self.assertEqual(self.Work._board_figures([('id', 'in', rows.ids)]),
+                         {False: {'works': 2, 'units': 6, 'steps': 4}},
+                         "two jobs, however many hands: fewer than the technicians added up")
+
+    def test_the_list_and_the_pivot_total_the_way_the_screen_does(self):
+        """Grouped by anything, a total counts a job once a day: a bench is not left
+        without the units of a job whose first step was done at another bench."""
+        first = self._step(self.crown, self.ceramic, qty=3.0, bench_user_id=self.asha.id,
+                           handed_over_at=datetime(2026, 12, 10, 6, 0))
+        second = self._next_step(first, bench=self.ortho, bench_user_id=self.asha.id,
+                                 handed_over_at=datetime(2026, 12, 10, 7, 0))
+        third = self._next_step(first, bench_user_id=self.ben.id,
+                                handed_over_at=datetime(2026, 12, 10, 8, 0))
+        rows = self._rows(first) | self._rows(second) | self._rows(third)
+        domain = [('id', 'in', rows.ids)]
+        measures = ['works:sum', 'units:sum', 'steps:sum']
+        # the list, grouped by work centre and ordered by its total
+        groups = self.Work.formatted_read_group(
+            domain, ['workcenter_id'], measures, order='units:sum desc, workcenter_id')
+        self.assertEqual(
+            {g['workcenter_id'][0]: (g['works:sum'], g['units:sum'], g['steps:sum']) for g in groups},
+            {self.ceramic.id: (1, 3.0, 2), self.ortho.id: (1, 3.0, 1)})
+        # the pivot: the total and the technicians in one read
+        total, by_person = self.Work._read_grouping_sets(
+            domain, [[], ['technician_id']], measures)
+        self.assertEqual(total, [(1, 3.0, 3)], "one job, though two people and three steps")
+        self.assertEqual({person: figures for person, *figures in by_person},
+                         {self.asha: [1, 3.0, 2], self.ben: [1, 3.0, 1]})
+        # and under one technician a total is what their rows add up to
+        mine = rows.filtered(lambda r: r.technician_id == self.asha)
+        self.assertEqual((sum(mine.mapped('works')), sum(mine.mapped('units'))), (1, 3.0))
+
+    def test_a_job_counts_again_on_another_day(self):
+        self.env.company.partner_id.tz = 'Asia/Kolkata'
+        # 18:00 UTC is 23:30 in the lab; 19:00 UTC is half past midnight, the next day.
+        late = self._step(self.crown, self.ceramic, qty=4.0, bench_user_id=self.asha.id,
+                          handed_over_at=datetime(2026, 12, 9, 18, 0))
+        after_midnight = self._next_step(late, bench_user_id=self.asha.id,
+                                         handed_over_at=datetime(2026, 12, 9, 19, 0))
+        rows = self._rows(late) | self._rows(after_midnight)
+        self.assertEqual(rows.mapped('works'), [1, 1], "a day's count is that day's")
+        by_day = self.Work._board_figures([('id', 'in', rows.ids)], 'finished_on')
+        self.assertEqual({str(day): done['works'] for day, done in by_day.items()},
+                         {'2026-12-09': 1, '2026-12-10': 1})
+        self.assertEqual(self.Work._board_figures([('id', 'in', rows.ids)]),
+                         {False: {'works': 2, 'units': 8, 'steps': 2}},
+                         "a week adds its days")
+
+    def test_a_step_reopened_and_finished_by_somebody_else_does_not_hide_the_first(self):
+        """The earlier step of the job is what takes the work away from a later
+        one - and only the SAME person's."""
+        first = self._step(self.crown, self.ceramic, qty=2.0, bench_user_id=self.asha.id,
+                           handed_over_at=datetime(2026, 12, 10, 6, 0))
+        second = self._next_step(first, bench_user_id=self.ben.id,
+                                 finisher_user_id=self.asha.id,
+                                 handed_over_at=datetime(2026, 12, 10, 7, 0))
+        asha_second = self._rows(second).filtered(lambda r: r.technician_id == self.asha)
+        ben_second = self._rows(second).filtered(lambda r: r.technician_id == self.ben)
+        self.assertEqual((asha_second.works, asha_second.units), (0, 0.0),
+                         "she had already finished a step of this job today")
+        self.assertEqual((ben_second.works, ben_second.units), (1, 2.0))
 
     def test_a_technician_sees_their_benches_and_their_own_work(self):
         mine = self._step(self.crown, self.ceramic, bench_user_id=self.asha.id,
@@ -224,6 +340,37 @@ class TestFinishedWork(TransactionCase):
         self.assertEqual((strip[-1]['units'], strip[-2]['units']), (3, 2))
         # The month so far: both days, and the better of them.
         self.assertEqual(data['month']['best']['units'], 3)
+
+    @freeze_time(NOW)
+    def test_the_day_screen_counts_a_job_once(self):
+        today = self._today()
+        self.ceramic.head_user_ids = [(6, 0, self.asha.ids)]
+        # Asha: three steps of one job of 3 units, and one step of another of 2.
+        first = self._step(self.crown, self.ceramic, qty=3.0, bench_user_id=self.asha.id,
+                           handed_over_at=self._at(today, hour=4))
+        self._next_step(first, bench_user_id=self.asha.id, handed_over_at=self._at(today, hour=5))
+        self._next_step(first, bench_user_id=self.asha.id, handed_over_at=self._at(today, hour=6))
+        self._step(self.hawley, self.ceramic, qty=2.0, bench_user_id=self.asha.id,
+                   handed_over_at=self._at(today, hour=7))
+        # Ben: the fourth step of Asha's first job.
+        self._next_step(first, bench_user_id=self.ben.id, handed_over_at=self._at(today, hour=8))
+        mine = self._board(self.asha, who='me')
+        self.assertEqual((mine['kpi']['works'], mine['kpi']['units'], mine['kpi']['steps']), (2, 5, 4))
+        self.assertEqual(mine['row_total'], 4, "every step is listed")
+        self.assertEqual(sorted(r['units'] for r in mine['rows']), [2, 3, 3, 3],
+                         "the chip on a step says its job's units")
+        self.assertEqual(len({r['job_id'] for r in mine['rows']}), 2)
+        self.assertEqual((mine['strip'][-1]['works'], mine['strip'][-1]['units']), (2, 5))
+        self.assertEqual((mine['month']['works'], mine['month']['units']), (2, 5))
+        self.assertEqual([(c['name'], c['works'], c['units']) for c in mine['categories']],
+                         [('Fin Zirconia', 1, 3), ('Fin Ortho Wire', 1, 2)])
+        # Her team: the same two jobs, though five steps and two people.
+        team = self._board(self.asha, who='all')
+        self.assertEqual((team['kpi']['works'], team['kpi']['units'], team['kpi']['steps']), (2, 5, 5))
+        people = {p['id']: (p['works'], p['units'], p['steps']) for p in team['people']}
+        self.assertEqual(people[self.asha.id], (2, 5, 4))
+        self.assertEqual(people[self.ben.id], (1, 3, 1))
+        self.assertEqual(people[self.cara.id], (0, 0, 0), "on the team, nothing finished")
 
     @freeze_time(NOW)
     def test_somebody_with_no_work_of_their_own_lands_on_everybody(self):

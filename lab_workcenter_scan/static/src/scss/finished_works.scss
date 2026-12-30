@@ -205,6 +205,8 @@ html .o_web_client > .o_action_manager > .o_action.o_fw {
     .o_fw_hero_v { font-size: 52px; font-weight: 600; line-height: 1; }
     .o_fw_hero_u { font-size: 18px; font-weight: 500; opacity: .9; }
     .o_fw_hero_s { margin-top: 6px; font-size: 15px; opacity: .95; b { font-weight: 600; } }
+    // the steps the works were counted from, where a work took more than one
+    .o_fw_hero_steps { margin-top: 2px; font-size: 13px; opacity: .85; b { font-weight: 600; } }
     .o_fw_delta {
         display: inline-flex;
         align-items: center;

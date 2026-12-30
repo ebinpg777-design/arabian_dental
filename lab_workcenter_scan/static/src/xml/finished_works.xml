@@ -79,7 +79,9 @@
                     <!-- THE NUMBER. Units first - it is what the lab counts work
                          by - with the works beside it, the same period before
                          under it, and the day's target as a ring where
-                         somebody set one. -->
+                         somebody set one. A WORK is a job, counted once however
+                         many steps of it were finished; the steps are said
+                         beside it where they are more. -->
                     <section class="o_fw_hero">
                         <div class="o_fw_hero_l">
                             <div class="o_fw_hero_n">
@@ -89,6 +91,10 @@
                             <div class="o_fw_hero_s">
                                 <b t-out="d.kpi.works"/> works finished
                                 <t t-if="d.person"> · <t t-out="d.person.id === d.me.id ? 'by you' : d.person.name"/></t>
+                            </div>
+                            <div t-if="d.kpi.steps > d.kpi.works" class="o_fw_hero_steps"
+                                 title="A work is a job, counted once. Its steps are listed beside this.">
+                                in <b t-out="d.kpi.steps"/> steps
                             </div>
                             <t t-set="dl" t-value="this.delta"/>
                             <div t-if="dl" class="o_fw_delta" t-attf-class="o_fw_delta_{{ dl.way }}">
@@ -131,7 +137,7 @@
                                                    o_fw_bar_today: day.today, o_fw_bar_off: day.off,
                                                    o_fw_bar_none: !day.units }"
                                     t-att-disabled="day.future"
-                                    t-attf-title="{{ day.dom }}: {{ day.units }} units, {{ day.works }} works"
+                                    t-attf-title="{{ day.dom }}: {{ day.units }} units, {{ day.works }} works, {{ day.steps }} steps"
                                     t-on-click="() => this.pickDay(day.day)">
                                 <span class="o_fw_bar_v" t-out="day.units or ''"/>
                                 <span class="o_fw_bar_col">
@@ -185,7 +191,7 @@
                             <span class="o_fw_av" t-attf-style="--av-hue: {{ this.hueOf(p.id) }}"
                                   t-out="this.initials(p.name)"/>
                             <span class="o_fw_row_n" t-out="p.name"/>
-                            <span class="o_fw_row_v"><b t-out="p.units"/> units · <t t-out="p.works"/></span>
+                            <span class="o_fw_row_v" t-att-title="this.stepsTitle(p)"><b t-out="p.units"/> units · <t t-out="p.works"/> works</span>
                             <span class="o_fw_row_bar"><span t-attf-style="width: {{ this.peopleShare(p) }}%"/></span>
                         </button>
                         <button t-if="d.people.length > this.people.length or this.state.allPeople"
@@ -208,7 +214,7 @@
                                 t-on-click="() => this.pickCateg(c.id)">
                             <span class="o_fw_row_dot"/>
                             <span class="o_fw_row_n" t-out="c.name"/>
-                            <span class="o_fw_row_v"><b t-out="c.units"/> units · <t t-out="c.works"/></span>
+                            <span class="o_fw_row_v" t-att-title="this.stepsTitle(c)"><b t-out="c.units"/> units · <t t-out="c.works"/> works</span>
                             <span class="o_fw_row_bar"><span t-attf-style="width: {{ this.share(c) }}%"/></span>
                         </button>
                         <button t-if="d.categories.length > this.categories.length or this.state.allCategs"
@@ -225,17 +231,18 @@
                              t-attf-style="--row-hue: {{ this.hueOf(b.id) }}">
                             <span class="o_fw_row_dot"/>
                             <span class="o_fw_row_n" t-out="b.name"/>
-                            <span class="o_fw_row_v"><b t-out="b.units"/> units · <t t-out="b.works"/></span>
+                            <span class="o_fw_row_v" t-att-title="this.stepsTitle(b)"><b t-out="b.units"/> units · <t t-out="b.works"/> works</span>
                             <span class="o_fw_row_bar"><span t-attf-style="width: {{ this.share(b) }}%"/></span>
                         </div>
                     </section>
                 </div>
 
-                <!-- THE WORKS THEMSELVES. A tap opens the one finished step. -->
+                <!-- THE STEPS THEMSELVES, every one of a work: what the figures
+                     were counted from. A tap opens the one finished step. -->
                 <section class="o_fw_main">
                     <header class="o_fw_main_h">
                         <span class="o_fw_main_t">
-                            Works<span class="o_fw_main_n" t-out="d.row_total"/>
+                            Finished steps<span class="o_fw_main_n" t-out="d.row_total"/>
                         </span>
                         <span class="o_fw_find">
                             <i class="fa fa-search" aria-hidden="true"/>
@@ -253,12 +260,12 @@
                         <div class="o_fw_none_s">A step shows here once it is handed on at the Station Board.</div>
                     </div>
                     <div t-elif="!this.rows.length" class="o_fw_none">
-                        <div class="o_fw_none_t">None of these works match “<t t-out="this.state.query"/>”.</div>
+                        <div class="o_fw_none_t">None of these match “<t t-out="this.state.query"/>”.</div>
                     </div>
                     <t t-foreach="this.groups" t-as="g" t-key="g.day">
                         <div t-if="d.span !== 'day'" class="o_fw_dayhead">
                             <span t-out="g.label"/>
-                            <span class="o_fw_dayhead_v"><t t-out="g.units"/> units · <t t-out="g.rows.length"/> works</span>
+                            <span class="o_fw_dayhead_v"><t t-out="g.units"/> units · <t t-out="g.works"/> works</span>
                         </div>
                         <button t-foreach="g.rows" t-as="r" t-key="r.id" class="o_fw_work"
                                 t-attf-style="--row-hue: {{ this.hueOf(r.categ_id) }}"

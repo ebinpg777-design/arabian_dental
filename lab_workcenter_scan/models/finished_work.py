@@ -13,11 +13,26 @@ job's product is what the case was sold as, so it is what the lab counts work
 by. (client, 2026-12-14: "technicians can able to see the list of finished
 works of each technicians. also able to categorise it based on the category of
 product")
+
+WHAT IS COUNTED. A row is a step, but a WORK is a job: somebody who scans, designs
+and prints the same crown has finished one work that day, not three, and its
+units are theirs once, not three times. So the rows carry `steps` (always 1) and
+`works` / `units`, which are the job's on the first step a person finishes of it
+in a day and 0 on their later steps of it that day - summed under a technician,
+on the screen or in a sheet the list was exported to, they count works.
+
+Every TOTAL counts the same way for whatever it is a total of - one person, a
+bench, a category, the whole lab: each job once a day (`_read_group_select`).
+So the day screen, the groups of the list and the pivot all say one number, and
+a bench is not left without the units of a job whose first step was at another.
+(client, 2026-12-30: "Finished count is wrong" - the units of one job were being
+added once for every step of it the same person had finished.)
 """
 import calendar
 from datetime import timedelta
 
 from odoo import _, api, fields, models, tools
+from odoo.tools import SQL
 
 # The step a row stands for is `id // ROW_ID_STEP`, the person `id % ROW_ID_STEP`:
 # a stable id, so a row opened from the list is the row that was clicked.
@@ -58,10 +73,20 @@ class LabFinishedWork(models.Model):
     company_id = fields.Many2one('res.company', 'Company', readonly=True)
     units = fields.Float(
         'Units', readonly=True, aggregator='sum', digits=(16, 0),
-        help="The job's quantity: the units of the case this step was part of.")
+        help="The job's units, counted once in a person's day: on the first step "
+             "they finish of the job that day, and 0 on their later steps of it. "
+             "Summed under a technician, it is the units they finished.")
     works = fields.Integer(
         'Works', readonly=True, aggregator='sum',
-        help="Always 1: summed, it counts the finished works in any grouping.")
+        help="1 on the first step a person finishes of a job in a day, 0 on their "
+             "later steps of it that day: summed under a technician, it counts "
+             "the works they finished, not the steps.")
+    steps = fields.Integer(
+        'Steps', readonly=True, aggregator='sum',
+        help="Always 1: summed, it counts the finished steps.")
+    job_units = fields.Float(
+        'Job Units', readonly=True, aggregator=None, digits=(16, 0),
+        help="The job's quantity: the units of the case this step was part of.")
     # What a bench recognises a job by, beside the patient: read on the form.
     shade = fields.Char('Shade', readonly=True)
     taken_at = fields.Datetime(
@@ -91,6 +116,24 @@ class LabFinishedWork(models.Model):
 
     def init(self):
         tools.drop_view_if_exists(self.env.cr, self._table)
+        # "This person has already finished a step of this job on this lab day":
+        # such a row adds no work and no units of its own. Written in the select
+        # list, not as a join or a window, so it costs nothing where the columns
+        # are not read and every filter still reaches the work orders.
+        lab_day = """({stamp} AT TIME ZONE 'UTC' AT TIME ZONE
+                        COALESCE(NULLIF(cp.tz, ''), 'Asia/Kolkata'))::date"""
+        later_step = f"""EXISTS (
+                        SELECT 1 FROM mrp_workorder w2
+                         WHERE w2.production_id = wo.production_id
+                           AND w2.handed_over_at IS NOT NULL
+                           AND (w2.handed_over_at, w2.id) < (wo.handed_over_at, wo.id)
+                           AND {lab_day.format(stamp='w2.handed_over_at')}
+                               = {lab_day.format(stamp='wo.handed_over_at')}
+                           AND (w2.bench_user_id = p.person
+                                OR w2.finisher_user_id = p.person
+                                OR EXISTS (SELECT 1 FROM mrp_workorder_bench_helper_rel h2
+                                            WHERE h2.workorder_id = w2.id
+                                              AND h2.user_id = p.person)))"""
         self.env.cr.execute(f"""
             CREATE OR REPLACE VIEW {self._table} AS (
                 SELECT
@@ -108,8 +151,11 @@ class LabFinishedWork(models.Model):
                     so.partner_id                              AS partner_id,
                     so.patient                                 AS patient,
                     mo.company_id                              AS company_id,
-                    mo.product_qty                             AS units,
-                    1                                          AS works,
+                    CASE WHEN {later_step} THEN 0 ELSE mo.product_qty END
+                                                               AS units,
+                    CASE WHEN {later_step} THEN 0 ELSE 1 END   AS works,
+                    1                                          AS steps,
+                    mo.product_qty                             AS job_units,
                     NULLIF(TRIM(mo.color_scheme), '')          AS shade,
                     wo.accepted_at                             AS taken_at,
                     wo.handed_over_at                          AS finished_at,
@@ -192,23 +238,18 @@ class LabFinishedWork(models.Model):
         domain = period + whose
 
         def total(dom):
-            works, units = self._read_group(
-                dom, aggregates=['works:sum', 'units:sum'])[0]
-            return {'works': works or 0, 'units': int(units or 0)}
+            return self._board_figures(dom).get(False) or {'works': 0, 'units': 0, 'steps': 0}
 
         kpi = total(domain)
         before, than = self._board_before(start, end, span, today, whose)
         kpi['before'] = dict(total(before + whose), label=than)
 
         def split(field, limit=None):
-            rows = [
-                {'id': record.id, 'name': record.sudo().display_name or '',
-                 'works': works or 0, 'units': int(units or 0)}
-                for record, works, units in self._read_group(
-                    domain, groupby=[field],
-                    aggregates=['works:sum', 'units:sum'])
-                if record
-            ]
+            figures = self._board_figures(domain, field)
+            figures.pop(False, None)
+            records = self.env[self._fields[field].comodel_name].sudo().browse(list(figures))
+            rows = [dict(figures[record.id], id=record.id, name=record.display_name or '')
+                    for record in records.exists()]
             rows.sort(key=lambda r: (-r['units'], -r['works'], r['name']))
             return rows[:limit] if limit else rows
 
@@ -244,6 +285,62 @@ class LabFinishedWork(models.Model):
             data['month'] = self._board_month(day, today, person)
         return data
 
+    # ------------------------------------------------------------------
+    # WHAT A TOTAL IS. Every sum of works and units - a group of the list, a
+    # cell of the pivot, a figure of the day screen - comes through here.
+    # ------------------------------------------------------------------
+    def _read_group_select(self, table, aggregate_spec):
+        """In any group a job counts once a day, whatever the rows are grouped by.
+
+        A plain SUM of the rows is only right under one technician: the rows
+        carry a job's work on the first step THAT PERSON finished of it. Grouped
+        by bench it would give the bench of that first step the whole job and
+        the next bench nothing; with no grouping it would count a crown once for
+        every hand it passed. So the two totals are counted from the jobs
+        themselves: under a technician that is the same number the rows add up
+        to, and anywhere else it is the right one.
+        """
+        if aggregate_spec == 'works:sum':
+            return SQL("COUNT(DISTINCT (%s, %s))", table.production_id, table.finished_on)
+        if aggregate_spec == 'units:sum':
+            # one entry per job and day (a later one of the same key replaces
+            # the earlier, and they are the same units), then added up
+            return SQL(
+                """(SELECT COALESCE(SUM(job.value::numeric), 0)
+                      FROM jsonb_each_text(jsonb_object_agg(
+                               %s::text || '/' || %s::text, %s)) AS job)""",
+                table.production_id, table.finished_on, table.job_units)
+        return super()._read_group_select(table, aggregate_spec)
+
+    @api.model
+    def _board_figures(self, domain, groupby=None):
+        """Works, units and steps among the rows of `domain`, read as the viewer.
+
+        -> {group value (False when not grouped): {'works', 'units', 'steps'}}
+
+        A WORK is a job on a day, counted once in whatever is being read: once
+        for a technician however many steps of it they finished that day, once
+        for a bench, once for the lab however many people it passed. Its units
+        are added once with it. So a technician's figures are their own works,
+        and the lab's are fewer than its technicians' added up - a crown that
+        went through four hands is one crown. A week or a month adds its days.
+
+        The STEPS are the rows: a step under every name on it, as the list
+        under the figures shows them, so the two counts on the screen agree.
+        """
+        aggregates = ['works:sum', 'units:sum', 'steps:sum']
+        if not groupby:
+            [(works, units, steps)] = self._read_group(domain, [], aggregates)
+            if not steps:
+                return {}
+            return {False: {'works': works, 'units': int(units or 0), 'steps': steps}}
+        spec = '%s:day' % groupby if self._fields[groupby].type == 'date' else groupby
+        return {
+            (group.id if isinstance(group, models.BaseModel) else group) or False:
+                {'works': works, 'units': int(units or 0), 'steps': steps or 0}
+            for group, works, units, steps in self._read_group(domain, [spec], aggregates)
+        }
+
     @api.model
     def _board_team(self):
         """A bench user's team: everybody posted at the benches they lead - or, for
@@ -265,7 +362,7 @@ class LabFinishedWork(models.Model):
         a lead looking for a technician who is missing from the list could not tell
         "nothing finished yet" from "not on my team". (client, 2026-12-17)"""
         listed = {row['id'] for row in rows}
-        rest = [{'id': u.id, 'name': u.name or '', 'works': 0, 'units': 0}
+        rest = [{'id': u.id, 'name': u.name or '', 'works': 0, 'units': 0, 'steps': 0}
                 for u in self._board_team() if u.id not in listed]
         rest.sort(key=lambda r: r['name'])
         return rows + rest
@@ -355,23 +452,20 @@ class LabFinishedWork(models.Model):
             first = last - timedelta(days=BOARD_STRIP_DAYS - 1)
         else:
             first, last = start, end
-        done = {
-            when: (works or 0, int(units or 0))
-            for when, works, units in self._read_group(
-                [('finished_on', '>=', first), ('finished_on', '<=', last)] + whose,
-                groupby=['finished_on:day'],
-                aggregates=['works:sum', 'units:sum'])
-        }
+        done = self._board_figures(
+            [('finished_on', '>=', first), ('finished_on', '<=', last)] + whose, 'finished_on')
         strip = []
         for offset in range((last - first).days + 1):
             when = first + timedelta(days=offset)
-            works, units = done.get(when, (0, 0))
+            day_done = done.get(when) or {'works': 0, 'units': 0, 'steps': 0}
+            works, units = day_done['works'], day_done['units']
             strip.append({
                 'day': fields.Date.to_string(when),
                 'dow': when.strftime('%a')[:1],
                 'dom': when.day,
                 'works': works,
                 'units': units,
+                'steps': day_done['steps'],
                 'today': when == today,
                 'picked': start <= when <= end,
                 'future': when > today,
@@ -396,9 +490,12 @@ class LabFinishedWork(models.Model):
             'categ_id': work.categ_id.id,
             'operation': work.operation or '',
             'bench': work.workcenter_id.name or '',
-            'units': int(work.units or 0),
+            # the job's own units: what the chip on the row says, on every step of it
+            'units': int(work.job_units or 0),
             'order': work.sale_id.name or '',
             'job': work.production_id.name or '',
+            # what the day headers of a week count a work by: the job, once
+            'job_id': work.production_id.id,
             'clinic': work.partner_id.name or '',
             'shade': work.shade or '',
             'arch': dict(self._fields['arch'].selection).get(work.arch, '') if work.arch else '',
@@ -432,12 +529,11 @@ class LabFinishedWork(models.Model):
         """One person's month so far: the total, the average day, the best day."""
         start, end = self._board_span(day, 'month')
         days = [
-            (when, works or 0, int(units or 0))
-            for when, works, units in self._read_group(
+            (when, done['works'], done['units'])
+            for when, done in self._board_figures(
                 [('finished_on', '>=', start), ('finished_on', '<=', end),
-                 ('technician_id', '=', person.id)],
-                groupby=['finished_on:day'],
-                aggregates=['works:sum', 'units:sum'])
+                 ('technician_id', '=', person.id)], 'finished_on').items()
+            if when
         ]
         if not days:
             return False

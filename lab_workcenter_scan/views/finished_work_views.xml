@@ -22,12 +22,19 @@
                 <field name="workcenter_id" optional="show"/>
                 <field name="arch" optional="hide"/>
                 <field name="shade" optional="hide"/>
+                <!-- The job's units and the work itself are on the first step a
+                     person finished of the job that day, and 0 on their later
+                     steps of it: added up under a technician they are what that
+                     person finished. A group's total counts each job once a day
+                     whatever it is grouped by (the model's _read_group_select). -->
                 <field name="units" sum="Units" optional="show"/>
+                <field name="works" sum="Works" optional="show"/>
+                <field name="job_units" optional="hide"/>
                 <field name="sale_id" optional="show"/>
                 <field name="patient" optional="show"/>
                 <field name="partner_id" optional="hide"/>
                 <field name="production_id" optional="hide"/>
-                <field name="works" sum="Works" optional="hide"/>
+                <field name="steps" sum="Steps" optional="hide"/>
             </list>
         </field>
     </record>
@@ -68,7 +75,7 @@
                         <group string="Product" colspan="2">
                             <field name="categ_id"/>
                             <field name="product_id"/>
-                            <field name="units"/>
+                            <field name="job_units" string="Units"/>
                             <field name="shade" invisible="not shade"/>
                         </group>
                         <group string="Case">
@@ -98,8 +105,10 @@
     <!-- Each technician, and under them each category, with the works and
          units as numbers. Rows only: the action's Technician > Category
          grouping becomes the rows here too, and a category column on top of
-         it said every figure twice. `works`, not the record count: Odoo 20
-         refuses `__count` in a pivot arch. -->
+         it said every figure twice. `works` are jobs, each once a day in
+         whatever cell it falls in, so the total row is the lab's own count and
+         less than its technicians added up; `steps` are the records (Odoo 20
+         refuses `__count` in a pivot arch). -->
     <record id="view_finished_work_pivot" model="ir.ui.view">
         <field name="name">lab.finished.work.pivot</field>
         <field name="model">lab.finished.work</field>
@@ -109,6 +118,7 @@
                 <field name="categ_id" type="row"/>
                 <field name="works" type="measure"/>
                 <field name="units" type="measure"/>
+                <field name="steps" type="measure"/>
             </pivot>
         </field>
     </record>

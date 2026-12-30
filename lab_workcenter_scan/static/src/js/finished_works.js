@@ -226,6 +226,14 @@ export class LabFinishedWorks extends Component {
         return Math.max(2, Math.round((row.units * 100) / total));
     }
 
+    /** What a row's works were counted from, for who wonders: said on hover. */
+    stepsTitle(row) {
+        if (!row.steps || row.steps <= row.works) {
+            return "";
+        }
+        return _t("%(works)s works in %(steps)s steps", { works: row.works, steps: row.steps });
+    }
+
     /** Against the busiest person, so the first bar is full. */
     peopleShare(row) {
         const top = Math.max(1, ...this.state.data.people.map((p) => p.units));
@@ -286,17 +294,25 @@ export class LabFinishedWorks extends Component {
         );
     }
 
-    /** The works under the day they were finished on, newest day first. */
+    /**
+     * The steps under the day they were finished on, newest day first. A day's
+     * figures count a job once, the way the numbers above do: three steps of
+     * one crown are one work and its units once.
+     */
     get groups() {
         const groups = [];
         let last = null;
         for (const row of this.rows) {
             if (!last || last.day !== row.day) {
-                last = { day: row.day, label: row.day_label, rows: [], units: 0 };
+                last = { day: row.day, label: row.day_label, rows: [], units: 0, works: 0, jobs: new Set() };
                 groups.push(last);
             }
             last.rows.push(row);
-            last.units += row.units;
+            if (!last.jobs.has(row.job_id)) {
+                last.jobs.add(row.job_id);
+                last.works += 1;
+                last.units += row.units;
+            }
         }
         return groups;
     }
