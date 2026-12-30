@@ -2,7 +2,10 @@
 <templates xml:space="preserve">
 
 <t t-name="lab_order_control.OrderConfirmDesk">
-    <div class="o_lab_ocd o_action">
+    <!-- `o_action_delegate_scroll`: the webclient locks a client action's own
+         scrolling on a desktop, so the page scrolls in the box inside it. -->
+    <div class="o_lab_ocd o_action o_action_delegate_scroll">
+      <div class="o_lab_ocd_scroll">
         <div class="o_lab_ocd_wrap">
 
             <!-- ── the work: find one order, confirm it ── -->
@@ -175,6 +178,7 @@
                 </div>
             </aside>
         </div>
+      </div>
     </div>
 </t>
 

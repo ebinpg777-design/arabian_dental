@@ -9,11 +9,21 @@ $ocd-amber: #b45309;
 $ocd-red: #dc2626;
 $ocd-blue: #2563eb;
 
+// The webclient locks a client action's own box on a desktop (overflow hidden, no
+// scrollbar), so a long order could not be scrolled down to its Confirm button
+// while the list beside it, which has a box of its own, scrolled happily. The
+// action therefore never scrolls: a full-width box inside it does, so the wheel
+// works over the margins as well. (client, 2026-12-30)
 .o_lab_ocd {
     height: 100%;
-    overflow-y: auto;           // a client action scrolls itself
+    display: flex; flex-direction: column;
+    overflow: hidden;
     background: $ocd-bg;
     color: $ocd-ink;
+}
+.o_lab_ocd_scroll {
+    flex: 1 1 auto; min-height: 0; width: 100%;
+    overflow-y: auto;
 }
 .o_lab_ocd_wrap {
     // the action is a flex column: without a width the page took the width of its
