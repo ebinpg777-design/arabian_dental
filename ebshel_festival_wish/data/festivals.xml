@@ -75,7 +75,7 @@
     </record>
     <record id="festival_muharram" model="ebshel.festival.wish">
         <field name="name">Muharram</field>
-        <field name="date">2027-06-16</field>
+        <field name="date">2027-06-15</field>
         <field name="quiet" eval="True"/>
         <field name="wish">Peace be with you this Muharram. Wishing you and your family a day of calm and reflection.</field>
     </record>
@@ -113,7 +113,7 @@
     </record>
     <record id="festival_diwali" model="ebshel.festival.wish">
         <field name="name">Diwali</field>
-        <field name="date">2027-10-29</field>
+        <field name="date">2027-10-28</field>
         <field name="wish">Happy Diwali! May your home glow with light and your days sparkle with joy.</field>
     </record>
     <record id="festival_kerala_piravi" model="ebshel.festival.wish">

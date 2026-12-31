@@ -2,24 +2,36 @@
 <templates xml:space="preserve">
 
 <t t-name="ebshel_festival_wish.FestivalWishes">
-    <div t-foreach="this.state.wishes" t-as="w" t-key="w.id" class="o_hw_card" t-att-class="{ o_hw_quiet: w.quiet }">
-        <div t-if="!w.quiet" class="o_hw_confetti" aria-hidden="true"><i t-foreach="this.pieces" t-as="p" t-key="p"/></div>
-        <span t-if="this.props.photo" class="o_hw_photo">
-            <img t-if="w.photo" t-att-src="w.photo" alt=""/>
-            <i t-else="" class="fa fa-star" aria-hidden="true"/>
-        </span>
-        <div class="o_hw_words">
-            <div class="o_hw_day">Dear <t t-out="w.to"/>,</div>
-            <div class="o_hw_headline" t-attf-class="o_hw_hand_{{ w.quiet ? 4 : this.hand }}" t-out="w.headline"/>
-            <div t-if="w.message" class="o_hw_wish" t-out="w.message"/>
-            <div class="o_hw_sender" t-out="w.sender"/>
+    <div t-if="this.state.wishes.length" class="o_hw_corner">
+        <div t-if="this.state.open" class="o_hw_open" role="status">
+            <button type="button" class="o_hw_away" title="Hide for today" aria-label="Hide for today" data-available-offline="" t-on-click="() => this.putAway()">
+                <i class="fa fa-times" aria-hidden="true"/>
+            </button>
+            <div t-foreach="this.state.wishes" t-as="w" t-key="w.id" class="o_hw_card" t-on-click="() => this.toggle()" t-att-class="{ o_hw_quiet: w.quiet }">
+                <div t-if="!w.quiet" class="o_hw_confetti" aria-hidden="true"><i t-foreach="this.pieces" t-as="p" t-key="p"/></div>
+                <span t-if="this.props.photo" class="o_hw_photo">
+                    <img t-if="w.photo" t-att-src="w.photo" alt=""/>
+                    <i t-else="" class="fa fa-star" aria-hidden="true"/>
+                </span>
+                <div class="o_hw_words">
+                    <div class="o_hw_day">Dear <t t-out="w.to"/>,</div>
+                    <div class="o_hw_headline" t-attf-class="o_hw_hand_{{ w.quiet ? 4 : this.hand }}" t-out="w.headline"/>
+                    <div t-if="w.message" class="o_hw_wish" t-out="w.message"/>
+                    <div class="o_hw_sender" t-out="w.sender"/>
+                </div>
+            </div>
         </div>
+        <button t-else="" type="button" class="o_hw_badge" t-att-class="{ o_hw_quiet: this.state.wishes[0].quiet }" data-available-offline=""
+                t-att-title="this.state.wishes[0].headline" t-att-aria-label="this.state.wishes[0].headline" t-on-click="() => this.toggle()">
+            <img t-if="this.props.photo and this.state.wishes[0].photo" t-att-src="this.state.wishes[0].photo" alt=""/>
+            <i t-else="" class="fa fa-star" aria-hidden="true"/>
+        </button>
     </div>
 </t>
 
 <t t-inherit="ebshel_backend_theme.HomeMenu" t-inherit-mode="extension">
-    <xpath expr="//div[hasclass('o_home_greeting')]" position="after">
-        <div class="o_hw_home"><FestivalWishes/></div>
+    <xpath expr="//div[hasclass('o_home_menu')]" position="inside">
+        <FestivalWishes/>
     </xpath>
 </t>
 

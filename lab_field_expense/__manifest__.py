@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 {
     'name': 'Lab Field Expenses',
-    'version': '20.0.1.0.0',
+    'version': '20.0.1.1.0',
     'summary': "An expense from My Day in three taps: what it was, how much, a photo of the bill",
     'description': """
 The field executives' expenses, on the screen they already work from
@@ -16,6 +16,11 @@ expenses ... utmost user friendly and easiness of adding expenses").
 * **My list**: what was entered, day by day, and where each stands. Until the night an
   expense can be changed or removed; then it goes to the office by itself.
 
+* **My Report**: the collection and expense sheet, one line a day - cash, cheque,
+  transfer, kilometres and what they pay, food, other - to read and to print. The
+  executive says for each day whether the kilometres are the Travel's or the GPS's;
+  the Travel claim follows, until it is approved.
+
 Everything lands in Odoo's own Expenses, through its own rules, and is approved on the
 Expense Desk like anybody else's. Kilometres stay where they are: on the Travel claim.
 
@@ -27,6 +32,8 @@ Which buttons there are: Expenses, Configuration, Categories - "On the field she
     'license': 'OPL-1',
     'depends': ['lab_fieldwork', 'ebshel_hr_expense'],
     'data': [
+        'report/field_sheet_report.xml',
+        'views/field_sheet_views.xml',
         'data/categories.xml',
         'data/cron.xml',
         'views/category_views.xml',
@@ -39,6 +46,9 @@ Which buttons there are: Expenses, Configuration, Categories - "On the field she
             'lab_field_expense/static/src/xml/field_expense.xml',
             'lab_field_expense/static/src/js/my_day_expense.js',
             'lab_field_expense/static/src/xml/my_day_expense.xml',
+            'lab_field_expense/static/src/scss/field_sheet.scss',
+            'lab_field_expense/static/src/js/field_sheet.js',
+            'lab_field_expense/static/src/xml/field_sheet.xml',
         ],
     },
     'post_init_hook': '_post_init',

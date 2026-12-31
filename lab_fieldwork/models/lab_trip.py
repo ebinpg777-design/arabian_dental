@@ -40,10 +40,16 @@ class LabTrip(models.Model):
     photo_start = fields.Image('Start Photo', max_width=1024, max_height=1024)
     photo_end = fields.Image('End Photo', max_width=1024, max_height=1024)
 
-    distance = fields.Float('Distance (km)', compute='_compute_amount', store=True)
+    distance = fields.Float('Distance (km)', compute='_compute_distance', store=True)
     rate = fields.Float('Rate / km', compute='_compute_rate', store=True, readonly=False)
     amount = fields.Monetary('Claim', compute='_compute_amount', store=True,
                              currency_field='currency_id')
+    # Which kilometres the day is paid on: the executive's own choice, until the claim
+    # is approved. Both figures stay on the record for the approver. (client, 2026-12-31)
+    km_source = fields.Selection(
+        [('travel', 'Travel (odometer)'), ('gps', 'GPS (phone)')], string='Paid On',
+        default='travel', required=True, tracking=True, copy=False)
+    claim_km = fields.Float('Paid Distance (km)', compute='_compute_amount', store=True)
     note = fields.Text('Remarks')
     # The day's distance as the phone's trail measured it, beside the odometer claim
     # (the live layer, 2026-10-19). A claim of 48 km on a trail of 31 km is a question
@@ -99,11 +105,24 @@ class LabTrip(models.Model):
         for trip in self:
             trip.rate = rates.get(trip.vehicle, 0.0)
 
-    @api.depends('odo_start', 'odo_end', 'rate')
-    def _compute_amount(self):
+    @api.depends('odo_start', 'odo_end')
+    def _compute_distance(self):
         for trip in self:
             trip.distance = max(0.0, (trip.odo_end or 0.0) - (trip.odo_start or 0.0))
-            trip.amount = trip.distance * (trip.rate or 0.0)
+
+    # Apart from the distance: the trail is measured again whenever that moves, and
+    # choosing what to be paid on must not touch either measurement.
+    @api.depends('distance', 'rate', 'km_source', 'gps_km')
+    def _compute_amount(self):
+        for trip in self:
+            if trip.km_source != 'gps':
+                trip.claim_km = trip.distance
+            elif trip.state == 'approved':
+                # the trail is read again long after the day; what was signed stays
+                trip.claim_km = trip.claim_km
+            else:
+                trip.claim_km = trip.gps_km
+            trip.amount = trip.claim_km * (trip.rate or 0.0)
 
     @api.depends('user_id', 'date', 'state', 'distance')
     def _compute_gps_km(self):

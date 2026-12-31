@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="action_field_sheet" model="ir.actions.client">
+        <field name="name">Collection and Expense Report</field>
+        <field name="tag">lab_field_sheet</field>
+    </record>
+    <menuitem id="menu_field_sheet_my" name="My Report" parent="lab_fieldwork.menu_fieldwork_root"
+              sequence="48" action="action_field_sheet" groups="lab_fieldwork.group_fieldwork_executive"/>
+    <menuitem id="menu_field_sheet_ops" name="Collection and Expense Report" parent="lab_fieldwork.menu_fw_ops"
+              sequence="40" action="action_field_sheet" groups="lab_fieldwork.group_fieldwork_manager"/>
+</odoo>

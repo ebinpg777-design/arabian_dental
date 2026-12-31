@@ -1,0 +1,84 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="paperformat_field_sheet" model="report.paperformat">
+        <field name="name">Collection and Expense Report</field>
+        <field name="format">A4</field>
+        <field name="orientation">Portrait</field>
+        <field name="margin_top">9</field>
+        <field name="margin_bottom">9</field>
+        <field name="margin_left">9</field>
+        <field name="margin_right">9</field>
+        <field name="header_spacing">0</field>
+        <field name="dpi">90</field>
+    </record>
+    <record id="report_field_sheet" model="ir.actions.report">
+        <field name="name">Collection and Expense Report</field>
+        <field name="model">lab.field.sheet</field>
+        <field name="report_type">qweb-pdf</field>
+        <field name="report_name">lab_field_expense.field_sheet</field>
+        <field name="paperformat_id" ref="paperformat_field_sheet"/>
+    </record>
+
+    <!-- The executives' paper sheet, printed: same columns, a half month to a table. -->
+    <template id="field_sheet">
+        <t t-call="web.html_container">
+            <t t-call="web.basic_layout">
+                <div class="page">
+                    <style>
+                        .fs_t { width: 100%; border-collapse: collapse; margin-bottom: 14px; font-size: 11px; }
+                        .fs_t th, .fs_t td { border: 1px solid #333; padding: 2px 5px; }
+                        .fs_t th { text-align: center; vertical-align: middle; font-size: 10px; background: #eee; }
+                        .fs_t td.n { text-align: right; white-space: nowrap; }
+                        .fs_t tr.s td { background: #f5f5f5; }
+                        .fs_t tr.t td { font-weight: bold; border-top: 2px solid #000; }
+                        .fs_t tr { page-break-inside: avoid; }
+                        .fs_h, .fs_h td, .fs_h tr { border: 0 !important; }
+                        .fs_src { font-size: 8px; color: #444; }
+                    </style>
+                    <table class="fs_h" style="width:100%; margin-bottom:8px;"><tr>
+                        <td><div style="font-size:20px; font-weight:bold;" t-out="company.name"/>
+                            <div style="font-size:12px;">Collection and Expense Report</div></td>
+                        <td style="text-align:right;"><div style="font-size:16px; font-weight:bold;" t-out="person.name"/>
+                            <div style="font-size:12px;"><t t-out="day(first)"/> to <t t-out="day(last)"/></div></td>
+                    </tr></table>
+                    <table t-foreach="parts" t-as="part" class="fs_t">
+                        <tbody>
+                            <tr><th rowspan="2" style="width:13%">DATE</th><th colspan="3">TOTAL COLLECTION</th>
+                                <th rowspan="2">TOTAL RUN / KM</th><th rowspan="2">KM EXPENSE</th><th rowspan="2">FOOD EXPENSE</th>
+                                <th rowspan="2">OTHER EXPENSE</th><th rowspan="2">TOTAL EXPENSE</th></tr>
+                            <tr><th style="width:11%">CASH</th><th style="width:11%">CHEQUE</th><th style="width:11%">TRANSFER</th></tr>
+                            <tr t-foreach="part['rows']" t-as="row" t-att-class="'s' if row['date'].weekday() == 6 else ''">
+                                <td style="white-space:nowrap;"><t t-out="day(row['date'])"/> <span class="fs_src" t-out="weekday(row['date'])"/></td>
+                                <td class="n" t-out="money(row['cash'])"/>
+                                <td class="n" t-out="money(row['cheque'])"/>
+                                <td class="n" t-out="money(row['transfer'])"/>
+                                <td class="n"><t t-if="row['km']"><span class="fs_src" t-out="'GPS' if row['source'] == 'gps' else 'Travel'"/> <t t-out="km(row['km'])"/></t></td>
+                                <td class="n" t-out="money(row['km_expense'])"/>
+                                <td class="n" t-out="money(row['food'])"/>
+                                <td class="n" t-out="money(row['other'])"/>
+                                <td class="n" t-out="money(row['expense'])"/>
+                            </tr>
+                            <tr class="t">
+                                <td>TOTAL</td>
+                                <td class="n" t-out="money(part['totals']['cash'])"/>
+                                <td class="n" t-out="money(part['totals']['cheque'])"/>
+                                <td class="n" t-out="money(part['totals']['transfer'])"/>
+                                <td class="n" t-out="km(part['totals']['km'])"/>
+                                <td class="n" t-out="money(part['totals']['km_expense'])"/>
+                                <td class="n" t-out="money(part['totals']['food'])"/>
+                                <td class="n" t-out="money(part['totals']['other'])"/>
+                                <td class="n" t-out="money(part['totals']['expense'])"/>
+                            </tr>
+                        </tbody>
+                    </table>
+                    <table class="fs_h" style="width:100%; font-size:14px; font-weight:bold; page-break-inside:avoid;"><tr>
+                        <td>Total collection: <t t-out="company.currency_id.symbol"/> <t t-out="money(totals['collected']) or '0'"/></td>
+                        <td style="text-align:right;">Total expense: <t t-out="company.currency_id.symbol"/> <t t-out="money(totals['expense']) or '0'"/></td>
+                    </tr><tr style="font-size:11px; font-weight:normal;">
+                        <td style="padding-top:34px;">Executive</td><td style="padding-top:34px; text-align:right;">Office</td>
+                    </tr></table>
+                </div>
+            </t>
+        </t>
+    </template>
+</odoo>

@@ -1,0 +1,66 @@
+// The collection and expense sheet. Colours as the rest of the field screens.
+$fs-act: #6f3a40;
+$fs-line: #dfe3e8;
+$fs-muted: #5b6470;
+
+.o_fw_day .o_fw_sec_grid > .o_fw_qa_sheet { order: 2; .fa { color: #1b7f4d; } }
+
+.o_fs { height: 100%; overflow-y: auto; background: #f8f9fb; color: #1f2937; }
+.o_fs_in { max-width: 72rem; margin: 0 auto; padding: .75rem .75rem 5rem; }
+:where(.o_fs) button { font: inherit; color: inherit; }
+.o_fs button:disabled { opacity: .6; }
+.o_fs_top {
+    display: flex; align-items: center; gap: .6rem; margin-bottom: .75rem;
+    h2 { margin: 0; font-size: 1.15rem; font-weight: 700; }
+}
+.o_fs_title { flex: 1 1 auto; min-width: 0; > span { color: $fs-muted; font-size: .85rem; } .form-select { max-width: 18rem; margin-top: .2rem; } }
+.o_fs .o_fs_back { flex: 0 0 auto; width: 44px; height: 44px; border: 1px solid $fs-line; border-radius: .75rem; background: #fff; }
+.o_fs .o_fs_print {
+    flex: 0 0 auto; min-height: 44px; padding: 0 1rem; border: 0; border-radius: .75rem; color: #fff; font-weight: 700;
+    background: linear-gradient(180deg, #9a5057 0%, #704047 50%, #4b3d43 100%);
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, .35), 0 3px 0 #30272b;
+    &:active { transform: translateY(3px); box-shadow: none; }
+}
+.o_fs_periods {
+    display: flex; flex-wrap: wrap; gap: .4rem; margin-bottom: .6rem;
+    button { min-height: 40px; padding: .3rem .8rem; border: 1px solid $fs-line; border-radius: 1.25rem; background: #fff; font-size: .875rem; font-weight: 600; }
+}
+.o_fs .o_fs_on, .o_fs .o_fs_on:disabled { border-color: $fs-act; background: $fs-act; color: #fff; }
+.o_fs_dates {
+    display: flex; flex-wrap: wrap; gap: .6rem; margin-bottom: .75rem; font-size: .85rem; color: $fs-muted;
+    input { min-height: 40px; padding: 0 .5rem; border: 1px solid $fs-line; border-radius: .6rem; background: #fff; color: #1f2937; }
+}
+.o_fs_totals { display: grid; grid-template-columns: repeat(auto-fit, minmax(17rem, 1fr)); gap: .6rem; margin-bottom: .75rem; }
+.o_fs_total {
+    display: grid; grid-template-columns: 1fr auto; align-items: baseline; gap: .1rem .5rem; padding: .7rem .9rem;
+    border: 1px solid $fs-line; border-radius: .75rem; background: #fff;
+    > span { font-weight: 600; } > b { font-size: 1.35rem; } small { grid-column: 1 / -1; color: $fs-muted; }
+}
+.o_fs_all {
+    display: flex; align-items: center; gap: .5rem; margin-bottom: .75rem; font-size: .85rem;
+    span { flex: 1 1 auto; font-weight: 600; }
+    button { min-height: 40px; padding: 0 .8rem; border: 1px solid $fs-act; border-radius: .6rem; background: #fff; color: $fs-act; font-weight: 600; }
+}
+.o_fs_km {
+    display: inline-flex; border: 1px solid #c9bcbe; border-radius: .6rem; overflow: hidden; white-space: nowrap;
+    button { min-height: 40px; padding: 0 .65rem; border: 0; background: #fff; font-size: .85rem; + button { border-left: 1px solid #c9bcbe; } }
+}
+.o_fs_day { margin-bottom: .55rem; padding: .65rem .8rem; border: 1px solid $fs-line; border-radius: .75rem; background: #fff; }
+.o_fs_day_head { display: flex; justify-content: space-between; align-items: center; }
+.o_fs_tag { padding: .1rem .5rem; border-radius: .5rem; background: #fdf0d5; color: #7a4a06; font-size: .75rem; font-weight: 600; }
+.o_fs_tag_ok { background: #e3f3ea; color: #14613a; }
+.o_fs_line { display: flex; justify-content: space-between; align-items: center; gap: .5rem; margin-top: .45rem; font-size: .9rem; }
+.o_fs_line_sum { padding-top: .4rem; border-top: 1px dashed $fs-line; }
+.o_fs_parts { display: flex; flex-wrap: wrap; gap: .15rem .9rem; }
+.o_fs_sunday { background: #f3f4f6; }
+.o_fs_paper {
+    overflow-x: auto; border: 1px solid #9aa3ae; border-radius: .5rem; background: #fff;
+    table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+    th, td { padding: .3rem .6rem; border: 1px solid $fs-line; text-align: right; }
+    th { background: #eef0f3; text-align: center; font-size: .8rem; }
+    .o_fs_date { text-align: left; white-space: nowrap; small { display: block; color: #7a4a06; } }
+    .o_fs_km button { min-height: 32px; }
+    tfoot td { border-top: 2px solid #4b5563; font-weight: 700; &:first-child { text-align: left; } }
+}
+.o_fs_none { padding: 1.5rem; text-align: center; color: $fs-muted; }
+.o_fs .o_fs_more { display: block; min-height: 44px; margin: .5rem auto 0; padding: 0 1rem; border: 0; background: transparent; color: $fs-act; font-weight: 600; }

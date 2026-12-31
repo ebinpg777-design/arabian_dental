@@ -1,0 +1,126 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<templates xml:space="preserve">
+
+<!-- Travel or GPS, for one day. The chosen one is filled and ticked. -->
+<t t-name="lab_field_expense.KmChoice">
+    <span t-if="row.trip_id" class="o_fs_km" role="group" aria-label="Kilometres from">
+        <button type="button" t-att-class="{ o_fs_on: row.source === 'travel' }" t-att-disabled="row.locked or this.state.busy"
+                t-on-click="() => this.choose([row], 'travel')">
+            <i t-if="row.source === 'travel'" class="fa fa-check" title="Chosen"/> Travel <b t-out="this.km(row.travel_km)"/>
+        </button>
+        <button type="button" t-att-class="{ o_fs_on: row.source === 'gps' }" t-att-disabled="row.locked or this.state.busy or !row.gps_km"
+                t-on-click="() => this.choose([row], 'gps')">
+            <i t-if="row.source === 'gps'" class="fa fa-check" title="Chosen"/> GPS <b t-out="row.gps_km ? this.km(row.gps_km) : '-'"/>
+        </button>
+    </span>
+</t>
+
+<t t-name="lab_field_expense.FieldSheet">
+    <div class="o_fs o_action">
+        <div t-if="this.data" class="o_fs_in">
+            <div class="o_fs_top">
+                <button type="button" class="o_fs_back" title="Back" t-on-click="() => this.back()"><i class="fa fa-arrow-left" title="Back"/></button>
+                <div class="o_fs_title">
+                    <h2>Collection and Expense</h2>
+                    <span t-if="!this.data.people.length" t-out="this.data.person.name"/>
+                    <select t-else="" class="form-select form-select-sm" aria-label="Executive" t-on-change="(ev) => this.setPerson(ev.target.value)">
+                        <option t-if="!this.data.people.some((p) => p.id === this.data.person.id)" t-att-value="this.data.person.id" selected="selected" t-out="this.data.person.name"/>
+                        <option t-foreach="this.data.people" t-as="p" t-key="p.id" t-att-value="p.id" t-att-selected="p.id === this.data.person.id" t-out="p.name"/>
+                    </select>
+                </div>
+                <button type="button" class="o_fs_print" t-att-disabled="this.state.busy" t-on-click="() => this.print()">
+                    <i class="fa fa-print" title="Print"/> Print
+                </button>
+            </div>
+
+            <div class="o_fs_periods">
+                <button type="button" t-foreach="this.data.periods" t-as="one" t-key="one.from + one.to" t-att-class="{ o_fs_on: this.isPeriod(one) }"
+                        t-att-disabled="this.state.busy" t-on-click="() => this.period(one)">
+                    <i t-if="this.isPeriod(one)" class="fa fa-check" title="Chosen"/> <t t-out="one.label"/>
+                </button>
+            </div>
+            <div class="o_fs_dates">
+                <label>From <input type="date" t-att-value="this.data.from" t-on-change="(ev) => this.setDate('from', ev.target.value)"/></label>
+                <label>To <input type="date" t-att-value="this.data.to" t-on-change="(ev) => this.setDate('to', ev.target.value)"/></label>
+            </div>
+
+            <div class="o_fs_totals">
+                <div class="o_fs_total">
+                    <span>Total collection</span><b t-out="this.money(this.data.totals.collected)"/>
+                    <small>Cash <t t-out="this.money(this.data.totals.cash)"/> · Cheque <t t-out="this.money(this.data.totals.cheque)"/> · Transfer <t t-out="this.money(this.data.totals.transfer)"/></small>
+                </div>
+                <div class="o_fs_total">
+                    <span>Total expense</span><b t-out="this.money(this.data.totals.expense)"/>
+                    <small><t t-out="this.km(this.data.totals.km)"/> km <t t-out="this.money(this.data.totals.km_expense)"/> · Food <t t-out="this.money(this.data.totals.food)"/> · Other <t t-out="this.money(this.data.totals.other)"/></small>
+                </div>
+            </div>
+
+            <div t-if="this.open.length > 1" class="o_fs_all">
+                <span>Kilometres for all days</span>
+                <button type="button" t-att-disabled="this.state.busy" t-on-click="() => this.choose(this.open, 'travel')">All Travel</button>
+                <button type="button" t-att-disabled="this.state.busy" t-on-click="() => this.choose(this.open, 'gps')">All GPS</button>
+            </div>
+
+            <!-- a phone: a card a day -->
+            <t t-if="this.ui.isSmall">
+                <div t-foreach="this.shown" t-as="row" t-key="row.date" class="o_fs_day" t-att-class="{ o_fs_sunday: row.sunday }">
+                    <div class="o_fs_day_head">
+                        <b t-out="row.label"/>
+                        <span t-if="row.trip_state === 'draft' or row.trip_state === 'open'" class="o_fs_tag">Travel not finished</span>
+                        <span t-elif="row.locked and row.trip_id" class="o_fs_tag o_fs_tag_ok"><i class="fa fa-lock" title="Approved"/> Approved</span>
+                    </div>
+                    <div t-if="row.collected" class="o_fs_line">
+                        <span class="o_fs_parts">
+                            <span t-if="row.cash">Cash <b t-out="this.money(row.cash)"/></span>
+                            <span t-if="row.cheque">Cheque <b t-out="this.money(row.cheque)"/></span>
+                            <span t-if="row.transfer">Transfer <b t-out="this.money(row.transfer)"/></span>
+                        </span>
+                    </div>
+                    <div t-if="row.trip_id" class="o_fs_line">
+                        <t t-call="lab_field_expense.KmChoice"/><b t-out="this.money(row.km_expense)"/>
+                    </div>
+                    <div t-if="row.expense" class="o_fs_line o_fs_line_sum">
+                        <span class="o_fs_parts">
+                            <span t-if="row.food">Food <b t-out="this.money(row.food)"/></span>
+                            <span t-if="row.other">Other <b t-out="this.money(row.other)"/></span>
+                        </span>
+                        <span>Expense <b t-out="this.money(row.expense)"/></span>
+                    </div>
+                </div>
+            </t>
+
+            <!-- wider: the paper's own table -->
+            <div t-else="" class="o_fs_paper">
+                <table>
+                    <thead>
+                        <tr><th rowspan="2">Date</th><th colspan="3">Total collection</th><th rowspan="2">Total run / km</th><th rowspan="2">Km expense</th>
+                            <th rowspan="2">Food expense</th><th rowspan="2">Other expense</th><th rowspan="2">Total expense</th></tr>
+                        <tr><th>Cash</th><th>Cheque</th><th>Transfer</th></tr>
+                    </thead>
+                    <tbody>
+                        <tr t-foreach="this.shown" t-as="row" t-key="row.date" t-att-class="{ o_fs_sunday: row.sunday }">
+                            <td class="o_fs_date"><t t-out="row.label"/>
+                                <i t-if="row.locked and row.trip_id" class="fa fa-lock ms-1" title="Approved: no longer changed here"/>
+                                <small t-if="row.trip_state === 'draft' or row.trip_state === 'open'">Travel not finished</small></td>
+                            <td t-out="this.cell(row.cash)"/><td t-out="this.cell(row.cheque)"/><td t-out="this.cell(row.transfer)"/>
+                            <td><t t-call="lab_field_expense.KmChoice"/></td>
+                            <td t-out="this.cell(row.km_expense)"/><td t-out="this.cell(row.food)"/><td t-out="this.cell(row.other)"/>
+                            <td><b t-out="this.cell(row.expense)"/></td>
+                        </tr>
+                    </tbody>
+                    <tfoot>
+                        <tr><td>Total</td><td t-out="this.cell(this.data.totals.cash)"/><td t-out="this.cell(this.data.totals.cheque)"/><td t-out="this.cell(this.data.totals.transfer)"/>
+                            <td><t t-out="this.km(this.data.totals.km)"/> km</td><td t-out="this.cell(this.data.totals.km_expense)"/><td t-out="this.cell(this.data.totals.food)"/>
+                            <td t-out="this.cell(this.data.totals.other)"/><td t-out="this.cell(this.data.totals.expense)"/></tr>
+                    </tfoot>
+                </table>
+            </div>
+
+            <div t-if="!this.shown.length" class="o_fs_none">Nothing entered in these days yet.</div>
+            <button t-if="this.hidden" type="button" class="o_fs_more" t-on-click="() => this.state.empty = !this.state.empty">
+                <t t-if="this.state.empty">Hide the empty days</t><t t-else="">Show <t t-out="this.hidden"/> empty day(s)</t>
+            </button>
+        </div>
+    </div>
+</t>
+</templates>

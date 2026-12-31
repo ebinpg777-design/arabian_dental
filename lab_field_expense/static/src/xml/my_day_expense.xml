@@ -9,6 +9,12 @@
                       title="Still on this phone" t-out="this.expenseBook.state.waiting.length"/>
             </button>
         </xpath>
+        <xpath expr="//section[hasclass('o_fw_sec_mine')]//div[hasclass('o_fw_sec_grid')]" position="inside">
+            <button class="o_fw_qa o_fw_qa_sheet" t-on-click="() => this.openFieldSheet()">
+                <i class="fa fa-table" title="My report"/>
+                <span>My Report</span>
+            </button>
+        </xpath>
         <xpath expr="//ScanInboxSheet" position="after">
             <FieldExpenseSheet t-if="this.expenses.open" onClose="() => this.expenses.open = false"/>
         </xpath>

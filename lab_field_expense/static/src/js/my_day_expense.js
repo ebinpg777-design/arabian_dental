@@ -14,4 +14,8 @@ patch(LabMyDay.prototype, {
         this.expenseBook = useService("lab_field_expenses");
         this.expenses = proxy({ open: false });
     },
+
+    openFieldSheet() {
+        this.action.doAction("lab_field_expense.action_field_sheet");
+    },
 });

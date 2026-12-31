@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<templates xml:space="preserve">
+<t t-inherit="lab_workcenter_scan.Station" t-inherit-mode="extension">
+    <xpath expr="//div[hasclass('o_sb')]" position="inside">
+        <!-- a bench's screen is shared: the wish, not a photo -->
+        <FestivalWishes photo="false"/>
+    </xpath>
+</t>
+</templates>

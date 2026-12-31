@@ -75,7 +75,7 @@
                     <div class="oe_title">
                         <h1><field name="name" readonly="1"/></h1>
                         <h2 class="text-muted mt-0">
-                            <field name="distance" readonly="1" nolabel="1" class="oe_inline"/> km
+                            <field name="claim_km" readonly="1" nolabel="1" class="oe_inline"/> km
                             &#8226;
                             <field name="amount" readonly="1" nolabel="1" class="oe_inline"/>
                         </h2>
@@ -116,7 +116,10 @@
 
                     <group>
                         <group>
-                            <field name="distance" readonly="1"/>
+                            <field name="distance" readonly="1" string="Travel (km)"/>
+                            <field name="gps_km" readonly="1" string="GPS (km)"/>
+                            <field name="km_source" widget="fw_choice" invisible="not gps_km and km_source == 'travel'"
+                                   readonly="state in ('approved', 'cancel')"/>
                             <field name="amount" readonly="1" class="fw-bold"/>
                         </group>
                         <group>
