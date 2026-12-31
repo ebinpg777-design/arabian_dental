@@ -30,7 +30,7 @@ $hw-hands: (lobster: 1, pacifico: .92, kaushan: 1, courgette: .94);     // each 
     align-items: center;
     gap: .7rem;
     margin-bottom: .75rem;
-    padding: 1.25rem .9rem .7rem;
+    padding: 1.45rem 1rem .95rem;
     overflow: hidden;
     // the edge: a light line of the tile's own colours, and a glow that melts into the page
     border: 2px solid transparent;
@@ -66,10 +66,11 @@ $hw-hands: (lobster: 1, pacifico: .92, kaushan: 1, courgette: .94);     // each 
         font-family: "FestivalWishText", $font-family-sans-serif;
         font-weight: 500;
     }
-    .o_hw_title { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 .5rem; padding-right: 1.6rem; }
-    .o_hw_day { color: $hw-gold; font-size: .85rem; }
+    .o_hw_title { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 .6rem; padding-right: 1.6rem; }
+    .o_hw_day { color: $hw-gold; font-size: .8rem; letter-spacing: .02em; }
     .o_hw_headline {
         margin: 0;
+        letter-spacing: .02em;
         $n: 0;
         @each $hand, $size in $hw-hands {
             $n: $n + 1;
@@ -84,8 +85,10 @@ $hw-hands: (lobster: 1, pacifico: .92, kaushan: 1, courgette: .94);     // each 
         text-shadow: 0 2px 3px rgba(0, 0, 0, .3);
     }
     .o_hw_wish {
-        font-size: .82rem;
-        line-height: 1.35;
+        margin-top: .3rem;
+        font-size: .72rem;
+        line-height: 1.55;
+        letter-spacing: .02em;
         overflow-wrap: anywhere;
     }
 
@@ -130,7 +133,7 @@ $hw-hands: (lobster: 1, pacifico: .92, kaushan: 1, courgette: .94);     // each 
         i:nth-child(#{$n}) {
             left: (($n * 37) % 100) * 1%;
             // under the bunting and along the foot, so that no piece rests on the words
-            top: if($n % 3 == 0, .95rem + ($n % 4) * .08rem, calc(100% - #{.35rem + ($n % 5) * .06rem}));
+            top: if($n % 3 == 0, .7rem + ($n % 4) * .07rem, calc(100% - #{.4rem + ($n % 5) * .05rem}));
             background: nth(($hw-gold, #ff8fa3, #4dd4ac, #5bc0ff, #fff), $n % 5 + 1);
             rotate: ($n * 47deg) % 180deg;
             animation-delay: ($n % 7) * .12s;

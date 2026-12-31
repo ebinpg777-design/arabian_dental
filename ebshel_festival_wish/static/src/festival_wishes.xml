@@ -4,8 +4,8 @@
 <t t-name="ebshel_festival_wish.FestivalWishes">
     <div t-foreach="this.state.wishes" t-as="w" t-key="w.id" class="o_hw_card" t-att-class="{ o_hw_quiet: w.quiet }">
         <div t-if="!w.quiet" class="o_hw_confetti" aria-hidden="true"><i t-foreach="this.pieces" t-as="p" t-key="p"/></div>
-        <span t-if="this.props.photo" class="o_hw_photo">
-            <img t-if="w.photo" t-att-src="w.photo" alt=""/>
+        <span class="o_hw_photo">
+            <img t-if="this.props.photo and w.photo" t-att-src="w.photo" alt=""/>
             <i t-else="" class="fa fa-star" aria-hidden="true"/>
         </span>
         <div class="o_hw_words">

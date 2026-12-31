@@ -13,7 +13,7 @@ const CLOSED = "ebshel_festival_wish.closed";
 export class FestivalWishes extends Component {
     static template = "ebshel_festival_wish.FestivalWishes";
 
-    // false on a screen that shows the person's photo already
+    // false on a screen that shows the person's photo already: a star instead
     props = useProps({ photo: t.boolean().optional(true) });
 
     setup() {
