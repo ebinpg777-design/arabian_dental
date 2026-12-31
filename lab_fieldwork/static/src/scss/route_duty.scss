@@ -1,6 +1,6 @@
 // Route duties (2026-11-07): the My Day card and the hand-over / assign dialog.
 // Sized like the rest of My Day: 44px targets, one column, thumbs on the right.
-$rd-violet: #6d28d9;
+$rd-red: #ad2229;
 $rd-ink: #111827;
 $rd-muted: #6b7280;
 $rd-line: #e5e7eb;
@@ -27,11 +27,11 @@ $rd-regular: #3730a3;
     .o_fw_routes_title { font-weight: 700; color: $rd-ink; }
     .o_fw_routes_actions { display: flex; gap: .4rem; }
     .o_fw_routes_btn {
-        min-height: 36px; padding: .3rem .7rem; border-radius: 999px; border: 1px solid $rd-violet;
-        background: $rd-violet; color: #fff; font-size: .8125rem; font-weight: 600; white-space: nowrap;
+        min-height: 36px; padding: .3rem .7rem; border-radius: 999px; border: 1px solid $rd-red;
+        background: $rd-red; color: #fff; font-size: .8125rem; font-weight: 600; white-space: nowrap;
         &:hover { filter: brightness(1.08); }
     }
-    .o_fw_routes_btn_ghost { background: #fff; color: $rd-violet; }
+    .o_fw_routes_btn_ghost { background: #fff; color: $rd-red; }
     .o_fw_routes_empty { margin-top: .5rem; font-size: .875rem; color: $rd-muted; }
 
     .o_fw_routes_chips { display: flex; flex-wrap: wrap; gap: .5rem; margin-top: .6rem; }
@@ -99,7 +99,7 @@ $rd-regular: #3730a3;
 .o_fw_day .o_fw_routes_filter {
     display: flex; align-items: center; gap: .5rem; margin: .4rem 0 .2rem; font-size: .8125rem; color: $rd-muted;
     .o_fw_route_req_route { display: inline-block; padding: 0 .4rem; border-radius: .35rem; font-weight: 700; background: var(--fw-rc, $rd-muted); color: #fff; }
-    button { border: 0; background: transparent; color: $rd-violet; font-weight: 600; padding: .2rem .4rem; }
+    button { border: 0; background: transparent; color: $rd-red; font-weight: 600; padding: .2rem .4rem; }
 }
 
 // ---------------------------------------------------------------- the dialog
@@ -113,7 +113,7 @@ $rd-regular: #3730a3;
         .fa { color: $rd-muted; margin-bottom: .2rem; }
         &:hover { border-color: #cbd5e1; }
     }
-    .o_fw_rd_kind_on { border-color: $rd-violet; box-shadow: 0 0 0 2px rgba($rd-violet, .2); .fa { color: $rd-violet; } }
+    .o_fw_rd_kind_on { border-color: $rd-red; box-shadow: 0 0 0 2px rgba($rd-red, .2); .fa { color: $rd-red; } }
     .o_fw_rd_kind_t { font-weight: 700; font-size: .9rem; }
     .o_fw_rd_kind_s { font-size: .75rem; color: $rd-muted; }
 
@@ -122,9 +122,9 @@ $rd-regular: #3730a3;
         display: flex; align-items: center; justify-content: space-between; gap: .5rem;
         font-weight: 700; font-size: .8125rem; color: $rd-ink; margin-bottom: .45rem;
     }
-    .o_fw_rd_link { border: 0; background: transparent; color: $rd-violet; font-weight: 600; font-size: .8125rem; padding: 0 .25rem; }
+    .o_fw_rd_link { border: 0; background: transparent; color: $rd-red; font-weight: 600; font-size: .8125rem; padding: 0 .25rem; }
     .o_fw_rd_empty { font-size: .8125rem; color: $rd-muted; }
-    .o_fw_rd_span { font-weight: 600; color: $rd-violet; }
+    .o_fw_rd_span { font-weight: 600; color: $rd-red; }
 
     .o_fw_rd_chips { display: flex; flex-wrap: wrap; gap: .4rem; }
     .o_fw_rd_chip {
@@ -133,7 +133,7 @@ $rd-regular: #3730a3;
         cursor: pointer;
         &:hover { border-color: #cbd5e1; }
     }
-    .o_fw_rd_chip_on { border-color: var(--fw-rc, $rd-violet); background: rgba(0, 0, 0, .03); box-shadow: inset 0 0 0 1px var(--fw-rc, $rd-violet); }
+    .o_fw_rd_chip_on { border-color: var(--fw-rc, $rd-red); background: rgba(0, 0, 0, .03); box-shadow: inset 0 0 0 1px var(--fw-rc, $rd-red); }
     .o_fw_rd_dot { width: 9px; height: 9px; border-radius: 50%; background: var(--fw-rc, $rd-muted); }
     .o_fw_rd_chip_n { color: $rd-muted; font-weight: 500; }
 
@@ -149,7 +149,7 @@ $rd-regular: #3730a3;
         border-radius: .625rem; border: 1px solid $rd-line; background: #fff; color: $rd-ink; text-align: left; cursor: pointer;
         &:hover { border-color: #cbd5e1; }
     }
-    .o_fw_rd_person_on { border-color: $rd-violet; box-shadow: 0 0 0 2px rgba($rd-violet, .2); }
+    .o_fw_rd_person_on { border-color: $rd-red; box-shadow: 0 0 0 2px rgba($rd-red, .2); }
     .o_fw_rd_avatar {
         width: 32px; height: 32px; border-radius: 50%; border: 2px solid $rd-line; overflow: hidden; flex: 0 0 auto; background: $rd-bg;
         img { width: 100%; height: 100%; object-fit: cover; display: block; }
@@ -157,7 +157,7 @@ $rd-regular: #3730a3;
     .o_fw_rd_person_body { display: flex; flex-direction: column; min-width: 0; flex: 1 1 auto; }
     .o_fw_rd_person_name { font-weight: 600; font-size: .875rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
     .o_fw_rd_person_sub { font-size: .72rem; color: $rd-muted; }
-    .o_fw_rd_tick { color: $rd-violet; }
+    .o_fw_rd_tick { color: $rd-red; }
     .o_fw_rd_select { width: 100%; min-height: 40px; border: 1px solid $rd-line; border-radius: .5rem; padding: .3rem .5rem; background: #fff; }
 
     .o_fw_rd_quick { display: flex; flex-wrap: wrap; gap: .35rem; margin-bottom: .5rem; }
@@ -168,5 +168,5 @@ $rd-regular: #3730a3;
         input { min-height: 40px; border: 1px solid $rd-line; border-radius: .5rem; padding: .3rem .5rem; font-size: .9rem; color: $rd-ink; }
     }
     .o_fw_rd_note { width: 100%; min-height: 40px; border: 1px solid $rd-line; border-radius: .5rem; padding: .3rem .6rem; font-size: .9rem; }
-    .o_fw_rd_summary { font-size: .875rem; color: $rd-ink; padding: .5rem .75rem; border-radius: .5rem; background: rgba($rd-violet, .08); }
+    .o_fw_rd_summary { font-size: .875rem; color: $rd-ink; padding: .5rem .75rem; border-radius: .5rem; background: rgba($rd-red, .08); }
 }

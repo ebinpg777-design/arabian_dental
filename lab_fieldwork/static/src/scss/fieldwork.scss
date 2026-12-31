@@ -21,6 +21,9 @@
 // apart, and a shared colour makes them momentarily indistinguishable.
 $fw-violet:      #6d28d9;
 $fw-violet-deep: #a21caf;
+// What an executive presses is the lab's red (client, 2026-12-31: "can you change the
+// button colors also"); the violet above is left to the managers' screens.
+$fw-red:         #ad2229;
 $fw-indigo:      #3730a3;
 $fw-teal:        #0d7c8a;
 
@@ -270,7 +273,7 @@ $fw-teal:        #0d7c8a;
         padding: .5rem 1rem;
         border: 0;
         border-radius: .5rem;
-        background-color: $fw-violet;
+        background-color: $fw-red;
         color: #fff;
         font-weight: 600;
         font-size: .875rem;
@@ -304,8 +307,8 @@ $fw-teal:        #0d7c8a;
         background: $body-bg;
     }
     .o_fw_sec_do {
-        background: linear-gradient(180deg, rgba($fw-violet, .07), rgba($fw-violet, .02));
-        border-color: rgba($fw-violet, .25);
+        background: #eef0f2;             // grey, so that the red stays on what is pressed
+        border-color: #d5d9de;
     }
     .o_fw_sec_mine {
         background: $o-gray-100;
@@ -327,7 +330,7 @@ $fw-teal:        #0d7c8a;
     .o_fw_sec_refresh {
         border: 0; background: transparent; color: $o-gray-500;
         width: 1.8rem; height: 1.8rem; border-radius: 50%;
-        &:hover { background: rgba($fw-violet, .1); color: $fw-violet; }
+        &:hover { background: rgba($fw-red, .1); color: $fw-red; }
     }
     .o_fw_sec_grid {
         display: grid;
@@ -354,11 +357,11 @@ $fw-teal:        #0d7c8a;
         font-size: .75rem;
         font-weight: 600;
 
-        .fa { font-size: 1.125rem; color: $fw-violet; }
+        .fa { font-size: 1.125rem; color: $fw-red; }
 
         &:hover {
-            border-color: $fw-violet;
-            background-color: rgba($fw-violet, .06);
+            border-color: $fw-red;
+            background-color: rgba($fw-red, .06);
         }
     }
 
@@ -478,7 +481,7 @@ $fw-teal:        #0d7c8a;
         font-size: .875rem;
         cursor: pointer;
 
-        &:hover:not(:disabled) { background-color: $fw-violet; color: #fff; }
+        &:hover:not(:disabled) { background-color: $fw-red; color: #fff; }
         &:disabled { opacity: .5; cursor: default; }
     }
 
@@ -537,7 +540,7 @@ $fw-teal:        #0d7c8a;
     .o_fw_alert_icon   { font-size: 1.125rem; color: $o-gray-600; width: 1.25rem; text-align: center; }
     .o_fw_alert_title  { font-weight: 600; font-size: .9375rem; color: $o-gray-900; }
     .o_fw_alert_detail { font-size: .8125rem; color: $o-gray-600; }
-    .o_fw_alert_go     { font-size: .8125rem; font-weight: 600; color: $fw-violet; white-space: nowrap; }
+    .o_fw_alert_go     { font-size: .8125rem; font-weight: 600; color: $fw-red; white-space: nowrap; }
 
     // One row per person.
     .o_fw_person {
@@ -820,14 +823,14 @@ $fw-teal:        #0d7c8a;
     // colour beat the chosen style: the chip just picked lost its text, the same
     // colour as its fill. (client, 2026-11-27: "letters are not visible")
     @media (hover: hover) {
-        &:hover:not(:disabled):not(.o_fw_choice_on) { border-color: $fw-violet; }
+        &:hover:not(:disabled):not(.o_fw_choice_on) { border-color: $fw-red; }
     }
     &:disabled { opacity: .75; }
 }
 
 .o_fw_choice_on {
-    background-color: $fw-violet;
-    border-color: $fw-violet;
+    background-color: $fw-red;
+    border-color: $fw-red;
     color: #fff;
     &:hover, &:focus, &:active { color: #fff; }
 }
@@ -860,7 +863,7 @@ $fw-teal:        #0d7c8a;
     font-weight: 600;
     font-size: .875rem;
 
-    &:hover { background-color: $fw-violet; color: #fff; border-color: $fw-violet; }
+    &:hover { background-color: $fw-red; color: #fff; border-color: $fw-red; }
 }
 
 .o_fw_amount_clear { color: $o-gray-600; }
@@ -897,7 +900,7 @@ $fw-teal:        #0d7c8a;
     border-left: 4px solid transparent;
 
     &.o_fw_pay_row_on {
-        border-left-color: $fw-violet;
+        border-left-color: $fw-red;
         background-color: $body-bg;
     }
 }
@@ -922,7 +925,7 @@ $fw-teal:        #0d7c8a;
     font-weight: 700;
     text-align: right;
 
-    &:focus { outline: 2px solid $fw-violet; outline-offset: 1px; }
+    &:focus { outline: 2px solid $fw-red; outline-offset: 1px; }
 }
 
 .o_fw_pay_left {
@@ -940,13 +943,13 @@ $fw-teal:        #0d7c8a;
 .o_fw_pay_put {
     min-height: 36px;
     padding: .25rem .75rem;
-    border: 1px solid $fw-violet;
+    border: 1px solid $fw-red;
     border-radius: 999px;
     background-color: $body-bg;
-    color: $fw-violet;
+    color: $fw-red;
     font-weight: 600;
 
-    &:hover { background-color: $fw-violet; color: #fff; }
+    &:hover { background-color: $fw-red; color: #fff; }
 }
 
 .o_fw_pay_total {
@@ -976,7 +979,7 @@ $fw-teal:        #0d7c8a;
     font-weight: 600;
     cursor: pointer;
 
-    &:hover { border-color: $fw-violet; color: $fw-violet; }
+    &:hover { border-color: $fw-red; color: $fw-red; }
 }
 
 .o_fw_camera_ro { cursor: default; border-style: solid; }
@@ -1029,10 +1032,10 @@ $fw-teal:        #0d7c8a;
     font-size: .875rem;
     text-decoration: none;
 
-    &:hover { background-color: $fw-violet; color: #fff; border-color: $fw-violet; }
+    &:hover { background-color: $fw-red; color: #fff; border-color: $fw-red; }
 }
 
-.o_fw_contact_map { background-color: rgba($fw-violet, .12); }
+.o_fw_contact_map { background-color: rgba($fw-red, .12); }
 .o_fw_contact_none { font-size: .8125rem; color: $o-gray-600; align-self: center; }
 
 // Quick actions on a My Day card.
@@ -1052,7 +1055,7 @@ $fw-teal:        #0d7c8a;
     font-weight: 600;
     text-decoration: none;
 
-    &:hover { background-color: $fw-violet; color: #fff; border-color: $fw-violet; }
+    &:hover { background-color: $fw-red; color: #fff; border-color: $fw-red; }
 }
 
 // Upper / lower, drawn as the arches.
@@ -1080,8 +1083,8 @@ $fw-teal:        #0d7c8a;
 // chosen: filled, so it cannot be mistaken for the one beside it (client, 2026-11-27)
 .o_fw_arch_on {
     color: #fff;
-    border-color: $fw-violet;
-    background-color: $fw-violet;
+    border-color: $fw-red;
+    background-color: $fw-red;
 }
 
 .o_fw_arch_label { font-size: .75rem; color: $o-gray-600; }
@@ -1097,7 +1100,7 @@ $fw-teal:        #0d7c8a;
     background-color: $o-gray-100;
     color: $o-gray-900;
 
-    &:hover:not(:disabled) { background-color: $fw-violet; color: #fff; }
+    &:hover:not(:disabled) { background-color: $fw-red; color: #fff; }
     &:disabled { opacity: .5; }
 }
 
@@ -1116,7 +1119,7 @@ $fw-teal:        #0d7c8a;
     border-radius: .5rem;
     background-color: $body-bg;
 
-    &:focus { border-color: $fw-violet; outline: none; }
+    &:focus { border-color: $fw-red; outline: none; }
 }
 
 // Inside an editable list the same widgets have to fit a row. They keep a 44px target
@@ -1541,7 +1544,6 @@ html .o_web_client > .o_action_manager > .o_action {
 // red at the far side, the day's figures on a darker band and the shield behind them.
 // The Control Tower and Field Health keep theirs. (client, 2026-12-31: red, then "don't
 // take this much ruddish, add a greyish gradient also")
-$fw-red:  #ad2229;
 $fw-grey: #53585e;
 
 .o_fw_day .o_fw_hero {
@@ -1911,7 +1913,7 @@ $fw-grey: #53585e;
         min-height: 2.75rem;
         border: 0;
         border-radius: .4rem;
-        background: var(--primary, #714b67);
+        background: $fw-red;
         color: #fff;
         font-weight: 600;
         font-size: .875rem;
@@ -1934,8 +1936,8 @@ $fw-grey: #53585e;
     }
 
     .o_fw_qa_on {
-        border-color: var(--primary, #714b67);
-        color: var(--primary, #714b67);
+        border-color: $fw-red;
+        color: $fw-red;
     }
 }
 
@@ -2261,3 +2263,18 @@ $fw-grey: #53585e;
     }
 }
 @keyframes o_fw_refreshing { from { transform: scaleX(0); } to { transform: scaleX(1); } }
+
+// The forms and dialogs an executive works in: the main button in the same red as My
+// Day's. (client, 2026-12-31)
+.o_web_client .o_fw_form, .o_web_client .o_fw_rd {
+    .btn-primary, .btn-primary:disabled, .btn-primary:hover, .btn-primary:focus, .btn-primary:active {
+        border-color: $fw-red;
+        background-color: $fw-red;
+        background-image: none;
+        color: #fff;
+        box-shadow: none;
+        text-shadow: none;
+    }
+    .btn-primary:hover:not(:disabled) { background-color: darken($fw-red, 5%); }
+    .btn-primary:disabled { opacity: .5; }
+}

@@ -5,8 +5,8 @@ $ro-ink: #10233a;
 $ro-muted: #5b6470;
 $ro-line: #dee2e6;
 $ro-page: #f4f5f7;
-$ro-violet: #6d28d9;
-$ro-violet-soft: #f1ecfd;
+$ro-red: #ad2229;
+$ro-red-soft: #fbeeee;
 
 // A stage's colour, used for its tile, its pill, the card's edge and the sheet's top.
 $ro-tones: (
@@ -128,7 +128,7 @@ html .o_web_client > .o_action_manager > .o_action.o_fw_ro,
             background: #fff;
             color: $ro-ink;
 
-            &:focus { outline: 2px solid $ro-violet; outline-offset: -1px; border-color: $ro-violet; }
+            &:focus { outline: 2px solid $ro-red; outline-offset: -1px; border-color: $ro-red; }
         }
     }
 
@@ -149,7 +149,7 @@ html .o_web_client > .o_action_manager > .o_action.o_fw_ro,
         padding: 0 .6rem;
 
         b {
-            background: $ro-violet;
+            background: $ro-red;
             color: #fff;
             border-radius: 1rem;
             font-size: .7rem;
@@ -162,9 +162,9 @@ html .o_web_client > .o_action_manager > .o_action.o_fw_ro,
 
     .o_fw_ro_scope_on,
     .o_fw_ro_tool_on {
-        border-color: $ro-violet;
-        background: $ro-violet-soft;
-        color: $ro-violet;
+        border-color: $ro-red;
+        background: $ro-red-soft;
+        color: $ro-red;
     }
 
     // On a narrow phone the two tools keep their icons and counts, not their words.
@@ -325,8 +325,8 @@ html .o_web_client > .o_action_manager > .o_action.o_fw_ro,
     }
 
     .o_fw_ro_chip_on {
-        background: $ro-violet;
-        border-color: $ro-violet;
+        background: $ro-red;
+        border-color: $ro-red;
         color: #fff;
 
         b { color: #fff; }
@@ -410,10 +410,10 @@ html .o_web_client > .o_action_manager > .o_action.o_fw_ro,
     .o_fw_ro_heat_4 { background: #a78bfa; border-color: #8b5cf6; color: #2a0a5c; }
 
     .o_fw_ro_tooth_on {
-        background: $ro-violet;
-        border-color: $ro-violet;
+        background: $ro-red;
+        border-color: $ro-red;
         color: #fff;
-        box-shadow: 0 0 0 2px #fff, 0 0 0 4px $ro-violet;
+        box-shadow: 0 0 0 2px #fff, 0 0 0 4px $ro-red;
     }
 
     .o_fw_ro_jaws {
@@ -445,8 +445,8 @@ html .o_web_client > .o_action_manager > .o_action.o_fw_ro,
         min-height: 2rem;
         border: 0;
         border-radius: 2rem;
-        background: $ro-violet-soft;
-        color: $ro-violet;
+        background: $ro-red-soft;
+        color: $ro-red;
         font-size: .78rem;
         font-weight: 600;
         padding: 0 .65rem;
@@ -456,7 +456,7 @@ html .o_web_client > .o_action_manager > .o_action.o_fw_ro,
     .o_fw_ro_link {
         border: 0;
         background: transparent;
-        color: $ro-violet;
+        color: $ro-red;
         font-weight: 600;
         font-size: .82rem;
         min-height: 2rem;
@@ -678,7 +678,7 @@ html .o_web_client > .o_action_manager > .o_action.o_fw_ro,
         background: #fff;
     }
 
-    .o_fw_ro_t_hit { background: $ro-violet; border-color: $ro-violet; color: #fff; }
+    .o_fw_ro_t_hit { background: $ro-red; border-color: $ro-red; color: #fff; }
 
     .o_fw_ro_jaw {
         font-size: .7rem;
@@ -728,7 +728,7 @@ html .o_web_client > .o_action_manager > .o_action.o_fw_ro,
         height: 3px;
         background: #eef0f4;
 
-        span { display: block; height: 100%; background: $ro-violet; }
+        span { display: block; height: 100%; background: $ro-red; }
     }
 
     .o_fw_ro_more {
@@ -793,7 +793,7 @@ html .o_web_client > .o_action_manager > .o_action.o_fw_ro,
         border: 1px solid $ro-line;
         border-radius: 50%;
         background: #fff;
-        color: $ro-violet;
+        color: $ro-red;
         box-shadow: 0 2px 6px rgba(16, 35, 58, .18);
     }
 
@@ -898,8 +898,8 @@ html .o_web_client > .o_action_manager > .o_action.o_fw_ro,
 
     .o_fw_ro_btn_go {
         flex: 1 1 auto;
-        background: $ro-violet;
-        border-color: $ro-violet;
+        background: $ro-red;
+        border-color: $ro-red;
         color: #fff;
     }
 
@@ -967,11 +967,11 @@ html .o_web_client > .o_action_manager > .o_action.o_fw_ro,
     }
 
     .o_fw_ro_facet_on {
-        background: $ro-violet-soft;
-        color: $ro-violet;
+        background: $ro-red-soft;
+        color: $ro-red;
         font-weight: 700;
 
-        b { color: $ro-violet; }
+        b { color: $ro-red; }
     }
 
     // ---------------------------------------------------------------- one order
@@ -1084,7 +1084,7 @@ html .o_web_client > .o_action_manager > .o_action.o_fw_ro,
         background: #e2e8f0;
         overflow: hidden;
 
-        span { display: block; height: 100%; background: $ro-violet; border-radius: 1rem; }
+        span { display: block; height: 100%; background: $ro-red; border-radius: 1rem; }
     }
 
     // What can be done about it: one row, the same size each.
@@ -1115,7 +1115,7 @@ html .o_web_client > .o_action_manager > .o_action.o_fw_ro,
         .fa { font-size: 1.1rem; color: #475569; }
     }
 
-    .o_fw_ro_act_call .fa { color: $ro-violet; }
+    .o_fw_ro_act_call .fa { color: $ro-red; }
     .o_fw_ro_act_wa .fa { color: #16a34a; }
 
     .o_fw_ro_act_star {
@@ -1240,8 +1240,8 @@ html .o_web_client > .o_action_manager > .o_action.o_fw_ro,
             flex: 0 0 auto;
             font-size: .72rem;
             font-weight: 700;
-            color: $ro-violet;
-            background: $ro-violet-soft;
+            color: $ro-red;
+            background: $ro-red-soft;
             border-radius: 2rem;
             padding: .08rem .5rem;
         }
@@ -1270,7 +1270,7 @@ html .o_web_client > .o_action_manager > .o_action.o_fw_ro,
             background: #e2e8f0;
         }
 
-        .o_fw_ro_seg_done { background: $ro-violet; }
+        .o_fw_ro_seg_done { background: $ro-red; }
         .o_fw_ro_seg_now { background: #c4b5fd; }
     }
 
@@ -1321,9 +1321,9 @@ html .o_web_client > .o_action_manager > .o_action.o_fw_ro,
 
         // the step it is waiting on
         li.o_fw_ro_j_next {
-            color: $ro-violet;
+            color: $ro-red;
 
-            .o_fw_ro_j_dot { border-color: $ro-violet; box-shadow: 0 0 0 3px $ro-violet-soft; }
+            .o_fw_ro_j_dot { border-color: $ro-red; box-shadow: 0 0 0 3px $ro-red-soft; }
             .o_fw_ro_j_l { font-weight: 600; }
         }
     }
