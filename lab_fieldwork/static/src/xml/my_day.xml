@@ -150,8 +150,20 @@
             </div>
         </div>
 
+        <!-- The signal, when it is the signal (client, 2026-12-31) -->
+        <div t-if="this.state.trouble" class="o_fw_signal" role="status">
+            <i class="fa" t-att-class="this.state.trouble === 'slow' ? 'fa-signal' : 'fa-exclamation-circle'" aria-hidden="true"/>
+            <span class="o_fw_signal_text">
+                <t t-if="this.state.trouble === 'slow'">Slow connection. Still loading.</t>
+                <t t-elif="this.state.data and !this.state.loading">Not updated. Trying again by itself.</t>
+                <t t-else="">Could not load your day. Trying again by itself.</t>
+            </span>
+            <button type="button" class="o_fw_signal_btn" t-on-click="() => this.load()">Try now</button>
+        </div>
+        <div t-elif="this.state.refreshing and !this.state.loading" class="o_fw_refreshing" role="status" aria-label="Updating"/>
+
         <div t-if="this.state.loading" class="text-center text-muted py-5">
-            <i class="fa fa-circle-o-notch fa-spin fa-2x" title="Loading"/>
+            <i t-if="this.state.refreshing" class="fa fa-circle-o-notch fa-spin fa-2x" title="Loading"/>
         </div>
 
         <t t-else="">

@@ -3,6 +3,7 @@
 import { Component, onMounted, onPatched, onWillStart, onWillUnmount, proxy, signal, usePlugin, useProps } from "@odoo/owl";
 import { _t } from "@web/core/l10n/translation";
 import { ConfirmationDialog } from "@web/core/confirmation_dialog/confirmation_dialog";
+import { ConnectionAbortedError, ConnectionLostError } from "@web/core/network/rpc";
 import { NotificationPlugin } from "@web/core/notifications/notification_plugin";
 import { registry } from "@web/core/registry";
 import { useService } from "@web/core/utils/hooks";
@@ -37,6 +38,11 @@ const WHERE_FIRST_FIX_MS = 5000;
 // How often an open My Day asks whether the lab made an order for its routes -
 // the push says so at once; this is for the phone whose connection dropped it.
 const INBOX_TICK_MS = 180000;
+// Weak signal (client, 2026-12-31): how long the first reading may hold the screen
+// back, when a reading is called slow, and how soon a lost one is tried again.
+const FIRST_PAINT_MS = 700;
+const SLOW_MS = 8000;
+const RETRY_MS = 10000;
 // A dismissed nudge is forgotten after this long: the key is visit + kind, and a
 // visit is one day's thing, so there is nothing to keep past the week.
 const DISMISS_KEEP_MS = 7 * 24 * 3600 * 1000;
@@ -78,6 +84,9 @@ export class LabMyDay extends Component {
             // `fresh` while one has just arrived (2026-12-22)
             inbox: { on: false, count: 0, names: [], open: false, fresh: false },
             day: null, data: null, loading: true, busy: 0,
+            // the day is being read again behind what is on screen; and why that is
+            // not going well: "slow", "lost" or nothing (client, 2026-12-31)
+            refreshing: false, trouble: "",
             // The "Where I am" card: the recorder's own numbers (status), the
             // server's answer to tracking_state (km, nudges), whether the trail map
             // is open, and the nudges this phone has waved away.
@@ -134,7 +143,26 @@ export class LabMyDay extends Component {
                 this.trackInput()?.focus({ preventScroll: true });
             }
         });
-        onWillStart(() => this.load());
+        // The screen comes up even when the day is slow to arrive, so there is
+        // something to read on it instead of a blank page.
+        onWillStart(() => Promise.race([
+            this.load(), new Promise((resolve) => setTimeout(resolve, FIRST_PAINT_MS))]));
+        onMounted(() => {
+            this._online = () => {
+                if (this.state.trouble && document.visibilityState === "visible") {
+                    this.load();
+                }
+            };
+            window.addEventListener("online", this._online);
+            document.addEventListener("visibilitychange", this._online);
+        });
+        onWillUnmount(() => {
+            this._dayToken = -1;
+            clearTimeout(this._slowTimer);
+            clearTimeout(this._retryTimer);
+            window.removeEventListener("online", this._online);
+            document.removeEventListener("visibilitychange", this._online);
+        });
     }
 
     // ---------------------------------------------------------------- the day
@@ -178,12 +206,56 @@ export class LabMyDay extends Component {
         this.load();
     }
 
+    /**
+     * Read the day. What is already on screen stays there while it is read again:
+     * blanking it after every tap cost the executive their place on the page and
+     * looked like the app loading all over. Only the first reading and a step to
+     * another day show the wait. A reading the signal swallowed says so and is tried
+     * again by itself - it used to leave a spinner turning for ever.
+     * (client, 2026-12-31)
+     */
     async load() {
-        this.state.loading = true;
-        this.state.data = await this.orm.call(
-            "lab.my.day", "get_day", [this.state.day || false]);
-        this.takeInbox(this.state.data.scan_inbox);
-        this.state.loading = false;
+        const s = this.state;
+        if (this._dayToken === -1) {
+            return;                       // the screen is gone
+        }
+        const token = (this._dayToken = (this._dayToken || 0) + 1);
+        const day = s.day || false;
+        s.loading = !s.data || this._shownDay !== day;
+        s.refreshing = true;
+        clearTimeout(this._retryTimer);
+        clearTimeout(this._slowTimer);
+        this._slowTimer = setTimeout(() => {
+            if (token === this._dayToken) {
+                s.trouble = "slow";
+            }
+        }, SLOW_MS);
+        try {
+            const data = await this.orm.call("lab.my.day", "get_day", [day]);
+            if (token !== this._dayToken) {
+                return;
+            }
+            s.data = data;
+            this._shownDay = day;
+            s.trouble = "";
+            s.loading = false;
+            this.takeInbox(data.scan_inbox);
+        } catch (error) {
+            if (token !== this._dayToken) {
+                return;
+            }
+            s.trouble = "lost";
+            if (!(error instanceof ConnectionLostError || error instanceof ConnectionAbortedError)) {
+                throw error;
+            }
+            this._retryTimer = setTimeout(() => this.load(), RETRY_MS);
+            return;
+        } finally {
+            if (token === this._dayToken) {
+                clearTimeout(this._slowTimer);
+                s.refreshing = false;
+            }
+        }
         // Every reload also asks the recorder to re-check with the server, so the
         // km and the nudges on the card are as fresh as the visits above them -
         // and the watch is told at once when the attendance button changed sides.
@@ -191,14 +263,10 @@ export class LabMyDay extends Component {
         this.refreshWhere();
     }
 
-    /** The day's figures read again WITHOUT blanking the screen: load() shows the
-     * spinner in place of everything, and the page jumped back to the top under
-     * an executive working down the clinic cards. (2026-12-20) */
+    /** The day's figures read again without blanking the screen: what load() does
+     * now for the day already shown. */
     async refreshInPlace() {
-        const data = await this.orm.call("lab.my.day", "get_day", [this.state.day || false]);
-        this.state.data = data;
-        this.takeInbox(data.scan_inbox);
-        this.refreshWhere();
+        await this.load();
     }
 
     money(v) {

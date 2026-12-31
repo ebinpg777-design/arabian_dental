@@ -60,3 +60,18 @@ class TestStalePage(HttpCase):
             any('stale_page.js' in path
                 for path in bundles.get('web.assets_backend', [])),
             "the stale-screen service belongs on the backend bundle")
+
+    def test_the_web_client_loads_the_very_files_the_endpoint_names(self):
+        """The screen compares its own script tag with these, and fetches them ahead:
+        a bundle by another name (it was `web.assets_backend` before Odoo 20) would
+        silence the notice for good, as it did until 2026-12-31."""
+        self._versions()
+        result = self.url_open(
+            '/lab_workcenter_scan/assets_version',
+            data=json.dumps({'jsonrpc': '2.0', 'method': 'call', 'params': {}}),
+            headers={'Content-Type': 'application/json'}).json()['result']
+        page = self.url_open('/odoo').text
+        self.assertTrue([url for url in result['urls'] if url.endswith('.js')])
+        for url in result['urls']:
+            self.assertIn(url, page)
+        self.assertRegex(page, r'src="/web/assets/[^/"]+/web\.assets_web\.')

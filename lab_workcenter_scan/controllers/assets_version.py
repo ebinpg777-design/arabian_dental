@@ -21,17 +21,18 @@ class AssetsVersion(http.Controller):
         carries Odoo's release version rather than the bundle's — so a screen cannot
         tell from the broadcast alone whether it is the one out of date.
         """
-        versions = []
+        versions, urls = [], []
         try:
             bundle = request.env['ir.qweb'].sudo()._get_asset_bundle(
-                'web.assets_backend', assets_params={})
+                'web.assets_web', assets_params={})
             for link in bundle.get_links():
                 match = re.search(r'/web/assets/([^/]+)/', link or '')
                 if match:
                     versions.append(match.group(1))
+                    urls.append(link)
         except Exception:  # noqa: BLE001
             # A version we cannot read must never break the page that asked; the
             # client treats an empty answer as "say nothing".
             _logger.exception("could not read the current asset version")
-            return {'versions': []}
-        return {'versions': versions}
+            return {'versions': [], 'urls': []}
+        return {'versions': versions, 'urls': urls}

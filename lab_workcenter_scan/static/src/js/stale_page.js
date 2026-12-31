@@ -27,12 +27,40 @@ import { rpc } from "@web/core/network/rpc";
  * The version is checked AGAINST THE SERVER rather than assumed from the broadcast,
  * so a screen that is already current is never nagged. A prompt people learn to
  * dismiss is worse than no prompt at all. (client, 2026-09-09)
+ *
+ * The new version's files are fetched first, quietly, and only then is the Reload
+ * offered: on a phone they are the ten seconds and more an executive waited after
+ * every deploy, and once they are in the browser's own store the reload - or the next
+ * opening of the app - finds them there. A screen that was asleep when the word went
+ * round asks when it wakes. (client, 2026-12-31)
  */
+
+// Every screen hears of a new version in the same second: they come one after another.
+const SPREAD_MS = 45000;
+// A screen that wakes asks at most this often.
+const WAKE_EVERY_MS = 10 * 60 * 1000;
+
+/** Into the browser's store and no further. False when one did not arrive whole. */
+async function fetchAhead(urls) {
+    for (const url of urls) {
+        try {
+            const response = await browser.fetch(url, { priority: "low" });
+            if (!response.ok) {
+                return false;
+            }
+            await response.arrayBuffer();
+        } catch {
+            return false;
+        }
+    }
+    return true;
+}
 
 /** The bundle hash this page actually loaded, read off its own script tag. */
 function loadedAssetVersion() {
     for (const tag of document.querySelectorAll('script[src*="/web/assets/"]')) {
-        const match = /\/web\/assets\/([^/]+)\/[^/]*assets_backend/.exec(tag.src || "");
+        // Odoo 20 serves the back office as `web.assets_web`
+        const match = /\/web\/assets\/([^/]+)\/web\.assets_web\./.exec(tag.src || "");
         if (match) {
             return match[1];
         }
@@ -51,19 +79,34 @@ export const stalePageService = {
             return;
         }
         let asked = false;
+        let looking = false;
+        let lookedAt = Date.now();
+        let timer = null;
 
-        bus_service.subscribe("bundle_changed", async () => {
-            if (asked) {
+        const look = async () => {
+            if (asked || looking) {
                 return;
             }
+            looking = true;
+            try {
+                await lookOnce();
+            } finally {
+                looking = false;
+            }
+        };
+        const lookOnce = async () => {
+            lookedAt = Date.now();
             let current;
             try {
-                current = await rpc("/lab_workcenter_scan/assets_version", {});
+                current = await rpc("/lab_workcenter_scan/assets_version", {}, { silent: true });
             } catch {
                 return; // Offline, or no session: not the moment to nag anybody.
             }
             if (!current?.versions?.length || current.versions.includes(loaded)) {
                 return; // Already running what the server would serve.
+            }
+            if (!(await fetchAhead(current.urls || []))) {
+                return; // Weak signal: asked again on the next wake.
             }
             asked = true;
             notification.add(
@@ -85,6 +128,15 @@ export const stalePageService = {
                     },
                 }
             );
+        };
+        bus_service.subscribe("bundle_changed", () => {
+            browser.clearTimeout(timer);
+            timer = browser.setTimeout(look, 5000 + Math.random() * SPREAD_MS);
+        });
+        document.addEventListener("visibilitychange", () => {
+            if (document.visibilityState === "visible" && Date.now() - lookedAt > WAKE_EVERY_MS) {
+                look();
+            }
         });
         bus_service.start();
     },

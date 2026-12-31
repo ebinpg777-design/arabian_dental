@@ -1,11 +1,25 @@
 # -*- coding: utf-8 -*-
 import gzip
+import tempfile
+from unittest import skipUnless
+from unittest.mock import patch
 
 from odoo.tests import HttpCase, tagged
+
+from odoo.addons.web_asset_gzip.controllers import assets, packed
 
 
 @tagged('post_install', '-at_install')
 class TestAssetGzip(HttpCase):
+
+    def setUp(self):
+        super().setUp()
+        # packing the real bundle takes over a minute: only where a test asks for it
+        self.started = []
+        self.startPatcher(patch.object(assets, '_cache', type(assets._cache)()))   # nothing kept from another test
+        self.real_start = packed.start
+        self.startPatcher(patch.object(packed, 'start', lambda db, checksum, content: self.started.append((db, checksum, content()))))
+        self.startPatcher(patch.object(packed, 'ENABLED', packed.AVAILABLE))
 
     def _bundle_url(self, ext):
         """The address the web client asks for its main bundle."""
@@ -41,3 +55,24 @@ class TestAssetGzip(HttpCase):
         self.assertTrue(etag)
         again = self.url_open(url, headers={'Accept-Encoding': 'gzip', 'If-None-Match': etag})
         self.assertEqual(again.status_code, 304)
+
+    @skipUnless(packed.AVAILABLE, "the brotli library is not installed")
+    def test_a_packed_copy_goes_to_who_takes_it_once_it_is_there(self):
+        import brotli
+        accepts = {'Accept-Encoding': 'gzip, deflate, br'}
+        url = self._bundle_url('css')
+        with tempfile.TemporaryDirectory() as kept, patch.object(packed, 'folder', lambda dbname: kept):
+            first = self._raw(url, **accepts)
+            self.assertEqual(first.headers.get('Content-Encoding'), 'gzip', "nobody waits for the packing")
+            self.assertEqual(len(self.started), 1)
+            dbname, checksum, plain = self.started[0]
+            with patch.object(packed, 'PACK', packed.PACK.replace('quality=11', 'quality=4')):
+                program = self.real_start(dbname, checksum, lambda: plain)
+                self.assertIsNone(self.real_start(dbname, checksum, lambda: plain), "one at a time")
+                self.assertEqual(program.wait(60), 0)
+            sent = self._raw(url, **accepts)
+            self.assertEqual(sent.headers.get('Content-Encoding'), 'br')
+            self.assertIn('immutable', sent.headers.get('Cache-Control', ''))
+            self.assertEqual(brotli.decompress(sent.raw.read()), plain)
+            old = self._raw(url, **{'Accept-Encoding': 'gzip'})
+            self.assertEqual(old.headers.get('Content-Encoding'), 'gzip', "who does not take it")

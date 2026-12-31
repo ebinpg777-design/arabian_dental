@@ -17,6 +17,8 @@ from odoo.addons.base.models.assetsbundle import ANY_UNIQUE
 from odoo.addons.web.controllers.binary import Binary
 from odoo.http import request
 
+from . import packed
+
 _logger = logging.getLogger(__name__)
 
 COMPRESSIBLE = ('.js', '.css')
@@ -32,16 +34,16 @@ _cache_size = 0
 _lock = threading.Lock()
 
 
-def _gzipped(key, read):
-    """The compressed bytes for `key`, compressing `read()` the first time."""
-    global _cache_size
+def _cached(key):
     with _lock:
         data = _cache.get(key)
         if data is not None:
             _cache.move_to_end(key)
-            return data
-    raw = read()
-    data = gzip.compress(raw, compresslevel=LEVEL, mtime=0)
+        return data
+
+
+def _keep(key, data):
+    global _cache_size
     with _lock:
         if key not in _cache:
             _cache[key] = data
@@ -49,13 +51,39 @@ def _gzipped(key, read):
             while _cache_size > CACHE_BYTES and len(_cache) > 1:
                 _old, dropped = _cache.popitem(last=False)
                 _cache_size -= len(dropped)
+
+
+def _gzipped(key, read):
+    """The compressed bytes for `key`, compressing `read()` the first time."""
+    data = _cached(key)
+    if data is not None:
+        return data
+    raw = read()
+    data = gzip.compress(raw, compresslevel=LEVEL, mtime=0)
+    _keep(key, data)
     _logger.info("asset gzip: %s %d -> %d bytes", key[1], len(raw), len(data))
     return data
 
 
-def _accepts_gzip():
+def _packed(key, size, read):
+    """The brotli bytes for `key`, or None: not a big one, or not packed yet - then
+    the packing is started for whoever asks next."""
+    if not packed.ENABLED or size < packed.MIN_SIZE:
+        return None
+    dbname, _attachment, checksum = key
+    data = _cached((*key, 'br'))
+    if data is None:
+        data = packed.read(dbname, checksum)
+        if data is None:
+            packed.start(dbname, checksum, read)
+        else:
+            _keep((*key, 'br'), data)
+    return data
+
+
+def _accepts(*encodings):
     accepted = request.httprequest.headers.get('Accept-Encoding', '')
-    return any(part.split(';')[0].strip().lower() in ('gzip', '*') for part in accepted.split(','))
+    return any(part.split(';')[0].strip().lower() in encodings for part in accepted.split(','))
 
 
 def _content(attachment):
@@ -84,7 +112,7 @@ class AssetsGzip(Binary):
         if (response.status_code != 200 or request.httprequest.method != 'GET'
                 or not filename or not filename.endswith(COMPRESSIBLE)
                 or unique in ('debug', 'any', '%', ANY_UNIQUE)
-                or response.headers.get('Content-Encoding') or not _accepts_gzip()):
+                or response.headers.get('Content-Encoding') or not _accepts('gzip', '*')):
             return None
         env = request.env
         url = env['ir.asset']._get_asset_bundle_url(filename, unique, assets_params or {})
@@ -97,10 +125,17 @@ class AssetsGzip(Binary):
         if not attachment or (attachment.file_size or 0) < MIN_SIZE:
             return None
         key = (env.cr.dbname, attachment.id, attachment.checksum or '')
-        data = _gzipped(key, lambda: _content(attachment))
+        encoding, data = 'br', None
+        if _accepts('br'):
+            try:
+                data = _packed(key, attachment.file_size, lambda: _content(attachment))
+            except OSError:
+                _logger.warning("asset br: %s goes out as gzip", filename, exc_info=True)
+        if data is None:
+            encoding, data = 'gzip', _gzipped(key, lambda: _content(attachment))
         compressed = request.make_response(data, headers=[
             ('Content-Type', response.headers.get('Content-Type') or attachment.mimetype),
-            ('Content-Encoding', 'gzip'),
+            ('Content-Encoding', encoding),
             ('Content-Length', str(len(data))),
             ('Vary', 'Accept-Encoding'),
         ])

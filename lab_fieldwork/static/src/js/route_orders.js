@@ -750,7 +750,16 @@ export class LabRouteOrders extends Component {
     }
 
     async readOrder(orderId) {
-        const data = await this.orm.call("lab.route.orders", "get_order", [orderId]);
+        let data;
+        try {
+            data = await this.orm.call("lab.route.orders", "get_order", [orderId]);
+        } catch (error) {
+            // the refresh button works again: it waited for ever on a lost signal
+            if (this.state.open && this.state.open.id === orderId) {
+                this.state.open.loading = false;
+            }
+            throw error;
+        }
         const open = this.state.open;
         if (!open || open.id !== orderId) {
             return;

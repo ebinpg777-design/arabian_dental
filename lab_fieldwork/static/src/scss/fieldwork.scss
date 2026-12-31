@@ -2200,3 +2200,27 @@ html .o_web_client > .o_action_manager > .o_action {
         .o_fw_act_quiet { color: $danger; }
     }
 }
+
+// ---------------------------------------------------------------------------
+// The day read again behind the screen, and a weak signal (client, 2026-12-31)
+// ---------------------------------------------------------------------------
+.o_fw_day {
+    .o_fw_signal {
+        flex: 0 0 auto; position: sticky; top: 0; z-index: 5;
+        display: flex; align-items: center; gap: .6rem;
+        margin-bottom: .75rem; padding: .5rem .75rem;
+        border: 1px solid #e0a800; border-radius: .5rem; background: #fff8e1; color: #5c4400;
+    }
+    .o_fw_signal_text { flex: 1 1 auto; min-width: 0; }
+    .o_fw_signal_btn {
+        flex: 0 0 auto; min-height: 40px; padding: 0 .9rem;
+        border: 1px solid #5c4400; border-radius: .4rem; background: #fff; color: #5c4400; font-weight: 600;
+    }
+    // no height of its own: nothing on the page moves when it comes and goes
+    .o_fw_refreshing {
+        flex: 0 0 auto; position: sticky; top: 0; z-index: 5; height: 3px; margin-bottom: -3px;
+        background: var(--primary, #ed1c24); transform-origin: left;
+        animation: o_fw_refreshing 1.2s ease-out infinite;
+    }
+}
+@keyframes o_fw_refreshing { from { transform: scaleX(0); } to { transform: scaleX(1); } }
