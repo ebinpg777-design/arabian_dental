@@ -1537,6 +1537,32 @@ html .o_web_client > .o_action_manager > .o_action {
 
 // The doors opened this month, on the round's own screen. One line rather than a
 // card: it is a number they check, not a place they work. (client, 2026-08-27)
+// The executive's own header wears the lab's colour: the logo's red, deep enough for
+// white words, the day's figures on a darker band and the logo's shield behind them.
+// The Control Tower and Field Health keep theirs. (client, 2026-12-31)
+$fw-red:      #b5141b;
+$fw-red-deep: #8c0d13;
+
+.o_fw_day .o_fw_hero {
+    flex: 0 0 auto;                       // cut to its corners, never shrunk by the column
+    overflow: hidden;
+    padding: 1.1rem 1.25rem 0;
+    background: $fw-red url("/lab_fieldwork/static/src/img/adl_emblem.svg") no-repeat right -1.5rem top -1.25rem / auto 11.5rem;
+
+    .o_fw_hero_eyebrow { opacity: .92; }
+    .o_fw_ring::before { background: $fw-red; }
+    .o_fw_ring_caption { opacity: .92; }
+
+    .o_fw_stats {
+        margin: 1rem -1.25rem 0;
+        padding: .85rem 1.25rem 1rem;
+        background: $fw-red-deep;
+    }
+    .o_fw_stat_l { opacity: .88; }
+    // nothing under the first line while the day is being read
+    &:not(:has(.o_fw_stats)) { padding-bottom: 1.1rem; }
+}
+
 .o_fw_day .o_fw_newclinic_line {
     display: inline-flex;
     align-items: center;

@@ -1,0 +1,212 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<templates xml:space="preserve">
+<!-- Without signal Odoo switches every button off that is not marked: those marked here
+     work from the phone alone (outbox.js). -->
+<t t-name="lab_field_expense.Sheet">
+    <div class="o_fx" role="dialog" aria-label="Expenses">
+        <div class="o_fx_back" t-on-click="() => this.props.onClose()"/>
+        <div class="o_fx_sheet">
+            <div class="o_fx_head">
+                <div class="o_fx_tabs">
+                    <button data-available-offline="" t-att-class="this.state.tab === 'add' ? 'o_fx_tab o_fx_tab_on' : 'o_fx_tab'"
+                            t-on-click="() => this.state.tab = 'add'">
+                        <i class="fa fa-plus me-1" title="Add"/>
+                        <t t-if="this.state.form.id or this.state.form.token">Change</t><t t-else="">Add</t>
+                    </button>
+                    <button data-available-offline="" t-att-class="this.state.tab === 'list' ? 'o_fx_tab o_fx_tab_on' : 'o_fx_tab'"
+                            t-on-click="() => this.state.tab = 'list'">
+                        <i class="fa fa-list-ul me-1" title="My list"/>My list
+                    </button>
+                </div>
+                <button data-available-offline="" class="o_fx_x" title="Close" t-on-click="() => this.props.onClose()">
+                    <i class="fa fa-times" title="Close"/>
+                </button>
+            </div>
+
+            <div class="o_fx_body">
+                <div t-if="!this.sheet.employee" class="o_fx_note o_fx_note_bad">
+                    Your user has no employee record yet. Ask HR to link one: then your expenses can be entered here.
+                </div>
+                <t t-elif="this.state.tab === 'add'">
+                    <!-- 1. what it was -->
+                    <t t-if="!this.kind">
+                        <div t-if="this.sheet.usual.length" class="o_fx_part">
+                            <div class="o_fx_label">Your usual: one tap adds it for today</div>
+                            <div class="o_fx_usual">
+                                <button data-available-offline="" t-foreach="this.sheet.usual" t-as="usual" t-key="usual.product_id + '-' + usual.amount"
+                                        class="o_fx_usual_one" t-att-disabled="this.state.busy"
+                                        t-on-click="() => this.addUsual(usual)">
+                                    <i t-attf-class="fa {{ usual.icon }}" t-att-title="usual.name"/>
+                                    <span class="o_fx_usual_n"><t t-out="usual.name"/><b t-out="this.money(usual.amount)"/></span>
+                                    <i class="fa fa-plus-circle o_fx_usual_p" title="Add"/>
+                                </button>
+                            </div>
+                        </div>
+                        <div class="o_fx_part">
+                            <div class="o_fx_label">What was it for?</div>
+                            <div class="o_fx_kinds">
+                                <button data-available-offline="" t-foreach="this.sheet.categories" t-as="kind" t-key="kind.id"
+                                        class="o_fx_kind" t-on-click="() => this.choose(kind)">
+                                    <i t-attf-class="fa {{ kind.icon }}" t-att-title="kind.name"/>
+                                    <span t-out="kind.name"/>
+                                </button>
+                            </div>
+                            <div t-if="!this.sheet.categories.length" class="o_fx_note">
+                                <t t-if="this.data.offline">No signal yet: the list comes with the first connection.</t>
+                                <t t-else="">Reading the list…</t>
+                            </div>
+                        </div>
+                    </t>
+                    <!-- 2. how much -->
+                    <t t-else="">
+                        <div class="o_fx_top">
+                            <button data-available-offline="" class="o_fx_chosen" t-on-click="() => this.otherKind()">
+                                <i t-attf-class="fa {{ this.kind.icon }}" t-att-title="this.kind.name"/>
+                                <span t-out="this.kind.name"/>
+                                <i class="fa fa-pencil o_fx_chosen_p" title="Change"/>
+                            </button>
+                            <div class="o_fx_amount">
+                                <div t-if="this.state.form.typed.includes('+')" class="o_fx_sum" t-out="this.state.form.typed"/>
+                                <div t-att-class="this.amount ? 'o_fx_total' : 'o_fx_total o_fx_total_0'" t-out="this.money(this.amount)"/>
+                            </div>
+                        </div>
+                        <div t-if="this.warning" class="o_fx_note"><i class="fa fa-exclamation-triangle me-1" title="Check"/><t t-out="this.warning"/></div>
+                        <div t-if="this.kind.amounts.length" class="o_fx_chips">
+                            <button data-available-offline="" t-foreach="this.kind.amounts" t-as="amount" t-key="amount"
+                                    t-att-class="this.amount === amount ? 'o_fx_chip o_fx_chip_on' : 'o_fx_chip'"
+                                    t-on-click="() => this.setAmount(amount)" t-out="this.money(amount)"/>
+                        </div>
+                        <div class="o_fx_keys">
+                            <button data-available-offline="" t-foreach="this.keys" t-as="key" t-key="key"
+                                    t-attf-class="o_fx_key {{ '0123456789'.includes(key) or key === '00' ? '' : 'o_fx_key_act' }} {{ key === 'clear' ? 'o_fx_key_wide' : '' }}"
+                                    t-on-click="() => this.key(key)">
+                                <i t-if="key === 'back'" class="fa fa-long-arrow-left" title="Delete the last figure"/>
+                                <t t-elif="key === 'clear'">Clear</t>
+                                <t t-else="" t-out="key"/>
+                            </button>
+                        </div>
+                        <div class="o_fx_chips">
+                            <button data-available-offline="" t-foreach="this.days" t-as="day" t-key="day.date"
+                                    t-att-class="this.date === day.date ? 'o_fx_chip o_fx_chip_on' : 'o_fx_chip'"
+                                    t-on-click="() => this.setDay(day.date)">
+                                <i t-if="this.date === day.date" class="fa fa-check me-1" title="Chosen"/><t t-out="day.label"/>
+                            </button>
+                            <label class="o_fx_chip o_fx_chip_date" title="Another day">
+                                <i class="fa fa-calendar" title="Another day"/>
+                                <input type="date" t-att-max="this.today" t-att-min="this.sheet.earliest"
+                                       t-att-value="this.date" t-on-change="(ev) => this.pickDay(ev)"/>
+                            </label>
+                        </div>
+                        <div t-if="this.places.length" class="o_fx_chips">
+                            <button data-available-offline="" t-foreach="this.places" t-as="place" t-key="place"
+                                    t-att-class="this.state.form.place === place ? 'o_fx_chip o_fx_chip_on o_fx_chip_place' : 'o_fx_chip o_fx_chip_place'"
+                                    t-on-click="() => this.setPlace(place)">
+                                <i t-attf-class="fa {{ this.state.form.place === place ? 'fa-check' : 'fa-map-marker' }} me-1" title="Where"/><t t-out="place"/>
+                            </button>
+                        </div>
+                        <div class="o_fx_line">
+                            <input class="o_fx_input" type="text" maxlength="200" t-att-value="this.state.form.note"
+                                   t-att-placeholder="this.kind.say ? 'What was it?' : 'A word on it (optional)'"
+                                   t-on-input="(ev) => this.state.form.note = ev.target.value"/>
+                            <t t-if="!this.state.form.bill">
+                                <label class="o_fx_photo" title="Photograph the bill">
+                                    <i class="fa fa-camera" title="Photograph the bill"/><span><t t-if="this.state.form.hasBill">New bill</t><t t-else="">Bill</t></span>
+                                    <input type="file" accept="image/*" capture="environment" t-on-change="(ev) => this.photo(ev)"/>
+                                </label>
+                                <label class="o_fx_photo o_fx_photo_file" title="A photo or PDF already on the phone">
+                                    <i class="fa fa-paperclip" title="A photo or PDF already on the phone"/>
+                                    <input type="file" accept="image/*,application/pdf" t-on-change="(ev) => this.photo(ev)"/>
+                                </label>
+                            </t>
+                            <div t-else="" class="o_fx_bill">
+                                <img t-if="this.state.form.bill.preview" t-att-src="this.state.form.bill.preview" alt="The bill"/>
+                                <i t-else="" class="fa fa-file-pdf-o" title="The bill"/>
+                                <button data-available-offline="" title="Remove the bill" t-on-click="() => this.state.form.bill = null"><i class="fa fa-times" title="Remove the bill"/></button>
+                            </div>
+                        </div>
+                    </t>
+                </t>
+
+                <!-- what was entered, and where it stands -->
+                <t t-else="">
+                    <div class="o_fx_figures">
+                        <div><b t-out="this.money(this.sheet.figures.month)"/><span>this month</span></div>
+                        <div><b t-out="this.money(this.sheet.figures.draft)"/><span>to send</span></div>
+                        <div><b t-out="this.money(this.sheet.figures.office)"/><span>with office</span></div>
+                        <div><b t-out="this.money(this.sheet.figures.approved)"/><span>approved</span></div>
+                    </div>
+                    <div t-if="this.drafts" class="o_fx_tonight">
+                        <span>The list goes to the office by itself tonight. Until then you can change it.</span>
+                        <button t-att-disabled="this.state.busy" t-on-click="() => this.sendNow()">Send now</button>
+                    </div>
+                    <div t-if="this.data.waiting.length" class="o_fx_day">
+                        <div class="o_fx_day_h"><span>On this phone</span>
+                            <span t-if="this.data.offline">sent when the signal is back</span></div>
+                        <t t-foreach="this.data.waiting" t-as="row" t-key="row.token">
+                            <button data-available-offline="" class="o_fx_row" t-on-click="() => this.toggle(row.token)">
+                                <i t-attf-class="fa {{ row.icon }} o_fx_row_i" t-att-title="row.name"/>
+                                <span class="o_fx_row_t"><b t-out="row.name"/>
+                                    <small t-out="this.words(row)"/></span>
+                                <span class="o_fx_row_r"><b t-out="this.money(row.amount)"/>
+                                    <span t-if="row.error" class="o_fx_state o_fx_state_refused">Not taken</span>
+                                    <span t-elif="this.data.sending === row.token" class="o_fx_state o_fx_state_draft">Sending…</span>
+                                    <span t-else="" class="o_fx_state o_fx_state_draft">Waiting</span></span>
+                            </button>
+                            <div t-if="row.error" class="o_fx_why" t-out="row.error"/>
+                            <div t-if="this.state.open === row.token and this.data.sending !== row.token" class="o_fx_acts">
+                                <button data-available-offline="" t-on-click="() => this.edit(row)"><i class="fa fa-pencil me-1" title="Change"/>Change</button>
+                                <button data-available-offline="" t-on-click="() => this.remove(row)"><i class="fa fa-trash-o me-1" title="Remove"/>Remove</button>
+                            </div>
+                        </t>
+                        <div t-if="!this.data.kept" class="o_fx_note">This phone cannot keep them: leave the app open until they are sent.</div>
+                    </div>
+                    <div t-foreach="this.sheet.days" t-as="day" t-key="day.date" class="o_fx_day">
+                        <div class="o_fx_day_h"><span t-out="day.label"/><b t-out="this.money(day.total)"/></div>
+                        <t t-foreach="day.rows" t-as="row" t-key="row.id">
+                            <button data-available-offline="" class="o_fx_row" t-on-click="() => this.toggle(row.id)">
+                                <i t-attf-class="fa {{ row.icon }} o_fx_row_i" t-att-title="row.category"/>
+                                <span class="o_fx_row_t">
+                                    <span><b t-out="row.category"/><i t-if="row.bill" class="fa fa-paperclip ms-1" title="With its bill"/></span>
+                                    <small t-out="this.words(row)"/></span>
+                                <span class="o_fx_row_r"><b t-out="this.money(row.amount)"/>
+                                    <span t-attf-class="o_fx_state o_fx_state_{{ row.state }}" t-out="row.said"/></span>
+                            </button>
+                            <div t-if="row.state === 'refused' and row.reason" class="o_fx_why" t-out="row.reason"/>
+                            <div t-if="this.state.open === row.id" class="o_fx_acts">
+                                <a t-if="row.bill" t-attf-href="/web/content/{{ row.bill }}" target="_blank" class="o_fx_acts_bill">
+                                    <img t-if="row.bill_image" t-attf-src="/web/image/{{ row.bill }}?width=240" alt="The bill"/>
+                                    <t t-else=""><i class="fa fa-file-pdf-o me-1" title="The bill"/>The bill</t>
+                                </a>
+                                <t t-if="row.state === 'draft'">
+                                    <button data-available-offline="" t-on-click="() => this.edit(row)"><i class="fa fa-pencil me-1" title="Change"/>Change</button>
+                                    <button t-att-disabled="this.state.busy" t-on-click="() => this.remove(row)"><i class="fa fa-trash-o me-1" title="Remove"/>Remove</button>
+                                </t>
+                                <button t-if="row.state === 'office'" t-att-disabled="this.state.busy" t-on-click="() => this.takeBack(row)"><i class="fa fa-undo me-1" title="Take back"/>Take back to change</button>
+                                <button data-available-offline="" t-if="row.state === 'refused'" t-on-click="() => this.again(row)"><i class="fa fa-repeat me-1" title="Enter again"/>Enter again</button>
+                            </div>
+                        </t>
+                    </div>
+                    <div t-if="!this.sheet.days.length and !this.data.waiting.length" class="o_fx_empty">
+                        <i class="fa fa-money" title="Expenses"/>
+                        <div>Nothing entered yet.</div>
+                    </div>
+                </t>
+            </div>
+
+            <div t-if="this.state.trouble" class="o_fx_note o_fx_note_bad o_fx_foot_note" t-out="this.state.trouble"/>
+            <div t-if="this.state.undo" class="o_fx_undo">
+                <span><i class="fa fa-check me-1" title="Added"/>Added: <b t-out="this.state.undo.text"/></span>
+                <button data-available-offline="" t-on-click="() => this.undo()">Undo</button>
+            </div>
+            <div t-if="this.state.tab === 'add' and this.kind" class="o_fx_foot">
+                <button data-available-offline="" t-if="this.state.form.id or this.state.form.token" class="o_fx_cancel" t-on-click="() => this.leaveEdit()">Cancel</button>
+                <button data-available-offline="" class="o_fx_go" t-att-disabled="this.missing or this.state.busy" t-on-click="() => this.save()">
+                    <t t-if="this.missing" t-out="this.missing"/>
+                    <t t-elif="this.state.form.id or this.state.form.token">Save <t t-out="this.money(this.amount)"/></t>
+                    <t t-else="">Add <t t-out="this.money(this.amount)"/></t>
+                </button>
+            </div>
+        </div>
+    </div>
+</t>
+</templates>

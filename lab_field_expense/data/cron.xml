@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo noupdate="1">
+    <!-- 16:45 UTC is a quarter past ten at night in Kerala: the round is over. -->
+    <record id="cron_send_field_expenses" model="ir.cron">
+        <field name="name">Field Expenses: send the day's to the office</field>
+        <field name="model_id" ref="hr_expense.model_hr_expense"/>
+        <field name="state">code</field>
+        <field name="code">model._cron_send_field_expenses()</field>
+        <field name="interval_number">1</field>
+        <field name="interval_type">days</field>
+        <field name="nextcall" eval="(DateTime.now() + timedelta(days=1 if DateTime.now().hour >= 16 else 0)).strftime('%Y-%m-%d 16:45:00')"/>
+        <field name="active" eval="True"/>
+    </record>
+</odoo>

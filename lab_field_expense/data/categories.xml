@@ -1,0 +1,110 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- What a day on the road costs. Ordinary expense categories: renamed, switched off or
+     added to in Expenses, Configuration, Categories. "Fuel" is there and off: the
+     kilometres of the Travel claim already pay for it. -->
+<odoo noupdate="1">
+    <record id="category_bus_auto" model="product.product">
+        <field name="name">Bus, Auto and Taxi</field>
+        <field name="fw_expense_label">Bus / Auto</field>
+        <field name="expense_desk_icon">fa-bus</field>
+        <field name="fw_expense" eval="True"/>
+        <field name="fw_expense_sequence">20</field>
+        <field name="type">service</field>
+        <field name="standard_price">0.0</field>
+        <field name="can_be_expensed" eval="True"/>
+        <field name="sale_ok" eval="False"/>
+        <field name="purchase_ok" eval="True"/>
+        <field name="categ_id" ref="product.product_category_expenses"/>
+        <field name="taxes_id" eval="[(5, 0, 0)]"/>
+        <field name="supplier_taxes_id" eval="[(5, 0, 0)]"/>
+    </record>
+    <record id="category_parking_toll" model="product.product">
+        <field name="name">Parking and Toll</field>
+        <field name="fw_expense_label">Parking / Toll</field>
+        <field name="expense_desk_icon">fa-road</field>
+        <field name="fw_expense" eval="True"/>
+        <field name="fw_expense_sequence">30</field>
+        <field name="type">service</field>
+        <field name="standard_price">0.0</field>
+        <field name="can_be_expensed" eval="True"/>
+        <field name="sale_ok" eval="False"/>
+        <field name="purchase_ok" eval="True"/>
+        <field name="categ_id" ref="product.product_category_expenses"/>
+        <field name="taxes_id" eval="[(5, 0, 0)]"/>
+        <field name="supplier_taxes_id" eval="[(5, 0, 0)]"/>
+    </record>
+    <record id="category_courier" model="product.product">
+        <field name="name">Courier paid on the Road</field>
+        <field name="fw_expense_label">Courier</field>
+        <field name="expense_desk_icon">fa-truck</field>
+        <field name="fw_expense" eval="True"/>
+        <field name="fw_expense_sequence">40</field>
+        <field name="type">service</field>
+        <field name="standard_price">0.0</field>
+        <field name="can_be_expensed" eval="True"/>
+        <field name="sale_ok" eval="False"/>
+        <field name="purchase_ok" eval="True"/>
+        <field name="categ_id" ref="product.product_category_expenses"/>
+        <field name="taxes_id" eval="[(5, 0, 0)]"/>
+        <field name="supplier_taxes_id" eval="[(5, 0, 0)]"/>
+    </record>
+    <record id="category_vehicle" model="product.product">
+        <field name="name">Vehicle Repair and Service</field>
+        <field name="fw_expense_label">Vehicle repair</field>
+        <field name="expense_desk_icon">fa-wrench</field>
+        <field name="fw_expense" eval="True"/>
+        <field name="fw_expense_sequence">60</field>
+        <field name="type">service</field>
+        <field name="standard_price">0.0</field>
+        <field name="can_be_expensed" eval="True"/>
+        <field name="sale_ok" eval="False"/>
+        <field name="purchase_ok" eval="True"/>
+        <field name="categ_id" ref="product.product_category_expenses"/>
+        <field name="taxes_id" eval="[(5, 0, 0)]"/>
+        <field name="supplier_taxes_id" eval="[(5, 0, 0)]"/>
+    </record>
+    <record id="category_stay" model="product.product">
+        <field name="name">Room and Stay</field>
+        <field name="fw_expense_label">Room / Stay</field>
+        <field name="expense_desk_icon">fa-bed</field>
+        <field name="fw_expense" eval="True"/>
+        <field name="fw_expense_sequence">70</field>
+        <field name="type">service</field>
+        <field name="standard_price">0.0</field>
+        <field name="can_be_expensed" eval="True"/>
+        <field name="sale_ok" eval="False"/>
+        <field name="purchase_ok" eval="True"/>
+        <field name="categ_id" ref="product.product_category_expenses"/>
+        <field name="taxes_id" eval="[(5, 0, 0)]"/>
+        <field name="supplier_taxes_id" eval="[(5, 0, 0)]"/>
+    </record>
+    <record id="category_print" model="product.product">
+        <field name="name">Printing and Stationery</field>
+        <field name="fw_expense_label">Print / Paper</field>
+        <field name="expense_desk_icon">fa-print</field>
+        <field name="fw_expense" eval="True"/>
+        <field name="fw_expense_sequence">80</field>
+        <field name="type">service</field>
+        <field name="standard_price">0.0</field>
+        <field name="can_be_expensed" eval="True"/>
+        <field name="sale_ok" eval="False"/>
+        <field name="purchase_ok" eval="True"/>
+        <field name="categ_id" ref="product.product_category_expenses"/>
+        <field name="taxes_id" eval="[(5, 0, 0)]"/>
+        <field name="supplier_taxes_id" eval="[(5, 0, 0)]"/>
+    </record>
+    <record id="category_fuel" model="product.product">
+        <field name="name">Fuel</field>
+        <field name="expense_desk_icon">fa-tint</field>
+        <field name="fw_expense" eval="False"/>
+        <field name="fw_expense_sequence">15</field>
+        <field name="type">service</field>
+        <field name="standard_price">0.0</field>
+        <field name="can_be_expensed" eval="True"/>
+        <field name="sale_ok" eval="False"/>
+        <field name="purchase_ok" eval="True"/>
+        <field name="categ_id" ref="product.product_category_expenses"/>
+        <field name="taxes_id" eval="[(5, 0, 0)]"/>
+        <field name="supplier_taxes_id" eval="[(5, 0, 0)]"/>
+    </record>
+</odoo>

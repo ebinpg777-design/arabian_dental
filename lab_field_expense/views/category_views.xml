@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="product_expense_form_field_sheet" model="ir.ui.view">
+        <field name="name">product.product.expense.form.field.sheet</field>
+        <field name="model">product.product</field>
+        <field name="inherit_id" ref="ebshel_hr_expense.product_product_expense_form_view_desk"/>
+        <field name="arch" type="xml">
+            <field name="expense_desk_icon" position="after">
+                <field name="fw_expense"/>
+                <field name="fw_expense_label" invisible="not fw_expense"/>
+                <field name="fw_expense_sequence" invisible="not fw_expense"/>
+            </field>
+        </field>
+    </record>
+</odoo>
