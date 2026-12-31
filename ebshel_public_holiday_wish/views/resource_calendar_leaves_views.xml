@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="resource_calendar_leaves_view_list" model="ir.ui.view">
+        <field name="name">resource.calendar.leaves.list.wish</field>
+        <field name="model">resource.calendar.leaves</field>
+        <field name="inherit_id" ref="hr_holidays.resource_calendar_leaves_tree_inherit"/>
+        <field name="arch" type="xml">
+            <field name="name" position="after">
+                <field name="wish" placeholder="e.g. Merry Christmas to you and your family"/>
+            </field>
+        </field>
+    </record>
+    <record id="resource_calendar_leaves_view_form" model="ir.ui.view">
+        <field name="name">resource.calendar.leaves.form.wish</field>
+        <field name="model">resource.calendar.leaves</field>
+        <field name="inherit_id" ref="resource.resource_calendar_leave_form"/>
+        <field name="arch" type="xml">
+            <field name="name" position="after">
+                <field name="wish" invisible="resource_id" placeholder="e.g. Merry Christmas to you and your family"/>
+            </field>
+        </field>
+    </record>
+</odoo>

@@ -1,7 +1,7 @@
 // The expense sheet of My Day. Flat, sized for a thumb: nothing under 44px that is
 // pressed in a hurry. SCSS variables only.
 $fx-act: #6f3a40;          // as My Day's buttons (fieldwork.scss)
-$fx-act-fill: linear-gradient(105deg, #454b53 0%, #8c3137 100%);
+$fx-act-fill: linear-gradient(180deg, #9a5057 0%, #704047 50%, #4b3d43 100%);
 $fx-soft: #f6f3f3;
 $fx-ink: #1f2937;
 $fx-muted: #5b6470;
@@ -31,7 +31,7 @@ $fx-line: #dfe3e8;
 .o_fx_head { flex: 0 0 auto; display: flex; align-items: center; gap: .5rem; padding: .7rem .5rem .5rem 1rem; }
 .o_fx_tabs { flex: 1 1 auto; display: flex; border: 1px solid $fx-act; border-radius: .6rem; overflow: hidden; }
 .o_fx .o_fx_tab { flex: 1 1 50%; min-height: 44px; border: 0; background: #fff; color: $fx-act; font-weight: 600; }
-.o_fx .o_fx_tab_on { background: $fx-act-fill; color: #fff; }
+.o_fx .o_fx_tab_on { background: $fx-act; color: #fff; }
 .o_fx_x { flex: 0 0 auto; width: 44px; height: 44px; border: 0; background: transparent; font-size: 1.1rem; }
 .o_fx_body {
     flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain;
@@ -87,7 +87,7 @@ $fx-line: #dfe3e8;
     flex: 0 0 auto; display: inline-flex; align-items: center; min-height: 40px; margin: 0; padding: .3rem .75rem;
     border: 1px solid $fx-line; border-radius: 1.25rem; background: #fff; font-size: .875rem; font-weight: 600; white-space: nowrap;
 }
-.o_fx .o_fx_chip_on { border-color: transparent; background: $fx-act-fill border-box; color: #fff; }
+.o_fx .o_fx_chip_on { border-color: $fx-act; background: $fx-act; color: #fff; }
 .o_fx .o_fx_chip_place { max-width: 15rem; overflow: hidden; text-overflow: ellipsis; }
 .o_fx_chip_date {
     position: relative; cursor: pointer;
@@ -184,3 +184,14 @@ $fx-line: #dfe3e8;
         .fa-#{$icon} { color: $colour; }
     }
 }
+
+// as My Day's main button (fieldwork.scss)
+.o_fx .o_fx_go, .o_fx .o_fx_tonight button {
+    border-radius: .75rem;
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, .35), 0 3px 0 #30272b, 0 6px 12px rgba(30, 20, 24, .28);
+    text-shadow: 0 1px 1px rgba(0, 0, 0, .35);
+    touch-action: manipulation;
+    &:active:not(:disabled) { transform: translateY(3px); box-shadow: inset 0 2px 4px rgba(0, 0, 0, .35); }
+}
+.o_fx .o_fx_go:disabled { box-shadow: none; }
+.o_fx_tabs { border-radius: .75rem; }

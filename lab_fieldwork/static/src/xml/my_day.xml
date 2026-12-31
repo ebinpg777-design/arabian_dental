@@ -49,7 +49,7 @@
         <!-- Header: what today amounts to, in four numbers and a progress ring. -->
         <div class="o_fw_hero">
             <div class="o_fw_hero_top">
-                <div>
+                <div class="o_fw_hero_words">
                     <div class="o_fw_hero_eyebrow">
                         <t t-if="this.state.data">
                             <t t-out="this.state.data.greeting"/><t t-if="this.state.data.user_name">, <t t-out="this.state.data.user_name"/></t>
@@ -98,12 +98,20 @@
                          at a glance and takes no horizontal space on a phone. -->
                     <div class="o_fw_ring"
                          t-attf-style="--fw-pct: {{ Math.min(this.state.data.target.progress, 100) }}">
-                        <span class="o_fw_ring_label">
+                        <!-- the person's own photo inside their ring: no room of its own
+                             on a phone, and the figure goes to the words under it -->
+                        <img t-if="this.state.data.photo" class="o_fw_hero_photo"
+                             t-att-src="this.state.data.photo" t-att-alt="this.state.data.user_name"/>
+                        <span t-else="" class="o_fw_ring_label">
                             <t t-out="Math.round(this.state.data.target.progress)"/>%
                         </span>
                     </div>
-                    <div class="o_fw_ring_caption">of target</div>
+                    <div class="o_fw_ring_caption">
+                        <b t-if="this.state.data.photo"><t t-out="Math.round(this.state.data.target.progress)"/>% </b>of target
+                    </div>
                 </div>
+                <img t-elif="this.state.data and this.state.data.photo" class="o_fw_hero_photo o_fw_hero_photo_alone"
+                     t-att-src="this.state.data.photo" t-att-alt="this.state.data.user_name"/>
             </div>
 
             <div t-if="!this.state.loading" class="o_fw_stats">

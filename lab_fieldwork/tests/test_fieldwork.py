@@ -1824,6 +1824,11 @@ class TestFieldwork(TransactionCase):
         self.assertTrue(row, "a never-visited clinic on my beat must be visible to me")
         self.assertEqual(row.status, 'never')
 
+    def test_my_day_carries_the_employees_photo(self):
+        day = self.env['lab.my.day'].with_user(self.exec_user)
+        employee = self.exec_user.employee_id or self._employee_for(self.exec_user)
+        self.assertIn(f'/hr.employee.public/{employee.id}/avatar_128', day.get_day()['photo'])
+
     def test_the_day_is_named_in_words_not_iso(self):
         """An ISO date is a machine's answer. The screen is opened at a clinic door by
         someone checking they are on the right day."""

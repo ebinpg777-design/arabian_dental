@@ -118,6 +118,7 @@ class LabMyDay(models.AbstractModel):
             # answers that at a glance where "2026-08-06" has to be decoded.
             'date_label': format_date(self.env, today, date_format='EEEE, d MMMM'),
             'greeting': self._greeting(),
+            'photo': self._photo(),
             'user_name': self.env.user.name.split()[0] if self.env.user.name else '',
             'currency_id': self.env.company.currency_id.id,
             'summary': {
@@ -228,6 +229,14 @@ class LabMyDay(models.AbstractModel):
             # the requests waiting for an answer and what is coming. (2026-11-07)
             'routes': self.env['lab.route.duty'].get_my_routes(today),
         }
+
+    @api.model
+    def _photo(self):
+        """The person's photo from their employee profile (their initials when none is
+        there). Through the public employee: the only one an executive may read."""
+        employee = self.env.user.sudo().employee_id
+        return employee and (f'/web/image/hr.employee.public/{employee.id}/avatar_128'
+                             f'?unique={int(employee.write_date.timestamp())}') or False
 
     @api.model
     def _greeting(self):

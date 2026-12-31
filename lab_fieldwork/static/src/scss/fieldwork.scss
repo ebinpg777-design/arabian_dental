@@ -26,7 +26,7 @@ $fw-violet-deep: #a21caf;
 // dark grey to ruddish grey gradient"). The violet is left to the managers' screens.
 $fw-red:         #ad2229;                 // the header's
 $fw-act:         #6f3a40;                 // lines and words of what can be pressed
-$fw-act-fill:    linear-gradient(105deg, #454b53 0%, #8c3137 100%);
+$fw-act-fill:    linear-gradient(180deg, #9a5057 0%, #704047 50%, #4b3d43 100%);
 $fw-indigo:      #3730a3;
 $fw-teal:        #0d7c8a;
 
@@ -2294,3 +2294,89 @@ $fw-grey: #53585e;
         &.fa-#{$icon} { color: $colour; }
     }
 }
+
+// THE MAIN BUTTON, one drawing wherever it stands: the same corner, a firm lower edge
+// that goes in under the thumb, and its picture on a light disc. Light from above, dark
+// below: across, the same colours read as a banner and not as something to press.
+// (client, 2026-12-31: "not feeling it is a button")
+$fw-raised: inset 0 1px 0 rgba(255, 255, 255, .35), 0 3px 0 #30272b, 0 6px 12px rgba(30, 20, 24, .28);
+$fw-pressed: inset 0 2px 4px rgba(0, 0, 0, .35), 0 0 0 #30272b;
+@mixin fw-main-button {
+    border-radius: .75rem;
+    background: $fw-act-fill border-box;
+    box-shadow: $fw-raised;
+    text-shadow: 0 1px 1px rgba(0, 0, 0, .35);
+    letter-spacing: .01em;
+    touch-action: manipulation;
+    transition: transform .08s ease, filter .12s ease;
+    &:hover:not(:disabled) { filter: brightness(1.08); }
+    &:active:not(:disabled) { transform: translateY(3px); box-shadow: $fw-pressed; filter: none; }
+    &:disabled { box-shadow: none; }
+    &:focus-visible { outline: 3px solid rgba($fw-act, .45); outline-offset: 2px; }
+}
+@mixin fw-main-icon($size: 1.75rem) {
+    > .fa {
+        display: inline-flex;
+        flex: 0 0 auto;
+        align-items: center;
+        justify-content: center;
+        width: $size;
+        height: $size;
+        margin: 0 .5rem 0 0 !important;
+        border-radius: 50%;
+        background: rgba(255, 255, 255, .18);
+        color: #fff;
+        font-size: $size * .5;
+    }
+}
+.o_fw_day {
+    .o_fw_clock:not(.o_fw_clock_on) .o_fw_clock_btn, .o_fw_clinic_go {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        min-height: 48px;
+        @include fw-main-button;
+        @include fw-main-icon;
+    }
+    .o_fw_clock:not(.o_fw_clock_on) .o_fw_clock_btn { padding: .4rem 1rem .4rem .6rem; }
+    .o_fw_routes_btn.o_fw_routes_btn { min-height: 42px; border-radius: .75rem; padding: .3rem .85rem; }
+    .o_fw_routes_btn:not(.o_fw_routes_btn_ghost) { border-color: transparent; @include fw-main-button; }
+    .o_fw_routes_btn_ghost { border-width: 1.5px; &:active { background: rgba($fw-act, .08); } }
+}
+.o_web_client .o_fw_form, .o_web_client .o_fw_rd {
+    .btn-primary { border-color: transparent; @include fw-main-button; }
+}
+.o_web_client .o_fw_form .o_statusbar_buttons {
+    .btn { border-radius: .75rem; }
+    .btn-primary { @include fw-main-icon; }
+}
+.o_web_client .o_fw_rd .modal-footer .btn { min-height: 48px; border-radius: .75rem; font-weight: 600; }
+@media (max-width: 767.98px) {
+    // the main act and one other thing: side by side, no half-empty second line
+    .o_fw_form .o_statusbar_buttons.o_fw_actions:has(> :nth-child(2):last-child) {
+        grid-template-columns: minmax(0, 1fr) auto;
+        > .btn-primary, > :has(.btn-primary) { grid-column: auto; }
+        > .btn-secondary, > .btn-danger, > .btn-link { padding-left: 1rem; padding-right: 1rem; }
+        > .btn { min-height: 52px; }
+    }
+}
+
+// the person's own photo, inside the ring of their target. (client, 2026-12-31)
+.o_fw_day .o_fw_hero_words { flex: 1 1 auto; min-width: 0; }
+.o_fw_day .o_fw_hero_photo {
+    position: relative;
+    flex: 0 0 auto;
+    width: 3.1rem;
+    height: 3.1rem;
+    border-radius: 50%;
+    background: #fff;
+    object-fit: cover;
+}
+.o_fw_day .o_fw_ring:has(.o_fw_hero_photo) {
+    width: 4.1rem;
+    height: 4.1rem;
+    &::before { mask: radial-gradient(circle closest-side, transparent 83%, #000 85%); }
+}
+.o_fw_day .o_fw_hero_photo_alone { width: 3.75rem; height: 3.75rem; border: 2px solid #fff; }
+// the raised edge of "New visit" keeps clear of the button under it
+.o_fw_day :has(> .o_fw_clinic_go) { margin-bottom: .3rem; }

@@ -1,0 +1,82 @@
+// A public holiday's wish: bunting along the top, confetti that falls once and rests,
+// the reader's own photo in a gold ring. Nothing of a notice about it - no coloured
+// edge, no pale tint: those say "warning".
+$hw-gold: #ffd23f;
+
+.o_hw_home { max-width: 44rem; margin: 0 auto 1rem; padding: .3rem .5rem 0; }
+
+.o_hw_card {
+    position: relative;
+    display: flex;
+    flex: 0 0 auto;
+    align-items: center;
+    gap: 1rem;
+    margin-bottom: .85rem;
+    padding: 2.5rem 1.1rem 1.1rem;
+    overflow: hidden;
+    // the edge: a light line of the tile's own colours, and a glow that melts into the page
+    border: 2px solid transparent;
+    border-radius: 1.1rem;
+    box-shadow: 0 0 0 3px rgba(255, 214, 224, .45), 0 4px 18px 2px rgba(200, 70, 130, .22);
+    background:
+        url("/ebshel_public_holiday_wish/static/src/img/bunting.svg") repeat-x left top / 12.5rem auto padding-box,
+        radial-gradient(circle at 14% 62%, rgba($hw-gold, .38), transparent 38%) padding-box,
+        linear-gradient(115deg, #4b1d73 0%, #a81f63 55%, #cf4a24 100%) padding-box,
+        linear-gradient(115deg, #d9c2ef 0%, #f7bfd6 50%, #ffd9b8 100%) border-box;
+    color: #fff;
+    text-align: left;
+
+    .o_hw_photo {
+        position: relative;
+        display: inline-flex;
+        flex: 0 0 auto;
+        align-items: center;
+        justify-content: center;
+        width: 4.25rem;
+        height: 4.25rem;
+        padding: 3px;
+        border-radius: 50%;
+        background: conic-gradient($hw-gold, #fff3c4, #ff9f1c, $hw-gold);
+        color: #a81f63;
+        font-size: 1.9rem;
+        img { width: 100%; height: 100%; border: 2px solid #fff; border-radius: 50%; object-fit: cover; background: #fff; }
+    }
+    .o_hw_words { position: relative; flex: 1 1 auto; min-width: 0; }
+    .o_hw_day { color: $hw-gold; font-size: .875rem; font-weight: 700; letter-spacing: .02em; }
+    .o_hw_wish {
+        font-size: 1.2rem;
+        font-weight: 700;
+        line-height: 1.3;
+        overflow-wrap: anywhere;
+        text-shadow: 0 1px 2px rgba(0, 0, 0, .3);
+    }
+    .o_hw_sender { margin-top: .2rem; font-size: .75rem; opacity: .9; }
+}
+
+.o_hw_confetti {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    i {
+        position: absolute;
+        top: 0;
+        width: 6px;
+        height: 10px;
+        border-radius: 1px;
+        opacity: .85;
+        animation: o_hw_fall 1.8s cubic-bezier(.2, .6, .4, 1) both;
+    }
+    @for $n from 1 through 22 {
+        i:nth-child(#{$n}) {
+            left: (($n * 37) % 100) * 1%;
+            // under the bunting and along the foot, so that no piece rests on the words
+            top: if($n % 3 == 0, 1.6rem + ($n % 4) * .12rem, calc(100% - #{.5rem + ($n % 5) * .1rem}));
+            background: nth(($hw-gold, #ff8fa3, #4dd4ac, #5bc0ff, #fff), $n % 5 + 1);
+            rotate: ($n * 47deg) % 180deg;
+            animation-delay: ($n % 7) * .12s;
+        }
+        @if $n % 4 == 0 { i:nth-child(#{$n}) { width: 7px; height: 7px; border-radius: 50%; } }
+    }
+}
+@keyframes o_hw_fall { from { transform: translateY(-9rem) rotate(300deg); opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .o_hw_confetti i { animation: none; } }

@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<templates xml:space="preserve">
+
+<t t-name="ebshel_public_holiday_wish.HolidayWishes">
+    <div t-foreach="this.state.wishes" t-as="w" t-key="w.id" class="o_hw_card">
+        <div class="o_hw_confetti" aria-hidden="true"><i t-foreach="this.pieces" t-as="p" t-key="p"/></div>
+        <span t-if="this.props.photo" class="o_hw_photo">
+            <img t-if="w.photo" t-att-src="w.photo" alt=""/>
+            <i t-else="" class="fa fa-star" aria-hidden="true"/>
+        </span>
+        <div class="o_hw_words">
+            <div class="o_hw_day" t-out="w.name"/>
+            <div class="o_hw_wish" t-out="w.wish"/>
+            <div class="o_hw_sender" t-out="w.sender"/>
+        </div>
+    </div>
+</t>
+
+<t t-inherit="ebshel_backend_theme.HomeMenu" t-inherit-mode="extension">
+    <xpath expr="//div[hasclass('o_home_greeting')]" position="after">
+        <div class="o_hw_home"><HolidayWishes/></div>
+    </xpath>
+</t>
+
+</templates>
