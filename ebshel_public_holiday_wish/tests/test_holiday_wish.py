@@ -60,3 +60,38 @@ class TestHolidayWish(TransactionCase):
             employee = self.env['hr.employee'].create({'name': 'Wish Reader', 'user_id': self.user.id})
             self.assertIn(f'/hr.employee.public/{employee.id}/avatar_128',
                           self.Leaves.with_user(self.user).get_todays_wishes()[0]['photo'])
+
+    def card(self):
+        with freeze_time('2031-05-10 06:00:00'):
+            return self.Leaves.with_user(self.user).get_todays_wishes()[0]
+
+    def test_headline_and_message(self):
+        for wish, headline, message in (
+                ('Happy Spring Day! Enjoy the sun. And rest!', 'Happy Spring Day!', 'Enjoy the sun. And rest!'),
+                ('Happy Spring Day!', 'Happy Spring Day!', ''),
+                ('Enjoy the sun', 'Spring Day', 'Enjoy the sun')):
+            self.holiday.wish = wish
+            card = self.card()
+            self.assertEqual((card['headline'], card['message']), (headline, message))
+
+    def test_the_reader_is_named(self):
+        for name, called in (('ANAND KUMAR', 'Anand'), ('K. Priya', 'Priya'), ('Al', 'Al')):
+            self.user.name = name
+            self.assertEqual(self.card()['to'], called)
+
+    def test_suggested_wishes(self):
+        def holiday(name, day, **values):
+            return self.Leaves.create({'name': name, 'company_id': self.env.company.id,
+                                       'date_from': datetime(2031, day[0], day[1], 18, 30),
+                                       'date_to': datetime(2031, day[0], day[1] + 1, 18, 29, 59), **values})
+        new_year = self.Leaves.create({'name': "New Year's Day", 'company_id': self.env.company.id,
+                                       'date_from': datetime(2030, 12, 31, 18, 30), 'date_to': datetime(2031, 1, 1, 18, 29, 59)})
+        friday = holiday('Good Friday', (4, 10))
+        own = holiday('Christmas Day', (12, 24), wish='Our own words')
+        unknown = holiday('Stocktaking', (6, 1))
+        (new_year | friday | own | unknown).action_suggest_wishes()
+        self.assertTrue(new_year.wish.startswith('Happy New Year 2031!'), "the year in India, not in UTC")
+        self.assertTrue(friday.wish_quiet)
+        self.assertNotIn('Happy', friday.wish)
+        self.assertEqual(own.wish, 'Our own words')
+        self.assertFalse(unknown.wish)

@@ -2361,22 +2361,15 @@ $fw-pressed: inset 0 2px 4px rgba(0, 0, 0, .35), 0 0 0 #30272b;
     }
 }
 
-// the person's own photo, inside the ring of their target. (client, 2026-12-31)
-.o_fw_day .o_fw_hero_words { flex: 1 1 auto; min-width: 0; }
+// the person's own photo, beside the greeting. (client, 2026-12-31)
 .o_fw_day .o_fw_hero_photo {
-    position: relative;
-    flex: 0 0 auto;
-    width: 3.1rem;
-    height: 3.1rem;
+    width: 2.25rem;
+    height: 2.25rem;
+    margin: 0 .5rem .2rem 0;
+    border: 2px solid #fff;
     border-radius: 50%;
     background: #fff;
     object-fit: cover;
 }
-.o_fw_day .o_fw_ring:has(.o_fw_hero_photo) {
-    width: 4.1rem;
-    height: 4.1rem;
-    &::before { mask: radial-gradient(circle closest-side, transparent 83%, #000 85%); }
-}
-.o_fw_day .o_fw_hero_photo_alone { width: 3.75rem; height: 3.75rem; border: 2px solid #fff; }
 // the raised edge of "New visit" keeps clear of the button under it
 .o_fw_day :has(> .o_fw_clinic_go) { margin-bottom: .3rem; }

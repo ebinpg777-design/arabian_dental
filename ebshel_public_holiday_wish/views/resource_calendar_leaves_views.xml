@@ -5,8 +5,13 @@
         <field name="model">resource.calendar.leaves</field>
         <field name="inherit_id" ref="hr_holidays.resource_calendar_leaves_tree_inherit"/>
         <field name="arch" type="xml">
+            <xpath expr="//header" position="inside">
+                <button name="action_suggest_wishes" string="Suggest Wishes" type="object"
+                        class="btn btn-secondary" display="always"/>
+            </xpath>
             <field name="name" position="after">
-                <field name="wish" placeholder="e.g. Merry Christmas to you and your family"/>
+                <field name="wish" placeholder="e.g. Merry Christmas! May your home be full of love"/>
+                <field name="wish_quiet" optional="show" widget="boolean_toggle"/>
             </field>
         </field>
     </record>
@@ -16,7 +21,8 @@
         <field name="inherit_id" ref="resource.resource_calendar_leave_form"/>
         <field name="arch" type="xml">
             <field name="name" position="after">
-                <field name="wish" invisible="resource_id" placeholder="e.g. Merry Christmas to you and your family"/>
+                <field name="wish" invisible="resource_id" placeholder="e.g. Merry Christmas! May your home be full of love"/>
+                <field name="wish_quiet" invisible="resource_id"/>
             </field>
         </field>
     </record>
