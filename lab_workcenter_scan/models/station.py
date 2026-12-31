@@ -42,6 +42,9 @@ TAKE_OWN_PARAM = 'lab_workcenter_scan.technician_takes_own_scan'
 # Jobs ticked on the board and moved in one go. A column shows forty, and two of
 # them can be ticked through; more than that is not a tray, it is a mistake.
 PICK_LIMIT = 80
+# The list the jobs are ticked in reaches past the forty cards of a column: it
+# is one line a job, and what is wanted may stand sixtieth.
+PICK_LIST_LIMIT = 500
 
 
 class LabStation(models.AbstractModel):
@@ -362,7 +365,7 @@ class LabStation(models.AbstractModel):
                 ('production_id.sale_id.partner_id.name', 'ilike', text)]
 
     @api.model
-    def _queue(self, domain, sort=None):
+    def _queue(self, domain, sort=None, limit=None):
         """The waiting column, in the order the bench asked for.
 
         Urgency cannot be an ORDER BY: it lives on the sales order, two
@@ -371,21 +374,56 @@ class LabStation(models.AbstractModel):
         sitting nine hundredth, where sorting the page would not.
         """
         Workorder = self.env['mrp.workorder']
+        limit = limit or COLUMN_LIMIT
         sort = sort if sort in dict(QUEUE_SORTS) else 'oldest'
         if sort == 'newest':
             return Workorder.search(domain, order='date_start desc, id desc',
-                                    limit=COLUMN_LIMIT)
+                                    limit=limit)
         if sort == 'urgent':
             first = Workorder.search(
                 domain + [('production_id.sale_id.priority', 'in', URGENT)],
-                order='date_start, id', limit=COLUMN_LIMIT)
-            if len(first) >= COLUMN_LIMIT:
+                order='date_start, id', limit=limit)
+            if len(first) >= limit:
                 return first
             rest = Workorder.search(
                 domain + [('id', 'not in', first.ids)],
-                order='date_start, id', limit=COLUMN_LIMIT - len(first))
+                order='date_start, id', limit=limit - len(first))
             return first + rest
-        return Workorder.search(domain, order='date_start, id', limit=COLUMN_LIMIT)
+        return Workorder.search(domain, order='date_start, id', limit=limit)
+
+    @api.model
+    def pick_list(self, workcenter_id, column, person_id=None, query=None, sort=None):
+        """A working column as a list to tick jobs in: the board's own rule for
+        what stands in it, further down than the board draws.
+
+        `column` is 'arr' (arrived, not taken) or 'work' (on the bench).
+        (client, 2026-12-31: "open a pop up which makes easier to select the works")
+        """
+        self = self.env['report.lab.floor']._remember_live(self)
+        Workorder = self.env['mrp.workorder']
+        workcenter = self.env['mrp.workcenter'].browse(int(workcenter_id))
+        if workcenter not in self._my_stations():
+            raise UserError(_("You are not assigned to that work centre."))
+        narrowed = self._person_filter(person_id) + self._query_filter(query)
+        if column == 'work':
+            domain = [
+                ('workcenter_id', '=', workcenter.id),
+                ('state', 'not in', ('done', 'cancel')),
+                ('accepted_at', '!=', False),
+            ] + narrowed
+            jobs = Workorder.search(domain, order='accepted_at desc, id', limit=PICK_LIST_LIMIT)
+        else:
+            first_steps = self.env['report.lab.floor']._first_steps_shared()
+            domain = [('id', 'in', self._open_here_ids(workcenter, first_steps)),
+                      ('accepted_at', '=', False)] + narrowed
+            jobs = self._queue(domain, sort, limit=PICK_LIST_LIMIT)
+        ul_labels = self._ul_labels()
+        usual = self.env['lab.mrp.report']._usual_days()
+        return {
+            'cards': [self._card(wo, ul_labels, usual) for wo in jobs],
+            'total': Workorder.search_count(domain),
+            'most': PICK_LIMIT,
+        }
 
     @api.model
     def _person_filter(self, person_id):

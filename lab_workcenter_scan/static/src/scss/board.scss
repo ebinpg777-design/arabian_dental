@@ -1512,13 +1512,33 @@ html .o_web_client > .o_action_manager > .o_action.o_sb {
         // beside the number on the card
         .o_sb_card_wait, .o_sb_card_done {
             display: grid;
-            grid-template-columns: minmax(0, 1fr) auto;
+            // the number keeps its room; a long station name gives way
+            grid-template-columns: minmax(96px, 1fr) minmax(0, auto);
             gap: 1px 8px;
             padding: 5px 10px 5px 13px;
             > .o_sb_card_l1 { display: flex; grid-column: 1 / -1; align-items: center; }
             > .o_sb_product { grid-column: 1 / -1; }
             > .o_sb_ref { grid-column: 1; min-width: 0; }
-            > .o_sb_to { grid-column: 2; flex-wrap: nowrap; font-size: 13px; }
+            > .o_sb_to {
+                grid-column: 2;
+                flex-wrap: nowrap;
+                min-width: 0;
+                font-size: 13px;
+                > span { flex: 0 0 auto; }
+                > span:not(.o_sb_tech):not(:first-child) {
+                    flex: 0 1 auto;
+                    min-width: 0;
+                    overflow: hidden;
+                    text-overflow: ellipsis;
+                    white-space: nowrap;
+                }
+            }
+            &.o_sb_card_wait > .o_sb_to {
+                display: block;
+                overflow: hidden;
+                text-overflow: ellipsis;
+                white-space: nowrap;
+            }
             .o_sb_patient { grid-column: auto; grid-row: auto; }
             .o_sb_flag { grid-column: auto; grid-row: auto; margin-left: 0; }
             .o_sb_undo { height: 22px; padding: 0 8px; border-width: 1px; border-radius: 6px; }
@@ -1755,4 +1775,210 @@ html .o_web_client > .o_action_manager > .o_action.o_sb {
 .o_sb .o_sb_l3 .o_sb_clinic { container-type: inline-size; }
 @container (max-width: 3.25rem) {
     .o_sb .o_sb_l3 .o_sb_clinic_t { display: none; }
+}
+
+// ==================================================== the list to tick jobs in
+// One line a job, the whole line a target, and what is done to the ticked ones
+// always at the foot. (client, 2026-12-31: "a pop up which makes easier to
+// select the works")
+.o_sb_list_dlg {
+    .modal-body { display: flex; flex-direction: column; padding: 0; overflow: hidden; }
+    .modal-footer { padding: 10px 14px; border-top: 1px solid $sb-line; }
+}
+.o_sb_list_top {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+    padding: 12px 14px 10px;
+    border-bottom: 1px solid $sb-line;
+}
+.o_sb_list_find {
+    display: flex;
+    flex: 1 1 260px;
+    align-items: center;
+    height: 42px;
+    padding: 0 12px;
+    border: 1.5px solid $sb-ctl;
+    border-radius: $sb-r;
+    background-color: #fff;
+    > .fa { color: $sb-ink-3; margin-right: 8px; }
+    &:focus-within { border-color: $sb-teal; box-shadow: 0 0 0 3px rgba($sb-teal, .16); }
+    input {
+        flex: 1 1 auto;
+        min-width: 0;
+        border: 0;
+        outline: 0;
+        background: transparent;
+        font-size: 16px;
+        color: $sb-ink;
+    }
+}
+.o_sb_list_by {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    color: $sb-ink-2;
+    font-size: 14px;
+    white-space: nowrap;
+    select {
+        height: 42px;
+        padding: 0 10px;
+        border: 1.5px solid $sb-ctl;
+        border-radius: $sb-r;
+        background-color: #fff;
+        color: $sb-ink;
+        font-size: 15px;
+    }
+}
+.o_sb_list_looks {
+    display: flex;
+    flex: 1 1 100%;
+    flex-wrap: wrap;
+    gap: 6px;
+}
+.o_sb_list_look {
+    height: 34px;
+    padding: 0 12px;
+    border: 1.5px solid $sb-ctl;
+    border-radius: 17px;
+    background-color: #fff;
+    color: $sb-ink-2;
+    font-size: 14px;
+    font-weight: 500;
+    b { margin-left: 6px; }
+}
+.o_sb_list_look_on { border-color: $sb-teal; background-color: $sb-teal; color: #fff; }
+.o_sb_list {
+    flex: 1 1 auto;
+    min-height: 220px;
+    overflow-y: auto;
+    background-color: #fff;
+}
+.o_sb_list_all, .o_sb_list_group {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    width: 100%;
+    min-height: 40px;
+    padding: 0 14px;
+    border: 0;
+    border-bottom: 1px solid $sb-line;
+    background-color: $sb-soft;
+    color: $sb-ink;
+    font-size: 15px;
+    font-weight: 600;
+    text-align: left;
+    > .fa { width: 20px; font-size: 20px; color: $sb-ink-3; }
+    > .o_sb_list_tick_on { color: $sb-teal; }
+    .o_sb_list_n { margin-left: auto; color: $sb-ink-2; font-weight: 500; font-size: 14px; }
+}
+.o_sb_list_group { position: sticky; top: 0; z-index: 1; }
+.o_sb_list_row {
+    display: grid;
+    grid-template-columns: 20px minmax(0, 1.1fr) minmax(0, 1.4fr) 92px 74px minmax(0, 1.3fr) 232px;
+    align-items: center;
+    gap: 0 12px;
+    width: 100%;
+    min-height: 44px;
+    padding: 4px 14px;
+    border: 0;
+    border-bottom: 1px solid $sb-line;
+    background-color: #fff;
+    color: $sb-ink;
+    font-size: 15px;
+    text-align: left;
+    user-select: none;
+    > .fa { font-size: 20px; color: $sb-ctl; }
+    > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    &:hover { background-color: $sb-soft; }
+    &:focus-visible { outline: 2px solid $sb-teal; outline-offset: -2px; }
+}
+.o_sb_list_row_on {
+    background-color: $sb-teal-t;
+    > .fa { color: $sb-teal; }
+    &:hover { background-color: darken($sb-teal-t, 3%); }
+}
+.o_sb_list_patient { font-weight: 600; }
+.o_sb_list_spec, .o_sb_list_doctor { color: $sb-ink-2; font-size: 14px; }
+.o_sb_list_spec_s { display: none; }
+.o_sb_list_mo { font-size: 14px; font-variant-numeric: tabular-nums; }
+.o_sb_list_marks { text-align: right; }
+.o_sb_list_mark {
+    display: inline-block;
+    margin-left: 5px;
+    padding: 2px 7px;
+    border-radius: 6px;
+    background-color: $sb-page;
+    color: $sb-ink-2;
+    font-size: 13px;
+    font-weight: 500;
+}
+.o_sb_list_mark_overdue { background-color: $sb-red-t; color: $sb-red; }
+.o_sb_list_mark_today, .o_sb_list_mark_stale, .o_sb_list_mark_soon { background-color: $sb-amber-t; color: $sb-amber-d; }
+.o_sb_list_mark_urgent { background-color: $sb-red; color: #fff; }
+.o_sb_list_mark_pend { background-color: $sb-violet-t; color: $sb-violet; }
+.o_sb_list_none { padding: 48px 16px; text-align: center; color: $sb-ink-3; font-size: 15px; }
+.o_sb_list_more { padding: 10px 14px; color: $sb-ink-3; font-size: 14px; }
+.o_sb_list_foot {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+    width: 100%;
+}
+.o_sb_list_count {
+    margin-right: auto;
+    color: $sb-ink-2;
+    font-size: 15px;
+    b { color: $sb-ink; font-size: 18px; }
+}
+.o_sb_list_clear {
+    height: 44px;
+    padding: 0 12px;
+    border: 0;
+    background: transparent;
+    color: $sb-ink-2;
+    font-size: 15px;
+    &:disabled { visibility: hidden; }
+}
+.o_sb_list_go {
+    height: 44px;
+    padding: 0 18px;
+    border: 1.5px solid $sb-teal;
+    border-radius: $sb-r;
+    background-color: $sb-teal;
+    color: #fff;
+    font-size: 15px;
+    font-weight: 600;
+    .fa { margin-right: 8px; }
+    &:hover:not(:disabled) { background-color: $sb-teal-d; }
+    &:disabled { border-color: $sb-line; background-color: $sb-page; color: $sb-ink-3; }
+}
+.o_sb_list_go_2 {
+    background-color: #fff;
+    color: $sb-teal-d;
+    &:hover:not(:disabled) { background-color: $sb-teal-t; }
+}
+@media (max-width: 767.98px) {
+    // two lines a job: whose and how it stands, then what it is
+    .o_sb_list_row {
+        grid-template-columns: 24px minmax(0, 1fr) auto;
+        gap: 1px 10px;
+        min-height: 56px;
+        padding: 7px 12px;
+        > .fa { grid-row: 1 / 3; }
+        > .o_sb_list_patient { grid-column: 2; grid-row: 1; }
+        > .o_sb_list_marks { grid-column: 3; grid-row: 1; }
+        > .o_sb_list_product { grid-column: 2; grid-row: 2; font-size: 14px; color: $sb-ink-2; }
+        > .o_sb_list_mo { grid-column: 3; grid-row: 2; text-align: right; }
+        > .o_sb_list_spec, > .o_sb_list_doctor { display: none; }
+        // an upper and a lower are two jobs of one name: told apart here
+        .o_sb_list_spec_s { display: inline; color: $sb-ink; font-weight: 600; }
+    }
+    .o_sb_list_looks { flex-wrap: nowrap; overflow-x: auto; }
+    .o_sb_list_look { flex: 0 0 auto; }
+    .o_sb_list_by { flex: 1 1 100%; select { flex: 1 1 auto; } }
+    .o_sb_list_count { flex: 1 1 60%; }
+    .o_sb_list_go { flex: 1 1 calc(50% - 4px); padding: 0 8px; }
 }

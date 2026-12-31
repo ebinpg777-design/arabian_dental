@@ -602,12 +602,12 @@
                                aria-hidden="true"/>All
                         </button>
                         <span class="o_sb_col_n" t-out="this.countLabel('arr')"/>
-                        <!-- THIS COLUMN, AND THE WHOLE BOARD FOR IT: the others
-                             stand as strips beside it until it is given back.
-                             (client, 2026-12-31) -->
+                        <!-- THIS COLUMN AS A LIST TO TICK JOBS IN - or, for a
+                             reader who may not tick here, the whole board for
+                             it. (client, 2026-12-31) -->
                         <button t-if="!this.isFolded('arr') and this.colTotal('arr')" type="button" class="o_sb_col_grow"
-                                t-on-click.stop="() => this.focusCol('arr')"
-                                t-att-title="this.focusKey === 'arr' ? 'Back to all the columns' : 'Give this column the whole board'">
+                                t-on-click.stop="() => this.growCol('arr')"
+                                t-att-title="this.growTitle('arr')">
                             <i class="fa" t-att-class="this.focusKey === 'arr' ? 'fa-compress' : 'fa-expand'" aria-hidden="true"/>
                         </button>
                         <i class="fa o_sb_col_fold" t-att-class="this.isFolded('arr') ? 'fa-chevron-down' : 'fa-chevron-up'"
@@ -655,12 +655,10 @@
                                aria-hidden="true"/>All
                         </button>
                         <span class="o_sb_col_n" t-out="this.countLabel('work')"/>
-                        <!-- THIS COLUMN, AND THE WHOLE BOARD FOR IT: the others
-                             stand as strips beside it until it is given back.
-                             (client, 2026-12-31) -->
+                        <!-- (the same list, for the jobs on the bench) -->
                         <button t-if="!this.isFolded('work') and this.colTotal('work')" type="button" class="o_sb_col_grow"
-                                t-on-click.stop="() => this.focusCol('work')"
-                                t-att-title="this.focusKey === 'work' ? 'Back to all the columns' : 'Give this column the whole board'">
+                                t-on-click.stop="() => this.growCol('work')"
+                                t-att-title="this.growTitle('work')">
                             <i class="fa" t-att-class="this.focusKey === 'work' ? 'fa-compress' : 'fa-expand'" aria-hidden="true"/>
                         </button>
                         <i class="fa o_sb_col_fold" t-att-class="this.isFolded('work') ? 'fa-chevron-down' : 'fa-chevron-up'"

@@ -1,0 +1,104 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<templates xml:space="preserve">
+
+<t t-name="lab_workcenter_scan.PickJobsDialog">
+    <Dialog title="this.title" size="'xl'" contentClass="'o_sb_list_dlg'">
+        <t t-set="shown" t-value="this.shown"/>
+        <div class="o_sb_list_top">
+            <label class="o_sb_list_find">
+                <i class="fa fa-search" aria-hidden="true"/>
+                <input type="search" t-att-value="this.state.term" autofocus="autofocus"
+                       t-on-input="(ev) => { this.state.term = ev.target.value; }"
+                       t-on-keydown="(ev) => this.onKey(ev)"
+                       placeholder="Patient, job number, appliance, doctor, shade"
+                       aria-label="Search these jobs" autocomplete="off" spellcheck="false"/>
+            </label>
+            <label class="o_sb_list_by">Group by
+                <select t-on-change="(ev) => { this.state.by = ev.target.value; }">
+                    <option t-foreach="this.groupings" t-as="g" t-key="g.key" t-att-value="g.key"
+                            t-att-selected="g.key === this.state.by" t-out="g.label"/>
+                </select>
+            </label>
+            <div t-if="this.looks.length" class="o_sb_list_looks">
+                <button t-foreach="this.looks" t-as="l" t-key="l.key" type="button"
+                        class="o_sb_list_look" t-att-class="{ o_sb_list_look_on: this.state.look === l.key }"
+                        t-att-aria-pressed="this.state.look === l.key ? 'true' : 'false'"
+                        t-on-click="() => this.toggleLook(l.key)"><t t-out="l.label"/><b t-out="l.count"/></button>
+            </div>
+        </div>
+
+        <button t-if="shown.length" type="button" class="o_sb_list_all"
+                t-on-click="() => this.tapAll(shown)">
+            <i t-att-class="this.tickIcon(this.tickState(shown))" aria-hidden="true"/>
+            <t t-if="this.tickState(shown) === 'all'">Clear all shown</t><t t-else="">Select all shown</t>
+            <span class="o_sb_list_n"><t t-out="shown.length"/> of <t t-out="this.state.total"/> jobs</span>
+        </button>
+
+        <div class="o_sb_list">
+            <div t-if="!shown.length" class="o_sb_list_none">
+                <t t-if="this.state.busy">Reading the jobs…</t>
+                <t t-elif="this.state.cards.length">No job matches. Clear the search or the filter above.</t>
+                <t t-else="">No jobs here.</t>
+            </div>
+            <t t-foreach="this.groups" t-as="g" t-key="g.key">
+                <button t-if="g.label" type="button" class="o_sb_list_group"
+                        t-on-click="() => this.tapAll(g.cards)">
+                    <i t-att-class="this.tickIcon(this.tickState(g.cards))" aria-hidden="true"/>
+                    <span t-out="g.label"/>
+                    <span class="o_sb_list_n" t-out="g.cards.length"/>
+                </button>
+                <button t-foreach="g.cards" t-as="c" t-key="c.id" type="button"
+                        class="o_sb_list_row" t-att-class="{ o_sb_list_row_on: this.isOn(c) }"
+                        t-att-aria-pressed="this.isOn(c) ? 'true' : 'false'"
+                        t-on-click="(ev) => this.tap(c, ev)">
+                    <t t-set="f" t-value="this.props.flagOf(c)"/>
+                    <i t-att-class="this.isOn(c) ? 'fa fa-check-square' : 'fa fa-square-o'" aria-hidden="true"/>
+                    <span class="o_sb_list_patient" t-att-title="c.patient" t-out="c.patient or c.production or c.name"/>
+                    <span class="o_sb_list_product" t-att-title="c.product_name"><span t-if="this.spec(c)" class="o_sb_list_spec_s"><t t-out="this.spec(c)"/> · </span><t t-out="c.product_name"/></span>
+                    <span class="o_sb_list_spec" t-out="this.spec(c)"/>
+                    <span class="o_sb_list_mo" t-out="c.production"/>
+                    <span class="o_sb_list_doctor" t-att-title="c.clinic">
+                        <t t-if="this.isArrived" t-out="c.clinic"/>
+                        <t t-else=""><t t-out="this.props.teamLine(c) or 'No name'"/><t t-if="c.next_station"> → <t t-out="c.next_station"/></t></t>
+                    </span>
+                    <span class="o_sb_list_marks">
+                        <span t-if="this.isArrived and c.bench_user" class="o_sb_list_mark"
+                              title="Given out, not started"><i class="fa fa-user me-1" aria-hidden="true"/><t t-out="this.props.teamLine(c)"/></span>
+                        <span t-if="c.pending" class="o_sb_list_mark o_sb_list_mark_pend" t-att-title="c.pending_reason">Pending</span>
+                        <span t-if="c.urgent" class="o_sb_list_mark o_sb_list_mark_urgent">Urgent</span>
+                        <span t-if="f" class="o_sb_list_mark" t-attf-class="o_sb_list_mark_{{ f.kind }}"
+                              t-att-title="f.title" t-out="f.label"/>
+                    </span>
+                </button>
+            </t>
+            <div t-if="this.state.total > this.state.cards.length" class="o_sb_list_more">
+                These are the first <t t-out="this.state.cards.length"/> of <t t-out="this.state.total"/>.
+                Use Find on the board to reach the rest.
+            </div>
+        </div>
+
+        <t t-set-slot="footer">
+            <div class="o_sb_list_foot">
+                <span class="o_sb_list_count" aria-live="polite">
+                    <b t-out="this.state.picked.length"/> selected<t t-if="this.hidden">, <t t-out="this.hidden"/> not in view</t>
+                    <t t-if="this.tooMany"> · do <t t-out="this.state.most"/> at a time</t>
+                </span>
+                <button type="button" class="o_sb_list_clear" t-att-disabled="!this.state.picked.length"
+                        t-on-click="() => this.clear()">Clear</button>
+                <t t-if="this.isArrived">
+                    <button type="button" class="o_sb_list_go o_sb_list_go_2" t-att-disabled="this.cannot"
+                            title="Name who they are for without starting them"
+                            t-on-click="() => this.act('give')"><i class="fa fa-user-plus" aria-hidden="true"/>Give to…</button>
+                    <button type="button" class="o_sb_list_go" t-att-disabled="this.cannot"
+                            title="Put them on the bench under a name: the work starts"
+                            t-on-click="() => this.act('take')"><i class="fa fa-sign-in" aria-hidden="true"/>Take for…</button>
+                </t>
+                <button t-else="" type="button" class="o_sb_list_go" t-att-disabled="this.cannot"
+                        title="Hand each of them on to its next step"
+                        t-on-click="() => this.act('hand')"><i class="fa fa-share" aria-hidden="true"/>Hand on</button>
+            </div>
+        </t>
+    </Dialog>
+</t>
+
+</templates>

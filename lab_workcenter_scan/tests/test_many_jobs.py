@@ -244,3 +244,31 @@ class TestManyJobs(TransactionCase):
         self.assertTrue(answer['left'][0]['why'])
         self.assertFalse(waiting.handed_over_at)
         self.assertTrue(all(ready.mapped('handed_over_at')))
+
+    # ------------------------------------------------- the list they are ticked in
+    def test_the_list_holds_what_each_column_holds(self):
+        waiting = self._jobs(3)
+        taken = self._taken(2, self.asha)
+        arrived = self.Station.pick_list(self.bench.id, 'arr')
+        working = self.Station.pick_list(self.bench.id, 'work')
+        self.assertEqual({c['id'] for c in arrived['cards']}, set(waiting.ids))
+        self.assertEqual({c['id'] for c in working['cards']}, set(taken.ids))
+        self.assertEqual((arrived['total'], working['total']), (3, 2))
+
+    def test_the_list_reaches_past_the_cards_of_the_board(self):
+        jobs = self._jobs(4)
+        with patch(STATION + '.COLUMN_LIMIT', 2):
+            self.assertEqual(len(self.Station.get_station(self.bench.id)['incoming']), 2)
+            for sort in ('oldest', 'newest', 'urgent'):
+                listed = self.Station.pick_list(self.bench.id, 'arr', sort=sort)
+                self.assertEqual({c['id'] for c in listed['cards']}, set(jobs.ids), sort)
+
+    def test_the_list_is_narrowed_as_the_board_is(self):
+        self._taken(2, self.asha)
+        bens = self._taken(1, self.ben)
+        listed = self.Station.pick_list(self.bench.id, 'work', self.ben.id)
+        self.assertEqual([c['id'] for c in listed['cards']], bens.ids)
+
+    def test_the_list_of_a_bench_not_ones_own_is_refused(self):
+        with self.assertRaises(UserError):
+            self.Station.pick_list(self.pack.id, 'arr')

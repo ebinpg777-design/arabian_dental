@@ -12,6 +12,7 @@ import { isBarcodeScannerSupported } from "@web/core/barcode/barcode_video_scann
 import { isMobileOS } from "@web/core/browser/feature_detection";
 import { ConfirmationDialog } from "@web/core/confirmation_dialog/confirmation_dialog";
 import { DoingItDialog } from "@lab_workcenter_scan/js/doing_it_dialog";
+import { PickJobsDialog } from "@lab_workcenter_scan/js/pick_jobs_dialog";
 import { WhereDialog } from "@lab_workcenter_scan/js/where_dialog";
 import { CancelDialog } from "@lab_workcenter_scan/js/cancel_dialog";
 import { AmendmentDialog } from "@lab_workcenter_scan/js/amendment_dialog";
@@ -386,6 +387,57 @@ export class LabStation extends Component {
     /** Give one column the whole width, or give the width back. */
     focusCol(key) {
         this.state.focus = this.focusKey === key ? null : key;
+    }
+
+    /**
+     * The button beside a column's count. Where its jobs can be ticked it opens
+     * them as a list made for ticking; a column that is only read is given the
+     * whole board, as before.
+     * (client, 2026-12-31: "open a pop up which makes easier to select the works")
+     */
+    growCol(key) {
+        if (this.focusKey === key || !this.canPick(key)) {
+            this.focusCol(key);
+            return;
+        }
+        this.openPickList(key);
+    }
+
+    growTitle(key) {
+        if (this.focusKey === key) {
+            return _t("Back to all the columns");
+        }
+        return this.canPick(key)
+            ? _t("Open the list to select jobs")
+            : _t("Give this column the whole board");
+    }
+
+    openPickList(key) {
+        if (this.state.bulkBusy) {
+            return;
+        }
+        const data = this.state.data;
+        // the jobs already ticked in this column come along
+        const picked = this.state.pickKey === key ? this.pickedCards.map((c) => c.id) : [];
+        this.clearPicks();
+        this.dialog.add(PickJobsDialog, {
+            column: key,
+            station: data.workcenter.name,
+            picked,
+            look: this.state.look || "",
+            looksLike: (card, look) => this.looksLike(card, look),
+            flagOf: (card) => this.flagOf(card),
+            units: (qty) => this.units(qty),
+            teamLine: (card) => this.teamLine(card),
+            read: () => this.orm.call("lab.station", "pick_list", [
+                data.workcenter.id, key, this.state.person, this.state.query || "", data.sort]),
+            act: (what, cards, after) => {
+                const from = { cards, after };
+                return what === "take" ? this.takePicked(from)
+                    : what === "give" ? this.assignPicked(from)
+                    : this.handPicked(from);
+            },
+        });
     }
 
     toggleFold(key, folded = !this.isFolded(key)) {
@@ -1700,9 +1752,13 @@ export class LabStation extends Component {
      * many went, and - said until it is read - which did not and why. Those
      * still standing in the column stay ticked, so they can be found.
      */
-    afterMany(answer, done) {
+    afterMany(answer, done, after) {
         this.state.data = answer.board;
         const left = answer.left || [];
+        if (after) {
+            // ticked in the list: it keeps the ones that did not go
+            after(left.map((l) => l.id));
+        }
         const stay = new Set(left.map((l) => l.id));
         this.state.picked = this.state.picked.filter((id) => stay.has(id));
         this.keepPicks();
@@ -1725,7 +1781,7 @@ export class LabStation extends Component {
             // (one that has left the column - taken by somebody's scan in the
             // meantime - is no longer there to stay ticked)
             this.notification.add(lines.join("  ·  "), {
-                title: this.state.picked.length
+                title: this.state.picked.length || after
                     ? _t("%s job(s) did not go and are still ticked", left.length)
                     : _t("%s job(s) did not go", left.length),
                 type: "warning",
@@ -1739,9 +1795,9 @@ export class LabStation extends Component {
      * name: accepted, the clock started, the technician on them. The lead's
      * act - a technician takes a job by scanning it.
      */
-    takePicked() {
-        const ids = this.pickedCards.map((c) => c.id);
-        if (!ids.length || this.state.bulkBusy || this.state.pickKey !== "arr") {
+    takePicked(from) {
+        const ids = (from ? from.cards : this.pickedCards).map((c) => c.id);
+        if (!ids.length || this.state.bulkBusy || (!from && this.state.pickKey !== "arr")) {
             return;
         }
         const count = ids.length;
@@ -1764,7 +1820,7 @@ export class LabStation extends Component {
                     this.afterMany(answer, _t("%(count)s job(s) on the bench for %(who)s.", {
                         count: answer.done,
                         who: this.namesOf(userIds),
-                    }));
+                    }), from?.after);
                 } finally {
                     this.state.bulkBusy = false;
                 }
@@ -1777,9 +1833,9 @@ export class LabStation extends Component {
      * the people working them together - without starting them. The same
      * question the scan asks, so a lead learns it once. (client, 2026-11-25)
      */
-    assignPicked() {
-        const picked = this.pickedCards.map((c) => c.id);
-        if (!picked.length || this.state.bulkBusy || this.state.pickKey !== "arr") {
+    assignPicked(from) {
+        const picked = (from ? from.cards : this.pickedCards).map((c) => c.id);
+        if (!picked.length || this.state.bulkBusy || (!from && this.state.pickKey !== "arr")) {
             return;
         }
         this.dialog.add(DoingItDialog, {
@@ -1796,6 +1852,7 @@ export class LabStation extends Component {
                     this.state.person,
                 ]);
                 this.clearPicks();
+                from?.after([]);
                 this.buzz(true);
                 this.notification.add(
                     _t("%(count)s job(s) given to %(who)s.", {
@@ -1809,9 +1866,9 @@ export class LabStation extends Component {
     }
 
     /** Where the ticked jobs go next, counted: "Finishing 8 · Polishing 4". */
-    get pickedGoTo() {
+    goTo(cards) {
         const where = new Map();
-        for (const card of this.pickedCards) {
+        for (const card of cards) {
             const next = card.next_station || _t("the last step");
             where.set(next, (where.get(next) || 0) + 1);
         }
@@ -1823,19 +1880,20 @@ export class LabStation extends Component {
      * Asked first, with where they go: thirty jobs leaving the bench on one
      * stray tap is thirty Undo's.
      */
-    async handPicked() {
-        const ids = this.pickedCards.map((c) => c.id);
-        if (!ids.length || this.state.bulkBusy || this.state.pickKey !== "work") {
+    async handPicked(from) {
+        const cards = from ? from.cards : this.pickedCards;
+        const ids = cards.map((c) => c.id);
+        if (!ids.length || this.state.bulkBusy || (!from && this.state.pickKey !== "work")) {
             return;
         }
         const sure = await this.askConfirm({
             title: _t("Hand on %s job(s)?", ids.length),
-            body: _t("Each goes on to its own next step: %s.", this.pickedGoTo),
+            body: _t("Each goes on to its own next step: %s.", this.goTo(cards)),
             confirmLabel: _t("Hand on %s", ids.length),
             cancelLabel: _t("Not yet"),
         });
         if (sure) {
-            await this.handMany(ids, false, false);
+            await this.handMany(ids, false, false, from?.after);
         }
     }
 
@@ -1844,7 +1902,7 @@ export class LabStation extends Component {
      * was, and at a bench that records it who finished it - come back ONCE for
      * all of them, and nothing has moved until both are answered.
      */
-    async handMany(ids, team, finisher) {
+    async handMany(ids, team, finisher, after) {
         if (this.state.bulkBusy) {
             return;
         }
@@ -1874,15 +1932,15 @@ export class LabStation extends Component {
                 confirm: (who) => _t("%s — hand them on", who),
                 onPick: async (userIds) => {
                     if (isFinisher) {
-                        await this.handMany(ids, team, userIds[0]);
+                        await this.handMany(ids, team, userIds[0], after);
                     } else {
-                        await this.handMany(ids, userIds, finisher);
+                        await this.handMany(ids, userIds, finisher, after);
                     }
                 },
             });
             return;
         }
-        this.afterMany(answer, _t("%s job(s) handed on.", answer.done));
+        this.afterMany(answer, _t("%s job(s) handed on.", answer.done), after);
     }
 
     /**
