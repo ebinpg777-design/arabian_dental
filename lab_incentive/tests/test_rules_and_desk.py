@@ -201,6 +201,8 @@ class TestSlabsOnTheSheet(FlexibleCommon):
             own.set_slab_rate(top.id, 50)
         with self.assertRaises(AccessError):
             top.with_user(self.executive).write({'value': 50})
+        sheet.with_user(self.manager).action_approve()   # shown to its executive from here
+        self.env.invalidate_all()
         self.assertEqual(own.slab_widget_data['can'], {'rework': False, 'rates': False})
 
     def test_nobody_types_on_their_own_sheet(self):

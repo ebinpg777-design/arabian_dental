@@ -269,6 +269,7 @@ class TestCollectedBasis(CollectedCommon):
         invoice = self._invoice()
         self._cash(invoice, 1000.0, self.month + relativedelta(days=3))
         sheet = self._computed(self.month)
+        sheet.with_user(self.manager).action_approve()   # an executive is shown an approved month
         self.env.invalidate_all()
         data = sheet.with_user(self.executive).web_read({
             'collection_widget_data': {}, 'total_collected': {},

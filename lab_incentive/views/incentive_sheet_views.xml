@@ -328,11 +328,20 @@
         </field>
     </record>
 
+    <!-- An executive is shown a month once it is approved: before that the figure is
+         still being checked - reworks entered, rates set - and a number seen early
+         is a number argued about. The access rows say the same for whoever has only
+         the executive's rights; the domain says it here for everybody who opens
+         their own. (client, 2026-12-31) -->
     <record id="action_incentive_sheet_my" model="ir.actions.act_window">
         <field name="name">My Incentive</field>
         <field name="res_model">lab.incentive.sheet</field>
         <field name="view_mode">kanban,list,form</field>
-        <field name="domain">[('executive_id','=',uid)]</field>
+        <field name="domain">[('executive_id','=',uid), ('state','in',('approved','paid'))]</field>
+        <field name="help" type="html">
+            <p class="o_view_nocontent_smiling_face">No approved incentive yet</p>
+            <p>Your incentive for a month shows here once it has been approved.</p>
+        </field>
     </record>
     <record id="action_incentive_analysis" model="ir.actions.act_window">
         <field name="name">Incentive Analysis</field>

@@ -14,6 +14,7 @@ from odoo import fields
 from odoo.exceptions import AccessError, UserError, ValidationError
 from odoo.tests.common import TransactionCase, tagged
 from odoo.tools import mute_logger
+from odoo.tools.safe_eval import safe_eval
 
 
 class IncentiveCommon(TransactionCase):
@@ -488,6 +489,7 @@ class TestEpicGIncentive(IncentiveCommon):
         mine.action_compute()
         theirs = self._sheet(executive=colleague)
         theirs.action_compute()
+        (mine | theirs).with_user(self.manager).action_approve()
         self.assertTrue(mine.line_ids and theirs.line_ids, "fixture: both have lines")
 
         Line = self.env['lab.incentive.sheet.line']
@@ -505,6 +507,8 @@ class TestEpicGIncentive(IncentiveCommon):
                 self.env.ref('lab_fieldwork.group_fieldwork_executive').id])]})
         mine = self._sheet()
         theirs = self._sheet(executive=colleague)
+        (mine | theirs).action_compute()
+        (mine | theirs).with_user(self.manager).action_approve()
         Sheet = self.env['lab.incentive.sheet']
         self.assertEqual(Sheet.with_user(self.executive).search([]), mine)
         self.assertEqual(Sheet.with_user(self.manager).search(
@@ -523,6 +527,85 @@ class TestEpicGIncentive(IncentiveCommon):
         with self.assertRaises(AccessError):
             self.rule.with_user(self.executive).write({'name': 'Mine now'})
 
+    def test_an_executive_is_shown_a_month_once_it_is_approved(self):
+        """Before that the figure is still being checked. (client, 2026-12-31)"""
+        self._order(self.plain, qty=8)
+        sheet = self._sheet()
+        Sheet = self.env['lab.incentive.sheet'].with_user(self.executive)
+        mine = [('executive_id', '=', self.executive.id)]
+        action = self.env.ref('lab_incentive.action_incentive_sheet_my')
+
+        def shown():
+            self.env.invalidate_all()
+            return Sheet.search(mine)
+
+        def on_their_screen():
+            """What the My Day button lists: the action's domain, read as the executive."""
+            domain = safe_eval(action.domain, {'uid': self.executive.id})
+            self.env.invalidate_all()
+            return Sheet.search(domain)
+
+        def kept_from(records):
+            self.env.invalidate_all()
+            self.assertFalse(records.with_user(self.executive).search([('id', 'in', records.ids)]))
+            with self.assertRaises(AccessError):
+                records.with_user(self.executive).read(['id'])
+
+        # draft, then computed: nothing of it - not the sheet, not what it is made of
+        self.assertFalse(shown())
+        sheet.action_compute()
+        self.assertEqual(sheet.state, 'computed')
+        self.assertTrue(sheet.line_ids and sheet.slab_ids, "fixture: a computed sheet has its rows")
+        self.assertFalse(shown())
+        self.assertFalse(on_their_screen())
+        kept_from(sheet)
+        kept_from(sheet.line_ids)
+        kept_from(sheet.slab_ids)
+        with self.assertRaises(AccessError):
+            sheet.with_user(self.executive).slab_widget_data
+        # the people who check it still see it
+        self.assertEqual(Sheet.with_user(self.manager).search(mine), sheet)
+
+        # approved: theirs to read, lines and all
+        sheet.with_user(self.manager).action_approve()
+        self.assertEqual(shown(), sheet)
+        self.assertEqual(on_their_screen(), sheet)
+        own = sheet.with_user(self.executive)
+        self.assertEqual(own.read(['incentive_amount'])[0]['incentive_amount'], sheet.incentive_amount)
+        self.assertEqual(own.line_ids, sheet.line_ids)
+        self.assertEqual(len(own.slab_widget_data['slabs']), 2)
+
+        # reopened to be corrected: out of sight again until it is approved again
+        sheet.with_user(self.manager).action_reset_to_draft()
+        self.assertFalse(shown())
+        kept_from(sheet)
+        sheet.action_compute()
+        sheet.with_user(self.manager).action_approve()
+
+        # paid: still theirs
+        sheet.paid_reference = 'NEFT-1'
+        sheet.with_user(self.manager).action_disburse()
+        self.assertEqual(sheet.state, 'paid')
+        self.assertEqual(shown(), sheet)
+        self.assertEqual(on_their_screen(), sheet)
+
+    def test_their_own_screen_lists_only_approved_months_for_accounts_too(self):
+        """Someone with the accounts' rights reads every sheet - but the screen behind
+        the My Day button is theirs alone, and lists what is approved."""
+        self.executive.group_ids = [(4, self.env.ref('account.group_account_manager').id)]
+        self._order(self.plain, qty=8)
+        sheet = self._sheet()
+        sheet.action_compute()
+        Sheet = self.env['lab.incentive.sheet'].with_user(self.executive)
+        domain = safe_eval(self.env.ref('lab_incentive.action_incentive_sheet_my').domain,
+                           {'uid': self.executive.id})
+        self.env.invalidate_all()
+        self.assertEqual(Sheet.search([('id', '=', sheet.id)]), sheet, "fixture: accounts read it")
+        self.assertFalse(Sheet.search(domain))
+        sheet.with_user(self.manager).action_approve()
+        self.env.invalidate_all()
+        self.assertEqual(Sheet.search(domain), sheet)
+
     # ------------------------------------------------------------------ widget data
     def test_the_slab_widget_data_reflects_the_active_rule(self):
         self._order(self.plain, qty=8)
@@ -538,6 +621,7 @@ class TestEpicGIncentive(IncentiveCommon):
         self._order(self.plain, qty=8)
         sheet = self._sheet()
         sheet.action_compute()
+        sheet.with_user(self.manager).action_approve()
         self.env.invalidate_all()
         data = sheet.with_user(self.executive).slab_widget_data
         self.assertEqual(len(data['slabs']), 2)

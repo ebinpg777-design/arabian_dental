@@ -2,9 +2,9 @@ id,name,model_id,group_id/id,operation,domain
 access_incentive_rule_mgr,rule manage,lab.incentive.rule,lab_fieldwork.group_fieldwork_manager,crud,
 access_incentive_rule_user,rule read,lab.incentive.rule,lab_fieldwork.group_fieldwork_executive,r,
 access_incentive_rule_slab_mgr,slab manage,lab.incentive.rule.slab,lab_fieldwork.group_fieldwork_manager,crud,
-rule_incentive_sheet_own,Executives see only their own sheet,lab.incentive.sheet,lab_fieldwork.group_fieldwork_executive,r,"[('executive_id','=',user.id)]"
+rule_incentive_sheet_own,Executives see only their own approved sheets,lab.incentive.sheet,lab_fieldwork.group_fieldwork_executive,r,"[('executive_id','=',user.id),('state','in',['approved','paid'])]"
 rule_incentive_sheet_mgr,Managers see every sheet,lab.incentive.sheet,lab_fieldwork.group_fieldwork_manager,crud,
-rule_incentive_sheet_line_own,Executives see only their own sheet lines,lab.incentive.sheet.line,lab_fieldwork.group_fieldwork_executive,r,"[('sheet_id.executive_id','=',user.id)]"
+rule_incentive_sheet_line_own,Executives see only the lines of their own approved sheets,lab.incentive.sheet.line,lab_fieldwork.group_fieldwork_executive,r,"[('sheet_id.executive_id','=',user.id),('sheet_id.state','in',['approved','paid'])]"
 rule_incentive_sheet_line_mgr,Managers see every sheet line,lab.incentive.sheet.line,lab_fieldwork.group_fieldwork_manager,crud,
 access_incentive_generate_wizard,generate wizard,lab.incentive.generate.wizard,lab_fieldwork.group_fieldwork_manager,crud,
 access_incentive_rule_acct,rule manage (accounting),lab.incentive.rule,account.group_account_manager,crud,
@@ -12,10 +12,10 @@ access_incentive_rule_slab_acct,slab manage (accounting),lab.incentive.rule.slab
 rule_incentive_sheet_acct,Accounting sees every sheet,lab.incentive.sheet,account.group_account_manager,crud,
 rule_incentive_sheet_line_acct,Accounting sees every sheet line,lab.incentive.sheet.line,account.group_account_manager,crud,
 access_incentive_generate_wizard_acct,generate wizard (accounting),lab.incentive.generate.wizard,account.group_account_manager,crud,
-rule_incentive_collection_own,Executives see only the receipts of their own sheets,lab.incentive.collection,lab_fieldwork.group_fieldwork_executive,r,"[('sheet_id.executive_id','=',user.id)]"
+rule_incentive_collection_own,Executives see only the receipts of their own approved sheets,lab.incentive.collection,lab_fieldwork.group_fieldwork_executive,r,"[('sheet_id.executive_id','=',user.id),('sheet_id.state','in',['approved','paid'])]"
 rule_incentive_collection_mgr,Managers see every sheet's receipts,lab.incentive.collection,lab_fieldwork.group_fieldwork_manager,crud,
 rule_incentive_collection_acct,Accounting sees every sheet's receipts,lab.incentive.collection,account.group_account_manager,crud,
-rule_incentive_sheet_slab_own,Executives see only the slabs of their own sheets,lab.incentive.sheet.slab,lab_fieldwork.group_fieldwork_executive,r,"[('sheet_id.executive_id','=',user.id)]"
+rule_incentive_sheet_slab_own,Executives see only the slabs of their own approved sheets,lab.incentive.sheet.slab,lab_fieldwork.group_fieldwork_executive,r,"[('sheet_id.executive_id','=',user.id),('sheet_id.state','in',['approved','paid'])]"
 rule_incentive_sheet_slab_mgr,Incentive managers set a sheet's rates,lab.incentive.sheet.slab,lab_incentive.group_incentive_manager,ru,
 rule_incentive_sheet_slab_acct,Accounting sees every sheet's slabs,lab.incentive.sheet.slab,account.group_account_manager,r,
 rule_incentive_sheet_imgr,Incentive managers see every sheet,lab.incentive.sheet,lab_incentive.group_incentive_manager,crud,
