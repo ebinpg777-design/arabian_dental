@@ -20,7 +20,7 @@
 -->
 <t t-name="lab_workcenter_scan.Station">
     <div class="o_sb o_action" t-ref="this.rootRef"
-         t-att-class="{ o_sb_refreshing: this.state.refreshing }">
+         t-att-class="this.boardClass">
         <div class="o_sb_top">
             <div class="o_sb_bar">
                 <!-- WHICH BENCH THIS IS, said the way the floor says it: the
@@ -398,7 +398,7 @@
                      with two zeroes was the most crowded line on the board.
                      (client, 2026-12-15) -->
                 <div t-if="this.state.data.can_assign and this.state.data.bench_people.length"
-                     class="o_sb_people">
+                     class="o_sb_people" t-att-class="{ o_sb_people_on: this.state.person }">
                     <span class="o_sb_lbl">Show</span>
                     <button class="o_sb_person o_sb_person_all"
                             t-att-class="{ o_sb_person_on: this.state.person === false }"
@@ -532,6 +532,37 @@
                             <span class="o_sb_look_n" t-out="l.count"/>
                         </button>
                     </span>
+                    <!-- HOW THE BOARD IS DRAWN. Rows: the same job in three tight
+                         lines, twice as many on a screen. More room: the day, the
+                         names and the acts put away so the columns have the
+                         window. Both kept on this device.
+                         (client, 2026-12-31: "tile size causes large scrolls") -->
+                    <span class="o_sb_group o_sb_views" role="group" aria-label="How the board is drawn">
+                        <span class="o_sb_lbl">View</span>
+                        <span class="o_sb_seg">
+                            <button type="button" class="o_sb_seg_b o_sb_view_rows"
+                                    t-att-class="{ o_sb_seg_on: this.state.view === 'rows' }"
+                                    t-on-click="() => this.setView('rows')"
+                                    title="Each job in three tight lines: more of them on the screen">
+                                <i class="fa fa-bars" aria-hidden="true"/>Rows
+                            </button>
+                            <button type="button" class="o_sb_seg_b o_sb_view_tiles"
+                                    t-att-class="{ o_sb_seg_on: this.state.view === 'tiles' }"
+                                    t-on-click="() => this.setView('tiles')"
+                                    title="Each job as a large tile">
+                                <i class="fa fa-th-large" aria-hidden="true"/>Tiles
+                            </button>
+                        </span>
+                        <button type="button" class="o_sb_room"
+                                t-att-class="{ o_sb_room_on: this.state.tall }"
+                                t-att-aria-pressed="this.state.tall ? 'true' : 'false'"
+                                t-on-click="() => this.toggleTall()"
+                                t-att-title="this.state.tall ? 'Bring back the day, the names and the row of acts' : 'Put the day, the names and the row of acts away, and give the jobs the screen'">
+                            <i class="fa" t-att-class="this.state.tall ? 'fa-compress' : 'fa-expand'" aria-hidden="true"/>
+                            <t t-if="this.state.tall">Show tools</t>
+                            <t t-else="">More room</t>
+                        </button>
+                    </span>
                     <span t-if="this.state.data.query" class="o_sb_find_note">
                         <t t-out="this.matchTotal"/> job(s) match “<t t-out="this.state.data.query"/>”
                         across the whole bench
@@ -559,7 +590,26 @@
                     <header class="o_sb_col_h" t-on-click="() => this.headTap('arr', this.state.data.totals.incoming)"
                             title="Fold or open this column">
                         <span class="o_sb_col_t"><i class="fa fa-inbox" aria-hidden="true"/>Arrived</span>
+                        <!-- EVERY JOB THE COLUMN SHOWS, in one tap - and again to
+                             let them go. What is done to them is in the dock at
+                             the foot. (client, 2026-12-31) -->
+                        <button t-if="this.canPick('arr') and this.shown('arr').length and !this.isFolded('arr')"
+                                type="button" class="o_sb_col_all"
+                                t-attf-class="o_sb_col_all_{{ this.pickState('arr') }}"
+                                t-on-click.stop="() => this.pickAll('arr')"
+                                t-att-title="this.pickState('arr') === 'all' ? 'Untick them all' : 'Tick every job shown here'">
+                            <i class="fa" t-att-class="{ 'fa-square-o': this.pickState('arr') === 'none', 'fa-minus-square': this.pickState('arr') === 'some', 'fa-check-square': this.pickState('arr') === 'all' }"
+                               aria-hidden="true"/>All
+                        </button>
                         <span class="o_sb_col_n" t-out="this.countLabel('arr')"/>
+                        <!-- THIS COLUMN, AND THE WHOLE BOARD FOR IT: the others
+                             stand as strips beside it until it is given back.
+                             (client, 2026-12-31) -->
+                        <button t-if="!this.isFolded('arr') and this.colTotal('arr')" type="button" class="o_sb_col_grow"
+                                t-on-click.stop="() => this.focusCol('arr')"
+                                t-att-title="this.focusKey === 'arr' ? 'Back to all the columns' : 'Give this column the whole board'">
+                            <i class="fa" t-att-class="this.focusKey === 'arr' ? 'fa-compress' : 'fa-expand'" aria-hidden="true"/>
+                        </button>
                         <i class="fa o_sb_col_fold" t-att-class="this.isFolded('arr') ? 'fa-chevron-down' : 'fa-chevron-up'"
                            title="Fold"/>
                     </header>
@@ -593,7 +643,26 @@
                     <header class="o_sb_col_h" t-on-click="() => this.headTap('work', this.state.data.totals.working)"
                             title="Fold or open this column">
                         <span class="o_sb_col_t"><i class="fa fa-wrench" aria-hidden="true"/>On the bench</span>
+                        <!-- EVERY JOB THE COLUMN SHOWS, in one tap - and again to
+                             let them go. What is done to them is in the dock at
+                             the foot. (client, 2026-12-31) -->
+                        <button t-if="this.canPick('work') and this.shown('work').length and !this.isFolded('work')"
+                                type="button" class="o_sb_col_all"
+                                t-attf-class="o_sb_col_all_{{ this.pickState('work') }}"
+                                t-on-click.stop="() => this.pickAll('work')"
+                                t-att-title="this.pickState('work') === 'all' ? 'Untick them all' : 'Tick every job shown here'">
+                            <i class="fa" t-att-class="{ 'fa-square-o': this.pickState('work') === 'none', 'fa-minus-square': this.pickState('work') === 'some', 'fa-check-square': this.pickState('work') === 'all' }"
+                               aria-hidden="true"/>All
+                        </button>
                         <span class="o_sb_col_n" t-out="this.countLabel('work')"/>
+                        <!-- THIS COLUMN, AND THE WHOLE BOARD FOR IT: the others
+                             stand as strips beside it until it is given back.
+                             (client, 2026-12-31) -->
+                        <button t-if="!this.isFolded('work') and this.colTotal('work')" type="button" class="o_sb_col_grow"
+                                t-on-click.stop="() => this.focusCol('work')"
+                                t-att-title="this.focusKey === 'work' ? 'Back to all the columns' : 'Give this column the whole board'">
+                            <i class="fa" t-att-class="this.focusKey === 'work' ? 'fa-compress' : 'fa-expand'" aria-hidden="true"/>
+                        </button>
                         <i class="fa o_sb_col_fold" t-att-class="this.isFolded('work') ? 'fa-chevron-down' : 'fa-chevron-up'"
                            title="Fold"/>
                     </header>
@@ -630,6 +699,11 @@
                         <!-- The whole pile, not the page of it: the column holds
                              forty and said "40" of a hundred. (client, 2026-12-14) -->
                         <span class="o_sb_col_n" t-out="this.state.data.totals.awaiting"/>
+                        <button t-if="!this.isFolded('wait') and this.colTotal('wait')" type="button" class="o_sb_col_grow"
+                                t-on-click.stop="() => this.focusCol('wait')"
+                                t-att-title="this.focusKey === 'wait' ? 'Back to all the columns' : 'Give this column the whole board'">
+                            <i class="fa" t-att-class="this.focusKey === 'wait' ? 'fa-compress' : 'fa-expand'" aria-hidden="true"/>
+                        </button>
                         <i class="fa o_sb_col_fold" t-att-class="this.isFolded('wait') ? 'fa-chevron-down' : 'fa-chevron-up'"
                            title="Fold"/>
                     </header>
@@ -680,6 +754,14 @@
                             title="Fold or open this column">
                         <span class="o_sb_col_t"><i class="fa fa-check-circle" aria-hidden="true"/>Passed on <t t-out="this.doneLabel"/></span>
                         <span class="o_sb_col_n" t-out="this.state.data.done_total"/>
+                        <!-- THIS COLUMN, AND THE WHOLE BOARD FOR IT: the others
+                             stand as strips beside it until it is given back.
+                             (client, 2026-12-31) -->
+                        <button t-if="!this.isFolded('done') and this.colTotal('done')" type="button" class="o_sb_col_grow"
+                                t-on-click.stop="() => this.focusCol('done')"
+                                t-att-title="this.focusKey === 'done' ? 'Back to all the columns' : 'Give this column the whole board'">
+                            <i class="fa" t-att-class="this.focusKey === 'done' ? 'fa-compress' : 'fa-expand'" aria-hidden="true"/>
+                        </button>
                         <i class="fa o_sb_col_fold" t-att-class="this.isFolded('done') ? 'fa-chevron-down' : 'fa-chevron-up'"
                            title="Fold"/>
                     </header>
@@ -734,18 +816,49 @@
                 </section>
             </div>
 
-            <!-- Sticky, because the jobs being ticked are further up the page than
-                 the control that hands them out. -->
-            <div t-if="this.state.picked.length" class="o_sb_bulk">
+            <!-- THE DOCK. Sticky, because the jobs being ticked are further up
+                 the page than what is done to them. It says how many are ticked
+                 and where, and offers what can be done to jobs standing there:
+                 arrived ones are taken onto the bench under a name or given
+                 out unstarted; ones on the bench are handed on.
+                 (client, 2026-12-31) -->
+            <div t-if="this.pickedCards.length" class="o_sb_bulk"
+                 t-att-class="{ o_sb_bulk_busy: this.state.bulkBusy }" role="toolbar"
+                 aria-label="The ticked jobs">
                 <span class="o_sb_bulk_n">
-                    <t t-out="this.state.picked.length"/> picked
+                    <span class="o_sb_bulk_c" t-out="this.pickedCards.length"/>
+                    <span class="o_sb_bulk_w">
+                        <t t-if="this.state.bulkBusy">
+                            <i class="fa fa-circle-o-notch fa-spin" aria-hidden="true"/>Working on them…
+                        </t>
+                        <t t-elif="this.state.pickKey === 'arr'">ticked in Arrived</t>
+                        <t t-else="">ticked on the bench</t>
+                    </span>
                 </span>
-                <!-- The same question a scan asks: one person, or the people
-                     working them together. (client, 2026-11-25) -->
-                <button class="o_sb_bulk_go" t-on-click="() => this.assignPicked()">
-                    <i class="fa fa-users" title="Give out"/>Give them to…
+                <t t-if="this.state.pickKey === 'arr'">
+                    <button type="button" class="o_sb_bulk_go o_sb_bulk_take"
+                            t-att-disabled="this.state.bulkBusy"
+                            t-on-click="() => this.takePicked()"
+                            title="Put them on the bench under a name: the work starts">
+                        <i class="fa fa-sign-in" aria-hidden="true"/>Take for…
+                    </button>
+                    <!-- The same question a scan asks: one person, or the people
+                         working them together. (client, 2026-11-25) -->
+                    <button type="button" class="o_sb_bulk_go o_sb_bulk_give"
+                            t-att-disabled="this.state.bulkBusy"
+                            t-on-click="() => this.assignPicked()"
+                            title="Name who they are for without starting them: scanning a job starts it under that name">
+                        <i class="fa fa-user-plus" aria-hidden="true"/>Give to…
+                    </button>
+                </t>
+                <button t-else="" type="button" class="o_sb_bulk_go o_sb_bulk_hand"
+                        t-att-disabled="this.state.bulkBusy"
+                        t-on-click="() => this.handPicked()"
+                        title="Hand each of them on to its next step">
+                    <i class="fa fa-share" aria-hidden="true"/>Hand on
                 </button>
-                <button class="o_sb_bulk_x" t-on-click="() => (this.state.picked = [])">
+                <button type="button" class="o_sb_bulk_x" t-att-disabled="this.state.bulkBusy"
+                        t-on-click="() => this.clearPicks()" title="Untick them all (Esc)">
                     Clear
                 </button>
             </div>
@@ -765,8 +878,8 @@
 <t t-name="lab_workcenter_scan.StationCard">
     <t t-set="f" t-value="this.flagOf(c)"/>
     <t t-set="isOpen" t-value="this.state.open === c.id"/>
-    <div class="o_sb_card o_st_card" t-att-class="this.cardClass(c)">
-        <div class="o_sb_card_main" t-on-click="() => this.toggleCard(c)">
+    <div class="o_sb_card o_st_card" t-attf-class="o_sb_card_{{ kind }}" t-att-class="this.cardClass(c)">
+        <div class="o_sb_card_main" t-on-click="(ev) => this.cardTap(c, ev)">
             <div class="o_sb_card_l1">
                 <span class="o_sb_patient" t-out="c.patient or c.production or c.name"/>
                 <!-- When it is due out, by the lab's own standard for this
@@ -777,11 +890,15 @@
                     <i t-attf-class="fa {{ f.icon }}" aria-hidden="true"/><t t-out="f.label"/>
                 </span>
                 <!-- Ticking several and naming one person once is how a queue
-                     gets handed out in a morning rather than a job at a time. -->
-                <button t-if="this.state.data.can_assign and this.benchPeople.length" class="o_sb_tick"
+                     gets handed out in a morning rather than a job at a time.
+                     On the bench the ticked ones are handed on together; Shift
+                     and a second tick take every job between the two.
+                     (client, 2026-12-31) -->
+                <button t-if="this.canPick(kind)" type="button" class="o_sb_tick"
                         t-att-class="{ o_sb_tick_on: this.isPicked(c) }"
-                        t-on-click.stop="() => this.togglePick(c)"
-                        title="Pick for handing out">
+                        t-att-aria-pressed="this.isPicked(c) ? 'true' : 'false'"
+                        t-on-click.stop="(ev) => this.togglePick(c, ev)"
+                        t-att-title="kind === 'arr' ? 'Tick to take or give out with others' : 'Tick to hand on with others'">
                     <i t-att-class="this.isPicked(c) ? 'fa fa-check-square' : 'fa fa-square-o'"
                        aria-hidden="true"/>
                 </button>
@@ -831,8 +948,20 @@
             <div class="o_sb_l3">
                 <span class="o_sb_ref">
                     <span t-if="c.patient" class="o_sb_mo o_st_mo" t-out="c.production or c.name"/>
+                    <!-- In a row the arch, the shade and the units stand here,
+                         beside the number, and the appliance has its line to
+                         itself. Not drawn on a tile, which has them above.
+                         (client, 2026-12-31) -->
+                    <span class="o_sb_spec">
+                        <span t-if="c.ul" class="o_sb_chip" title="Arch" t-out="c.ul"/>
+                        <span t-if="c.colour" class="o_sb_chip o_sb_chip_shade" title="Shade" t-out="c.colour"/>
+                        <span t-if="c.qty > 1" class="o_sb_chip" title="Units">×<t t-out="this.units(c.qty)"/></span>
+                    </span>
                     <span t-if="c.patient and c.clinic" class="o_sb_dot">·</span>
-                    <span t-if="c.clinic" class="o_sb_clinic" t-out="c.clinic"/>
+                    <!-- (the name in a span of its own: a row with no room for
+                         the doctor draws nothing, where it drew a sliver of the
+                         first letter) -->
+                    <span t-if="c.clinic" class="o_sb_clinic" t-att-title="c.clinic"><span class="o_sb_clinic_t" t-out="c.clinic"/></span>
                 </span>
                 <span t-if="c.bench_user" class="o_sb_tech" t-att-title="this.teamTitle(c)">
                     <span class="o_sb_av o_sb_av_s"
@@ -852,11 +981,22 @@
                     <i class="fa" t-att-class="c.bench_user ? 'fa-exchange' : 'fa-user-plus'" aria-hidden="true"/>
                     <span t-if="!c.bench_user">Give to…</span>
                 </button>
+                <!-- Where it goes from here. Said on the row, where the
+                     hand-on button is only its arrow. -->
+                <span t-if="kind === 'work' and c.next_station" class="o_sb_next"
+                      t-att-title="'Goes next to ' + c.next_station">
+                    <i class="fa fa-long-arrow-right" aria-hidden="true"/><t t-out="c.next_station"/>
+                </span>
                 <!-- A job that has only arrived has no hand-over to sit the
-                     "more" button beside: the card itself opens, and says so. -->
-                <i t-if="kind === 'arr'" class="fa o_sb_card_hint"
-                   t-att-class="isOpen ? 'fa-angle-up' : 'fa-angle-down'"
-                   t-att-title="isOpen ? 'Show less' : 'More about this job'"/>
+                     "more" button beside: the card itself opens, and says so.
+                     A button of its own, because while jobs are being ticked
+                     a tap on the card ticks it. -->
+                <button t-if="kind === 'arr'" type="button" class="o_sb_card_hint"
+                        t-att-aria-expanded="isOpen ? 'true' : 'false'"
+                        t-on-click.stop="() => this.toggleCard(c)"
+                        t-att-title="isOpen ? 'Show less' : 'More about this job'">
+                    <i class="fa" t-att-class="isOpen ? 'fa-angle-up' : 'fa-angle-down'" aria-hidden="true"/>
+                </button>
             </div>
             <div t-if="c.pending and c.pending_reason" class="o_sb_pend_line"
                  t-att-title="c.pending_reason">
@@ -905,6 +1045,10 @@
                 <div t-if="c.operation" class="o_sb_fact">
                     <span class="o_sb_fact_k">Step</span>
                     <span class="o_sb_fact_v" t-out="c.operation"/>
+                </div>
+                <div t-if="c.next_station" class="o_sb_fact">
+                    <span class="o_sb_fact_k">Goes next to</span>
+                    <span class="o_sb_fact_v" t-out="c.next_station"/>
                 </div>
                 <div t-if="c.due" class="o_sb_fact">
                     <span class="o_sb_fact_k">Due out</span>

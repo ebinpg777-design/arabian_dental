@@ -1102,9 +1102,12 @@ class TestFindAtTheBench(TransactionCase):
 
     def test_a_job_that_has_stood_for_days_is_flagged(self):
         wo = self._case('OLD')
+        # (a minute over the five days: the board reads the clock to the whole
+        # second, the database to the microsecond, and a test that ran inside
+        # the second its transaction began in counted four days and a bit)
         self.env.cr.execute(
-            "UPDATE mrp_production SET create_date = now() - interval '5 days' WHERE id = %s",
-            [wo.production_id.id])
+            "UPDATE mrp_production SET create_date = now() - interval '5 days 1 minute' "
+            "WHERE id = %s", [wo.production_id.id])
         wo.production_id.invalidate_recordset()
         card = self._board()['incoming'][0]
         self.assertGreaterEqual(card['case_days'], 5)

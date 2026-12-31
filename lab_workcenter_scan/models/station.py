@@ -6,7 +6,7 @@ from datetime import datetime, time, timedelta
 import pytz
 
 from odoo import _, api, fields, models
-from odoo.exceptions import AccessError, UserError
+from odoo.exceptions import AccessError, UserError, ValidationError
 
 from .mrp_redo import REDOABLE
 
@@ -39,6 +39,9 @@ FIND_LIMIT = 12
 # "A technician who scans a case takes it under their own name" - off unless the
 # lab switches it on (system parameter set to 1). See _takes_own_scan.
 TAKE_OWN_PARAM = 'lab_workcenter_scan.technician_takes_own_scan'
+# Jobs ticked on the board and moved in one go. A column shows forty, and two of
+# them can be ticked through; more than that is not a tray, it is a mistake.
+PICK_LIMIT = 80
 
 
 class LabStation(models.AbstractModel):
@@ -2358,6 +2361,139 @@ class LabStation(models.AbstractModel):
                 "a time — a technician is posted to a bench, not to the whole floor."))
         wos.action_assign_bench_team(self._as_team(user_id))
         return self.get_station(stations.id, person_id)
+
+    # ------------------------------------------------------------------
+    # SEVERAL JOBS AT ONCE. The board ticks jobs - one by one, a run of them, or
+    # a whole column - and does one thing to all of them: takes them onto the
+    # bench under a name, or hands them on to wherever each goes next. A tray of
+    # thirty was thirty scans, or thirty cards opened one after the other.
+    # (client, 2026-12-31: "able to select all or multiple work to take and
+    # assign to a person or pass to next stage")
+    #
+    # Each job is done on its own. One that cannot be - held, already gone, a
+    # machine still running under it - says why and stays where it is, and the
+    # rest still go: thirty jobs must not wait on the one that is pending.
+    # ------------------------------------------------------------------
+    @api.model
+    def _picked_jobs(self, workorder_ids):
+        ids = workorder_ids if isinstance(workorder_ids, (list, tuple)) else [workorder_ids]
+        wos = self.env['mrp.workorder'].browse([int(i) for i in ids if i]).exists()
+        if not wos:
+            raise UserError(_("Tick the jobs first."))
+        if len(wos) > PICK_LIMIT:
+            raise UserError(_(
+                "That is %(count)s jobs. Do %(limit)s at a time, so each can be told apart "
+                "if one of them does not go.", count=len(wos), limit=PICK_LIMIT))
+        if len(wos.workcenter_id) != 1:
+            raise UserError(_(
+                "Those jobs are at different stations. Do one station's work at a time."))
+        return wos
+
+    @api.model
+    def _each_job(self, wos, act):
+        """`act` on every job, each behind its own savepoint -> (those done, why not
+        for the others)."""
+        done, left = self.env['mrp.workorder'], []
+        for wo in wos:
+            try:
+                with self.env.cr.savepoint():
+                    act(wo)
+                done |= wo
+            except (UserError, AccessError, ValidationError) as error:
+                left.append({'id': wo.id, 'job': self._job_label(wo),
+                             'why': str(error.args[0]) if error.args else str(error)})
+        return done, left
+
+    @api.model
+    def take_many(self, workorder_ids, user_id, person_id=None):
+        """The jobs ticked under Arrived, taken onto the bench together under the
+        name chosen - one person, or the people working them together.
+
+        The lead's act, like giving work out: a technician takes a job by scanning
+        it, and takes it for nobody but themselves.
+        """
+        wos = self._picked_jobs(workorder_ids)
+        workcenter = wos.workcenter_id
+        team = self._as_team(user_id)
+        if not team:
+            raise UserError(_("Choose who is taking them."))
+        if wos[:1]._bench_role(workcenter) not in ('manager', 'lead'):
+            raise UserError(_(
+                "Taking several jobs for somebody is the production lead's call at %s. "
+                "Scan a job to take it yourself.", workcenter.display_name))
+
+        def take(wo):
+            if wo.handed_over_at:
+                raise UserError(_("It has already been handed on from here."))
+            # Taken by somebody's scan while it stood ticked on this screen: it
+            # is theirs, and a tick made before that does not take it off them.
+            if wo.accepted_at and wo.bench_user_id:
+                raise UserError(_(
+                    "It is already on the bench under %s.", wo.bench_user_id.name))
+            if not wo.accepted_at:
+                wo.action_station_accept()
+            wo.action_assign_bench_team(team)
+
+        done, left = self._each_job(wos, take)
+        return {'action': 'taken', 'done': len(done), 'left': left,
+                'board': self.get_station(workcenter.id, person_id)}
+
+    @api.model
+    def handover_many(self, workorder_ids, user_id=None, finisher_id=None, person_id=None):
+        """The jobs ticked on the bench, each handed on to its own next step.
+
+        The two questions a single hand-over asks are asked ONCE for all of them:
+        whose work the nameless ones were, and - at a bench that records it - who
+        finished the ones with no finisher. Nothing moves until both are answered.
+        A technician's own name goes on their nameless jobs as it does when they
+        hand one on.
+        """
+        wos = self._picked_jobs(workorder_ids)
+        workcenter = wos.workcenter_id
+        team = self._as_team(user_id)
+        role = wos[:1]._bench_role(workcenter)
+        nameless = wos.filtered(lambda wo: self._needs_person(wo) and not self._takes_own_scan(wo))
+        if nameless and not team:
+            return self._ask_for_many(nameless, 'handover', role)
+        unfinished = wos.filtered(self._needs_finisher)
+        if unfinished and not finisher_id:
+            return self._ask_for_many(unfinished, 'finisher', role)
+
+        def hand_on(wo):
+            if self._needs_person(wo):
+                wo.action_assign_bench_team(team)
+            if self._needs_finisher(wo):
+                wo.action_assign_finisher(finisher_id)
+            wo.action_station_handover()
+
+        done, left = self._each_job(wos, hand_on)
+        return {'action': 'handed', 'done': len(done), 'left': left,
+                'board': self.get_station(workcenter.id, person_id)}
+
+    @api.model
+    def _ask_for_many(self, wos, stage, role):
+        """The question of one hand-over, put for several: nothing has moved."""
+        workcenter = wos.workcenter_id
+        leads = role in ('manager', 'lead')
+        if stage == 'finisher':
+            message = _(
+                "%(count)s of these are finished at %(wc)s, which records who finished "
+                "them. Choose the finishing technician and they hand on straight away.",
+                count=len(wos), wc=workcenter.display_name)
+        else:
+            message = _(
+                "No technician is named on %(count)s of these. Choose who did the work "
+                "and they hand on straight away.", count=len(wos))
+        return {
+            'action': 'needs_finisher' if stage == 'finisher' else 'needs_person',
+            'stage': stage,
+            'count': len(wos),
+            'message': message,
+            'people': [p for p in self._bench_load(workcenter) if p['id'] != 'none'],
+            # anybody at the bench may say who finished; who DID it is the lead's to say
+            'can_assign': True if stage == 'finisher' else leads,
+            'teams': self._recent_teams(workcenter) if leads and stage != 'finisher' else [],
+        }
 
     @api.model
     def _as_team(self, user_id):

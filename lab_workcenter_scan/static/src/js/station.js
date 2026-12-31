@@ -60,8 +60,14 @@ export class LabStation extends Component {
             // Whose bench the lead is looking at: a user id, "none" for work nobody has
             // been given yet, or false for the whole station.
             person: false,
-            // Jobs ticked for handing out together.
+            // Jobs ticked to be moved together, and the column they were ticked
+            // in: 'arr' (taken, or given out) or 'work' (handed on). One column
+            // at a time - what is done to the ticked ones depends on where they
+            // stand. (client, 2026-12-31)
             picked: [],
+            pickKey: null,
+            // The ticked jobs are being moved: the dock waits.
+            bulkBusy: false,
             // A job number typed instead of scanned: a torn label, a card left at the
             // other bench, a laptop with no camera. Same rule as a scan.
             typed: "",
@@ -96,7 +102,21 @@ export class LabStation extends Component {
             allNames: this.recallNames(),
             // The one card opened to show the rest of what it knows.
             open: null,
+            // HOW THE JOBS ARE DRAWN: "rows" - three tight lines each, twice as
+            // many on a screen - or the "tiles" the board had. Kept on this
+            // device. (client, 2026-12-31: "tile size causes large scrolls")
+            view: this.recallView(),
+            // The day row, the names and the acts put away, so the columns have
+            // the screen. Kept on this device.
+            tall: this.recallTall(),
+            // One column given the whole width while its jobs are gone through;
+            // the others stand as strips beside it. Not kept: it is for the
+            // job in hand.
+            focus: null,
         });
+        // Where the last tick was made: Shift and a second tick take every job
+        // between the two.
+        this.pickFrom = null;
         this.typedRef = signal.ref();
         this.findRef = signal.ref();
         this.rootRef = signal.ref();
@@ -114,6 +134,13 @@ export class LabStation extends Component {
         // at the board, with nothing else in focus, is a job number.
         // (client, 2026-12-14)
         this.onKey = (ev) => {
+            // Escape lets go of the ticked jobs - unless a dialog is open, whose
+            // own Escape it is.
+            if (ev.key === "Escape" && this.state.picked.length && !this.state.bulkBusy
+                    && !document.querySelector(".modal, .o_command_palette")) {
+                this.clearPicks();
+                return;
+            }
             if (ev.defaultPrevented || ev.ctrlKey || ev.metaKey || ev.altKey
                     || !ev.key || ev.key.length !== 1 || !/[a-z0-9]/i.test(ev.key)) {
                 return;
@@ -225,6 +252,7 @@ export class LabStation extends Component {
             return;
         }
         this.state.data = data;
+        this.keepPicks();
         this.recallTeam();
         this.state.loading = false;
         this.state.seen = new Date().toLocaleTimeString([], {
@@ -260,6 +288,58 @@ export class LabStation extends Component {
         return columns;
     }
 
+    /** How the whole board stands: read by the stylesheet. */
+    get boardClass() {
+        return {
+            o_sb_refreshing: this.state.refreshing,
+            o_sb_dense: this.state.view === "rows",
+            o_sb_tall: this.state.tall,
+            o_sb_picking: this.pickedCards.length > 0,
+        };
+    }
+
+    get viewKey() {
+        return `lab_station_view_${user.userId}`;
+    }
+
+    recallView() {
+        try {
+            return browser.localStorage.getItem(this.viewKey) === "tiles" ? "tiles" : "rows";
+        } catch {
+            return "rows";
+        }
+    }
+
+    setView(view) {
+        this.state.view = view === "tiles" ? "tiles" : "rows";
+        try {
+            browser.localStorage.setItem(this.viewKey, this.state.view);
+        } catch {
+            // storage refused (a private window): it lasts until the page closes
+        }
+    }
+
+    get tallKey() {
+        return `lab_station_tall_${user.userId}`;
+    }
+
+    recallTall() {
+        try {
+            return browser.localStorage.getItem(this.tallKey) === "1";
+        } catch {
+            return false;
+        }
+    }
+
+    toggleTall() {
+        this.state.tall = !this.state.tall;
+        try {
+            browser.localStorage.setItem(this.tallKey, this.state.tall ? "1" : "0");
+        } catch {
+            // storage refused (a private window): it lasts until the page closes
+        }
+    }
+
     get foldKey() {
         return `lab_station_fold_${user.userId}`;
     }
@@ -274,7 +354,38 @@ export class LabStation extends Component {
     }
 
     isFolded(key) {
-        return Boolean(this.state.folded[key]);
+        const focus = this.focusKey;
+        return focus ? key !== focus : Boolean(this.state.folded[key]);
+    }
+
+    /** How many jobs a column stands for, the page of it or not. */
+    colTotal(key) {
+        const data = this.state.data;
+        if (!data || !data.workcenter) {
+            return 0;
+        }
+        switch (key) {
+            case "arr": return data.totals.incoming;
+            case "work": return data.totals.working;
+            case "wait": return data.awaiting.length ? data.totals.awaiting : 0;
+            case "done": return data.done_total;
+        }
+        return 0;
+    }
+
+    /**
+     * The column that has the whole board, if one does. A column emptied while
+     * it had it - every job in it taken - gives the board back by itself, so
+     * the jobs are seen where they went.
+     */
+    get focusKey() {
+        const key = this.state.focus;
+        return key && this.colTotal(key) ? key : null;
+    }
+
+    /** Give one column the whole width, or give the width back. */
+    focusCol(key) {
+        this.state.focus = this.focusKey === key ? null : key;
     }
 
     toggleFold(key, folded = !this.isFolded(key)) {
@@ -290,6 +401,13 @@ export class LabStation extends Component {
      *  is already drawn as a strip and has nothing to fold - and folding it
      *  by a stray tap would keep it shut when a job arrived. */
     headTap(key, total) {
+        // While one column has the board, a tap on another's strip moves the
+        // board to it, and a tap on its own header gives the board back.
+        const focus = this.focusKey;
+        if (focus) {
+            this.state.focus = key === focus || !total ? null : key;
+            return;
+        }
         if (total) {
             this.toggleFold(key);
         }
@@ -297,11 +415,18 @@ export class LabStation extends Component {
 
     /** Folded by hand, or holding nothing - an empty column gives its width away. */
     colClass(key, total) {
-        return { o_sb_col_folded: this.isFolded(key), o_sb_col_empty: !total };
+        return {
+            o_sb_col_folded: this.isFolded(key),
+            o_sb_col_empty: !total,
+            o_sb_col_wide: this.focusKey === key,
+        };
     }
 
     /** A phone shows one column at a time: go to this one, open. */
     jumpTo(key) {
+        if (this.focusKey && this.focusKey !== key) {
+            this.state.focus = null;
+        }
         if (this.isFolded(key)) {
             this.toggleFold(key, false);
         }
@@ -427,6 +552,20 @@ export class LabStation extends Component {
     /** Open a card to the rest of what it knows, or close it again. */
     toggleCard(card) {
         this.state.open = this.state.open === card.id ? null : card.id;
+    }
+
+    /**
+     * A card was tapped. While jobs are being ticked in its column the tap
+     * ticks it - going down a column with a thumb, the whole card is the
+     * target and the little square need not be hit. Otherwise it opens.
+     */
+    cardTap(card, ev) {
+        const key = this.kindOf(card);
+        if (this.pickedCards.length && this.state.pickKey === key && this.canPick(key)) {
+            this.togglePick(card, ev);
+            return;
+        }
+        this.toggleCard(card);
     }
 
     /** A colour of their own for each person, the same one every day. */
@@ -1401,7 +1540,7 @@ export class LabStation extends Component {
     async showPerson(person) {
         const next = this.state.person === person.id ? false : person.id;
         this.state.person = next;
-        this.state.picked = [];
+        this.clearPicks();
         await this.load(false);
     }
 
@@ -1433,25 +1572,214 @@ export class LabStation extends Component {
         });
     }
 
+    // ------------------------------------------------- several jobs at once
+    // Jobs are ticked - one, a run of them (Shift and a second tick), or the
+    // whole column from its header - and one thing is done to all of them from
+    // the dock at the foot: taken onto the bench under a name, given out, or
+    // handed on. A tray of thirty was thirty cards opened one after the other.
+    // (client, 2026-12-31: "able to select all or multiple work to take and
+    // assign to a person or pass to next stage")
+
+    /** Which working column a card stands in. */
+    kindOf(card) {
+        return this.state.data.incoming.some((c) => c.id === card.id) ? "arr" : "work";
+    }
+
+    /**
+     * Whether this column's jobs can be ticked. What has arrived is the
+     * lead's to take or give out; what is on the bench anybody who hands a
+     * job on may hand on together - the server still asks of each job what
+     * it asks of one.
+     */
+    canPick(key) {
+        const data = this.state.data;
+        if (!data || !data.workcenter) {
+            return false;
+        }
+        return key === "arr"
+            ? Boolean(data.can_assign && this.benchPeople.length)
+            : key === "work";
+    }
+
     isPicked(card) {
         return this.state.picked.includes(card.id);
     }
 
-    togglePick(card) {
-        this.state.picked = this.isPicked(card)
-            ? this.state.picked.filter((id) => id !== card.id)
-            : [...this.state.picked, card.id];
+    /**
+     * The ticked jobs that can be seen: in the column they were ticked in,
+     * and not narrowed away by "Show only". Nothing is ever done to a job
+     * the screen is not showing.
+     */
+    get pickedCards() {
+        const key = this.state.pickKey;
+        if (!key || !this.state.picked.length || !this.state.data?.workcenter) {
+            return [];
+        }
+        return this.shown(key).filter((c) => this.state.picked.includes(c.id));
     }
 
-    /** Hand the ticked jobs to one technician in a single go. */
+    /** The board was read again: let go of ticks on jobs that have left. */
+    keepPicks() {
+        if (!this.state.picked.length) {
+            return;
+        }
+        const key = this.state.pickKey;
+        const data = this.state.data;
+        const cards = !data?.workcenter ? [] : key === "arr" ? data.incoming : data.working;
+        const here = new Set(cards.map((c) => c.id));
+        const kept = this.state.picked.filter((id) => here.has(id));
+        if (kept.length !== this.state.picked.length) {
+            this.state.picked = kept;
+        }
+        if (!kept.length) {
+            this.state.pickKey = null;
+            this.pickFrom = null;
+        }
+    }
+
+    clearPicks() {
+        this.state.picked = [];
+        this.state.pickKey = null;
+        this.pickFrom = null;
+    }
+
+    togglePick(card, ev) {
+        const key = this.kindOf(card);
+        if (!this.canPick(key) || this.state.bulkBusy) {
+            return;
+        }
+        // ticks belong to one column: the first in another starts again there
+        let picked = this.state.pickKey === key ? [...this.state.picked] : [];
+        const cards = this.shown(key);
+        const from = this.state.pickKey === key ? this.pickFrom : null;
+        const a = from ? cards.findIndex((c) => c.id === from) : -1;
+        const b = cards.findIndex((c) => c.id === card.id);
+        if (ev && ev.shiftKey && a >= 0 && b >= 0 && a !== b) {
+            // Shift: every job from the last tick to this one
+            for (const c of cards.slice(Math.min(a, b), Math.max(a, b) + 1)) {
+                if (!picked.includes(c.id)) {
+                    picked.push(c.id);
+                }
+            }
+        } else if (picked.includes(card.id)) {
+            picked = picked.filter((id) => id !== card.id);
+        } else {
+            picked.push(card.id);
+        }
+        this.state.picked = picked;
+        this.state.pickKey = picked.length ? key : null;
+        this.pickFrom = picked.length ? card.id : null;
+    }
+
+    /** How much of a column is ticked: "none", "some" or "all" of what is shown. */
+    pickState(key) {
+        const cards = this.shown(key);
+        if (this.state.pickKey !== key || !cards.length) {
+            return "none";
+        }
+        const n = this.pickedCards.length;
+        return !n ? "none" : n === cards.length ? "all" : "some";
+    }
+
+    /** The header's tick: every job the column shows - or, all ticked, none. */
+    pickAll(key) {
+        if (!this.canPick(key) || this.state.bulkBusy) {
+            return;
+        }
+        if (this.pickState(key) === "all") {
+            this.clearPicks();
+            return;
+        }
+        this.state.picked = this.shown(key).map((c) => c.id);
+        this.state.pickKey = this.state.picked.length ? key : null;
+        this.pickFrom = null;
+    }
+
     /**
-     * The jobs ticked on the board, given out together - to one person or to the
-     * people working them together. The same question the scan asks, so a lead
-     * learns it once. (client, 2026-11-25)
+     * What came of moving the ticked jobs: the board as it now stands, how
+     * many went, and - said until it is read - which did not and why. Those
+     * still standing in the column stay ticked, so they can be found.
+     */
+    afterMany(answer, done) {
+        this.state.data = answer.board;
+        const left = answer.left || [];
+        const stay = new Set(left.map((l) => l.id));
+        this.state.picked = this.state.picked.filter((id) => stay.has(id));
+        this.keepPicks();
+        if (answer.done) {
+            this.buzz(true);
+            this.notification.add(done, { type: "success" });
+        }
+        if (left.length) {
+            // by reason: twenty held jobs are one line, not twenty
+            const why = new Map();
+            for (const row of left) {
+                why.set(row.why, [...(why.get(row.why) || []), row.job]);
+            }
+            const lines = [...why.entries()].map(([reason, jobs]) => {
+                const named = jobs.slice(0, 6).join(", ");
+                const more = jobs.length > 6 ? _t(" and %s more", jobs.length - 6) : "";
+                return `${named}${more}: ${reason}`;
+            });
+            this.buzz(false);
+            // (one that has left the column - taken by somebody's scan in the
+            // meantime - is no longer there to stay ticked)
+            this.notification.add(lines.join("  ·  "), {
+                title: this.state.picked.length
+                    ? _t("%s job(s) did not go and are still ticked", left.length)
+                    : _t("%s job(s) did not go", left.length),
+                type: "warning",
+                sticky: true,
+            });
+        }
+    }
+
+    /**
+     * The jobs ticked under Arrived, taken onto the bench together under a
+     * name: accepted, the clock started, the technician on them. The lead's
+     * act - a technician takes a job by scanning it.
+     */
+    takePicked() {
+        const ids = this.pickedCards.map((c) => c.id);
+        if (!ids.length || this.state.bulkBusy || this.state.pickKey !== "arr") {
+            return;
+        }
+        const count = ids.length;
+        this.dialog.add(DoingItDialog, {
+            people: this.benchPeople,
+            canAssign: !!this.state.data.can_assign,
+            stage: "bulk",
+            count,
+            teams: this.state.data.recent_teams || [],
+            preset: [],
+            heading: _t("Take %s job(s) onto the bench for…", count),
+            hint: _t("Tap the technician. The jobs go on the bench under their name "
+                     + "and the work starts."),
+            confirm: (who) => _t("Take %(count)s job(s) for %(who)s", { count, who }),
+            onPick: async (userIds) => {
+                this.state.bulkBusy = true;
+                try {
+                    const answer = await this.orm.call("lab.station", "take_many", [
+                        ids, userIds, this.state.person]);
+                    this.afterMany(answer, _t("%(count)s job(s) on the bench for %(who)s.", {
+                        count: answer.done,
+                        who: this.namesOf(userIds),
+                    }));
+                } finally {
+                    this.state.bulkBusy = false;
+                }
+            },
+        });
+    }
+
+    /**
+     * The jobs ticked under Arrived given out together - to one person or to
+     * the people working them together - without starting them. The same
+     * question the scan asks, so a lead learns it once. (client, 2026-11-25)
      */
     assignPicked() {
-        const picked = [...this.state.picked];
-        if (!picked.length) {
+        const picked = this.pickedCards.map((c) => c.id);
+        if (!picked.length || this.state.bulkBusy || this.state.pickKey !== "arr") {
             return;
         }
         this.dialog.add(DoingItDialog, {
@@ -1467,7 +1795,7 @@ export class LabStation extends Component {
                     userIds,
                     this.state.person,
                 ]);
-                this.state.picked = [];
+                this.clearPicks();
                 this.buzz(true);
                 this.notification.add(
                     _t("%(count)s job(s) given to %(who)s.", {
@@ -1478,6 +1806,83 @@ export class LabStation extends Component {
                 );
             },
         });
+    }
+
+    /** Where the ticked jobs go next, counted: "Finishing 8 · Polishing 4". */
+    get pickedGoTo() {
+        const where = new Map();
+        for (const card of this.pickedCards) {
+            const next = card.next_station || _t("the last step");
+            where.set(next, (where.get(next) || 0) + 1);
+        }
+        return [...where.entries()].map(([name, n]) => `${name} ${n}`).join("  ·  ");
+    }
+
+    /**
+     * The jobs ticked on the bench, each handed on to its own next step.
+     * Asked first, with where they go: thirty jobs leaving the bench on one
+     * stray tap is thirty Undo's.
+     */
+    async handPicked() {
+        const ids = this.pickedCards.map((c) => c.id);
+        if (!ids.length || this.state.bulkBusy || this.state.pickKey !== "work") {
+            return;
+        }
+        const sure = await this.askConfirm({
+            title: _t("Hand on %s job(s)?", ids.length),
+            body: _t("Each goes on to its own next step: %s.", this.pickedGoTo),
+            confirmLabel: _t("Hand on %s", ids.length),
+            cancelLabel: _t("Not yet"),
+        });
+        if (sure) {
+            await this.handMany(ids, false, false);
+        }
+    }
+
+    /**
+     * Hand these on. The two questions one hand-over asks - whose work it
+     * was, and at a bench that records it who finished it - come back ONCE for
+     * all of them, and nothing has moved until both are answered.
+     */
+    async handMany(ids, team, finisher) {
+        if (this.state.bulkBusy) {
+            return;
+        }
+        this.state.bulkBusy = true;
+        let answer;
+        try {
+            answer = await this.orm.call("lab.station", "handover_many", [
+                ids, team || false, finisher || false, this.state.person]);
+        } finally {
+            this.state.bulkBusy = false;
+        }
+        if (answer.action === "needs_person" || answer.action === "needs_finisher") {
+            const isFinisher = answer.action === "needs_finisher";
+            this.dialog.add(DoingItDialog, {
+                people: answer.people || [],
+                canAssign: !!answer.can_assign,
+                message: answer.message,
+                stage: isFinisher ? "finisher" : "handover",
+                teams: answer.teams || [],
+                preset: [],
+                heading: isFinisher ? _t("Who finished these?") : _t("Who did these?"),
+                hint: isFinisher
+                    ? _t("Tap the finishing technician — one tap names them on all of "
+                         + "these and hands them on.")
+                    : _t("Tap the technician who did the work — one tap names them on "
+                         + "all of these and hands them on."),
+                confirm: (who) => _t("%s — hand them on", who),
+                onPick: async (userIds) => {
+                    if (isFinisher) {
+                        await this.handMany(ids, team, userIds[0]);
+                    } else {
+                        await this.handMany(ids, userIds, finisher);
+                    }
+                },
+            });
+            return;
+        }
+        this.afterMany(answer, _t("%s job(s) handed on.", answer.done));
     }
 
     /**
@@ -1529,8 +1934,10 @@ export class LabStation extends Component {
 
     async goToStation(stationId) {
         this.state.person = false;
-        this.state.picked = [];
+        this.clearPicks();
         this.state.open = null;
+        // the board given to one column was this bench's, not the next one's
+        this.state.focus = null;
         await this.load(false, stationId || false);
         // A bench picked from far down the list of them opened its board
         // scrolled that far down too: the page is the same element.

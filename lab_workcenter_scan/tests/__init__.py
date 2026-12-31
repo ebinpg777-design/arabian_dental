@@ -24,3 +24,4 @@ from . import test_finished_work
 from . import test_station_bench_view
 from . import test_draft_job
 from . import test_stopped_sheet
+from . import test_many_jobs

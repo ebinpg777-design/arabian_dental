@@ -69,6 +69,12 @@ export class DoingItDialog extends Component {
         preset: t.array().optional(),   // ids already chosen (the team being scanned for)
         canKeep: t.boolean().optional(),// offer "Keep for the next scans" (a tray only)
         canClear: t.boolean().optional(),// 'give': offer to take the job back from them
+        // The jobs ticked on the board, taken or handed on together: the same
+        // question in other words. `confirm` words the button from who is chosen.
+        // (client, 2026-12-31)
+        heading: t.string().optional(),
+        hint: t.string().optional(),
+        confirm: t.function().optional(),
         onPick: t.function(),       // async (userIds, keep) => void
     });
 
@@ -135,6 +141,9 @@ export class DoingItDialog extends Component {
     }
 
     get title() {
+        if (this.props.heading) {
+            return this.props.heading;
+        }
         if (this.isFinisher) {
             return _t("Who finished this?");
         }
@@ -151,6 +160,9 @@ export class DoingItDialog extends Component {
     }
 
     get lead() {
+        if (this.props.hint && !this.state.together) {
+            return this.props.hint;
+        }
         if (this.isFinisher) {
             return _t("Tap the finishing technician — it may be somebody other than "
                       + "whoever did the work, and one tap hands the job on.");
@@ -285,6 +297,9 @@ export class DoingItDialog extends Component {
         const who = people.length === 1
             ? people[0].name
             : _t("%s people", people.length);
+        if (this.props.confirm) {
+            return this.props.confirm(who);
+        }
         if (this.isTeamSetup) {
             return _t("Scan for %s", who);
         }

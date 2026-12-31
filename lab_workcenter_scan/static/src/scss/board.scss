@@ -913,17 +913,19 @@ html .o_web_client > .o_action_manager > .o_action.o_sb {
     .o_sb_flag_overdue { background-color: $sb-red-t; color: $sb-red; }
     .o_sb_flag_today, .o_sb_flag_stale { background-color: $sb-amber-t; color: $sb-amber-d; }
     .o_sb_flag_soon { background-color: mix($sb-amber-t, #fff, 55%); color: $sb-amber-d; }
+    // (its target reaches past its square, to the card's own edge: it is
+    // pressed thirty times in a row)
     .o_sb_tick {
         flex: 0 0 auto;
         display: grid;
         place-items: center;
-        width: 28px;
-        height: 24px;
-        margin-right: -4px;
+        width: 36px;
+        height: 32px;
+        margin: -5px -8px -3px -2px;
         border: 0;
         background: none;
         color: $sb-ink-3;
-        font-size: 19px;
+        font-size: 20px;
         &:hover { color: $sb-teal; }
     }
     .o_sb_tick_on { color: $sb-teal; }
@@ -986,8 +988,16 @@ html .o_web_client > .o_action_manager > .o_action.o_sb {
     .o_sb_tag_amend  { background-color: $sb-amber-t; color: $sb-amber-d; }
     button.o_sb_tag:hover { text-decoration: underline; }
 
-    // the number on the card, the doctor - and who has it
-    .o_sb_l3 { display: flex; align-items: center; gap: 10px; min-height: 22px; }
+    // the number on the card, the doctor - and who has it. The number is
+    // never cut: the doctor gives way first, then the technician's name, and
+    // their mark stays. (A long name used to push the number under itself.)
+    .o_sb_l3 { display: flex; align-items: center; gap: 10px; min-height: 22px; min-width: 0; overflow: hidden; }
+    .o_sb_l3 > .o_sb_ref { display: contents; }
+    .o_sb_l3 .o_sb_mo, .o_sb_l3 .o_sb_clinic { font-size: 13.5px; }
+    .o_sb_l3 .o_sb_mo { white-space: nowrap; }
+    .o_sb_l3 .o_sb_clinic { flex: 1 1 0; color: $sb-ink-2; }
+    .o_sb_l3 .o_sb_dot { display: none; }
+    .o_sb_clinic_t::before { content: "\00b7\00a0"; color: $sb-ink-3; }
     .o_sb_ref {
         flex: 1 1 0;
         display: flex;
@@ -1003,9 +1013,10 @@ html .o_web_client > .o_action_manager > .o_action.o_sb {
     // the name is short and is what the lead looks for: the doctor's line
     // gives way to it, not the other way round
     .o_sb_tech {
-        flex: 0 0 auto;
-        min-width: 0;
+        flex: 0 1 auto;
+        min-width: 22px;
         max-width: 60%;
+        overflow: hidden;
         display: inline-flex;
         align-items: center;
         gap: 6px;
@@ -1042,7 +1053,21 @@ html .o_web_client > .o_action_manager > .o_action.o_sb {
         &:hover { border-color: $sb-teal; }
         &.o_sb_give_on { padding: 0 8px; color: $sb-ink-3; }
     }
-    .o_sb_card_hint { flex: 0 0 auto; color: $sb-ink-3; font-size: 18px; }
+    .o_sb_card_hint {
+        flex: 0 0 auto;
+        display: grid;
+        place-items: center;
+        width: 26px;
+        height: 26px;
+        margin-right: -6px;
+        padding: 0;
+        border: 0;
+        border-radius: 6px;
+        background: none;
+        color: $sb-ink-3;
+        font-size: 18px;
+        &:hover { background-color: $sb-page; color: $sb-ink; }
+    }
 
     .o_sb_pend_line {
         padding: 6px 10px;
@@ -1160,7 +1185,7 @@ html .o_web_client > .o_action_manager > .o_action.o_sb {
         &:hover:not(:disabled) { border-color: $sb-red; color: $sb-red; }
     }
 
-    // ---- several ticked, to be given out together
+    // ---- THE DOCK: how many are ticked and where, and what is done to them
     .o_sb_bulk {
         position: sticky;
         bottom: 0;
@@ -1168,34 +1193,338 @@ html .o_web_client > .o_action_manager > .o_action.o_sb {
         display: flex;
         align-items: center;
         flex-wrap: wrap;
-        gap: 12px;
-        margin-top: 12px;
-        padding: 10px 14px 10px 18px;
+        gap: 8px 10px;
+        margin-top: 10px;
+        padding: 9px 12px 9px 14px;
         border-radius: $sb-r-lg;
         background-color: $sb-ink;
         color: #fff;
     }
-    .o_sb_bulk_n { font-size: 15px; font-weight: 600; margin-right: auto; }
-    .o_sb_bulk_go {
-        height: 42px;
-        padding: 0 18px;
-        border: 0;
-        border-radius: 10px;
+    .o_sb_bulk_n {
+        display: inline-flex;
+        align-items: center;
+        gap: 10px;
+        margin-right: auto;
+        font-size: 15px;
+        font-weight: 500;
+    }
+    .o_sb_bulk_c {
+        display: inline-grid;
+        place-items: center;
+        min-width: 36px;
+        height: 32px;
+        padding: 0 10px;
+        border-radius: 16px;
         background-color: #fff;
         color: $sb-ink;
+        font-size: 17px;
+        font-weight: 600;
+    }
+    .o_sb_bulk_w .fa { margin-right: 8px; }
+    .o_sb_bulk_go {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 8px;
+        height: 42px;
+        padding: 0 18px;
+        border: 1.5px solid rgba(#fff, .45);
+        border-radius: 10px;
+        background: none;
+        color: #fff;
         font-size: 15px;
         font-weight: 600;
-        .fa { margin-right: 8px; color: $sb-teal; }
-        &:hover { background-color: $sb-teal-t; }
+        white-space: nowrap;
+        .fa { font-size: 15px; }
+        &:hover:not(:disabled) { border-color: #fff; background-color: rgba(#fff, .12); }
+        &:disabled { opacity: .5; }
+    }
+    // the act the tick was made for, in the bench's own colour
+    .o_sb_bulk_take, .o_sb_bulk_hand {
+        border-color: #fff;
+        background-color: #fff;
+        color: $sb-teal-d;
+        &:hover:not(:disabled) { background-color: $sb-teal-t; border-color: $sb-teal-t; }
     }
     .o_sb_bulk_x {
         height: 42px;
-        padding: 0 12px;
+        padding: 0 10px;
         border: 0;
         background: none;
         color: rgba(#fff, .8);
         font-size: 14.5px;
-        &:hover { color: #fff; text-decoration: underline; }
+        &:hover:not(:disabled) { color: #fff; text-decoration: underline; }
+        &:disabled { opacity: .5; }
+    }
+
+    // =========================================================================
+    // SEVERAL JOBS AT ONCE, AND MORE OF THEM ON A SCREEN.  (client, 2026-12-31:
+    // "able to select all or multiple work to take and assign to a person or
+    // pass to next stage. Tile size causes large scrolls.")
+    //
+    //   - a column's header ticks every job it shows, and gives the column the
+    //     whole board;
+    //   - ROWS: the same job in three tight lines - the tick down its left
+    //     edge, the hand-on down its right - where a tile stood twice as tall;
+    //   - MORE ROOM: the day, the names and the row of acts put away.
+    // Tiles are as they were, a tap away.
+
+    // ---- the header's two controls, in white on the column's colour
+    .o_sb_col_all {
+        flex: 0 0 auto;
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        height: 28px;
+        padding: 0 9px;
+        border: 1.5px solid rgba(#fff, .6);
+        border-radius: 8px;
+        background-color: rgba(#fff, .12);
+        color: #fff;
+        font-size: 13.5px;
+        font-weight: 600;
+        white-space: nowrap;
+        .fa { font-size: 15px; }
+        &:hover { background-color: rgba(#fff, .24); border-color: #fff; }
+    }
+    .o_sb_col_all_all, .o_sb_col_all_all:hover {
+        background-color: #fff;
+        border-color: #fff;
+        color: var(--col);
+    }
+    .o_sb_col_grow {
+        flex: 0 0 auto;
+        display: grid;
+        place-items: center;
+        width: 30px;
+        height: 28px;
+        border: 0;
+        border-radius: 8px;
+        background: none;
+        color: #fff;
+        font-size: 14px;
+        &:hover { background-color: rgba(#fff, .22); }
+    }
+    .o_sb_col_wide .o_sb_col_grow { background-color: rgba(#fff, .22); }
+
+    // ---- rows or tiles, and more room
+    .o_sb_seg_b .fa { margin-right: 6px; font-size: 13px; }
+    .o_sb_room {
+        display: inline-flex;
+        align-items: center;
+        gap: 7px;
+        height: 40px;
+        padding: 0 14px;
+        border: 1.5px solid $sb-ctl;
+        border-radius: $sb-r;
+        background-color: #fff;
+        color: $sb-ink-2;
+        font-size: 14.5px;
+        font-weight: 500;
+        white-space: nowrap;
+        .fa { font-size: 13px; color: $sb-teal; }
+        &:hover { border-color: darken($sb-ctl, 12%); background-color: $sb-soft; }
+    }
+    .o_sb_room_on, .o_sb_room_on:hover {
+        border-color: $sb-teal;
+        background-color: $sb-teal-t;
+        color: $sb-teal-d;
+        font-weight: 600;
+    }
+
+    // MORE ROOM. The acts are folded, not removed: a number typed at the
+    // board, or a hand scanner's, still lands in the box - and the row is
+    // back for as long as the box is being used.
+    &.o_sb_tall {
+        .o_sb_day, .o_sb_nudge, .o_sb_people:not(.o_sb_people_on) { display: none; }
+        .o_sb_acts:not(:focus-within) {
+            height: 0;
+            min-height: 0;
+            padding-top: 0;
+            padding-bottom: 0;
+            border: 0;
+            overflow: hidden;
+            opacity: 0;
+        }
+        .o_sb_filters { margin-top: 8px; }
+    }
+
+    // ---- while jobs are being ticked, the whole card is the tick
+    &.o_sb_picking .o_sb_tick:not(.o_sb_tick_on) { color: $sb-ink-2; }
+
+    // where it goes next: said on a row with the width for it, where the
+    // button is only its arrow (see the container rule at the foot)
+    .o_sb_next { display: none; }
+    // arch, shade and units beside the number: a row's, not a tile's
+    .o_sb_spec { display: none; }
+
+    // ---- ROWS
+    &.o_sb_dense {
+        .o_sb_col_list {
+            grid-template-columns: repeat(auto-fill, minmax(#{"min(16.5rem, 100%)"}, 1fr));
+            gap: 6px;
+            padding: 8px;
+        }
+        .o_sb_card { border-radius: 9px; }
+
+        // the three lines, beside a tick that is the row's whole left edge
+        .o_sb_card_main {
+            display: grid;
+            grid-template-columns: auto minmax(0, 1fr) auto;
+            gap: 1px 0;
+            align-content: center;
+            padding: 5px 10px 5px 13px;
+        }
+        .o_sb_card_l1 { display: contents; }
+        .o_sb_tick {
+            grid-column: 1;
+            grid-row: 1 / span 3;
+            align-self: stretch;
+            width: 38px;
+            height: auto;
+            margin: -5px 2px -5px -13px;
+            padding-left: 4px;
+            font-size: 19px;
+        }
+        .o_sb_patient {
+            grid-column: 2;
+            grid-row: 1;
+            align-self: center;
+            font-size: 15px;
+            line-height: 1.3;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+        .o_sb_flag {
+            grid-column: 3;
+            grid-row: 1;
+            align-self: center;
+            height: 20px;
+            margin-left: 6px;
+            padding: 0 7px;
+            gap: 4px;
+        }
+        .o_sb_l2 { grid-column: 2 / -1; grid-row: 2; flex-wrap: nowrap; gap: 6px; min-width: 0; }
+        // The third line. The number and what the tray is read by are never
+        // cut; the doctor gives way first, then the technician's name - their
+        // mark stays.
+        .o_sb_l3 { grid-column: 2 / -1; grid-row: 3; gap: 6px; min-height: 20px; }
+        .o_sb_l3 .o_sb_mo, .o_sb_l3 .o_sb_clinic { font-size: 13px; }
+        .o_sb_spec { flex: 0 0 auto; display: inline-flex; align-items: center; gap: 4px; &:empty { display: none; } }
+        .o_sb_pills .o_sb_chip { display: none; }
+        .o_sb_card_main > .o_sb_pend_line,
+        .o_sb_card_main > .o_lt_said_line { grid-column: 2 / -1; }
+
+        .o_sb_product {
+            font-size: 13.5px;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+        .o_sb_pills { flex: 0 0 auto; flex-wrap: nowrap; gap: 4px; }
+        .o_sb_chip { height: 19px; padding: 0 6px; border-radius: 5px; }
+        // what changes how it is handled: its mark, and the words on a touch
+        .o_sb_tag {
+            justify-content: center;
+            gap: 0;
+            width: 22px;
+            height: 19px;
+            padding: 0;
+            font-size: 0;
+            .fa { font-size: 11px; }
+        }
+        .o_sb_ref { font-size: 13px; }
+        .o_sb_tech { min-width: 18px; max-width: 50%; gap: 5px; font-size: 13px; }
+        .o_sb_av_s { flex: 0 0 auto; width: 18px; height: 18px; font-size: 9px; }
+        // (a name on a job that has only arrived says it by itself)
+        .o_sb_given { display: none; }
+        .o_sb_give {
+            height: 20px;
+            padding: 0 6px;
+            border-radius: 6px;
+            span { display: none; }
+        }
+        .o_sb_card_hint { height: 20px; }
+        .o_sb_next {
+            flex: 0 1 auto;
+            min-width: 0;
+            max-width: 45%;
+            color: $sb-teal-d;
+            font-size: 13px;
+            font-weight: 600;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            .fa { margin-right: 5px; font-size: 12px; }
+        }
+        .o_sb_pend_line {
+            padding: 1px 8px;
+            font-size: 13px;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+
+        // on the bench: the hand-on is the row's right edge, as the tick is
+        // its left - its arrow, and where it leads on the third line
+        .o_sb_card_work {
+            display: grid;
+            grid-template-columns: minmax(0, 1fr) auto;
+            > .o_sb_card_main { grid-column: 1; grid-row: 1; }
+            > .o_sb_card_foot {
+                grid-column: 2;
+                grid-row: 1;
+                flex-direction: column;
+                gap: 0;
+                padding: 0;
+                border-left: 1px solid $sb-line;
+            }
+            > .o_sb_card_x { grid-column: 1 / -1; }
+            .o_sb_go {
+                position: relative;
+                flex: 1 1 auto;
+                width: 46px;
+                height: auto;
+                min-height: 38px;
+                padding: 0;
+                border-radius: 0;
+                .fa { font-size: 16px; }
+            }
+            .o_sb_go_t { display: none; }
+            .o_sb_go_dot { position: absolute; top: 6px; right: 6px; }
+            .o_sb_card_foot .o_sb_card_more {
+                width: 46px;
+                height: 24px;
+                border: 0;
+                border-top: 1px solid $sb-line;
+                border-radius: 0;
+                font-size: 14px;
+            }
+        }
+
+        // opened, a row says its names in full
+        .o_sb_card_open {
+            .o_sb_patient, .o_sb_product { white-space: normal; overflow-wrap: anywhere; }
+        }
+
+        // sent on, and passed on: three lines too - where it went stands
+        // beside the number on the card
+        .o_sb_card_wait, .o_sb_card_done {
+            display: grid;
+            grid-template-columns: minmax(0, 1fr) auto;
+            gap: 1px 8px;
+            padding: 5px 10px 5px 13px;
+            > .o_sb_card_l1 { display: flex; grid-column: 1 / -1; align-items: center; }
+            > .o_sb_product { grid-column: 1 / -1; }
+            > .o_sb_ref { grid-column: 1; min-width: 0; }
+            > .o_sb_to { grid-column: 2; flex-wrap: nowrap; font-size: 13px; }
+            .o_sb_patient { grid-column: auto; grid-row: auto; }
+            .o_sb_flag { grid-column: auto; grid-row: auto; margin-left: 0; }
+            .o_sb_undo { height: 22px; padding: 0 8px; border-width: 1px; border-radius: 6px; }
+        }
+        // (who did it is their mark here: the name is a touch away)
+        .o_sb_card_done .o_sb_tech_n { display: none; }
     }
 
     // ---- nothing to show yet
@@ -1294,6 +1623,21 @@ html .o_web_client > .o_action_manager > .o_action.o_sb {
         .o_sb_card_more { height: 46px; width: 48px; }
         .o_sb_card_acts .o_sb_btn { height: 44px; flex: 1 1 auto; }
         .o_sb_bulk { bottom: 8px; }
+        .o_sb_bulk { padding: 8px 10px 10px 12px; gap: 6px 8px; }
+        .o_sb_bulk_n { flex: 1 1 60%; }
+        .o_sb_bulk_x { order: 1; height: 36px; }
+        .o_sb_bulk_go { order: 2; flex: 1 1 calc(50% - 4px); height: 46px; padding: 0 10px; }
+        .o_sb_room { flex: 1 1 auto; height: 44px; justify-content: center; }
+        .o_sb_col_all { height: 32px; }
+        .o_sb_col_grow { width: 34px; height: 32px; }
+
+        &.o_sb_dense {
+            .o_sb_col_list { gap: 6px; padding: 6px; }
+            .o_sb_tick { width: 44px; }
+            .o_sb_card_work .o_sb_go,
+            .o_sb_card_work .o_sb_card_foot .o_sb_card_more { width: 52px; }
+            .o_sb_card_work .o_sb_card_foot .o_sb_card_more { height: 26px; }
+        }
     }
 }
 
@@ -1396,4 +1740,19 @@ html .o_web_client > .o_action_manager > .o_action.o_sb {
         .o_sb_act_i { width: 24px; height: 24px; font-size: 13px; }
         .o_sb_act_n { font-size: 14px; }
     }
+}
+
+
+// WHERE A ROW GOES NEXT is said on the row itself only where the row has the
+// width for it - a phone's, a wide column's. Two abreast on a laptop it is on
+// the arrow's own title, in the opened row, and in what "Hand on" asks.
+.o_sb.o_sb_dense .o_sb_card_work { container-type: inline-size; }
+@container (min-width: 22.5rem) {
+    .o_sb.o_sb_dense .o_sb_card_work .o_sb_next { display: inline-block; }
+}
+// THE DOCTOR, on a job's third line, has whatever the line has left - and
+// with too little left for a word, has nothing: no sliver of a first letter.
+.o_sb .o_sb_l3 .o_sb_clinic { container-type: inline-size; }
+@container (max-width: 3.25rem) {
+    .o_sb .o_sb_l3 .o_sb_clinic_t { display: none; }
 }
