@@ -1541,7 +1541,7 @@ html .o_web_client > .o_action_manager > .o_action {
 // red at the far side, the day's figures on a darker band and the shield behind them.
 // The Control Tower and Field Health keep theirs. (client, 2026-12-31: red, then "don't
 // take this much ruddish, add a greyish gradient also")
-$fw-red:  #a5262c;
+$fw-red:  #ad2229;
 $fw-grey: #53585e;
 
 .o_fw_day .o_fw_hero {
@@ -1550,7 +1550,7 @@ $fw-grey: #53585e;
     padding: 1.1rem 1.25rem 0;
     background:
         url("/lab_fieldwork/static/src/img/adl_emblem.svg") no-repeat right -1.5rem top -1.25rem / auto 11.5rem,
-        linear-gradient(105deg, $fw-grey 0%, $fw-grey 40%, $fw-red 100%);
+        linear-gradient(105deg, $fw-grey 0%, $fw-red 62%);
 
     .o_fw_hero_eyebrow { opacity: .92; }
     // the ring is cut open, so the card's own colour shows through it
@@ -1567,7 +1567,7 @@ $fw-grey: #53585e;
     .o_fw_stats {
         margin: 1rem -1.25rem 0;
         padding: .85rem 1.25rem 1rem;
-        background: rgba(24, 28, 33, .42);
+        background: rgba(30, 16, 18, .3);
     }
     .o_fw_stat_l { opacity: .88; }
     // nothing under the first line while the day is being read
