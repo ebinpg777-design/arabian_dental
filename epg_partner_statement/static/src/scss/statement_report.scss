@@ -114,19 +114,49 @@
         tr.epg-row-item td.epg-item { padding-left: 14px; }
     }
 
-    // ageing
-    .epg-ageing {
-        display: flex; gap: 6px; margin: 4px 0 12px; page-break-inside: avoid;
-        .epg-bucket {
-            flex: 1; border: 1px solid $rule; border-radius: 4px; padding: 4px 8px; text-align: right;
-            .epg-bucket-label { font-size: 7.8pt; color: $muted; text-transform: uppercase; letter-spacing: .3px; text-align: left; }
-            .epg-bucket-value { font-weight: 700; font-size: 10pt; margin-top: 1px; }
-            &.epg-bucket-hot { border-color: $danger; background: $danger-soft; .epg-bucket-value { color: $danger; } }
-            &.epg-bucket-total { background: $accent-soft; border-color: $accent; .epg-bucket-value { color: $accent; font-size: 11pt; } }
+    // ageing - the width of the page: one cell a bucket, the total last and inverted.
+    // A bucket with money in it has a thick top rule in ink and a bar for its share of
+    // what is open, so the strip still reads when it is printed without colour; an
+    // empty one steps back. A table, like the summary strip: no flexbox in wkhtmltopdf.
+    // (client, 2026-12-31)
+    .epg-age-title {
+        margin: 8px 0 3px; font-size: 8.8pt; font-weight: 700; text-transform: uppercase; letter-spacing: .5px;
+        color: $accent; page-break-after: avoid;
+        .epg-age-as { float: right; font-weight: 400; letter-spacing: 0; text-transform: none; color: $muted;
+                      white-space: nowrap; }
+    }
+    table.epg-age {
+        width: 100%; table-layout: fixed; border-collapse: collapse; margin: 0 0 10px; page-break-inside: avoid;
+        td.epg-age-cell {
+            border: 1px solid #b7c0c7; border-top: 3px solid #b7c0c7; padding: 5px 9px 4px; vertical-align: top;
+            .epg-age-label { font-size: 7.6pt; font-weight: 700; text-transform: uppercase; letter-spacing: .5px; color: #3d464d; }
+            .epg-age-value { font-size: 11.5pt; font-weight: 700; white-space: nowrap; margin-top: 1px; }
+            .epg-age-track { height: 4px; background: #e3e8ec; margin-top: 4px; }
+            .epg-age-fill { height: 4px; background: $accent; }
+            .epg-age-note { font-size: 7.8pt; color: $muted; margin-top: 2px; white-space: nowrap; b { color: #222; } }
+            // nothing in it
+            &.epg-age-nil {
+                .epg-age-label { color: #7d868d; }
+                .epg-age-value { font-weight: 400; color: #98a1a8; }
+            }
+            // owed and still within its terms
+            &.epg-age-live { border-top-color: $accent; }
+            // late
+            &.epg-age-hot {
+                border-top-color: $danger; background: $danger-soft;
+                .epg-age-label, .epg-age-value, .epg-age-note b { color: $danger; }
+                .epg-age-fill { background: $danger; }
+                .epg-age-track { background: #f6cfca; }
+            }
+            &.epg-age-total {
+                width: 20%; background: $accent; border-color: $accent; color: #fff;
+                .epg-age-label { color: #fff; }
+                .epg-age-value { font-size: 13pt; margin-top: 2px; }
+                .epg-age-note { color: #fff; margin-top: 4px; b { color: #fff; } }
+            }
         }
     }
-    .epg-ageing-title { font-size: 8.6pt; text-transform: uppercase; letter-spacing: .4px; color: $muted; margin-top: 4px; }
-    .epg-credits { font-size: 8.6pt; color: $muted; margin: -6px 0 10px; }
+    .epg-credits { font-size: 8.6pt; color: $muted; margin: -7px 0 10px; }
 
     // footer block — kept tight: bank on the left, a big scannable QR, signature right
     table.epg-footer { margin-top: 6px; border-collapse: collapse; td { padding: 0 6px; border: none; } }
@@ -141,24 +171,46 @@
         .epg-sign-line { display: inline-block; border-top: 1px solid #333; padding-top: 1px; min-width: 140px; margin-top: 2px; } }
     .epg-note { font-size: 7.6pt; color: $muted; margin-top: 5px; border-top: 1px dashed $rule; padding-top: 3px; }
 
-    // The request to confirm the balance (client, 2026-12-30). Body size, not fine
-    // print: it is the one part of the page the partner is asked to act on. Kept in
-    // one piece, so the request never parts from the place to sign.
-    .epg-confirm { margin-top: 8px; page-break-inside: avoid; }
-    .epg-confirm-title { font-size: 9.4pt; font-weight: 700; text-transform: uppercase; letter-spacing: .4px;
-                         color: $accent; border-top: 2px solid $accent; padding-top: 4px; margin-bottom: 2px; }
-    .epg-confirm-text { font-size: 10pt; line-height: 1.4; color: #222; margin-bottom: 6px; }
+    // The request to confirm the balance (client, 2026-12-30), as one form
+    // (client, 2026-12-31). Body size, not fine print: it is the one part of the page
+    // the partner is asked to act on. Kept in one piece, so the request never parts
+    // from the place to sign. It has to catch the eye on a black-and-white printout
+    // too, so nothing here leans on a tint: a band of ink with the title reversed out
+    // of it, a heavy frame, boxes to tick, the figure in a box of its own and a
+    // dashed box for the seal.
+    $form: darken($accent, 14%);
+    .epg-confirm { margin-top: 9px; page-break-inside: avoid; }
     table.epg-confirm-box {
-        width: 100%; table-layout: fixed; border-collapse: collapse; border: 1px solid $rule; font-size: 10pt;
-        td { padding: 4px 8px; vertical-align: bottom; }
-        td.epg-confirm-head { background: $accent-soft; color: $accent; font-weight: 700; font-size: 9pt;
-                              text-transform: uppercase; letter-spacing: .3px; padding: 3px 8px; }
-        td.epg-confirm-say { padding-top: 6px; line-height: 1.45; vertical-align: top; }
-        .epg-confirm-else { margin-top: 4px; }
-        .epg-confirm-blank { display: inline-block; min-width: 48mm; border-bottom: 1px solid #333; }
-        // room to write a name and to sign above the rule, as on the lab's own signature
-        tr.epg-confirm-sign td { padding-top: 13mm; padding-bottom: 6px; }
-        .epg-confirm-line { border-top: 1px solid #333; padding-top: 2px; font-size: 9pt; color: #333; }
+        width: 100%; table-layout: fixed; border-collapse: collapse; border: 2px solid $form; font-size: 10pt;
+        td { padding: 5px 10px; vertical-align: top; }
+        td.epg-confirm-head {
+            background: $form; color: #fff; padding: 5px 10px;
+            .epg-confirm-title { font-size: 10.4pt; font-weight: 700; text-transform: uppercase; letter-spacing: .7px; }
+            .epg-confirm-tag { float: right; background: #fff; color: $form; border-radius: 3px; padding: 1px 8px;
+                               margin-top: 1px; font-size: 7.8pt; font-weight: 700; text-transform: uppercase;
+                               letter-spacing: .6px; white-space: nowrap; }
+        }
+        td.epg-confirm-text { padding: 6px 10px 5px; line-height: 1.4; color: #222; border-bottom: 1px solid $form; }
+        td.epg-confirm-say { padding-top: 7px; padding-bottom: 8px; line-height: 1.5; }
+        .epg-confirm-by { font-size: 8.4pt; font-weight: 700; text-transform: uppercase; letter-spacing: .5px;
+                          color: $form; margin-bottom: 4px; }
+        // an answer to tick: the box hangs in the margin of its own lines
+        .epg-confirm-opt { padding-left: 7mm; text-indent: -7mm; margin-bottom: 4px; }
+        .epg-confirm-tick { display: inline-block; width: 4mm; height: 4mm; margin-right: 3mm; text-indent: 0;
+                            border: 1.4px solid #222; vertical-align: -0.8mm; line-height: 4mm; }
+        .epg-confirm-amt { display: inline-block; text-indent: 0; border: 1.4px solid #222; padding: 0 5px;
+                           font-size: 11pt; line-height: 1.35; white-space: nowrap; }
+        .epg-confirm-blank { display: inline-block; text-indent: 0; min-width: 36mm; border-bottom: 1.2px solid #222; }
+        // the seal: room to stamp and sign, said inside the box so nobody signs beside it
+        td.epg-confirm-sign { padding-top: 8px; padding-bottom: 8px; border-left: 1px solid $form; }
+        .epg-confirm-seal { height: 19mm; border: 1.4px dashed #222; position: relative; }
+        .epg-confirm-seal-cap { position: absolute; left: 0; right: 0; bottom: 2px; text-align: center; font-size: 7.8pt;
+                                font-weight: 700; text-transform: uppercase; letter-spacing: .6px; color: #444; }
+        .epg-confirm-date { margin-top: 7px; white-space: nowrap;
+            .epg-confirm-line { font-size: 8.4pt; font-weight: 700; text-transform: uppercase; letter-spacing: .5px;
+                                color: #222; margin-right: 6px; }
+            .epg-confirm-blank { min-width: 36mm; }
+        }
     }
 
     .epg-empty { text-align: center; color: $muted; padding: 20px 0; font-style: italic; }

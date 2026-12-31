@@ -89,6 +89,55 @@ class TestPartnerStatement(TransactionCase):
         overdue = {l['move']: l['days_overdue'] for l in block['lines']}
         self.assertEqual(overdue[old.name], 45)
 
+    def test_the_ageing_strip_says_each_buckets_share(self):
+        """The printed strip: the width of the page, every bucket with its share of what
+        is open as a figure and a bar, the overdue named beside the total.
+        (client, 2026-12-31)"""
+        from lxml import html as lxml_html
+
+        def strip(options):
+            report = self.Engine.report_for(options)
+            page = self.env['ir.actions.report']._render_qweb_html(
+                report.report_name, self.partner.ids,
+                data=self.Engine.report_data(self.partner, options))[0].decode()
+            self.assertNotIn('epg-bucket', page, "the old tiles are gone")
+            table, = lxml_html.fromstring(page).xpath("//table[contains(@class, 'epg-age')]")
+            cells = {}
+            for cell in table.xpath('.//td'):
+                said = lambda name: ' '.join(' '.join(cell.xpath(
+                    ".//div[contains(@class, '%s')]//text()" % name)).replace('\xa0', ' ').split())
+                fill = cell.xpath(".//div[contains(@class, 'epg-age-fill')]/@style")
+                cells[said('epg-age-label')] = {
+                    'class': cell.get('class'), 'value': said('epg-age-value'), 'note': said('epg-age-note'),
+                    'fill': fill and fill[0].replace(' ', '')}
+            return cells
+
+        self._invoice(100, self.today - timedelta(days=45))     # 31-60 days late
+        self._invoice(300, self.today)                          # due today: not late
+        cells = strip(self._options(self.today - timedelta(days=30), self.today, open_items_only=True))
+        self.assertEqual(list(cells), ['Not due', '1-30 days', '31-60 days', '61-90 days', '90+ days', 'Total open'])
+        self.assertEqual((cells['Not due']['note'], cells['Not due']['fill']), ('75% within terms', 'width:75%;'))
+        self.assertIn('epg-age-live', cells['Not due']['class'])
+        self.assertEqual((cells['31-60 days']['note'], cells['31-60 days']['fill']), ('25% overdue', 'width:25%;'))
+        self.assertIn('epg-age-hot', cells['31-60 days']['class'])
+        self.assertIn('100.00', cells['31-60 days']['value'])
+        # an empty bucket steps back: its figure, no share
+        self.assertIn('epg-age-nil', cells['1-30 days']['class'])
+        self.assertEqual((cells['1-30 days']['note'], cells['1-30 days']['fill']), ('', 'width:0%;'))
+        self.assertIn('400.00', cells['Total open']['value'])
+        self.assertRegex(cells['Total open']['note'], r'^Overdue \S+ ?100\.00$', "words and figure stand apart")
+
+    def test_the_ageing_strip_with_nothing_late_says_so(self):
+        self._invoice(300, self.today)
+        from lxml import html as lxml_html
+        options = self._options(self.today, self.today, open_items_only=True)
+        page = self.env['ir.actions.report']._render_qweb_html(
+            self.Engine.report_for(options).report_name, self.partner.ids,
+            data=self.Engine.report_data(self.partner, options))[0].decode()
+        total, = lxml_html.fromstring(page).xpath("//td[contains(@class, 'epg-age-total')]")
+        self.assertIn('Nothing overdue', ' '.join(total.text_content().split()))
+        self.assertNotIn('epg-age-hot', page)
+
     def test_payable_sign_and_type_filter(self):
         bill = self.env['account.move'].create({
             'move_type': 'in_invoice', 'partner_id': self.partner.id, 'invoice_date': self.today, 'date': self.today,
@@ -937,10 +986,17 @@ class TestBalanceConfirmation(TransactionCase):
     def test_the_page_asks_politely_and_leaves_room_to_sign(self):
         self._move(1300)
         html = self._html(ask_confirmation=True)
-        for text in ('Request for confirmation of balance', 'Dear Sir / Madam', 'kindly verify',
-                     'Confirmation by', 'Confirming Clinic', '>Name<', '>Designation<', '>Date<',
-                     '>Signature and seal<', 'Please quote the document numbers'):
+        for text in ('Request for confirmation of balance', 'Kindly sign and return', 'Dear Sir / Madam',
+                     'humbly request', 'kindly verify', 'kindly let us know', 'Confirmation by',
+                     'Confirming Clinic', '>Date<', '>Signature and seal<',
+                     'Please quote the document numbers'):
             self.assertIn(text, html)
+        # asked in two lines, and signed with a date and a seal - no name, no designation
+        # (client, 2026-12-31)
+        self.assertLess(len(self.Engine.confirmation_message().split()), 35)
+        for gone in ('>Name<', '>Designation<', 'periodic review'):
+            self.assertNotIn(gone, html)
+        self.assertEqual(html.count('epg-confirm-tick'), 2, "the two answers, each with its box to tick")
         said = self._said(html)
         self.assertIn('1,300.00', said, "the balance the partner signs for is the one the statement closes on")
         self.assertRegex(said, r'the balance of \S+ ?1,300\.00 as on \S+ shown in this statement '

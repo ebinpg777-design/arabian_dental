@@ -216,21 +216,37 @@
                             </table>
                             </t>
 
-                            <!-- ageing -->
+                            <!-- ageing: a strip the width of the page - where the money stands, by
+                                 how late it is. Each bucket says its share of what is open as a
+                                 figure and as a bar, so the strip reads on a grey printer too.
+                                 A table: wkhtmltopdf has no flexbox, which left the old tiles
+                                 bunched on the left of an empty row. (client, 2026-12-31) -->
                             <t t-if="options.get('show_ageing') and (block['ageing_gross'] or block['credits_open'])">
-                                <div class="epg-ageing-title">Ageing of open items by due date — as of <span t-out="date_to" t-options="{'widget': 'date'}"/></div>
-                                <div class="epg-ageing">
-                                    <t t-foreach="block['ageing_rows']" t-as="a">
-                                        <div t-attf-class="epg-bucket #{'epg-bucket-hot' if a[2] and a[1] else ''}">
-                                            <div class="epg-bucket-label" t-out="a[0]"/>
-                                            <div class="epg-bucket-value" t-out="a[1]" t-options="mo"/>
-                                        </div>
-                                    </t>
-                                    <div class="epg-bucket epg-bucket-total">
-                                        <div class="epg-bucket-label">Total open</div>
-                                        <div class="epg-bucket-value" t-out="block['ageing_total']" t-options="mo"/>
-                                    </div>
-                                </div>
+                                <t t-set="age_gross" t-value="block['ageing_gross']"/>
+                                <t t-set="age_late" t-value="sum(a[1] for a in block['ageing_rows'] if a[2])"/>
+                                <!-- the heading stands outside the table: a spanning first row
+                                     makes a fixed-layout table deal every column the same width -->
+                                <div class="epg-age-title"><span class="epg-age-as">By due date · as of <span t-out="date_to" t-options="{'widget': 'date'}"/></span><span>Ageing of open items</span></div>
+                                <table class="epg-age">
+                                    <tbody>
+                                        <tr>
+                                            <t t-foreach="block['ageing_rows']" t-as="a">
+                                                <t t-set="pct" t-value="int(round(100.0 * a[1] / age_gross)) if age_gross > 0 and a[1] > 0 else 0"/>
+                                                <td t-attf-class="epg-age-cell #{'epg-age-hot' if a[2] and a[1] else ''} #{'epg-age-live' if a[1] and not a[2] else ''} #{'' if a[1] else 'epg-age-nil'}">
+                                                    <div class="epg-age-label" t-out="a[0]"/>
+                                                    <div class="epg-age-value" t-out="a[1]" t-options="mo"/>
+                                                    <div class="epg-age-track"><div class="epg-age-fill" t-attf-style="width: #{pct}%;"/></div>
+                                                    <div class="epg-age-note"><t t-if="a[1]"><b><t t-out="pct"/>%</b><span t-if="a[2]"> overdue</span><span t-else=""> within terms</span></t><t t-else="">&#160;</t></div>
+                                                </td>
+                                            </t>
+                                            <td class="epg-age-cell epg-age-total">
+                                                <div class="epg-age-label">Total open</div>
+                                                <div class="epg-age-value" t-out="block['ageing_total']" t-options="mo"/>
+                                                <div class="epg-age-note"><t t-if="age_late"><span>Overdue </span><b t-out="age_late" t-options="mo"/></t><t t-else="">Nothing overdue</t></div>
+                                            </td>
+                                        </tr>
+                                    </tbody>
+                                </table>
                                 <div t-if="block['credits_open']" class="epg-credits">
                                     Buckets show what is owed (<span t-out="block['ageing_gross']" t-options="mo"/>); unallocated payments / credits of
                                     <span t-out="block['credits_open']" t-options="mo"/> are deducted in the total.
@@ -273,33 +289,39 @@
                                     </td>
                                 </tr>
                             </table>
-                            <!-- The request to confirm the balance (client, 2026-12-30): in the
-                                 space the fine print used to have to itself, at the size the
-                                 ledger is read at. A table for the sign-off row: wkhtmltopdf's
-                                 WebKit has no flexbox. `cb`, not `block`: the loop above is over. -->
+                            <!-- The request to confirm the balance (client, 2026-12-30), as one
+                                 form (client, 2026-12-31: shorter, no name or designation, and
+                                 "catchy when printing black and white printouts also"): a dark
+                                 band, what is asked, the two answers to tick and a box for the
+                                 seal. Shape and ink carry it, not tints. Tables for the layout:
+                                 wkhtmltopdf's WebKit has no flexbox. `cb`, not `block`: the loop
+                                 above is over. -->
                             <div t-if="options.get('ask_confirmation')" class="epg-confirm">
-                                <div class="epg-confirm-title">Request for confirmation of balance</div>
-                                <div class="epg-confirm-text" t-out="confirmation_message"/>
                                 <table class="epg-confirm-box">
+                                    <!-- the widths are said here: the first rows span both columns -->
+                                    <colgroup><col style="width:64%;"/><col style="width:36%;"/></colgroup>
                                     <tr>
-                                        <td colspan="4" class="epg-confirm-head">Confirmation by <span t-field="o.name"/></td>
+                                        <td colspan="2" class="epg-confirm-head"><span class="epg-confirm-tag">Kindly sign and return</span><span class="epg-confirm-title">Request for confirmation of balance</span></td>
                                     </tr>
                                     <tr>
-                                        <td colspan="4" class="epg-confirm-say">
+                                        <td colspan="2" class="epg-confirm-text" t-out="confirmation_message"/>
+                                    </tr>
+                                    <tr>
+                                        <td class="epg-confirm-say">
+                                            <div class="epg-confirm-by">Confirmation by <span t-field="o.name"/></div>
                                             <!-- one patient's works are not the clinic's balance -->
-                                            <t t-if="one_patient">We confirm that the entries shown in this statement agree with our records.</t>
+                                            <div t-if="one_patient" class="epg-confirm-opt"><span class="epg-confirm-tick">&#160;</span><span>We confirm that the entries shown in this statement agree with our records.</span></div>
                                             <!-- the words and the figures on ONE line each: a line break
                                                  between text and a <t> loses the space ("of₹") -->
-                                            <t t-else=""><span>We confirm that the balance of </span><t t-foreach="blocks" t-as="cb"><span t-if="not cb_first"> and </span><b t-out="cb['ageing_total'] if open_mode else cb['closing']" t-options="{'widget': 'monetary', 'display_currency': cb['currency']}"/></t><span> as on </span><b t-out="date_to" t-options="{'widget': 'date'}"/><span> shown in this statement is correct as per our books of account.</span>
-                                                <div class="epg-confirm-else">If it differs, the balance as per our books: <span class="epg-confirm-blank">&#160;</span></div>
+                                            <t t-else="">
+                                                <div class="epg-confirm-opt"><span class="epg-confirm-tick">&#160;</span><span>We confirm that the balance of </span><t t-foreach="blocks" t-as="cb"><span t-if="not cb_first"> and </span><b class="epg-confirm-amt" t-out="cb['ageing_total'] if open_mode else cb['closing']" t-options="{'widget': 'monetary', 'display_currency': cb['currency']}"/></t><span> as on </span><b t-out="date_to" t-options="{'widget': 'date'}"/><span> shown in this statement is correct as per our books of account.</span></div>
+                                                <div class="epg-confirm-opt"><span class="epg-confirm-tick">&#160;</span><span>If it differs, the balance as per our books: </span><span class="epg-confirm-blank">&#160;</span></div>
                                             </t>
                                         </td>
-                                    </tr>
-                                    <tr class="epg-confirm-sign">
-                                        <td><div class="epg-confirm-line">Name</div></td>
-                                        <td><div class="epg-confirm-line">Designation</div></td>
-                                        <td><div class="epg-confirm-line">Date</div></td>
-                                        <td><div class="epg-confirm-line">Signature and seal</div></td>
+                                        <td class="epg-confirm-sign">
+                                            <div class="epg-confirm-seal"><div class="epg-confirm-seal-cap">Signature and seal</div></div>
+                                            <div class="epg-confirm-date"><span class="epg-confirm-line">Date</span><span class="epg-confirm-blank">&#160;</span></div>
+                                        </td>
                                     </tr>
                                 </table>
                             </div>

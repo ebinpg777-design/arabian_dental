@@ -555,17 +555,16 @@ class PartnerStatement(models.AbstractModel):
 
         The office's own wording when it has written one (Settings), else this. It
         asks; it does not say what silence will be taken to mean - that is a term of
-        business, and a statement is not where one is introduced.
+        business, and a statement is not where one is introduced. Two lines, and
+        humbly put (client, 2026-12-31: "Short ... very humble with using the word
+        kindly"): the form under it says the rest.
         """
         own = (self.env['ir.config_parameter'].sudo().get_str(
             'epg_partner_statement.confirmation_message') or '').strip()
         return own or _(
-            "Dear Sir / Madam, as part of our periodic review of accounts, we request "
-            "you to kindly verify this statement with your records and confirm the "
-            "balance shown above. Please sign below and return a copy of this statement "
-            "to us at your earliest convenience. If any entry differs from your records, "
-            "kindly let us know the details so that we can reconcile it promptly. "
-            "Thank you for your continued trust and support.")
+            "Dear Sir / Madam, we humbly request you to kindly verify this statement "
+            "with your records and confirm the balance by signing below. If anything "
+            "differs, kindly let us know. Thank you.")
 
     @api.model
     def print_action(self, partners, options):
