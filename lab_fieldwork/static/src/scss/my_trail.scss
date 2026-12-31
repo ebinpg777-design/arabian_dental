@@ -5,7 +5,8 @@
 // the action on the right. SCSS variables only - the backend exposes no `--bs-*`
 // custom properties (see fieldwork.scss).
 
-$trail-red: #ad2229;   // My Day's own (fieldwork.scss)
+$trail-act: #6f3a40;          // as My Day's buttons (fieldwork.scss)
+$trail-act-fill: linear-gradient(105deg, #454b53 0%, #8c3137 100%);
 
 .o_fw_day {
     // `.o_fw_day` is a column flex container (it is also `.o_action`): a direct
@@ -203,10 +204,10 @@ $trail-red: #ad2229;   // My Day's own (fieldwork.scss)
     gap: .5rem .75rem;
     margin-bottom: 1rem;
     padding: .75rem 1rem;
-    border: 1px solid rgba($trail-red, .35);
+    border: 1px solid rgba($trail-act, .35);
     border-radius: .625rem;
-    background-color: rgba($trail-red, .08);
-    .o_fw_app_update_icon { font-size: 1.5rem; color: $trail-red; }
+    background-color: rgba($trail-act, .08);
+    .o_fw_app_update_icon { font-size: 1.5rem; color: $trail-act; }
     .o_fw_app_update_text {
         flex: 1 1 12rem;
         min-width: 0;
@@ -222,7 +223,7 @@ $trail-red: #ad2229;   // My Day's own (fieldwork.scss)
         align-items: center;
         padding: .375rem 1rem;
         border-radius: 999px;
-        background-color: $trail-red;
+        background: $trail-act-fill;
         color: #fff;
         font-weight: 600;
         white-space: nowrap;
@@ -271,7 +272,7 @@ $trail-red: #ad2229;   // My Day's own (fieldwork.scss)
         margin: .25rem 0 .75rem;
         padding: .5rem 1.25rem;
         border-radius: 999px;
-        background-color: $trail-red;
+        background: $trail-act-fill;
         color: #fff;
         font-weight: 600;
         &:hover, &:focus-visible { color: #fff; filter: brightness(.95); }

@@ -1,7 +1,8 @@
 // The expense sheet of My Day. Flat, sized for a thumb: nothing under 44px that is
 // pressed in a hurry. SCSS variables only.
-$fx-red: #ad2229;
-$fx-soft: #fbf3f3;
+$fx-act: #6f3a40;          // as My Day's buttons (fieldwork.scss)
+$fx-act-fill: linear-gradient(105deg, #454b53 0%, #8c3137 100%);
+$fx-soft: #f6f3f3;
 $fx-ink: #1f2937;
 $fx-muted: #5b6470;
 $fx-line: #dfe3e8;
@@ -12,7 +13,7 @@ $fx-line: #dfe3e8;
 .o_fx_badge {
     position: absolute; top: .3rem; right: .3rem;
     min-width: 1.25rem; padding: 0 .3rem; border-radius: 1rem;
-    background: $fx-red; color: #fff; font-size: .7rem; line-height: 1.25rem; text-align: center;
+    background: #ad2229; color: #fff; font-size: .7rem; line-height: 1.25rem; text-align: center;
 }
 
 .o_fx {
@@ -28,9 +29,9 @@ $fx-line: #dfe3e8;
     border-radius: 1rem 1rem 0 0; background: #fff; color: $fx-ink; overflow: hidden;
 }
 .o_fx_head { flex: 0 0 auto; display: flex; align-items: center; gap: .5rem; padding: .7rem .5rem .5rem 1rem; }
-.o_fx_tabs { flex: 1 1 auto; display: flex; border: 1px solid $fx-red; border-radius: .6rem; overflow: hidden; }
-.o_fx .o_fx_tab { flex: 1 1 50%; min-height: 44px; border: 0; background: #fff; color: $fx-red; font-weight: 600; }
-.o_fx .o_fx_tab_on { background: $fx-red; color: #fff; }
+.o_fx_tabs { flex: 1 1 auto; display: flex; border: 1px solid $fx-act; border-radius: .6rem; overflow: hidden; }
+.o_fx .o_fx_tab { flex: 1 1 50%; min-height: 44px; border: 0; background: #fff; color: $fx-act; font-weight: 600; }
+.o_fx .o_fx_tab_on { background: $fx-act-fill; color: #fff; }
 .o_fx_x { flex: 0 0 auto; width: 44px; height: 44px; border: 0; background: transparent; font-size: 1.1rem; }
 .o_fx_body {
     flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain;
@@ -43,8 +44,8 @@ $fx-line: #dfe3e8;
 .o_fx_usual { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .5rem; }
 .o_fx_usual_one {
     display: flex; align-items: center; gap: .55rem; min-height: 54px; padding: .35rem .6rem;
-    border: 1px solid #e6bfc1; border-radius: .6rem; background: $fx-soft; text-align: left;
-    .fa { color: $fx-red; font-size: 1.1rem; }
+    border: 1px solid #d8cccd; border-radius: .6rem; background: $fx-soft; text-align: left;
+    .fa { color: $fx-act; font-size: 1.1rem; }
     .o_fx_usual_p { font-size: 1.3rem; }
 }
 .o_fx_usual_n {
@@ -56,8 +57,8 @@ $fx-line: #dfe3e8;
     display: flex; flex-direction: column; align-items: center; justify-content: center; gap: .45rem;
     min-height: 88px; padding: .4rem .2rem; border: 1px solid $fx-line; border-radius: .7rem;
     background: #fff; font-weight: 600; font-size: .85rem; line-height: 1.15;
-    .fa { font-size: 1.6rem; color: $fx-red; }
-    &:active { background: $fx-soft; border-color: $fx-red; }
+    .fa { font-size: 1.6rem; color: $fx-act; }
+    &:active { background: $fx-soft; border-color: $fx-act; }
 }
 
 // --- the amount
@@ -65,7 +66,7 @@ $fx-line: #dfe3e8;
 .o_fx_chosen {
     display: inline-flex; align-items: center; gap: .5rem; min-height: 44px; padding: .3rem .75rem;
     border: 1px solid $fx-line; border-radius: .6rem; background: #fff; font-weight: 600; text-align: left; line-height: 1.15;
-    .fa { color: $fx-red; font-size: 1.15rem; }
+    .fa { color: $fx-act; font-size: 1.15rem; }
     .o_fx_chosen_p { color: $fx-muted; font-size: .85rem; }
 }
 .o_fx_amount { min-width: 0; text-align: right; }
@@ -76,9 +77,9 @@ $fx-line: #dfe3e8;
 .o_fx .o_fx_key {
     min-height: 50px; border: 1px solid $fx-line; border-radius: .6rem; background: #fff;
     font-size: 1.4rem; font-weight: 600; touch-action: manipulation;
-    &:active { background: $fx-soft; border-color: $fx-red; }
+    &:active { background: $fx-soft; border-color: $fx-act; }
 }
-.o_fx .o_fx_key_act { background: #f3f4f6; color: $fx-red; }
+.o_fx .o_fx_key_act { background: #f3f4f6; color: $fx-act; }
 .o_fx .o_fx_key_wide { grid-column: span 2; font-size: 1rem; }
 
 .o_fx_chips { display: flex; gap: .4rem; overflow-x: auto; scrollbar-width: none; &::-webkit-scrollbar { display: none; } }
@@ -86,7 +87,7 @@ $fx-line: #dfe3e8;
     flex: 0 0 auto; display: inline-flex; align-items: center; min-height: 40px; margin: 0; padding: .3rem .75rem;
     border: 1px solid $fx-line; border-radius: 1.25rem; background: #fff; font-size: .875rem; font-weight: 600; white-space: nowrap;
 }
-.o_fx .o_fx_chip_on { border-color: $fx-red; background: $fx-red; color: #fff; }
+.o_fx .o_fx_chip_on { border-color: transparent; background: $fx-act-fill border-box; color: #fff; }
 .o_fx .o_fx_chip_place { max-width: 15rem; overflow: hidden; text-overflow: ellipsis; }
 .o_fx_chip_date {
     position: relative; cursor: pointer;
@@ -97,11 +98,11 @@ $fx-line: #dfe3e8;
 .o_fx_input {
     flex: 1 1 auto; min-width: 0; min-height: 48px; padding: .4rem .75rem;
     border: 1px solid $fx-line; border-radius: .6rem; background: #fff; color: $fx-ink; font-size: 1rem;
-    &:focus { outline: 2px solid $fx-red; outline-offset: -1px; }
+    &:focus { outline: 2px solid $fx-act; outline-offset: -1px; }
 }
 .o_fx_photo {
     flex: 0 0 auto; display: inline-flex; align-items: center; gap: .4rem; min-height: 48px; margin: 0; padding: 0 .9rem;
-    border: 1px solid $fx-red; border-radius: .6rem; color: $fx-red; font-weight: 600; cursor: pointer;
+    border: 1px solid $fx-act; border-radius: .6rem; color: $fx-act; font-weight: 600; cursor: pointer;
     input { display: none; }
 }
 .o_fx_photo_file { border-color: $fx-line; }
@@ -114,7 +115,7 @@ $fx-line: #dfe3e8;
 
 // --- the foot
 .o_fx_foot { flex: 0 0 auto; display: flex; gap: .5rem; padding: .6rem 1rem calc(.8rem + env(safe-area-inset-bottom, 0px)); border-top: 1px solid $fx-line; }
-.o_fx .o_fx_go { flex: 1 1 auto; min-height: 54px; border: 0; border-radius: .7rem; background: $fx-red; color: #fff; font-size: 1.15rem; font-weight: 700; }
+.o_fx .o_fx_go { flex: 1 1 auto; min-height: 54px; border: 0; border-radius: .7rem; background: $fx-act-fill; color: #fff; font-size: 1.15rem; font-weight: 700; }
 .o_fx .o_fx_go:disabled { background: #e5e7eb; color: $fx-muted; opacity: 1; }
 .o_fx .o_fx_cancel { flex: 0 0 auto; min-height: 54px; padding: 0 1rem; border: 1px solid $fx-line; border-radius: .7rem; background: #fff; font-weight: 600; }
 .o_fx_undo {
@@ -137,7 +138,7 @@ $fx-line: #dfe3e8;
 .o_fx_tonight {
     display: flex; align-items: center; gap: .6rem; padding: .5rem .6rem .5rem .8rem; border-radius: .6rem; background: $fx-soft; font-size: .82rem;
     span { flex: 1 1 auto; }
-    button { flex: 0 0 auto; min-height: 44px; padding: 0 .9rem; border: 0; border-radius: .5rem; background: $fx-red; color: #fff; font-weight: 600; }
+    button { flex: 0 0 auto; min-height: 44px; padding: 0 .9rem; border: 0; border-radius: .5rem; background: $fx-act-fill; color: #fff; font-weight: 600; }
 }
 .o_fx_day { border: 1px solid $fx-line; border-radius: .6rem; overflow: hidden; }
 .o_fx_day_h { display: flex; justify-content: space-between; padding: .4rem .75rem; background: #f3f4f6; font-size: .82rem; font-weight: 600; }
@@ -147,7 +148,7 @@ $fx-line: #dfe3e8;
     small { display: block; color: $fx-muted; font-size: .78rem; line-height: 1.25; }
     small:empty { display: none; }
 }
-.o_fx_row_i { flex: 0 0 1.4rem; text-align: center; color: $fx-red; font-size: 1.15rem; }
+.o_fx_row_i { flex: 0 0 1.4rem; text-align: center; color: $fx-act; font-size: 1.15rem; }
 .o_fx_row_t { flex: 1 1 auto; min-width: 0; overflow-wrap: anywhere; }
 .o_fx_row_r { flex: 0 0 auto; display: flex; flex-direction: column; align-items: flex-end; gap: .15rem; }
 .o_fx_state { padding: .05rem .45rem; border-radius: .3rem; font-size: .7rem; font-weight: 600; background: #e5e7eb; color: #374151; }
@@ -172,3 +173,14 @@ $fx-line: #dfe3e8;
     .o_fx_sheet { animation: o_fx_up .16s ease-out; }
 }
 @keyframes o_fx_up { from { transform: translateY(1.5rem); } to { transform: none; } }
+
+// each kind its own colour, wherever it stands: tile, usual, list
+.o_fx_kind, .o_fx_usual_one, .o_fx_chosen, .o_fx_row {
+    @each $icon, $colour in (
+        cutlery: #b45309, coffee: #b45309, bus: #2466a8, taxi: #2466a8, car: #2466a8,
+        road: #475569, truck: #0d7c8a, phone: #1b7f4d, wrench: #5b3fa0, bed: #ad2229,
+        print: #0d7c8a, tint: #ad2229, file-text-o: #475569,
+    ) {
+        .fa-#{$icon} { color: $colour; }
+    }
+}
