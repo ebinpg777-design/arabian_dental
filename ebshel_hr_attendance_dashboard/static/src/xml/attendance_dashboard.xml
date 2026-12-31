@@ -42,7 +42,7 @@
                 <button type="button" class="o_ad_btn" t-on-click="() => this.load()">Try again</button>
             </div>
             <t t-if="this.state.data">
-                <div class="o_ad_tiles" t-att-class="{ o_ad_dim: this.state.busy }">
+                <div class="o_ad_tiles" t-att-class="{ o_ad_dim: this.state.busy, o_ad_tiles_more: this.tiles.length > 7 }">
                     <div class="o_ad_rate">
                         <strong><t t-if="this.state.data.total.rate === null">–</t><t t-else=""><t t-out="this.state.data.total.rate"/>%</t></strong>
                         <span>Attendance</span>
@@ -118,7 +118,7 @@
                                                 <td class="o_ad_pct" t-out="this.whole(p.rate)"/>
                                                 <td t-foreach="p.cells" t-as="c" t-key="c_index" t-on-click="() => this.choose(p.id, c_index)">
                                                     <span t-att-class="this.cellClass(c)" t-att-title="this.cellText(c, c_index)"
-                                                          t-out="c[0] === 'W' ? '' : c[0]"/>
+                                                          t-out="this.cellLetter(c)"/>
                                                 </td>
                                             </tr>
                                         </t>
@@ -139,13 +139,14 @@
                                 <span><b t-out="this.person.present"/>present</span>
                                 <span><b t-out="this.person.leave"/>leave</span>
                                 <span><b t-out="this.person.absent"/>absent</span>
-                                <span><b t-out="this.person.late"/>late</span>
+                                <span t-if="this.person.flexible"><b t-out="this.person.short"/>under <t t-out="this.person.flexible"/> h</span>
+                                <span t-else=""><b t-out="this.person.late"/>late</span>
                                 <span><b t-out="this.person.hours"/>hours</span>
                             </div>
                             <p t-if="this.person.never" class="o_ad_note">No attendance has ever been recorded for this person.</p>
                             <t t-else="">
                                 <t t-set="ribbon" t-value="this.ribbon"/>
-                                <div class="o_ad_scale"><span t-out="ribbon.low"/><span>working hours <t t-out="ribbon.dueText"/></span><span t-out="ribbon.high"/></div>
+                                <div class="o_ad_scale"><span t-out="ribbon.low"/><span t-out="ribbon.dueText"/><span t-out="ribbon.high"/></div>
                                 <ul class="o_ad_ribbon">
                                     <li t-foreach="ribbon.days" t-as="row" t-key="row.index" t-att-title="row.text"
                                         t-att-class="{ o_ad_ribbon_on: this.state.day === row.index }">

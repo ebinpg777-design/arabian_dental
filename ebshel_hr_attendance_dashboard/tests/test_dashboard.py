@@ -189,3 +189,28 @@ class TestAttendanceDashboard(TransactionCase):
             Dashboard.get_dashboard("2026-01-01", "2026-09-01")
         with self.assertRaises(UserError):
             Dashboard.get_dashboard("2026-09-02", "2026-09-01")
+
+    def test_flexible_hours_are_never_late_only_short(self):
+        self._came(self.asha, 7, "11:30", "19:30")                    # late by the clock, 8 hours
+        self._came(self.asha, 8, "07:00", "11:00")                    # two rounds, 7 h 59
+        self._came(self.asha, 8, "15:00", "18:59")
+        self._came(self.asha, 9, "10:00", "21:10", out_mode="auto_check_out")   # nobody knows
+        self._came(self.asha, 11, "10:45")                            # today, not over
+        self._came(self.binu, 7, "11:30", "15:30")
+        Dashboard = type(self.env["attendance.dashboard"])
+        with patch.object(Dashboard, "_flexible_hours", lambda _s, _e: {self.asha.id: 8}):
+            data = self._read()
+        asha, binu = self._person(data, self.asha), self._person(data, self.binu)
+        self.assertEqual([("short" in c[5], c[4]) for c in asha["cells"]],
+                         [(False, 0), (True, 0), (False, 0), (False, 0), (False, 0)])
+        self.assertEqual((asha["late"], asha["short"], asha["forgot"], asha["absent"]), (0, 1, 1, 1))
+        self.assertEqual((binu["late"], binu["short"]), (1, 0), "the others as before")
+        self.assertEqual((data["total"]["short"], data["total"]["flexible"]), (1, 8))
+        self.assertFalse(data["now"]["late"])
+        self.assertEqual(data["arrivals"]["count"], 1, "their arrival says nothing")
+
+    def test_a_flexible_day_off_or_part_leave_is_not_short(self):
+        self._came(self.asha, 6, "10:00", "12:00")     # a Sunday
+        Dashboard = type(self.env["attendance.dashboard"])
+        with patch.object(Dashboard, "_flexible_hours", lambda _s, _e: {self.asha.id: 8}):
+            self.assertEqual(self._person(self._read(6, 7), self.asha)["short"], 0)

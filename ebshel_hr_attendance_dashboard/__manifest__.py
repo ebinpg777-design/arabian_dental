@@ -1,7 +1,7 @@
 # Part of ebshel_hr_attendance_dashboard. See LICENSE file for full copyright and licensing details.
 {
     "name": "Attendance Dashboard",
-    "version": "20.0.1.0.0",
+    "version": "20.0.1.1.0",
     "category": "Human Resources/Attendances",
     "summary": "One page for management: who is in today, a day-by-day attendance map by "
     "department, late arrivals, absences without leave and forgotten check-outs.",
@@ -17,6 +17,10 @@ A page in the Attendances menu for the people given the *Attendance Dashboard* r
 * **Needs attention**: absent without leave, often late, forgot to check out.
 * A tap on a figure narrows the map to those people; a tap on a person shows their
   days against their working hours.
+
+People with flexible hours are never late: `_flexible_hours()` names them and the
+hours a day must reach (an extension point; nobody by default). A finished day
+below that is marked, with its hours. A day without a check-out is not judged.
 
 Attendance that Odoo wrote by itself (ebshel_hr_auto_attendance, or absence
 detection) is shown apart from what people recorded. It says nothing about

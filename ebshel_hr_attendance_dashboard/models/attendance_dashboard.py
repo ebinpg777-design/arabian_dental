@@ -185,8 +185,13 @@ class AttendanceDashboard(models.AbstractModel):
             return set()
         return {e.id for e in employees if e.auto_attendance and not e._auto_attendance_excluded()}
 
+    def _flexible_hours(self, employees):
+        """{employee id: hours a day must reach} for those who come and go when their
+        work needs it. They are never late; only the day's hours count. To extend."""
+        return {}
+
     # -------------------------------------------------------------- the people
-    def _cell(self, day, due, leave, entries, first_day, now, grace):
+    def _cell(self, day, due, leave, entries, first_day, now, grace, flexible=0):
         """One person's day: (code, came, left, hours, minutes late, marks).
 
         P present, L leave, A absent, H holiday, W day off, N not in yet today,
@@ -201,7 +206,7 @@ class AttendanceDashboard(models.AbstractModel):
             late = 0
             if not real:
                 marks.append("auto")
-            elif minute is not None and not holiday and not leave:
+            elif not flexible and minute is not None and not holiday and not leave:
                 over = real[0]["in"].hour * 60 + real[0]["in"].minute - minute
                 late = over if over > grace else 0
             if any(e["closed_by_system"] for e in real) or (last["out"] is None and day < today):
@@ -210,8 +215,15 @@ class AttendanceDashboard(models.AbstractModel):
                 marks.append("in")
             if leave:
                 marks.append("part")
+            worked = sum(e["hours"] for e in entries)
+            if flexible and real:
+                # what was worked, whatever break a timetable would take off; to the minute
+                worked = sum((e["out"] - e["in"]).total_seconds() // 60 for e in entries if e["out"]) / 60
+                if day < today and due and not holiday and not leave and "forgot" not in marks \
+                        and round(worked * 60) < flexible * 60:
+                    marks.append("short")
             return ["P", came["in"].strftime("%H:%M"), last["out"].strftime("%H:%M") if last["out"] else "",
-                    round(sum(e["hours"] for e in entries), 2), late, marks]
+                    round(worked, 2), late, marks]
         if due is None:
             return ["W", "", "", 0, 0, []]
         if holiday:
@@ -230,13 +242,15 @@ class AttendanceDashboard(models.AbstractModel):
         entries = self._entries(employees, start, end, tz)
         first_days = self._first_days(employees, tz)
         written = self._written_automatically(employees)
+        flexible = self._flexible_hours(employees)
         days = [start + timedelta(days=i) for i in range((end - start).days + 1)]
         people, arrivals = [], []
         for employee in employees:
             mine = entries.get(employee.id, {})
             row = [
                 self._cell(day, due[employee.id].get(day), leaves[employee.id].get(day),
-                           mine.get(day), first_days.get(employee.id), now, grace)
+                           mine.get(day), first_days.get(employee.id), now, grace,
+                           flexible.get(employee.id, 0))
                 for day in days
             ]
             if employee.id in written:
@@ -255,6 +269,8 @@ class AttendanceDashboard(models.AbstractModel):
                 "late": sum(bool(c[4]) for c in present),
                 "late_minutes": sum(c[4] for c in present),
                 "forgot": sum("forgot" in c[5] for c in present),
+                "flexible": flexible.get(employee.id, 0),
+                "short": sum("short" in c[5] for c in present),
                 "hours": round(sum(c[3] for c in row), 1),
                 "never": employee.id not in first_days,
             }
@@ -264,7 +280,7 @@ class AttendanceDashboard(models.AbstractModel):
                 person["due"] = next(
                     ([v[0], v[0] + round(v[1] * 60)] for v in due[employee.id].values()), None)
                 for day, cell in zip(days, row):
-                    if cell[0] == "P" and "auto" not in cell[5]:
+                    if cell[0] == "P" and "auto" not in cell[5] and not person["flexible"]:
                         came = next(e["in"] for e in mine[day] if not e["auto"])
                         arrivals.append((came.hour * 60 + came.minute, bool(cell[4])))
             people.append(person)
@@ -277,8 +293,9 @@ class AttendanceDashboard(models.AbstractModel):
 
     def _sum(self, people):
         total = {k: sum(p[k] for p in people)
-                 for k in ("present", "auto", "absent", "leave", "late", "forgot")}
+                 for k in ("present", "auto", "absent", "leave", "late", "forgot", "short")}
         total["people"] = len(people)
+        total["flexible"] = max((p["flexible"] for p in people), default=0)
         total["rate"] = self._rate(total)
         return total
 
@@ -330,12 +347,14 @@ class AttendanceDashboard(models.AbstractModel):
         entries = self._entries(employees, today, today, tz)
         first_days = self._first_days(employees, tz)
         written = self._written_automatically(employees)
+        flexible = self._flexible_hours(employees)
         res = {k: [] for k in ("in", "left", "late", "out", "leave", "auto", "off")}
         departments = {}
         for employee in employees:
             cell = self._cell(
                 today, due[employee.id].get(today), leaves[employee.id].get(today),
-                entries.get(employee.id, {}).get(today), first_days.get(employee.id, today), now, grace)
+                entries.get(employee.id, {}).get(today), first_days.get(employee.id, today), now, grace,
+                flexible.get(employee.id, 0))
             code, marks = cell[0], cell[5]
             if code == "P" and "auto" not in marks:
                 state = "in" if "in" in marks else "left"

@@ -12,7 +12,7 @@ const { DateTime } = luxon;
 const FILTERS = {
     in: { now: true }, left: { now: true }, out: { now: true }, onleave: { now: true, key: "leave" },
     latenow: { now: true, key: "late" }, auto: { now: true },
-    absent: { key: "absent" }, late: { key: "late" }, forgot: { key: "forgot" }, leave: { key: "leave" },
+    absent: { key: "absent" }, late: { key: "late" }, forgot: { key: "forgot" }, short: { key: "short" }, leave: { key: "leave" },
 };
 
 export class AttendanceDashboard extends Component {
@@ -53,10 +53,15 @@ export class AttendanceDashboard extends Component {
             ["last", _t("Last month")], ["days30", _t("30 days")], ["own", _t("Dates")],
         ];
         this.graces = [0, 5, 10, 15, 30];
-        this.legend = [
+    }
+
+    get legend() {
+        const hours = this.state.data.total.flexible;
+        return [
             ["P", "p", _t("Present")], ["P", "late", _t("Late")], ["P", "auto", _t("Automatic")], ["P", "p o_ad_c_forgot", _t("No check-out")],
             ["L", "l", _t("Leave")], ["A", "a", _t("Absent")], ["N", "n", _t("Not in yet")],
             ["H", "h", _t("Holiday")], ["", "w", _t("Day off")],
+            ...(hours ? [["6.5", "short", _t("Under %s hours (flexible hours)", hours)]] : []),
         ];
     }
 
@@ -155,6 +160,8 @@ export class AttendanceDashboard extends Component {
               sub: this.against(before.late) },
             { key: "forgot", tone: "warn", value: total.forgot, label: _t("No check-out"),
               sub: this.against(before.forgot) },
+            ...(total.flexible ? [{ key: "short", tone: "warn", value: total.short,
+                label: _t("Under %s hours", total.flexible), sub: this.against(before.short) }] : []),
         ];
     }
 
@@ -254,9 +261,17 @@ export class AttendanceDashboard extends Component {
 
     cellClass(cell) {
         const kind = cell[0] === "P"
-            ? cell[4] ? "late" : cell[5].includes("auto") ? "auto" : "p"
+            ? cell[4] ? "late" : cell[5].includes("short") ? "short" : cell[5].includes("auto") ? "auto" : "p"
             : (cell[0] || "none").toLowerCase();
         return `o_ad_c o_ad_c_${kind}${cell[5].includes("forgot") ? " o_ad_c_forgot" : ""}`;
+    }
+
+    /** A short day says its hours, cut and not rounded: 7.96 is not 8. */
+    cellLetter(cell) {
+        if (cell[5].includes("short")) {
+            return (Math.floor(cell[3] * 10) / 10).toFixed(1);
+        }
+        return cell[0] === "W" ? "" : cell[0];
     }
 
     cellText(cell, index) {
@@ -273,6 +288,9 @@ export class AttendanceDashboard extends Component {
                 }
                 if (cell[4]) {
                     parts.push(_t("%s min late", cell[4]));
+                }
+                if (cell[5].includes("short")) {
+                    parts.push(_t("under %s hours", this.state.data.total.flexible));
                 }
                 if (cell[2] && cell[5].includes("forgot")) {
                     parts.push(_t("closed by the system"));
@@ -326,6 +344,7 @@ export class AttendanceDashboard extends Component {
             { key: "absent", title: _t("Absent without leave"), unit: _t("days"), rows: top("absent") },
             { key: "late", title: _t("Often late"), unit: _t("times"), rows: top("late", "late_minutes") },
             { key: "forgot", title: _t("Forgot to check out"), unit: _t("times"), rows: top("forgot") },
+            { key: "short", title: _t("Under %s hours", this.state.data.total.flexible), unit: _t("days"), rows: top("short") },
         ].filter((list) => list.rows.length);
     }
 
@@ -397,7 +416,7 @@ export class AttendanceDashboard extends Component {
             const day = this.state.data.days[index];
             const row = { index, label: day.label, name: `${day.name} ${day.day}`, cell, text: this.cellText(cell, index) };
             if (cell[0] === "P") {
-                row.kind = cell[4] ? "late" : cell[5].includes("auto") ? "auto" : "p";
+                row.kind = cell[4] ? "late" : cell[5].includes("short") ? "short" : cell[5].includes("auto") ? "auto" : "p";
                 row.from = minutes(cell[1]);
                 // past midnight the bar runs to the end of its own day
                 row.to = cell[2] ? minutes(cell[2]) : row.from + 15;
@@ -416,8 +435,9 @@ export class AttendanceDashboard extends Component {
         const clock = (m) => `${String(Math.floor(m / 60)).padStart(2, "0")}:${String(m % 60).padStart(2, "0")}`;
         return {
             low: clock(low), high: clock(high),
-            due: `left:${at(start)};width:${wide(start, end)}`,
-            dueText: `${clock(start)} – ${clock(end)}`,
+            due: person.flexible ? "display:none" : `left:${at(start)};width:${wide(start, end)}`,
+            dueText: person.flexible ? _t("%s hours a day, at any time", person.flexible)
+                : _t("working hours %s", `${clock(start)} – ${clock(end)}`),
             days: days.reverse().map((row) => ({
                 ...row, bar: row.from === undefined ? "" : `left:${at(row.from)};width:${wide(row.from, row.to)}`,
             })),
