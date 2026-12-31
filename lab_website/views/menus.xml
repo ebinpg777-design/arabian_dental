@@ -102,12 +102,5 @@
             <field name="parent_id" ref="menu_about"/>
             <field name="sequence">30</field>
         </record>
-
-        <record id="menu_portal" model="website.menu">
-            <field name="name">Doctor Login</field>
-            <field name="url">/my/cases</field>
-            <field name="parent_id" ref="website.main_menu"/>
-            <field name="sequence">90</field>
-        </record>
     </data>
 </odoo>

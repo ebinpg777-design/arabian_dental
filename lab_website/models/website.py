@@ -16,22 +16,28 @@ from odoo import api, fields, models
 
 IMG = '/lab_website/static/src/img/'
 
-# Facts about the lab that are not in any record. Address as on Google Maps (plus code
-# 44RC+H65); phone, hours and email from the lab's own listing.
+# Facts about the lab that are not in any record. Address, numbers and email addresses as
+# printed on the lab's 2027 price list ("Connect with us"); plus code 44RC+H65 and hours
+# from the lab's own listing.
 LAB = {
     'name': 'Arabian Dental Lab',
     'short': 'ADL',
     'tagline': 'Your clear choice for a beautiful smile',
-    'street': 'Nilambur – Malappuram Road',
-    'street2': 'Melakkam, Manjeri – Wandoor Road',
+    'street': 'ADL Tower, Karikkad',
+    'street2': 'Nilambur Road, Thrikkalangode P.O',
     'city': 'Manjeri',
     'district': 'Malappuram',
     'state': 'Kerala',
     'zip': '676123',
     'plus_code': '44RC+H65',
-    'phones': [('+91 94478 49858', '+919447849858')],
-    'whatsapp': '919447849858',
+    # The office first: it is the one number the header, the footer and the phone bar ring.
+    'phones': [('0483 2767 330', '+914832767330'), ('+91 8592 949 453', '+918592949453')],
+    # The help desk, on WhatsApp: the first is the one every WhatsApp button opens.
+    'helpdesk': [('+91 8592 949 411', '918592949411'), ('+91 8592 949 414', '918592949414')],
+    'whatsapp': '918592949411',
+    # Where the site's forms are sent; `emails` is what a visitor is shown.
     'email': 'arabiandentallab@gmail.com',
+    'emails': ['info@arabiandentallab.com', 'arabiandentallab@gmail.com'],
     'hours': 'Monday – Saturday, 9:00 AM – 6:00 PM',
     'hours_short': 'Mon – Sat, 9 AM – 6 PM',
     'closed': 'Sunday closed',
@@ -48,6 +54,41 @@ LAB = {
     'google_reviews': 17,
     'academy': 'ADL Dental Academy',
     'hall': 'Crown Conference Hall',
+}
+
+# "Departments & locations", from the same page of the price list. Every number here is
+# +91 8592 949 and the three digits given. (key, name, what it is for, digits)
+DEPARTMENTS = [
+    ('care', 'Customer Care', 'Cases, dates and questions', '433'),
+    ('accounts', 'Accounts', 'Bills, payments and statements', '430'),
+    ('logistics', 'Logistics', 'Collection and delivery', '479'),
+    ('administration', 'Manager · Administration', '', '411'),
+    ('marketing', 'Manager · Marketing', '', '414'),
+    ('operations', 'Manager · Operations', '', '400'),
+]
+# The areas the lab's people cover, with where each town is (degrees north and east) so
+# the finder can set them out as they lie. Grouped the way the list groups them.
+AREAS = [
+    ('malappuram', 'Malappuram', 'Malappuram', '415', 11.073, 76.074),
+    ('areekkodu', 'Areekkodu', 'Malappuram', '413', 11.236, 76.050),
+    ('nilambur', 'Nilambur', 'Malappuram', '416', 11.277, 76.226),
+    ('kondotty', 'Kondotty', 'Malappuram', '412', 11.146, 75.961),
+    ('pandikkadu', 'Pandikkadu', 'Malappuram', '401', 11.097, 76.232),
+    ('perinthalmanna', 'Perinthalmanna', 'Malappuram', '418', 10.976, 76.225),
+    ('ootty', 'Ootty', 'Nilgiris', '488', 11.410, 76.695),
+    ('kothagiri', 'Kothagiri', 'Nilgiris', '489', 11.421, 76.862),
+    ('gudallur', 'Gudallur', 'Nilgiris', '417', 11.503, 76.492),
+    ('wayanad', 'Wayanad', 'Wayanad', '406', 11.610, 76.083),
+    ('bathery', 'Bathery', 'Wayanad', '406', 11.663, 76.257),
+    ('manathavady', 'Manathavady', 'Wayanad', '403', 11.802, 76.003),
+    ('mannarkkad', 'Mannarkkad', 'Palakkad & Calicut', '419', 10.993, 76.461),
+    ('calicut', 'Calicut', 'Palakkad & Calicut', '439', 11.250, 75.780),
+]
+LAB_AT = (11.141, 76.121)
+# Which side of its pin a town's name stands, where the right would run into another.
+NAME_SIDE = {
+    'areekkodu': 'top', 'kondotty': 'left', 'malappuram': 'left', 'perinthalmanna': 'left',
+    'ootty': 'left', 'kothagiri': 'top',
 }
 
 WORK_IMG = IMG + 'work/'
@@ -336,11 +377,11 @@ FAQ = [
     ('How do I get the shade right?',
      'Send a photograph of the shade tab held next to the tooth, in daylight, with the tab number visible. For anterior work a face photograph helps the ceramist read the patient.'),
     ('How long does a case take?',
-     'It depends on the work — a monolithic crown and a layered full-arch are not the same job. Every case gets a promised date when it is registered, and you can see it in your login. Emergency cases have their own lane; ask when you send it.'),
+     'It depends on the work — a monolithic crown and a layered full-arch are not the same job. Every case gets a promised date when it is registered. Emergency cases have their own lane; ask when you send it.'),
     ('What if a crown needs adjusting or remaking?',
      'Tell us the same day. Adjustments and remakes are handled as a priority with the original case record in front of the technician, and we will tell you what, if anything, it costs before we start.'),
     ('How do I track my cases?',
-     'Every clinic gets a login. Doctor Login shows every case you have sent, which bench it is on, when it ships and when it was delivered, with the invoices alongside.'),
+     'Ring Customer Care or message the help desk on WhatsApp with the patient\'s name or the case number, and we will tell you where the case stands. The numbers are on the Contact page.'),
     ('Which materials do you work in?',
      'Monolithic and layered zirconia, lithium disilicate, PFM, full metal, PMMA, acrylic and flexible denture resins, cobalt-chrome frameworks, and the implant components for every major system. See each service page for the list.'),
     ('How do I join a course at the academy?',
@@ -403,7 +444,7 @@ SEO = {
                  'Arabian Dental Lab hires for in Manjeri.',
                  'home'),
     '/faq': ('Questions clinics ask | Arabian Dental Lab, Manjeri',
-             'How to send a case, scans, shade, turnaround, remakes and doctor login: questions clinics '
+             'How to send a case, scans, shade, turnaround, remakes and tracking: questions clinics '
              'ask Arabian Dental Lab.',
              'home'),
     '/contactus': ('Contact | Arabian Dental Lab, Manjeri, Kerala',
@@ -497,6 +538,59 @@ class Website(models.Model):
     @api.model
     def lab_info(self):
         return dict(LAB)
+
+    @api.model
+    def lab_directory(self):
+        """Who to ring: the departments, and the lab's people by area.
+
+        Each area carries where it sits on the finder's picture (per cent from the left
+        and from the top), worked out from the town's own place on the map, so the
+        picture is to scale and a town added to AREAS places itself.
+        """
+        def number(digits):
+            return {'phone': '+91 8592 949 %s' % digits, 'tel': '+918592949%s' % digits}
+
+        places = [(lat, lon) for *_rest, lat, lon in AREAS] + [LAB_AT]
+        top, bottom = max(p[0] for p in places), min(p[0] for p in places)
+        left, right = min(p[1] for p in places), max(p[1] for p in places)
+
+        def spot(lat, lon):
+            return {'x': round(9 + 80 * (lon - left) / (right - left), 1),
+                    'y': round(9 + 80 * (top - lat) / (top - bottom), 1)}
+
+        areas = [{'key': key, 'name': name, 'group': group, 'side': NAME_SIDE.get(key, 'right'),
+                  **number(digits), **spot(lat, lon)}
+                 for key, name, group, digits, lat, lon in AREAS]
+        return {
+            'departments': [{'key': key, 'name': name, 'text': text, **number(digits)}
+                            for key, name, text, digits in DEPARTMENTS],
+            'areas': areas,
+            'groups': list(dict.fromkeys(a['group'] for a in areas)),
+            'lab': spot(*LAB_AT),
+        }
+
+    @api.model
+    def lab_vcard(self):
+        """Every number of the lab as one contact file a phone can keep."""
+        def esc(text):
+            return text.replace('\\', '\\\\').replace(',', '\\,').replace(';', '\\;')
+
+        def card(name, lines):
+            return ['BEGIN:VCARD', 'VERSION:3.0', 'N:%s;;;;' % esc(name), 'FN:%s' % esc(name),
+                    'ORG:%s' % esc(LAB['name']), *lines, 'END:VCARD']
+
+        directory = self.lab_directory()
+        out = card(LAB['name'], [
+            *['TEL;TYPE=WORK,VOICE:%s' % tel for _shown, tel in LAB['phones']],
+            *['TEL;TYPE=CELL:+%s' % wa for _shown, wa in LAB['helpdesk']],
+            *['EMAIL;TYPE=WORK:%s' % email for email in LAB['emails']],
+            'ADR;TYPE=WORK:;;%s;%s;%s;%s;India' % (
+                esc('%s, %s' % (LAB['street'], LAB['street2'])), LAB['city'], LAB['state'], LAB['zip']),
+            'URL:%s' % LAB['website']])
+        for row in directory['departments'] + directory['areas']:
+            out += card('%s %s' % (LAB['short'], row['name'].replace(' ·', '')),
+                        ['TEL;TYPE=WORK,CELL:%s' % row['tel']])
+        return '\r\n'.join(out) + '\r\n'
 
     @api.model
     def lab_seo(self, path):

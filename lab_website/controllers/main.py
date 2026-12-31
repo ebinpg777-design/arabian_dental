@@ -84,6 +84,13 @@ class LabWebsite(http.Controller):
     def send_a_case(self, **kw):
         return request.render('lab_website.page_send_case', self._values())
 
+    @http.route('/arabian-dental-lab.vcf', type='http', auth='public', website=True, sitemap=False)
+    def contact_file(self, **kw):
+        """The lab's numbers, to keep in a phone."""
+        return request.make_response(request.env['website'].sudo().lab_vcard(), headers=[
+            ('Content-Type', 'text/vcard; charset=utf-8'),
+            ('Content-Disposition', 'attachment; filename="arabian-dental-lab.vcf"')])
+
     @http.route('/careers', type='http', auth='public', website=True, sitemap=True)
     def careers(self, **kw):
         return request.render('lab_website.page_careers', self._values())

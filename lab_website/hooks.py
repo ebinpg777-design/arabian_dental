@@ -69,6 +69,33 @@ THANKS_ARCH = """<data>
 </data>"""
 
 
+def _thanks_arch():
+    return THANKS_ARCH % {
+        'name': LAB['name'],
+        'address': '%s, %s, %s %s' % (LAB['street'], LAB['street2'], LAB['city'], LAB['zip']),
+        'tel': LAB['phones'][0][1],
+        'phone': LAB['phones'][0][0],
+        'email': LAB['emails'][0],
+        'hours': LAB['hours_short'],
+    }
+
+
+def _refresh_thanks_page(env):
+    """The sidebar is written at install, so a changed number has to be written again."""
+    view = env.ref(THANKS_VIEW_KEY, raise_if_not_found=False)
+    if view:
+        view.arch = _thanks_arch()
+
+
+def _drop_doctor_login(env):
+    """Take the way in for doctors off the menu, each website's own copy included."""
+    menus = env['website.menu'].search([]).filtered(
+        lambda m: (m.url or '').rstrip('/') == '/my/cases' and not m.child_id)
+    if menus:
+        menus.unlink()
+        _logger.info("lab_website: took Doctor Login off the menu")
+
+
 def _fix_contact_thanks_page(env):
     """Give the contact thank-you page the lab's sidebar instead of Odoo's demo one.
 
@@ -90,14 +117,7 @@ def _fix_contact_thanks_page(env):
         'mode': 'extension',
         'inherit_id': page.view_id.id,
         'key': THANKS_VIEW_KEY,
-        'arch': THANKS_ARCH % {
-            'name': LAB['name'],
-            'address': '%s, %s, %s %s' % (LAB['street'], LAB['street2'], LAB['city'], LAB['zip']),
-            'tel': LAB['phones'][0][1],
-            'phone': LAB['phones'][0][0],
-            'email': LAB['email'],
-            'hours': LAB['hours_short'],
-        },
+        'arch': _thanks_arch(),
     })
     # noupdate: at the end of a module upgrade Odoo deletes this module's xmlids that
     # the data files did not touch — which is every record made by a hook. A noupdate

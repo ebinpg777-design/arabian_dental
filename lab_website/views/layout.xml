@@ -84,36 +84,36 @@
          only touches its first match, so each branch is addressed on its own. -->
     <template id="header_text_element_lab" inherit_id="website.header_text_element" name="Header text: Arabian Dental Lab">
         <xpath expr="//t[contains(@t-elif, 'phone_mail')]//a[starts-with(@href, 'tel:')]" position="replace">
-            <a href="tel:+919447849858" class="nav-link o_nav-link_secondary">
+            <a href="tel:+914832767330" class="nav-link o_nav-link_secondary">
                 <small>
                     <i class="fa fa-1x fa-fw fa-phone me-1"/>&#847;
-                    <span class="o_force_ltr">+91 94478 49858</span>
+                    <span class="o_force_ltr">0483 2767 330</span>
                 </small>
             </a>
         </xpath>
         <xpath expr="//t[contains(@t-elif, 'phone_mail')]//a[starts-with(@href, 'mailto:')]" position="replace">
-            <a href="mailto:arabiandentallab@gmail.com" class="nav-link o_nav-link_secondary">
+            <a href="mailto:info@arabiandentallab.com" class="nav-link o_nav-link_secondary">
                 <small>
                     <i class="fa fa-1x fa-fw fa-envelope me-1"/>
-                    arabiandentallab@gmail.com
+                    info@arabiandentallab.com
                 </small>
             </a>
         </xpath>
         <xpath expr="//t[@t-elif=&quot;_txt_elt_content == 'mail'&quot;]//a" position="replace">
-            <a href="mailto:arabiandentallab@gmail.com" class="nav-link o_nav-link_secondary">
-                <small><i class="fa fa-1x fa-fw fa-envelope me-1"/> arabiandentallab@gmail.com</small>
+            <a href="mailto:info@arabiandentallab.com" class="nav-link o_nav-link_secondary">
+                <small><i class="fa fa-1x fa-fw fa-envelope me-1"/> info@arabiandentallab.com</small>
             </a>
         </xpath>
         <xpath expr="//t[contains(@t-elif, 'mail_stretched')]//a" position="replace">
-            <a href="tel:+919447849858" class="nav-link o_nav-link_secondary p-2 o_navlink_background_hover d-flex align-items-center h-100 text-reset">
+            <a href="tel:+914832767330" class="nav-link o_nav-link_secondary p-2 o_navlink_background_hover d-flex align-items-center h-100 text-reset">
                 <i class="fa fa-1x fa-fw fa-phone me-1"/>
-                <span class="o_force_ltr"><small>+91 94478 49858</small></span>
+                <span class="o_force_ltr"><small>0483 2767 330</small></span>
             </a>
         </xpath>
         <xpath expr="//t[@t-else]//a[starts-with(@href, 'tel:')]" position="replace">
-            <a href="tel:+919447849858" class="nav-link o_nav-link_secondary p-2">
+            <a href="tel:+914832767330" class="nav-link o_nav-link_secondary p-2">
                 <i class="fa fa-1x fa-fw fa-phone me-1"/>
-                <span class="o_force_ltr"><small>+91 94478 49858</small></span>
+                <span class="o_force_ltr"><small>0483 2767 330</small></span>
             </a>
         </xpath>
     </template>
@@ -141,7 +141,7 @@
                                 <a t-att-href="lab['instagram']" target="_blank" rel="noopener" aria-label="Instagram"><i class="fa fa-instagram"/></a>
                                 <a t-attf-href="https://wa.me/#{lab['whatsapp']}" target="_blank" rel="noopener" aria-label="WhatsApp"><i class="fa fa-whatsapp"/></a>
                                 <a t-att-href="lab['maps']" target="_blank" rel="noopener" aria-label="Google Maps"><i class="fa fa-map-marker"/></a>
-                                <a t-attf-href="mailto:#{lab['email']}" aria-label="Email"><i class="fa fa-envelope-o"/></a>
+                                <a t-attf-href="mailto:#{lab['emails'][0]}" aria-label="Email"><i class="fa fa-envelope-o"/></a>
                             </div>
                         </div>
                         <div class="col-6 col-lg-2">
@@ -160,7 +160,7 @@
                                 <li><a href="/send-a-case">Send a case</a></li>
                                 <li><a href="/faq">FAQ</a></li>
                                 <li><a href="/careers">Careers</a></li>
-                                <li><a href="/my/cases">Doctor login</a></li>
+                                <li><a href="/contactus">Contact</a></li>
                                 <li><a href="/privacy">Privacy</a></li>
                             </ul>
                         </div>
@@ -170,7 +170,7 @@
                                 <li><i class="fa fa-map-marker fa-fw"/><span><t t-out="lab['street']"/>, <t t-out="lab['street2']"/>, <t t-out="lab['city']"/>, <t t-out="lab['state']"/> <t t-out="lab['zip']"/></span></li>
                                 <li><i class="fa fa-phone fa-fw"/><a t-attf-href="tel:#{lab['phones'][0][1]}"><span class="o_force_ltr" t-out="lab['phones'][0][0]"/></a></li>
                                 <li><i class="fa fa-whatsapp fa-fw"/><a t-attf-href="https://wa.me/#{lab['whatsapp']}" target="_blank" rel="noopener">WhatsApp the lab</a></li>
-                                <li><i class="fa fa-envelope-o fa-fw"/><a t-attf-href="mailto:#{lab['email']}" t-out="lab['email']"/></li>
+                                <li t-foreach="lab['emails']" t-as="mail"><i class="fa fa-envelope-o fa-fw"/><a t-attf-href="mailto:#{mail}" t-out="mail"/></li>
                                 <li><i class="fa fa-clock-o fa-fw"/><span><t t-out="lab['hours']"/> · <t t-out="lab['closed']"/></span></li>
                             </ul>
                         </div>

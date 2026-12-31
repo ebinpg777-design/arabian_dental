@@ -15,6 +15,7 @@
                     hero_kicker.f="Contact"
                     hero_title.f="Talk to the lab"
                     hero_text.f="A question about a case, a material or a course — write here, ring, or message us on WhatsApp."/>
+                <t t-call="lab_website.contact_directory"/>
             </div>
         </xpath>
         <xpath expr="//section[hasclass('s_form_aside')]" position="attributes">
@@ -66,7 +67,6 @@
                     <h4>Arabian Dental Lab</h4>
                     <t t-call="lab_website.contact_rows"/>
                     <a t-attf-href="https://wa.me/#{lab['whatsapp']}" target="_blank" rel="noopener" class="btn o_lab_btn w-100"><i class="fa fa-whatsapp me-2"/>WhatsApp the lab</a>
-                    <p class="mt-3 mb-0 small text-muted">Already sending us cases? <a href="/my/cases">Log in</a> to track them.</p>
                 </div>
                 <div class="o_lab_map o_lab_map_sm mt-3">
                     <iframe t-att-src="lab['maps_embed']" title="Arabian Dental Lab on Google Maps" loading="lazy" referrerpolicy="no-referrer-when-downgrade"/>
@@ -79,6 +79,98 @@
         <xpath expr="//section[hasclass('s_faq_list')]" position="replace"/>
         <xpath expr="//div[hasclass('s_hr')]" position="replace"/>
         <xpath expr="//section[hasclass('s_accordion_image')]" position="replace"/>
+    </template>
+
+    <!-- Connect with us: the help desk, the office and the email addresses, then the
+         number for each department and each area. The areas are also set out as they lie
+         around the lab, to scale; pointing at one lights its row and the other way
+         round. Every number is a plain link in the page, so it all works without script:
+         the script adds the search, the groups, the picture's answers, "Copy", and
+         whether the office is open now. -->
+    <template id="contact_directory" name="Contact: who to ring">
+        <t t-set="lab" t-value="env['website'].sudo().lab_info()"/>
+        <t t-set="book" t-value="env['website'].sudo().lab_directory()"/>
+        <section class="o_lab_sec o_lab_sec_paper o_lab_connect" id="numbers">
+            <div class="container">
+                <div class="o_lab_sec_head o_lab_sec_head_row">
+                    <div>
+                        <span class="o_lab_kicker">Connect with us</span>
+                        <h2 class="o_lab_h2">The right number, first time</h2>
+                    </div>
+                    <span class="o_lab_open" role="status"><i aria-hidden="true"/><span t-out="lab['hours_short']"/></span>
+                </div>
+
+                <div class="o_lab_ways">
+                    <div class="o_lab_way o_lab_way_wa o_lab_reveal">
+                        <span class="o_lab_way_i"><i class="fa fa-whatsapp" aria-hidden="true"/></span>
+                        <h3>Help desk on WhatsApp</h3>
+                        <a t-foreach="lab['helpdesk']" t-as="w" t-attf-href="https://wa.me/#{w[1]}" target="_blank" rel="noopener"><span t-out="w[0]"/><i class="fa fa-long-arrow-right" aria-hidden="true"/></a>
+                    </div>
+                    <div class="o_lab_way o_lab_reveal">
+                        <span class="o_lab_way_i"><i class="fa fa-phone" aria-hidden="true"/></span>
+                        <h3>Office</h3>
+                        <a t-foreach="lab['phones']" t-as="p" t-attf-href="tel:#{p[1]}"><span t-out="p[0]"/><i class="fa fa-long-arrow-right" aria-hidden="true"/></a>
+                    </div>
+                    <div class="o_lab_way o_lab_reveal">
+                        <span class="o_lab_way_i"><i class="fa fa-envelope-o" aria-hidden="true"/></span>
+                        <h3>Email</h3>
+                        <a t-foreach="lab['emails']" t-as="mail" t-attf-href="mailto:#{mail}"><span t-out="mail"/><i class="fa fa-long-arrow-right" aria-hidden="true"/></a>
+                    </div>
+                </div>
+
+                <div class="o_lab_finder">
+                    <div class="o_lab_finder_side">
+                        <div class="o_lab_finder_map" aria-hidden="true">
+                            <svg viewBox="0 0 100 100" preserveAspectRatio="none">
+                                <line t-foreach="book['areas']" t-as="a" t-att-data-key="a['key']" t-att-x1="book['lab']['x']" t-att-y1="book['lab']['y']" t-att-x2="a['x']" t-att-y2="a['y']"/>
+                            </svg>
+                            <span class="o_lab_pin_lab" t-attf-style="left: #{book['lab']['x']}%; top: #{book['lab']['y']}%"><i class="fa fa-home"/><b>The lab</b></span>
+                            <span t-foreach="book['areas']" t-as="a" t-att-data-key="a['key']" t-attf-class="o_lab_pin is-#{a['side']}" t-attf-style="left: #{a['x']}%; top: #{a['y']}%"><i/><b t-out="a['name']"/></span>
+                        </div>
+                        <div class="o_lab_finder_pick" aria-live="polite">
+                            <span class="o_lab_finder_hint">Tap a town to see who covers it.</span>
+                        </div>
+                    </div>
+
+                    <div class="o_lab_finder_list">
+                        <div class="o_lab_finder_tools">
+                            <label class="o_lab_finder_find"><i class="fa fa-search" aria-hidden="true"/><input type="search" placeholder="Your town, or accounts, delivery…" aria-label="Find a department or a town" autocomplete="off"/></label>
+                            <div class="o_lab_finder_chips" role="group" aria-label="Show">
+                                <button type="button" class="is-on" data-group="" aria-pressed="true">All</button>
+                                <button type="button" data-group="Departments" aria-pressed="false">Departments</button>
+                                <button t-foreach="book['groups']" t-as="g" type="button" t-att-data-group="g" aria-pressed="false" t-out="g"/>
+                            </div>
+                        </div>
+                        <div class="o_lab_finder_group" data-group="Departments">
+                            <h3>Departments</h3>
+                            <div class="o_lab_nums">
+                                <t t-foreach="book['departments']" t-as="n" t-call="lab_website.contact_number"/>
+                            </div>
+                        </div>
+                        <div t-foreach="book['groups']" t-as="g" class="o_lab_finder_group" t-att-data-group="g">
+                            <h3 t-out="g"/>
+                            <div class="o_lab_nums">
+                                <t t-foreach="[a for a in book['areas'] if a['group'] == g]" t-as="n" t-call="lab_website.contact_number"/>
+                            </div>
+                        </div>
+                        <p class="o_lab_finder_none" hidden="hidden">Nothing by that name. Customer Care will put you through: <a href="tel:+918592949433">+91 8592 949 433</a>.</p>
+                        <a href="/arabian-dental-lab.vcf" class="btn o_lab_btn_outline o_lab_finder_save"><i class="fa fa-address-book-o me-2" aria-hidden="true"/>Save all numbers to your phone</a>
+                    </div>
+                </div>
+            </div>
+        </section>
+    </template>
+
+    <!-- One number: the whole row rings it, "Copy" beside it. -->
+    <template id="contact_number" name="Contact: one number">
+        <div class="o_lab_num" t-att-data-key="n['key']" t-att-data-words="(n['name'] + ' ' + n.get('text', '') + ' ' + n.get('group', '')).lower()">
+            <a t-attf-href="tel:#{n['tel']}" class="o_lab_num_a">
+                <span class="o_lab_num_i" aria-hidden="true" t-out="(n['name'].split('· ')[-1])[0]"/>
+                <span class="o_lab_num_t"><strong t-out="n['name']"/><small t-if="n.get('text')" t-out="n['text']"/></span>
+                <span class="o_lab_num_n" t-out="n['phone']"/>
+            </a>
+            <button type="button" class="o_lab_num_c" t-att-data-copy="n['tel']" t-attf-aria-label="Copy the number for #{n['name']}"><i class="fa fa-clone" aria-hidden="true"/></button>
+        </div>
     </template>
 
     <!-- The privacy page. Odoo ships it as a heading over a stock photograph and
@@ -108,7 +200,7 @@
                             <h2>Visit records</h2>
                             <p>Like any web server, ours keeps a technical record of visits - the page asked for, the time, the kind of browser - to keep the site running and safe.</p>
                             <h2>Your questions</h2>
-                            <p>To ask what the lab holds about you, or to have it corrected or removed, write to <a t-attf-href="mailto:#{lab['email']}" t-out="lab['email']"/> or call <a t-attf-href="tel:#{lab['phones'][0][1]}" t-out="lab['phones'][0][0]"/>.</p>
+                            <p>To ask what the lab holds about you, or to have it corrected or removed, write to <a t-attf-href="mailto:#{lab['emails'][0]}" t-out="lab['emails'][0]"/> or call <a t-attf-href="tel:#{lab['phones'][0][1]}" t-out="lab['phones'][0][0]"/>.</p>
                             <p class="o_lab_prose_foot"><t t-out="lab['name']"/>, <t t-out="lab['street']"/>, <t t-out="lab['street2']"/>, <t t-out="lab['city']"/>, <t t-out="lab['state']"/> <t t-out="lab['zip']"/>.</p>
                         </div>
                     </div>
@@ -134,7 +226,6 @@
                             <a href="/send-a-case" class="btn o_lab_btn_ghost">Send a case</a>
                             <a href="/gallery" class="btn o_lab_btn_ghost">Gallery</a>
                             <a href="/contactus" class="btn o_lab_btn_ghost">Contact</a>
-                            <a href="/my/cases" class="btn o_lab_btn_ghost">Doctor login</a>
                         </div>
                     </div>
                 </section>

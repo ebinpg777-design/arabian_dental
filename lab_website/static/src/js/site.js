@@ -1058,7 +1058,164 @@ export class LabProgrammes extends Interaction {
     }
 }
 
+/*
+ * Who to ring. The rows are links and stand without this; here they are searched,
+ * shown a group at a time, tied to the picture of the towns, and copied. The line at
+ * the top says whether the office is open at this moment, by the clock in Kerala.
+ */
+export class LabConnect extends Interaction {
+    static selector = ".o_lab_connect";
+
+    start() {
+        this.rows = [...this.el.querySelectorAll(".o_lab_num")];
+        this.groups = [...this.el.querySelectorAll(".o_lab_finder_group")];
+        this.chips = [...this.el.querySelectorAll(".o_lab_finder_chips button")];
+        this.pins = [...this.el.querySelectorAll(".o_lab_pin, .o_lab_finder_map line")];
+        this.input = this.el.querySelector(".o_lab_finder_find input");
+        this.none = this.el.querySelector(".o_lab_finder_none");
+        this.pick = this.el.querySelector(".o_lab_finder_pick");
+        this.hint = this.pick.innerHTML;
+        this.group = "";
+
+        this.addListener(this.input, "input", () => this.filter());
+        for (const chip of this.chips) {
+            this.addListener(chip, "click", () => {
+                this.group = chip.dataset.group;
+                this.filter();
+            });
+        }
+        for (const row of this.rows) {
+            this.addListener(row, "pointerenter", () => this.light(row.dataset.key));
+            this.addListener(row, "focusin", () => this.light(row.dataset.key));
+        }
+        const map = this.el.querySelector(".o_lab_finder_map");
+        // the towns near the lab lie close together: a tap goes to the nearest one,
+        // however thick the finger
+        const nearest = (ev) => {
+            let best = null;
+            let far = 60;
+            for (const pin of map.querySelectorAll(".o_lab_pin:not(.is-off)")) {
+                const box = pin.querySelector("i").getBoundingClientRect();
+                const d = Math.hypot(ev.clientX - box.left - box.width / 2, ev.clientY - box.top - box.height / 2);
+                if (d < far) {
+                    far = d;
+                    best = pin;
+                }
+            }
+            return best;
+        };
+        this.addListener(map, "pointermove", (ev) => {
+            const pin = ev.pointerType === "mouse" && nearest(ev);
+            if (pin) {
+                this.light(pin.dataset.key);
+            }
+        });
+        this.addListener(map, "click", (ev) => {
+            const pin = nearest(ev);
+            if (pin) {
+                this.light(pin.dataset.key);
+            }
+        });
+        for (const button of this.el.querySelectorAll(".o_lab_num_c")) {
+            this.addListener(button, "click", () => this.copy(button));
+        }
+        this.sayOpen();
+        const clock = setInterval(() => this.sayOpen(), 60000);
+        this.registerCleanup(() => {
+            clearInterval(clock);
+            this.input.value = "";
+            this.group = "";
+            this.filter();
+            this.light("");
+        });
+    }
+
+    filter() {
+        const words = this.input.value.trim().toLowerCase().split(/\s+/).filter(Boolean);
+        const shown = new Set();
+        for (const group of this.groups) {
+            const here = !this.group || group.dataset.group === this.group;
+            let any = false;
+            for (const row of group.querySelectorAll(".o_lab_num")) {
+                const on = here && words.every((w) => row.dataset.words.includes(w));
+                row.hidden = !on;
+                any = any || on;
+                if (on) {
+                    shown.add(row.dataset.key);
+                }
+            }
+            group.hidden = !any;
+        }
+        this.none.hidden = shown.size > 0;
+        for (const chip of this.chips) {
+            const on = chip.dataset.group === this.group;
+            chip.classList.toggle("is-on", on);
+            chip.setAttribute("aria-pressed", on ? "true" : "false");
+        }
+        this.pins.forEach((pin) => pin.classList.toggle("is-off", !shown.has(pin.dataset.key)));
+        this.light(shown.size === 1 ? [...shown][0] : "");
+    }
+
+    /* One town (or department) picked out: its row, its pin, and its number written
+       large under the picture, where a thumb can ring it. */
+    light(key) {
+        if (key === this.lit) {
+            return;
+        }
+        this.lit = key;
+        this.rows.forEach((row) => row.classList.toggle("is-lit", row.dataset.key === key));
+        this.pins.forEach((pin) => pin.classList.toggle("is-lit", pin.dataset.key === key));
+        const row = key && this.rows.find((r) => r.dataset.key === key);
+        if (!row) {
+            this.pick.innerHTML = this.hint;
+            return;
+        }
+        const link = document.createElement("a");
+        link.href = row.querySelector("a").getAttribute("href");
+        const name = document.createElement("strong");
+        name.textContent = row.querySelector("strong").textContent;
+        const number = document.createElement("span");
+        number.textContent = row.querySelector(".o_lab_num_n").textContent;
+        const icon = document.createElement("i");
+        icon.className = "fa fa-phone";
+        icon.setAttribute("aria-hidden", "true");
+        link.append(name, number, icon);
+        this.pick.replaceChildren(link);
+    }
+
+    async copy(button) {
+        const icon = button.querySelector("i");
+        try {
+            await this.waitFor(navigator.clipboard.writeText(button.dataset.copy));
+        } catch {
+            return; // the browser keeps its clipboard to itself: the number is there to read
+        }
+        icon.className = "fa fa-check";
+        button.classList.add("is-done");
+        this.waitForTimeout(() => {
+            icon.className = "fa fa-clone";
+            button.classList.remove("is-done");
+        }, 1600);
+    }
+
+    sayOpen() {
+        const label = this.el.querySelector(".o_lab_open");
+        // Kerala keeps one time all year, five and a half hours ahead
+        const there = new Date(Date.now() + 330 * 60000);
+        const day = there.getUTCDay();
+        const hour = there.getUTCHours();
+        const open = day !== 0 && hour >= 9 && hour < 18;
+        label.classList.toggle("is-open", open);
+        label.classList.toggle("is-shut", !open);
+        const opens = (day === 6 && hour >= 18) || day === 0 ? "Monday" : hour >= 18 ? "tomorrow" : "today";
+        label.querySelector("span").textContent = open
+            ? "Open now, until 6 PM"
+            : `Closed now, opens ${opens} at 9 AM`;
+    }
+}
+
 const category = registry.category("public.interactions");
+category.add("lab_website.connect", LabConnect);
 category.add("lab_website.page", LabPage);
 category.add("lab_website.reveal", LabReveal);
 category.add("lab_website.counter", LabCounter);

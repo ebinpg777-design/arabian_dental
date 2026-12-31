@@ -11,7 +11,7 @@ from odoo.tools import file_open
 from odoo.tools.binary import BinaryBytes
 
 from ..controllers.main import _sitemap_services
-from ..hooks import _set_favicon, _tidy_stock_pages, post_init_hook
+from ..hooks import _drop_doctor_login, _set_favicon, _tidy_stock_pages, post_init_hook
 from ..models.website import (FAQ, LAB, REELS, SEO, SERVICES, STOCK_DESCRIPTIONS, STORY, WORK,
                               _design, _designs, _readable, _round_down)
 
@@ -327,7 +327,7 @@ class TestPublicPages(HttpCase):
         answer = self.url_open('/no-such-page-here')
         self.assertEqual(answer.status_code, 404)
         self.assertIn('o_lab_notfound', answer.text)
-        for url in ('/services', '/send-a-case', '/contactus', '/my/cases'):
+        for url in ('/services', '/send-a-case', '/contactus'):
             self.assertIn('href="%s"' % url, answer.text)
         self.assertIn('class="o_lab_fab"', answer.text, 'WhatsApp is still one tap away')
 
@@ -505,6 +505,40 @@ class TestServices(TransactionCase):
                 self.assertTrue(fh.read(16), w['img'])
         for step in content['technology']:
             self.assertTrue(step['img'], 'every scan-to-seat step has its photograph: %s' % step['title'])
+
+
+@tagged('post_install', '-at_install')
+class TestDirectory(HttpCase):
+
+    def test_the_contact_page_has_every_number_of_the_directory(self):
+        book = self.env['website'].lab_directory()
+        self.assertEqual((len(book['departments']), len(book['areas'])), (6, 14))
+        html = self.url_open('/contactus').text
+        for row in book['departments'] + book['areas']:
+            self.assertIn('tel:' + row['tel'], html, row['name'])
+            self.assertRegex(row['tel'], r'^\+918592949\d{3}$')
+        for _shown, number in LAB['helpdesk']:
+            self.assertIn('https://wa.me/' + number, html)
+        for mail in LAB['emails']:
+            self.assertIn('mailto:' + mail, html)
+        for spot in book['areas'] + [book['lab']]:
+            self.assertTrue(0 < spot['x'] < 100 and 0 < spot['y'] < 100)
+
+    def test_the_numbers_can_be_kept_in_a_phone(self):
+        answer = self.url_open('/arabian-dental-lab.vcf')
+        self.assertEqual(answer.status_code, 200)
+        self.assertIn('text/vcard', answer.headers['Content-Type'])
+        self.assertEqual(answer.text.count('BEGIN:VCARD'), 21, 'the lab, 6 departments, 14 areas')
+        self.assertEqual(answer.text.count('END:VCARD'), 21)
+
+    def test_no_page_offers_the_doctor_login(self):
+        """Taken off the site by the client (2026-12-31); the login itself still works."""
+        _drop_doctor_login(self.env)
+        for url in ('/', '/services', '/services/crown-and-bridge', '/contactus', '/faq', '/send-a-case', '/no-such-page'):
+            html = self.url_open(url).text
+            self.assertNotIn('/my/cases', html, url)
+            self.assertNotIn('doctor login', html.lower(), url)
+        self.assertEqual(self.url_open('/web/login').status_code, 200)
 
 
 class TestHook(TransactionCase):

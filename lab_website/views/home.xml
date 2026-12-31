@@ -141,7 +141,7 @@
                                     <h3 t-out="step[0]"/>
                                     <p t-out="step[1]"/>
                                 </div>
-                                <a href="/my/cases" class="btn o_lab_btn"><i class="fa fa-line-chart me-2"/>See your cases live</a>
+                                <a href="/contactus#numbers" class="btn o_lab_btn"><i class="fa fa-phone me-2"/>Ask about a case</a>
                             </div>
                         </div>
                     </div>
@@ -304,7 +304,7 @@
                                 <t t-call="lab_website.contact_rows"/>
                                 <div class="o_lab_cta">
                                     <a href="/contactus" class="btn o_lab_btn">Write to us</a>
-                                    <a href="/my/cases" class="btn o_lab_btn_outline"><i class="fa fa-sign-in me-2"/>Doctor login</a>
+                                    <a href="/contactus#numbers" class="btn o_lab_btn_outline"><i class="fa fa-address-book-o me-2"/>Number for your area</a>
                                 </div>
                             </div>
                             <div class="col-lg-7 o_lab_reveal">

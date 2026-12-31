@@ -56,9 +56,9 @@
                     <a t-att-href="lab['maps']" target="_blank" rel="noopener" class="o_lab_inline_link"><i class="fa fa-external-link me-1"/>Open in Maps</a>
                 </span>
             </li>
-            <li><i class="fa fa-phone"/><span><a t-attf-href="tel:#{lab['phones'][0][1]}" t-out="lab['phones'][0][0]"/></span></li>
+            <li t-foreach="lab['phones']" t-as="p"><i class="fa fa-phone"/><span><a t-attf-href="tel:#{p[1]}" t-out="p[0]"/></span></li>
             <li><i class="fa fa-whatsapp"/><span><a t-attf-href="https://wa.me/#{lab['whatsapp']}" target="_blank" rel="noopener">Message us on WhatsApp</a></span></li>
-            <li><i class="fa fa-envelope-o"/><span><a t-attf-href="mailto:#{lab['email']}" t-out="lab['email']"/></span></li>
+            <li t-foreach="lab['emails']" t-as="mail"><i class="fa fa-envelope-o"/><span><a t-attf-href="mailto:#{mail}" t-out="mail"/></span></li>
             <li><i class="fa fa-clock-o"/><span><t t-out="lab['hours']"/><br/><t t-out="lab['closed']"/></span></li>
             <li><i class="fa fa-instagram"/><span><a t-att-href="lab['instagram']" target="_blank" rel="noopener" t-out="lab['instagram_handle']"/></span></li>
         </ul>
