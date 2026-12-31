@@ -2,6 +2,7 @@
 
 import { Component, onWillStart, proxy, usePlugin, useProps } from "@odoo/owl";
 import { _t } from "@web/core/l10n/translation";
+import { downloadFile } from "@web/core/network/download";
 import { registry } from "@web/core/registry";
 import { useService } from "@web/core/utils/hooks";
 import { ActionPlugin } from "@web/webclient/actions/action_plugin";
@@ -49,6 +50,8 @@ export class LabFinishedWorks extends Component {
             // the long cards, opened whole
             allCategs: false,
             allPeople: false,
+            // the file being made, "pdf" or "xlsx": one at a time
+            exporting: false,
         });
         this.seq = 0;
         onWillStart(() => this.load());
@@ -337,6 +340,33 @@ export class LabFinishedWorks extends Component {
     /** The list, for grouping and exporting: the office's way in. */
     openList() {
         this.action.doAction("lab_workcenter_scan.action_finished_work");
+    }
+
+    /**
+     * What is on the screen, as a file: the same person, period and category,
+     * and the words typed over the list. The server reads it again with the
+     * reader's own rights and sends the file back whole; a failure is said by
+     * the usual error window, and the buttons come back either way.
+     * (client, 2026-12-31: "needs to export report to PDF and excel")
+     */
+    async exportAs(format) {
+        if (this.state.exporting) {
+            return;
+        }
+        this.state.exporting = format;
+        try {
+            const file = await this.orm.call("lab.finished.work", "board_export", [format], {
+                day: this.state.day,
+                span: this.state.span,
+                who: this.state.who,
+                categ_id: this.state.categ,
+                query: this.state.query,
+            });
+            const bytes = Uint8Array.from(atob(file.data), (c) => c.charCodeAt(0));
+            downloadFile(new Blob([bytes], { type: file.mimetype }), file.name, file.mimetype);
+        } finally {
+            this.state.exporting = false;
+        }
     }
 }
 

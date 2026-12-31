@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 {
     'name': 'Lab Work Centre Scanning',
-    'version': '20.0.4.8.0',
+    'version': '20.0.4.9.0',
     'summary': 'Move a work order to another work centre by scanning the station QR code',
     'description': """
 Work Centre Scanning
@@ -35,6 +35,7 @@ typing on a shared terminal.
         'report/job_label_report.xml',
         'report/production_report.xml',
         'report/floor_reports.xml',
+        'report/finished_works_report.xml',
         'views/mrp_workcenter_views.xml',
         'views/work_target_views.xml',
         'views/mrp_workorder_views.xml',

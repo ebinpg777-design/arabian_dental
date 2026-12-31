@@ -26,10 +26,26 @@
                     <!-- the day being read, where a greeting would have been -->
                     <span class="o_fw_date" t-out="d.label"/>
                 </div>
-                <button class="o_fw_list_b" t-on-click="() => this.openList()"
-                        title="The same works as a list, to group and export">
-                    <i class="fa fa-list-ul" aria-hidden="true"/><span>List</span>
-                </button>
+                <div class="o_fw_tools">
+                    <button class="o_fw_list_b" t-on-click="() => this.openList()"
+                            title="The same works as a list, to group and export">
+                        <i class="fa fa-list-ul" aria-hidden="true"/><span>List</span>
+                    </button>
+                    <!-- what is on the screen, as a file: the person, the period, the
+                         category picked and the words typed over the list -->
+                    <button class="o_fw_list_b o_fw_exp_pdf" t-att-disabled="this.state.exporting"
+                            t-on-click="() => this.exportAs('pdf')" aria-label="PDF"
+                            title="This report as a PDF, to print or send">
+                        <i t-if="this.state.exporting === 'pdf'" class="fa fa-circle-o-notch fa-spin" aria-hidden="true"/>
+                        <i t-else="" class="fa fa-file-pdf-o" aria-hidden="true"/><span>PDF</span>
+                    </button>
+                    <button class="o_fw_list_b o_fw_exp_xlsx" t-att-disabled="this.state.exporting"
+                            t-on-click="() => this.exportAs('xlsx')" aria-label="Excel"
+                            title="This report as an Excel sheet: the figures, every work and every step">
+                        <i t-if="this.state.exporting === 'xlsx'" class="fa fa-circle-o-notch fa-spin" aria-hidden="true"/>
+                        <i t-else="" class="fa fa-file-excel-o" aria-hidden="true"/><span>Excel</span>
+                    </button>
+                </div>
             </div>
 
             <div class="o_fw_period">

@@ -557,3 +557,206 @@ class TestFinishedWork(TransactionCase):
         self.assertEqual(menu.action.tag, 'lab_finished_works')
         self.assertTrue(self.env.ref('lab_workcenter_scan.action_finished_work'),
                         "the screen's own List button opens it")
+
+    # ------------------------------------------------------------------
+    # THE SCREEN AS A FILE. (client, 2026-12-31: "needs to export report to PDF
+    # and excel")
+    # ------------------------------------------------------------------
+    def _report(self, user, **asked):
+        return self.Work.with_user(user)._export_data(**asked)
+
+    def _sheets(self, user, **asked):
+        """The Excel file, opened again -> (the file, {sheet: rows of cell values})."""
+        import base64
+        import io
+        from openpyxl import load_workbook
+        file = self.Work.with_user(user).board_export('xlsx', **asked)
+        book = load_workbook(io.BytesIO(base64.b64decode(file['data'])), data_only=True)
+        return file, {sheet.title: [list(row) for row in sheet.iter_rows(values_only=True)]
+                      for sheet in book}
+
+    def _a_day_of_two_jobs(self):
+        """Asha: two steps of a crown of 3 and one of a Hawley of 2. Ben: the crown's third step."""
+        today = self._today()
+        self.ceramic.head_user_ids = [(6, 0, self.asha.ids)]
+        first = self._step(self.crown, self.ceramic, qty=3.0, bench_user_id=self.asha.id,
+                           handed_over_at=self._at(today, hour=4))
+        self._next_step(first, bench=self.ortho, bench_user_id=self.asha.id,
+                        handed_over_at=self._at(today, hour=5))
+        self._step(self.hawley, self.ceramic, qty=2.0, bench_user_id=self.asha.id,
+                   handed_over_at=self._at(today, hour=7))
+        self._next_step(first, bench_user_id=self.ben.id, handed_over_at=self._at(today, hour=8))
+        return today
+
+    @freeze_time(NOW)
+    def test_a_file_says_what_the_screen_says(self):
+        self._a_day_of_two_jobs()
+        screen = self._board(self.asha, who='me')
+        report = self._report(self.asha, who='me')
+        self.assertEqual(report['kpi'], {key: screen['kpi'][key] for key in ('works', 'units', 'steps')})
+        self.assertEqual((report['kpi']['works'], report['kpi']['units'], report['kpi']['steps']), (2, 5, 3))
+        self.assertEqual(report['whose'], 'Fin Asha')
+        self.assertEqual(report['period'], 'Thu 10 Dec 2026')
+        self.assertEqual(report['file'], 'Finished works - Fin Asha - Thu 10 Dec 2026')
+        self.assertFalse(report['people'], "one person's file ranks nobody")
+        self.assertFalse(report['days'], "a day has no days under it")
+        # every step, oldest first - the screen lists them newest first
+        self.assertEqual(len(report['steps']), screen['row_total'])
+        self.assertEqual([row['id'] for row in report['steps']], [row['id'] for row in reversed(screen['rows'])])
+        # the works: each job once, with its units once and the steps it was given
+        self.assertEqual([(w['product'], w['units'], w['steps'], w['benches'], w['first'], w['last'])
+                          for w in report['works']],
+                         [('Fin Crown', 3, 2, ['Fin Ceramic', 'Fin Ortho'], '09:30', '10:30'),
+                          ('Fin Hawley', 2, 1, ['Fin Ceramic'], '12:30', '12:30')])
+        self.assertEqual(report['listed'], report['kpi'], "the list adds up to the number over it")
+        self.assertEqual([(g['label'], g['units'], g['works']) for g in report['groups']],
+                         [('Thu 10 Dec', 5, 2)])
+        self.assertEqual({c['name']: c['units'] for c in report['categories']},
+                         {c['name']: c['units'] for c in screen['categories']})
+
+    @freeze_time(NOW)
+    def test_a_file_of_several_people_has_a_job_once_and_says_who_did_what(self):
+        self._a_day_of_two_jobs()
+        screen = self._board(self.asha, who='all')
+        report = self._report(self.asha, who='all')
+        self.assertEqual(report['whose'], 'My bench')
+        self.assertTrue(report['everyone'])
+        self.assertEqual((report['kpi']['works'], report['kpi']['units'], report['kpi']['steps']), (2, 5, 4))
+        self.assertEqual(report['kpi'], {key: screen['kpi'][key] for key in ('works', 'units', 'steps')})
+        # a day is read down by the time beside each work: its last step's
+        self.assertEqual([(w['product'], w['last']) for w in report['works']],
+                         [('Fin Hawley', '12:30'), ('Fin Crown', '13:30')])
+        crown = report['works'][1]
+        self.assertEqual((crown['units'], crown['steps'], crown['people']), (3, 3, ['Fin Asha', 'Fin Ben']))
+        self.assertEqual(crown['trail'], [('Fin Ceramic', 'Fin Asha'), ('Fin Ortho', 'Fin Asha'),
+                                          ('Fin Ceramic', 'Fin Ben')])
+        self.assertEqual(report['listed'], report['kpi'])
+        # the people with work, most units first - nobody with nothing to their name
+        self.assertEqual([(p['name'], p['works'], p['units'], p['steps']) for p in report['people']],
+                         [('Fin Asha', 2, 5, 3), ('Fin Ben', 1, 3, 1)])
+
+    @freeze_time(NOW)
+    def test_a_week_or_month_file_has_its_days(self):
+        today = self._a_day_of_two_jobs()
+        self._step(self.crown, self.ceramic, qty=9.0, bench_user_id=self.asha.id,
+                   handed_over_at=self._at(today - timedelta(days=1)))
+        week = self._report(self.asha, who='me', span='week')
+        self.assertEqual([(d['label'], d['units'], d['works']) for d in week['days']],
+                         [('Wed 09 Dec', 9, 1), ('Thu 10 Dec', 5, 2)])
+        self.assertEqual((week['stats']['days'], week['stats']['avg_units']), (2, 7.0))
+        self.assertEqual(week['stats']['best']['label'], 'Wed 09 Dec')
+        self.assertEqual(week['period'], '07 Dec 2026 - 13 Dec 2026')
+        self.assertEqual([g['label'] for g in week['groups']], ['Wed 09 Dec', 'Thu 10 Dec'], "oldest day first")
+        month = self._report(self.asha, who='me', span='month')
+        self.assertEqual(month['period'], 'December 2026')
+        self.assertEqual(month['kpi']['units'], 14)
+        self.assertEqual(month['file'], 'Finished works - Fin Asha - December 2026')
+
+    @freeze_time(NOW)
+    def test_a_file_keeps_the_category_and_the_words_typed(self):
+        self._a_day_of_two_jobs()
+        only = self._report(self.asha, who='me', categ_id=self.wire.id)
+        self.assertEqual(only['category'], 'Fin Ortho Wire')
+        self.assertEqual([w['product'] for w in only['works']], ['Fin Hawley'])
+        self.assertEqual(only['listed'], {'units': 2, 'works': 1, 'steps': 1})
+        self.assertEqual(only['kpi']['units'], 5, "the number over the list is still the day's")
+        typed = self._report(self.asha, who='me', query='  CROWN ')
+        self.assertEqual(typed['query'], 'CROWN')
+        self.assertEqual([w['product'] for w in typed['works']], ['Fin Crown'])
+        self.assertEqual(len(typed['steps']), 2)
+        self.assertFalse(self._report(self.asha, who='me', query='nobody of that name')['works'])
+
+    @freeze_time(NOW)
+    def test_a_bench_users_file_holds_what_their_screen_holds(self):
+        today = self._a_day_of_two_jobs()
+        self._step(self.hawley, self.ortho, qty=7.0, bench_user_id=self.dev.id,
+                   handed_over_at=self._at(today))
+        # Ben is at the ceramic bench only: Asha's step at the ortho bench under her own
+        # name is not his to read, and nothing of Dev's is.
+        mine = self._report(self.ben, who='all')
+        self.assertNotIn('Fin Dev', [p['name'] for p in mine['people']])
+        self.assertEqual({row['bench'] for row in mine['steps']}, {'Fin Ceramic'})
+        other = self._report(self.ben, who=self.dev.id)
+        self.assertEqual(other['whose'], 'Fin Dev')
+        self.assertFalse(other['works'])
+        self.assertEqual(other['kpi']['units'], 0)
+        self.assertEqual(self._report(self.dev)['kpi']['units'], 7)
+
+    @freeze_time(NOW)
+    def test_the_sheet_adds_up_to_the_figure(self):
+        self._a_day_of_two_jobs()
+        file, sheets = self._sheets(self.asha, who='all')
+        self.assertEqual(file['name'], 'Finished works - My bench - Thu 10 Dec 2026.xlsx')
+        self.assertEqual(list(sheets), ['Summary', 'Works', 'Steps'])
+        summary = {row[0]: row[1] for row in sheets['Summary'] if row[0]}
+        self.assertEqual((summary['Units'], summary['Works finished'], summary['Steps']), (5, 2, 4))
+        self.assertEqual((summary['Fin Asha'], summary['Fin Ben']), (5, 3))
+        works = sheets['Works']
+        head = works[3]
+        units, people = head.index('Units'), head.index('Technicians')
+        rows = works[4:-1]
+        self.assertEqual([(row[head.index('Product')], row[units], row[people]) for row in rows],
+                         [('Fin Hawley', 2, 'Fin Asha'), ('Fin Crown', 3, 'Fin Asha, Fin Ben')])
+        self.assertEqual(works[-1][units], 5, "the total under the units is the figure on the summary")
+        self.assertEqual(works[-1][0], 'Total (2 rows)')
+        steps = sheets['Steps']
+        self.assertEqual(len(steps[4:]), 4, "every step, under every name on it")
+        self.assertEqual(steps[3][:5], ['Day', 'Time', 'Technician', 'As', 'Work centre'])
+        # one person's sheet has no column of people
+        _file, own = self._sheets(self.asha, who='me')
+        self.assertNotIn('Technicians', own['Works'][3])
+
+    @freeze_time(NOW)
+    def test_the_pdf_is_of_what_was_read_here(self):
+        import base64
+        self._a_day_of_two_jobs()
+        # under the test runner a report is rendered as its HTML: what the PDF is made of
+        file = self.Work.with_user(self.asha).board_export('pdf', who='me')
+        self.assertEqual(file['name'], 'Finished works - Fin Asha - Thu 10 Dec 2026.pdf')
+        page = base64.b64decode(file['data']).decode()
+        for said in ('Finished works', 'Fin Asha', 'Thu 10 Dec 2026', 'Fin Crown', 'Fin Hawley',
+                     'Fin Ceramic, Fin Ortho', 'By work centre'):
+            self.assertIn(said, page)
+        self.assertNotIn('By technician', page, "one person's page ranks nobody")
+        everyone = base64.b64decode(
+            self.Work.with_user(self.asha).board_export('pdf', who='all')['data']).decode()
+        self.assertIn('By technician', everyone)
+
+        # the small tables hold their rows, not only their headings
+        def figures(page):
+            """{what a table's rows are: its rows} - the people are in two tables side by side."""
+            from lxml import html
+            found = {}
+            for table in html.fromstring(page).xpath("//table[contains(@class, 'o_fwp_t')]"):
+                found.setdefault(table.xpath('./thead/tr/th')[-4].text_content().strip(), []).extend(
+                    [cell.text_content().strip() for cell in row.xpath('./td')][-4:]
+                    for row in table.xpath('./tbody/tr'))
+            return found
+
+        def said(rows):
+            return [[row['name'], str(row['units']), str(row['works']), str(row['steps'])]
+                    for row in rows]
+
+        mine = self._report(self.asha, who='me')
+        self.assertEqual(figures(page), {
+            'Product category': said(mine['categories']),
+            'Work centre': said(mine['benches']),
+        })
+        self.assertEqual(len(mine['benches']), 2)
+        ranked = figures(everyone)['Technician']
+        self.assertEqual(sorted(ranked), sorted(said(self._report(self.asha, who='all')['people'])))
+        self.assertIn('Fin Ben', [row[0] for row in ranked])
+        # Asked for by its address, the report reads what the address names with the
+        # reader's own rights - a table sent along with the request is not printed.
+        Report = self.env['ir.actions.report'].with_user(self.ben)
+        sent = Report._render_qweb_html(
+            'lab_workcenter_scan.action_report_finished_works', [],
+            data={'who': str(self.dev.id), 'report': {'whose': 'SOMEBODY ELSE'}})[0].decode()
+        self.assertNotIn('SOMEBODY ELSE', sent)
+        self.assertIn('Fin Dev', sent)
+        self.assertIn('Nothing was finished in this period', sent)
+
+    def test_a_file_is_a_pdf_or_a_sheet(self):
+        from odoo.exceptions import UserError
+        with self.assertRaises(UserError):
+            self.Work.with_user(self.asha).board_export('csv')

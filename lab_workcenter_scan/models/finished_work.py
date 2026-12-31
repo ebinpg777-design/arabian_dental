@@ -203,7 +203,11 @@ class LabFinishedWork(models.Model):
     # the list would show them and no more.
     # ------------------------------------------------------------------
     @api.model
-    def board(self, day=None, span='day', who=None, categ_id=None):
+    def _board_scope(self, day=None, span='day', who=None, categ_id=None):
+        """What is being read - the period, whose work, which category - from what
+        the browser sent. The screen and its exports both start here, so a sheet
+        or a PDF is of exactly what the screen it was asked from is showing.
+        """
         Station = self.env['lab.station']
         today = Station._lab_today()
         # What the browser sent is read, never trusted: a day that is no day
@@ -219,12 +223,11 @@ class LabFinishedWork(models.Model):
         categ_id = int(categ_id) if categ_id and str(categ_id).isdigit() else False
         start, end = self._board_span(day, span)
 
-        uid = self.env.uid
         # Whose work: "me", everybody the viewer may see ("all"), or one person.
         if who in (None, False, ''):
             # Somebody with work of their own lands on it; an office user, who
             # has none, lands on everybody's.
-            mine = self.search_count([('technician_id', '=', uid)], limit=1)
+            mine = self.search_count([('technician_id', '=', self.env.uid)], limit=1)
             who = 'me' if mine else 'all'
         person = False
         if who == 'me':
@@ -235,23 +238,43 @@ class LabFinishedWork(models.Model):
                 who, person = 'me', self.env.user
         whose = [('technician_id', '=', person.id)] if person else []
         period = [('finished_on', '>=', start), ('finished_on', '<=', end)]
-        domain = period + whose
+        return {
+            'today': today, 'day': day, 'span': span, 'start': start, 'end': end,
+            'who': who, 'person': person, 'categ_id': categ_id,
+            'whose': whose, 'domain': period + whose,
+        }
 
-        def total(dom):
-            return self._board_figures(dom).get(False) or {'works': 0, 'units': 0, 'steps': 0}
+    @api.model
+    def _board_total(self, domain):
+        return self._board_figures(domain).get(False) or {'works': 0, 'units': 0, 'steps': 0}
+
+    @api.model
+    def _board_split(self, domain, field, limit=None):
+        """The figures of `domain` under each value of a many2one, biggest first."""
+        figures = self._board_figures(domain, field)
+        figures.pop(False, None)
+        records = self.env[self._fields[field].comodel_name].sudo().browse(list(figures))
+        rows = [dict(figures[record.id], id=record.id, name=record.display_name or '')
+                for record in records.exists()]
+        rows.sort(key=lambda r: (-r['units'], -r['works'], r['name']))
+        return rows[:limit] if limit else rows
+
+    @api.model
+    def board(self, day=None, span='day', who=None, categ_id=None):
+        scope = self._board_scope(day, span, who, categ_id)
+        today, day, span = scope['today'], scope['day'], scope['span']
+        start, end = scope['start'], scope['end']
+        who, person, categ_id = scope['who'], scope['person'], scope['categ_id']
+        whose, domain = scope['whose'], scope['domain']
+        uid = self.env.uid
+        total = self._board_total
 
         kpi = total(domain)
         before, than = self._board_before(start, end, span, today, whose)
         kpi['before'] = dict(total(before + whose), label=than)
 
         def split(field, limit=None):
-            figures = self._board_figures(domain, field)
-            figures.pop(False, None)
-            records = self.env[self._fields[field].comodel_name].sudo().browse(list(figures))
-            rows = [dict(figures[record.id], id=record.id, name=record.display_name or '')
-                    for record in records.exists()]
-            rows.sort(key=lambda r: (-r['units'], -r['works'], r['name']))
-            return rows[:limit] if limit else rows
+            return self._board_split(domain, field, limit)
 
         listed = domain + ([('categ_id', '=', categ_id)] if categ_id else [])
         works = self.search(listed, limit=BOARD_ROWS, order='finished_at desc, id desc')

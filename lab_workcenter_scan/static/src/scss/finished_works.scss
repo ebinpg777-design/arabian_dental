@@ -124,7 +124,10 @@ html .o_web_client > .o_action_manager > .o_action.o_fw {
         font-weight: 500;
         .fa { color: $fw-teal; }
         &:hover { background-color: $fw-soft; }
+        &:disabled { opacity: .55; cursor: default; background-color: #fff; }
     }
+    // the list and the two files, kept together when the head wraps on a phone
+    .o_fw_tools { display: inline-flex; align-items: center; gap: 8px; margin-left: auto; }
 
     .o_fw_period {
         display: flex;
