@@ -1,0 +1,66 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="purchase_order_amend_form" model="ir.ui.view">
+        <field name="name">purchase.order.amend.form</field>
+        <field name="model">purchase.order.amend</field>
+        <field name="arch" type="xml">
+            <form string="Amend Purchase Order">
+                <field name="order_id" invisible="1"/>
+                <field name="company_id" invisible="1"/>
+                <field name="currency_id" invisible="1"/>
+                <group>
+                    <group>
+                        <field name="partner_id" string="Vendor" options="{'no_open': True}"/>
+                    </group>
+                    <group>
+                        <field name="reason" required="1" placeholder="e.g. The vendor sends another brand"/>
+                    </group>
+                </group>
+                <p class="text-muted mb-2">
+                    Choose another product in its place, change the quantity or price, add a line, or remove one
+                    with the bin. The open receipt follows. A line already received or billed keeps its product.
+                </p>
+                <field name="line_ids" nolabel="1">
+                    <list editable="bottom" decoration-warning="change == 'changed'"
+                          decoration-success="change == 'new'">
+                        <field name="company_id" column_invisible="1"/>
+                        <field name="currency_id" column_invisible="1"/>
+                        <field name="fixed" column_invisible="1"/>
+                        <field name="billed" column_invisible="1"/>
+                        <field name="old_product_id" column_invisible="1"/>
+                        <field name="old_name" column_invisible="1"/>
+                        <field name="old_qty" column_invisible="1"/>
+                        <field name="old_uom_id" column_invisible="1"/>
+                        <field name="old_price_unit" column_invisible="1"/>
+                        <field name="old_discount" column_invisible="1"/>
+                        <field name="old_tax_ids" column_invisible="1"/>
+                        <field name="order_line_id" column_invisible="1"/>
+                        <field name="product_id" required="1" readonly="fixed" force_save="1"
+                               options="{'no_create': True}"/>
+                        <field name="name" optional="hide"/>
+                        <field name="min_qty" width="140px" optional="show"/>
+                        <field name="product_qty"/>
+                        <field name="uom_id" groups="uom.group_uom" readonly="fixed" force_save="1"
+                               required="1" options="{'no_create': True}"/>
+                        <field name="uom_id" groups="!uom.group_uom" column_invisible="1"/>
+                        <field name="price_unit" readonly="billed" force_save="1"/>
+                        <field name="discount" readonly="billed" force_save="1" optional="hide"/>
+                        <field name="tax_ids" widget="many2many_tags" readonly="billed" force_save="1"
+                               options="{'no_create': True}"/>
+                        <field name="subtotal"/>
+                        <field name="change" widget="badge" decoration-warning="change == 'changed'"
+                               decoration-success="change == 'new'" decoration-muted="change == 'same'"/>
+                    </list>
+                </field>
+                <group class="oe_subtotal_footer">
+                    <field name="old_total" string="Before tax, now"/>
+                    <field name="new_total" string="Before tax, after"/>
+                </group>
+                <footer>
+                    <button name="action_apply" type="object" string="Amend the Order" class="btn-primary" data-hotkey="q"/>
+                    <button string="Discard" class="btn-secondary" special="cancel" data-hotkey="x"/>
+                </footer>
+            </form>
+        </field>
+    </record>
+</odoo>

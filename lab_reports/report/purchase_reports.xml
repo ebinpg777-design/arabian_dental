@@ -96,7 +96,8 @@
                     </tr>
                 </table>
 
-                <!-- ── the dates and references, one strip the full width ── -->
+                <!-- ── the dates and references, one strip the full width; an amended order
+                     says so, as the vendor holds an earlier copy under the same number ── -->
                 <t t-set="meta" t-value="[c for c in [
                     (title[1], o.name, False),
                     ('Quote by' if is_rfq else 'Order date', (o.date_order if is_rfq else (o.date_approve or o.date_order)), 'date'),
@@ -104,6 +105,7 @@
                     ('Your reference', o.partner_ref, False),
                     ('Buyer', o.user_id.name, False),
                     ('Source', o.origin, False),
+                    ('Amendment', not is_rfq and 'amendment_count' in o._fields and o.amendment_count and 'No. %s, %s' % (o.amendment_count, o.amended_on.strftime('%d/%m/%Y')), False),
                 ] if c[1]]"/>
                 <t t-set="meta_w" t-value="round(100.0 / len(meta), 2)"/>
                 <div class="oi-metacard">
