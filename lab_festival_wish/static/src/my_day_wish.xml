@@ -3,7 +3,7 @@
 <t t-inherit="lab_fieldwork.MyDay" t-inherit-mode="extension">
     <xpath expr="//div[hasclass('o_fw_hero')]" position="before">
         <!-- one photo on a screen: My Day has it beside the greeting -->
-        <HolidayWishes t-if="this.state.data and this.state.data.is_today" photo="!this.state.data.photo"/>
+        <FestivalWishes t-if="this.state.data and this.state.data.is_today" photo="!this.state.data.photo"/>
     </xpath>
 </t>
 </templates>

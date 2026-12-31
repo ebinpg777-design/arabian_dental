@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <templates xml:space="preserve">
 
-<t t-name="ebshel_public_holiday_wish.HolidayWishes">
+<t t-name="ebshel_festival_wish.FestivalWishes">
     <div t-foreach="this.state.wishes" t-as="w" t-key="w.id" class="o_hw_card" t-att-class="{ o_hw_quiet: w.quiet }">
         <div t-if="!w.quiet" class="o_hw_confetti" aria-hidden="true"><i t-foreach="this.pieces" t-as="p" t-key="p"/></div>
         <span t-if="this.props.photo" class="o_hw_photo">
@@ -10,7 +10,7 @@
         </span>
         <div class="o_hw_words">
             <div class="o_hw_day">Dear <t t-out="w.to"/>,</div>
-            <div class="o_hw_headline" t-out="w.headline"/>
+            <div class="o_hw_headline" t-attf-class="o_hw_hand_{{ w.quiet ? 4 : this.hand }}" t-out="w.headline"/>
             <div t-if="w.message" class="o_hw_wish" t-out="w.message"/>
             <div class="o_hw_sender" t-out="w.sender"/>
         </div>
@@ -19,7 +19,7 @@
 
 <t t-inherit="ebshel_backend_theme.HomeMenu" t-inherit-mode="extension">
     <xpath expr="//div[hasclass('o_home_greeting')]" position="after">
-        <div class="o_hw_home"><HolidayWishes/></div>
+        <div class="o_hw_home"><FestivalWishes/></div>
     </xpath>
 </t>
 

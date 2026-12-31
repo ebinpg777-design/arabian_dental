@@ -1,0 +1,42 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="festival_wish_view_list" model="ir.ui.view">
+        <field name="name">ebshel.festival.wish.list</field>
+        <field name="model">ebshel.festival.wish</field>
+        <field name="arch" type="xml">
+            <list editable="top" decoration-muted="not yearly and (date_end or date) &lt; current_date">
+                <field name="date"/>
+                <field name="date_end" optional="hide"/>
+                <field name="name" placeholder="e.g. Founders Day"/>
+                <field name="wish" placeholder="e.g. Happy Founders Day! Thank you for being part of our story."/>
+                <field name="yearly" widget="boolean_toggle"/>
+                <field name="quiet" widget="boolean_toggle"/>
+                <field name="company_id" groups="base.group_multi_company" placeholder="Every company" optional="hide"/>
+                <field name="active" widget="boolean_toggle" string="Show"/>
+            </list>
+        </field>
+    </record>
+    <record id="festival_wish_view_search" model="ir.ui.view">
+        <field name="name">ebshel.festival.wish.search</field>
+        <field name="model">ebshel.festival.wish</field>
+        <field name="arch" type="xml">
+            <search>
+                <field name="name" filter_domain="['|', ('name', 'ilike', self), ('wish', 'ilike', self)]"/>
+                <filter name="new_date" string="Needs a new date" domain="[('yearly', '=', False), ('date', '&lt;', 'today')]"/>
+                <filter name="yearly" string="Every Year" domain="[('yearly', '=', True)]"/>
+            </search>
+        </field>
+    </record>
+    <record id="festival_wish_action" model="ir.actions.act_window">
+        <field name="name">Festival Wishes</field>
+        <field name="res_model">ebshel.festival.wish</field>
+        <field name="view_mode">list</field>
+        <field name="context">{'active_test': False}</field>
+        <field name="help" type="html">
+            <p class="o_view_nocontent_smiling_face">Celebrate a day together</p>
+            <p>On its date everyone sees the wish on the home screen. It is not a day off.</p>
+        </field>
+    </record>
+    <menuitem id="festival_wish_menu" name="Festival Wishes" parent="hr.menu_hr_root"
+              action="festival_wish_action" groups="hr.group_hr_user" sequence="90"/>
+</odoo>

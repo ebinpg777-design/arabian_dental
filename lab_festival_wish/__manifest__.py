@@ -1,12 +1,12 @@
 # -*- coding: utf-8 -*-
 {
-    'name': 'Lab Holiday Wish',
+    'name': 'Lab Festival Wish',
     'version': '20.0.1.0.0',
-    'summary': "The wish of today's public holiday on My Day",
+    'summary': "The wish of today's festival on My Day",
     'description': """
-Lab Holiday Wish
-================
-The wish written on a public holiday, above the executive's My Day.
+Lab Festival Wish
+=================
+The festival wish of the day, above the executive's My Day.
 
 A module of its own, not a dependency of Lab Field Work: that would load the backend
 theme before Lab Field Work, and the theme then replaces the part of the top bar the
@@ -16,11 +16,11 @@ phone's Home button hangs on.
     'author': 'Ebin P G',
     'maintainer': 'Ebin P G',
     'license': 'OPL-1',
-    'depends': ['lab_fieldwork', 'ebshel_public_holiday_wish'],
+    'depends': ['lab_fieldwork', 'ebshel_festival_wish'],
     'assets': {
         'web.assets_backend': [
-            'lab_holiday_wish/static/src/my_day_wish.js',
-            'lab_holiday_wish/static/src/my_day_wish.xml',
+            'lab_festival_wish/static/src/my_day_wish.js',
+            'lab_festival_wish/static/src/my_day_wish.xml',
         ],
     },
     'installable': True,

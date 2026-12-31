@@ -1,0 +1,131 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- noupdate: dates and words belong to the company once they are there. The days that
+     follow the moon carry their expected 2027 date. -->
+<odoo noupdate="1">
+    <record id="festival_new_years_eve" model="ebshel.festival.wish">
+        <field name="name">New Year's Eve</field>
+        <field name="date">2026-12-31</field>
+        <field name="yearly" eval="True"/>
+        <field name="wish">Goodbye {year}! Thank you for every smile you helped create this year. An even better one starts tonight.</field>
+    </record>
+    <record id="festival_new_year" model="ebshel.festival.wish">
+        <field name="name">New Year's Day</field>
+        <field name="date">2027-01-01</field>
+        <field name="yearly" eval="True"/>
+        <field name="wish">Happy New Year {year}! New year, new smiles, new milestones. Let's make it our brightest one yet.</field>
+    </record>
+    <record id="festival_pongal" model="ebshel.festival.wish">
+        <field name="name">Pongal</field>
+        <field name="date">2027-01-15</field>
+        <field name="wish">Happy Pongal! May joy and plenty overflow in your home.</field>
+    </record>
+    <record id="festival_republic_day" model="ebshel.festival.wish">
+        <field name="name">Republic Day</field>
+        <field name="date">2027-01-26</field>
+        <field name="yearly" eval="True"/>
+        <field name="wish">Happy Republic Day! One nation, one team, countless smiles. Jai Hind.</field>
+    </record>
+    <record id="festival_shivaratri" model="ebshel.festival.wish">
+        <field name="name">Maha Shivaratri</field>
+        <field name="date">2027-03-06</field>
+        <field name="wish">Blessed Maha Shivaratri! May Lord Shiva bless you with strength and peace.</field>
+    </record>
+    <record id="festival_womens_day" model="ebshel.festival.wish">
+        <field name="name">Women's Day</field>
+        <field name="date">2027-03-08</field>
+        <field name="yearly" eval="True"/>
+        <field name="wish">Happy Women's Day! To the women who lead, craft, care and shine: today we celebrate you.</field>
+    </record>
+    <record id="festival_eid_fitr" model="ebshel.festival.wish">
+        <field name="name">Eid al-Fitr</field>
+        <field name="date">2027-03-10</field>
+        <field name="wish">Eid Mubarak! May your day be sweet, your table full and your heart at peace.</field>
+    </record>
+    <record id="festival_holi" model="ebshel.festival.wish">
+        <field name="name">Holi</field>
+        <field name="date">2027-03-23</field>
+        <field name="wish">Happy Holi! Splash in the colours, share the sweets and laugh out loud today.</field>
+    </record>
+    <record id="festival_good_friday" model="ebshel.festival.wish">
+        <field name="name">Good Friday</field>
+        <field name="date">2027-03-26</field>
+        <field name="quiet" eval="True"/>
+        <field name="wish">A blessed Good Friday. Wishing you and your family peace, hope and quiet strength.</field>
+    </record>
+    <record id="festival_easter" model="ebshel.festival.wish">
+        <field name="name">Easter</field>
+        <field name="date">2027-03-28</field>
+        <field name="wish">Happy Easter! New hope, new joy and a fresh start for you and your family.</field>
+    </record>
+    <record id="festival_vishu" model="ebshel.festival.wish">
+        <field name="name">Vishu</field>
+        <field name="date">2027-04-15</field>
+        <field name="wish">Happy Vishu! May the first sight of the year bring you a whole year of golden days.</field>
+    </record>
+    <record id="festival_may_day" model="ebshel.festival.wish">
+        <field name="name">Workers' Day</field>
+        <field name="date">2027-05-01</field>
+        <field name="yearly" eval="True"/>
+        <field name="wish">Happy Workers' Day! Your skilled hands make it all possible. Thank you for everything you do.</field>
+    </record>
+    <record id="festival_bakrid" model="ebshel.festival.wish">
+        <field name="name">Bakrid</field>
+        <field name="date">2027-05-17</field>
+        <field name="wish">Eid Mubarak! May your sacrifices be rewarded and your home be full of blessings.</field>
+    </record>
+    <record id="festival_muharram" model="ebshel.festival.wish">
+        <field name="name">Muharram</field>
+        <field name="date">2027-06-16</field>
+        <field name="quiet" eval="True"/>
+        <field name="wish">Peace be with you this Muharram. Wishing you and your family a day of calm and reflection.</field>
+    </record>
+    <record id="festival_independence_day" model="ebshel.festival.wish">
+        <field name="name">Independence Day</field>
+        <field name="date">2027-08-15</field>
+        <field name="yearly" eval="True"/>
+        <field name="wish">Happy Independence Day! Proud of our nation, proud of the people who build it every day. Jai Hind.</field>
+    </record>
+    <record id="festival_janmashtami" model="ebshel.festival.wish">
+        <field name="name">Janmashtami</field>
+        <field name="date">2027-08-25</field>
+        <field name="wish">Happy Janmashtami! May Lord Krishna fill your home with music, love and joy.</field>
+    </record>
+    <record id="festival_ganesh_chaturthi" model="ebshel.festival.wish">
+        <field name="name">Ganesh Chaturthi</field>
+        <field name="date">2027-09-04</field>
+        <field name="wish">Happy Ganesh Chaturthi! May every hurdle move aside and every beginning be a lucky one.</field>
+    </record>
+    <record id="festival_onam" model="ebshel.festival.wish">
+        <field name="name">Onam</field>
+        <field name="date">2027-09-12</field>
+        <field name="wish">Happy Onam! May your days bloom like a pookalam and your table never be short of payasam.</field>
+    </record>
+    <record id="festival_gandhi_jayanti" model="ebshel.festival.wish">
+        <field name="name">Gandhi Jayanti</field>
+        <field name="date">2027-10-02</field>
+        <field name="yearly" eval="True"/>
+        <field name="wish">Happy Gandhi Jayanti! Small acts of truth and kindness still change the world.</field>
+    </record>
+    <record id="festival_dussehra" model="ebshel.festival.wish">
+        <field name="name">Dussehra</field>
+        <field name="date">2027-10-09</field>
+        <field name="wish">Happy Dussehra! May every good effort of yours end in victory.</field>
+    </record>
+    <record id="festival_diwali" model="ebshel.festival.wish">
+        <field name="name">Diwali</field>
+        <field name="date">2027-10-29</field>
+        <field name="wish">Happy Diwali! May your home glow with light and your days sparkle with joy.</field>
+    </record>
+    <record id="festival_kerala_piravi" model="ebshel.festival.wish">
+        <field name="name">Kerala Piravi</field>
+        <field name="date">2027-11-01</field>
+        <field name="yearly" eval="True"/>
+        <field name="wish">Happy Kerala Piravi! Proud of our land, our language and our people.</field>
+    </record>
+    <record id="festival_christmas" model="ebshel.festival.wish">
+        <field name="name">Christmas</field>
+        <field name="date">2027-12-25</field>
+        <field name="yearly" eval="True"/>
+        <field name="wish">Merry Christmas! May your home be full of love, laughter and plenty of cake.</field>
+    </record>
+</odoo>
