@@ -609,8 +609,13 @@ class LabCase(models.Model):
         fresh = self.browse()
         corrected = self.browse()
         for case in self:
+            if case.state in ('submitted', 'registered'):
+                # The first tap arrived and its answer got lost on the way back to
+                # the phone, so the button was still there. What they asked for is
+                # done: the page reads the case again and shows it.
+                continue
             if case.state != 'draft':
-                raise UserError(_("%s has already been submitted.", case.patient))
+                raise UserError(_("%s is cancelled, so it cannot be submitted.", case.patient))
             case._ask_doctor_when_empty()
             case._check_ready()
             case.state = 'submitted'

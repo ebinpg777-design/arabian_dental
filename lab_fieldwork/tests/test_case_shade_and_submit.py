@@ -69,6 +69,21 @@ class TestCaseShadeAndSubmit(TransactionCase):
         self.assertEqual(visit.state, 'open')
         self.assertIn(order.name, visit.message_ids[0].body, "the visit says which order")
 
+    def test_submit_tapped_again_after_the_answer_was_lost(self):
+        case = self._case()
+        case.action_submit()
+        order = case.sudo().sale_order_id
+        lines = len(order.order_line)
+        self.assertTrue(case.action_submit(), "nothing to tell them: it went through")
+        self.assertEqual(case.state, 'registered')
+        self.assertEqual(case.sudo().sale_order_id, order)
+        self.assertEqual(len(order.order_line), lines)
+        self.assertEqual(self.env['sale.order'].search_count([('partner_id', '=', self.clinic.id)]), 1)
+        gone = self._case(patient='Cancelled Patient')
+        gone.action_cancel()
+        with self.assertRaises(UserError):
+            gone.action_submit()
+
     def test_a_slip_left_half_entered_no_longer_holds_the_others_back(self):
         """The visit that started this: one slip still being entered refuses the
         check-out, and two submitted cases sat without an order behind it."""
