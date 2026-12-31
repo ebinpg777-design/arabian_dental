@@ -70,14 +70,29 @@ class LabFinishedWork(models.Model):
         person, domain = scope['person'], scope['domain']
         Station = self.env['lab.station']
 
+        # THE HEADING. What the report is, and then - each said on its own, under
+        # its own label - whose it is and of when. (client, 2026-12-31: "use a good
+        # report heading ... specify the technician name and period separately")
         bound = self.env.user.has_group('lab_workcenter_scan.group_workcenter_bound')
-        whose = person.sudo().name if person else (_("My bench") if bound else _("Everyone"))
-        if span == 'day':
-            period = start.strftime('%a %d %b %Y')
-        elif span == 'week':
-            period = '%s - %s' % (start.strftime('%d %b %Y'), end.strftime('%d %b %Y'))
+        if person:
+            title, whose_label, whose = _("Technician Work Report"), _("Technician"), person.sudo().name
         else:
-            period = start.strftime('%B %Y')
+            title, whose_label = _("Production Work Report"), _("Technicians")
+            whose = _("My bench") if bound else _("Everyone")
+        # a month that is not over is said to be so, with the day it is read up to
+        upto = min(end, scope['today'])
+        if span == 'day':
+            kind, period, dates = _("Daily report"), start.strftime('%a %d %b %Y'), ''
+        elif span == 'week':
+            kind = _("Weekly report")
+            period = '%s - %s' % (start.strftime('%d %b %Y'), end.strftime('%d %b %Y'))
+            dates = _("Week %(week)s, Monday to Sunday", week=start.isocalendar()[1])
+        else:
+            kind, period = _("Monthly report"), start.strftime('%B %Y')
+            dates = _("%(start)s to %(end)s", start=start.strftime('%a %d %b %Y'),
+                      end=upto.strftime('%a %d %b %Y'))
+            if upto < end:
+                dates = _("%s (month to date)", dates)
 
         kpi = self._board_total(domain)
         by_day = self._board_figures(domain, 'finished_on')
@@ -109,32 +124,49 @@ class LabFinishedWork(models.Model):
         works = self._export_works(rows)
 
         groups = []
-        for work in works:
+        for number, work in enumerate(works, start=1):
+            work['no'] = number
             if not groups or groups[-1]['day'] != work['day']:
                 groups.append({'day': work['day'], 'label': work['day_label'],
+                               'long': fields.Date.to_date(work['day']).strftime('%A %d %B %Y'),
                                'units': 0, 'works': 0, 'rows': []})
             group = groups[-1]
             group['rows'].append(work)
             group['units'] += work['units']
             group['works'] += 1
 
-        name = _("Finished works - %(whose)s - %(period)s", whose=whose, period=period)
+        people = [] if person else self._board_split(domain, 'technician_id')
+        benches = self._board_split(domain, 'workcenter_id')
+        # under the name: where they worked, or how many of them there are
+        if person:
+            at = [bench['name'] for bench in benches]
+            whose_note = ', '.join(at[:3])
+            if len(at) > 3:
+                whose_note = _("%(benches)s + %(more)s more", benches=whose_note, more=len(at) - 3)
+        else:
+            whose_note = _("%s technicians", len(people)) if people else ''
+
+        name = _("%(title)s - %(whose)s - %(period)s", title=title, whose=whose, period=period)
         return {
+            'title': title,
+            'kind': kind,
+            'whose_label': whose_label,
             'whose': whose,
+            'whose_note': whose_note,
             'everyone': not person,
             'span': span,
             'period': period,
-            'range': '' if span == 'day' else '%s - %s' % (
-                start.strftime('%a %d %b %Y'), end.strftime('%a %d %b %Y')),
+            'range': dates,
             'printed': Station._lab_time(fields.Datetime.now()).strftime('%d %b %Y %H:%M'),
             'printed_by': self.env.user.name,
             'kpi': kpi,
             'stats': stats,
             'target': target,
             'days': days if span != 'day' else [],
-            'people': [] if person else self._board_split(domain, 'technician_id'),
+            'day_scale': max([d['units'] for d in days] or [0]),
+            'people': people,
             'categories': self._board_split(domain, 'categ_id'),
-            'benches': self._board_split(domain, 'workcenter_id'),
+            'benches': benches,
             'category': category.name or '',
             'query': (query or '').strip(),
             'steps': rows,
@@ -218,7 +250,9 @@ class LabFinishedWork(models.Model):
         book = xlsxwriter.Workbook(buffer, {'in_memory': True})
         base = {'font_name': 'Calibri', 'font_size': 11, 'valign': 'top'}
         f = {
-            'title': book.add_format(dict(base, font_size=15, bold=True)),
+            'title': book.add_format(dict(base, font_size=16, bold=True, font_color='#1F3A44')),
+            'kind': book.add_format(dict(base, font_size=9, bold=True, font_color='#5B6770')),
+            'name': book.add_format(dict(base, font_size=13, bold=True)),
             'sub': book.add_format(dict(base, font_color='#555555')),
             'h': book.add_format(dict(base, bold=True, font_size=12)),
             'head': book.add_format(dict(base, bold=True, bg_color='#E8F1F2', border=1,
@@ -228,6 +262,7 @@ class LabFinishedWork(models.Model):
             'text': book.add_format(base),
             'wrap': book.add_format(dict(base, text_wrap=True)),
             'num': book.add_format(dict(base, num_format='#,##0')),
+            'count': book.add_format(dict(base, num_format='#,##0', align='left')),
             'dec': book.add_format(dict(base, num_format='#,##0.0')),
             'date': book.add_format(dict(base, num_format='ddd dd mmm yyyy', align='left')),
             'label': book.add_format(dict(base, font_color='#555555')),
@@ -245,18 +280,39 @@ class LabFinishedWork(models.Model):
         return buffer.getvalue()
 
     @api.model
+    def _xlsx_heading(self, sheet, report, f, what=''):
+        """What every sheet opens with: what the report is, then whose it is and of
+        when, each on a line of its own beside its label -> the next free line."""
+        sheet.write(0, 0, report['kind'].upper(), f['kind'])
+        sheet.write(1, 0, '%s: %s' % (report['title'], what) if what else report['title'], f['title'])
+        sheet.write(2, 0, report['whose_label'], f['label'])
+        sheet.write(2, 1, report['whose'], f['name'])
+        sheet.write(3, 0, _("Period"), f['label'])
+        sheet.write(3, 1, report['period'], f['name'])
+        return 4
+
+    @api.model
     def _xlsx_summary(self, sheet, report, f):
         sheet.set_column(0, 0, 34)
         sheet.set_column(1, 3, 12)
-        sheet.write(0, 0, _("Finished works"), f['title'])
-        sheet.write(1, 0, '%s · %s' % (report['whose'], report['period']), f['h'])
-        line = 2
+        line = self._xlsx_heading(sheet, report, f)
         if report['range']:
-            sheet.write(line, 0, report['range'], f['sub'])
+            sheet.write(line, 1, report['range'], f['sub'])
             line += 1
-        sheet.write(line, 0, _("%(company)s · exported %(when)s by %(who)s",
-                               company=self.env.company.name, when=report['printed'],
-                               who=report['printed_by']), f['sub'])
+        if report['everyone']:
+            sheet.write(line, 0, _("Technicians with work"), f['label'])
+            sheet.write_number(line, 1, len(report['people']), f['count'])
+            line += 1
+        elif report['whose_note']:
+            sheet.write(line, 0, _("Work centres"), f['label'])
+            sheet.write(line, 1, report['whose_note'], f['text'])
+            line += 1
+        sheet.write(line, 0, _("Company"), f['label'])
+        sheet.write(line, 1, self.env.company.name, f['text'])
+        line += 1
+        sheet.write(line, 0, _("Exported"), f['label'])
+        sheet.write(line, 1, _("%(when)s by %(who)s", when=report['printed'],
+                               who=report['printed_by']), f['text'])
         line += 2
 
         kpi, stats = report['kpi'], report['stats']
@@ -339,8 +395,7 @@ class LabFinishedWork(models.Model):
         if everyone:
             columns.append((_("Technicians"), 34, 'text', lambda w: ', '.join(w['people'])))
         self._xlsx_table(
-            sheet, f, columns, report['works'],
-            _("Works: %(whose)s, %(period)s", whose=report['whose'], period=report['period']),
+            sheet, f, columns, report['works'], report, _("Works"),
             self._xlsx_filter_line(report)
             or _("Each job once a day, with its units once: the rows the units and works are counted from."),
             totals={_("Units"), _("Steps")})
@@ -366,19 +421,18 @@ class LabFinishedWork(models.Model):
             (_("Job units"), 10, 'num', lambda r: r['units']),
         ]
         self._xlsx_table(
-            sheet, f, columns, report['steps'],
-            _("Finished steps: %(whose)s, %(period)s", whose=report['whose'], period=report['period']),
+            sheet, f, columns, report['steps'], report, _("Steps"),
             self._xlsx_filter_line(report)
             or _("Every finished step. A job's units are on each of its steps here: add up the Works sheet, not this one."))
 
     @api.model
-    def _xlsx_table(self, sheet, f, columns, rows, title, note, totals=()):
-        """A titled table with a header that stays and can be filtered. The totals
-        follow the filter (SUBTOTAL), and are written with their value so a phone
-        that does not recalculate still shows them."""
-        sheet.write(0, 0, title, f['h'])
-        sheet.write(1, 0, note, f['note'])
-        head = 3
+    def _xlsx_table(self, sheet, f, columns, rows, report, what, note, totals=()):
+        """A table under the report's heading, with a header that stays and can be
+        filtered. The totals follow the filter (SUBTOTAL), and are written with
+        their value so a phone that does not recalculate still shows them."""
+        head = self._xlsx_heading(sheet, report, f, what)
+        sheet.write(head, 0, note, f['note'])
+        head += 2
         for col, (label, width, style, _get) in enumerate(columns):
             sheet.set_column(col, col, width)
             sheet.write(head, col, label, f['head_n'] if style == 'num' else f['head'])

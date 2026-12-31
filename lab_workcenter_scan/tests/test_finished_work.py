@@ -595,9 +595,13 @@ class TestFinishedWork(TransactionCase):
         report = self._report(self.asha, who='me')
         self.assertEqual(report['kpi'], {key: screen['kpi'][key] for key in ('works', 'units', 'steps')})
         self.assertEqual((report['kpi']['works'], report['kpi']['units'], report['kpi']['steps']), (2, 5, 3))
-        self.assertEqual(report['whose'], 'Fin Asha')
+        # the heading: what the report is, and whose and of when each on their own
+        self.assertEqual((report['title'], report['kind']), ('Technician Work Report', 'Daily report'))
+        self.assertEqual((report['whose_label'], report['whose']), ('Technician', 'Fin Asha'))
+        self.assertEqual(report['whose_note'], 'Fin Ceramic, Fin Ortho', "where they worked, under the name")
         self.assertEqual(report['period'], 'Thu 10 Dec 2026')
-        self.assertEqual(report['file'], 'Finished works - Fin Asha - Thu 10 Dec 2026')
+        self.assertEqual(report['range'], '', "a day needs no dates under it")
+        self.assertEqual(report['file'], 'Technician Work Report - Fin Asha - Thu 10 Dec 2026')
         self.assertFalse(report['people'], "one person's file ranks nobody")
         self.assertFalse(report['days'], "a day has no days under it")
         # every step, oldest first - the screen lists them newest first
@@ -609,8 +613,9 @@ class TestFinishedWork(TransactionCase):
                          [('Fin Crown', 3, 2, ['Fin Ceramic', 'Fin Ortho'], '09:30', '10:30'),
                           ('Fin Hawley', 2, 1, ['Fin Ceramic'], '12:30', '12:30')])
         self.assertEqual(report['listed'], report['kpi'], "the list adds up to the number over it")
-        self.assertEqual([(g['label'], g['units'], g['works']) for g in report['groups']],
-                         [('Thu 10 Dec', 5, 2)])
+        self.assertEqual([(g['label'], g['long'], g['units'], g['works']) for g in report['groups']],
+                         [('Thu 10 Dec', 'Thursday 10 December 2026', 5, 2)])
+        self.assertEqual([w['no'] for w in report['works']], [1, 2], "numbered through the report")
         self.assertEqual({c['name']: c['units'] for c in report['categories']},
                          {c['name']: c['units'] for c in screen['categories']})
 
@@ -619,7 +624,9 @@ class TestFinishedWork(TransactionCase):
         self._a_day_of_two_jobs()
         screen = self._board(self.asha, who='all')
         report = self._report(self.asha, who='all')
-        self.assertEqual(report['whose'], 'My bench')
+        self.assertEqual((report['title'], report['whose_label'], report['whose']),
+                         ('Production Work Report', 'Technicians', 'My bench'))
+        self.assertEqual(report['whose_note'], '2 technicians')
         self.assertTrue(report['everyone'])
         self.assertEqual((report['kpi']['works'], report['kpi']['units'], report['kpi']['steps']), (2, 5, 4))
         self.assertEqual(report['kpi'], {key: screen['kpi'][key] for key in ('works', 'units', 'steps')})
@@ -645,12 +652,20 @@ class TestFinishedWork(TransactionCase):
                          [('Wed 09 Dec', 9, 1), ('Thu 10 Dec', 5, 2)])
         self.assertEqual((week['stats']['days'], week['stats']['avg_units']), (2, 7.0))
         self.assertEqual(week['stats']['best']['label'], 'Wed 09 Dec')
-        self.assertEqual(week['period'], '07 Dec 2026 - 13 Dec 2026')
+        self.assertEqual((week['kind'], week['period'], week['range']),
+                         ('Weekly report', '07 Dec 2026 - 13 Dec 2026', 'Week 50, Monday to Sunday'))
+        self.assertEqual(week['day_scale'], 9, "the longest bar is the best day's")
+        self.assertEqual([w['no'] for w in week['works']], [1, 2, 3], "numbered across the days")
         self.assertEqual([g['label'] for g in week['groups']], ['Wed 09 Dec', 'Thu 10 Dec'], "oldest day first")
         month = self._report(self.asha, who='me', span='month')
-        self.assertEqual(month['period'], 'December 2026')
+        self.assertEqual((month['kind'], month['period']), ('Monthly report', 'December 2026'))
+        # a month that is not over says the day it is read up to
+        self.assertEqual(month['range'], 'Tue 01 Dec 2026 to Thu 10 Dec 2026 (month to date)')
         self.assertEqual(month['kpi']['units'], 14)
-        self.assertEqual(month['file'], 'Finished works - Fin Asha - December 2026')
+        self.assertEqual(month['file'], 'Technician Work Report - Fin Asha - December 2026')
+        last = self._report(self.asha, who='me', span='month', day='2026-11-15')
+        self.assertEqual((last['period'], last['range']),
+                         ('November 2026', 'Sun 01 Nov 2026 to Mon 30 Nov 2026'))
 
     @freeze_time(NOW)
     def test_a_file_keeps_the_category_and_the_words_typed(self):
@@ -686,25 +701,37 @@ class TestFinishedWork(TransactionCase):
     def test_the_sheet_adds_up_to_the_figure(self):
         self._a_day_of_two_jobs()
         file, sheets = self._sheets(self.asha, who='all')
-        self.assertEqual(file['name'], 'Finished works - My bench - Thu 10 Dec 2026.xlsx')
+        self.assertEqual(file['name'], 'Production Work Report - My bench - Thu 10 Dec 2026.xlsx')
         self.assertEqual(list(sheets), ['Summary', 'Works', 'Steps'])
+        # every sheet opens the same way: what it is, then whose and of when on their own lines
+        for name, title in (('Summary', 'Production Work Report'),
+                            ('Works', 'Production Work Report: Works'),
+                            ('Steps', 'Production Work Report: Steps')):
+            self.assertEqual([row[:2] for row in sheets[name][:4]], [
+                ['DAILY REPORT', None], [title, None],
+                ['Technicians', 'My bench'], ['Period', 'Thu 10 Dec 2026']], name)
         summary = {row[0]: row[1] for row in sheets['Summary'] if row[0]}
+        self.assertEqual(summary['Technicians with work'], 2)
         self.assertEqual((summary['Units'], summary['Works finished'], summary['Steps']), (5, 2, 4))
         self.assertEqual((summary['Fin Asha'], summary['Fin Ben']), (5, 3))
         works = sheets['Works']
-        head = works[3]
+        head = works[6]
         units, people = head.index('Units'), head.index('Technicians')
-        rows = works[4:-1]
+        rows = works[7:-1]
         self.assertEqual([(row[head.index('Product')], row[units], row[people]) for row in rows],
                          [('Fin Hawley', 2, 'Fin Asha'), ('Fin Crown', 3, 'Fin Asha, Fin Ben')])
         self.assertEqual(works[-1][units], 5, "the total under the units is the figure on the summary")
         self.assertEqual(works[-1][0], 'Total (2 rows)')
         steps = sheets['Steps']
-        self.assertEqual(len(steps[4:]), 4, "every step, under every name on it")
-        self.assertEqual(steps[3][:5], ['Day', 'Time', 'Technician', 'As', 'Work centre'])
-        # one person's sheet has no column of people
-        _file, own = self._sheets(self.asha, who='me')
-        self.assertNotIn('Technicians', own['Works'][3])
+        self.assertEqual(len(steps[7:]), 4, "every step, under every name on it")
+        self.assertEqual(steps[6][:5], ['Day', 'Time', 'Technician', 'As', 'Work centre'])
+        # one person's sheet has no column of people, and is headed with their name
+        file, own = self._sheets(self.asha, who='me')
+        self.assertEqual(file['name'], 'Technician Work Report - Fin Asha - Thu 10 Dec 2026.xlsx')
+        self.assertNotIn('Technicians', own['Works'][6])
+        self.assertEqual([row[:2] for row in own['Summary'][1:5]], [
+            ['Technician Work Report', None], ['Technician', 'Fin Asha'],
+            ['Period', 'Thu 10 Dec 2026'], ['Work centres', 'Fin Ceramic, Fin Ortho']])
 
     @freeze_time(NOW)
     def test_the_pdf_is_of_what_was_read_here(self):
@@ -712,25 +739,45 @@ class TestFinishedWork(TransactionCase):
         self._a_day_of_two_jobs()
         # under the test runner a report is rendered as its HTML: what the PDF is made of
         file = self.Work.with_user(self.asha).board_export('pdf', who='me')
-        self.assertEqual(file['name'], 'Finished works - Fin Asha - Thu 10 Dec 2026.pdf')
+        from lxml import html
+        self.assertEqual(file['name'], 'Technician Work Report - Fin Asha - Thu 10 Dec 2026.pdf')
         page = base64.b64decode(file['data']).decode()
-        for said in ('Finished works', 'Fin Asha', 'Thu 10 Dec 2026', 'Fin Crown', 'Fin Hawley',
-                     'Fin Ceramic, Fin Ortho', 'By work centre'):
+        for said in ('Technician Work Report', 'Daily report', 'Fin Asha', 'Thu 10 Dec 2026',
+                     'Thursday 10 December 2026', 'Fin Crown', 'Fin Hawley', 'Fin Ceramic, Fin Ortho',
+                     'By work centre', 'Work details', 'End of report'):
             self.assertIn(said, page)
+        self.assertNotIn('Finished works', page, "the page is headed as a report, not as the screen")
         self.assertNotIn('By technician', page, "one person's page ranks nobody")
         everyone = base64.b64decode(
             self.Work.with_user(self.asha).board_export('pdf', who='all')['data']).decode()
         self.assertIn('By technician', everyone)
+        self.assertIn('Production Work Report', everyone)
+
+        # whose it is and of when are each in a box of their own, under their own label
+        def boxed(page, box):
+            return [' '.join(part.text_content().split()) for part in html.fromstring(page).xpath(
+                "//td[contains(@class, '%s')]/div" % box)]
+
+        self.assertEqual(boxed(page, 'o_fwp_whose'), ['Technician', 'Fin Asha', 'Fin Ceramic, Fin Ortho'])
+        self.assertEqual(boxed(page, 'o_fwp_period'), ['Period', 'Thu 10 Dec 2026'])
+        self.assertEqual(boxed(everyone, 'o_fwp_whose'), ['Technicians', 'My bench', '2 technicians'])
+        # the works are numbered, and the list closes with what it adds up to
+        listed = html.fromstring(page).xpath("//table[contains(@class, 'o_fwp_works')]/tbody/tr")
+        self.assertEqual([row.xpath('./td')[0].text_content().strip() for row in listed[1:-1]], ['1', '2'])
+        self.assertEqual([cell.text_content().strip() for cell in listed[-1].xpath('./td')],
+                         ['Total', '5', '2 works'])
 
         # the small tables hold their rows, not only their headings
         def figures(page):
-            """{what a table's rows are: its rows} - the people are in two tables side by side."""
-            from lxml import html
+            """{what a table's rows are: its rows} - the people are in two tables side by
+            side; the bar beside a day and the total under the days are not rows of figures."""
             found = {}
             for table in html.fromstring(page).xpath("//table[contains(@class, 'o_fwp_t')]"):
-                found.setdefault(table.xpath('./thead/tr/th')[-4].text_content().strip(), []).extend(
-                    [cell.text_content().strip() for cell in row.xpath('./td')][-4:]
-                    for row in table.xpath('./tbody/tr'))
+                heads = table.xpath("./thead/tr/th[not(contains(@class, 'o_fwp_barc'))]")
+                found.setdefault(heads[-4].text_content().strip(), []).extend(
+                    [cell.text_content().strip()
+                     for cell in row.xpath("./td[not(contains(@class, 'o_fwp_barc'))]")][-4:]
+                    for row in table.xpath("./tbody/tr[not(contains(@class, 'o_fwp_tot'))]"))
             return found
 
         def said(rows):
@@ -746,6 +793,22 @@ class TestFinishedWork(TransactionCase):
         ranked = figures(everyone)['Technician']
         self.assertEqual(sorted(ranked), sorted(said(self._report(self.asha, who='all')['people'])))
         self.assertIn('Fin Ben', [row[0] for row in ranked])
+        # a week has its days, each with a bar as long as its share of the best day, and a total
+        self._step(self.crown, self.ceramic, qty=9.0, bench_user_id=self.asha.id,
+                   handed_over_at=self._at(self._today() - timedelta(days=1)))
+        week = base64.b64decode(
+            self.Work.with_user(self.asha).board_export('pdf', who='me', span='week')['data']).decode()
+        self.assertIn('Weekly report', week)
+        self.assertEqual(boxed(week, 'o_fwp_period'),
+                         ['Period', '07 Dec 2026 - 13 Dec 2026', 'Week 50, Monday to Sunday'])
+        self.assertEqual(figures(week)['Day'], [['Wed 09 Dec', '9', '1', '1'], ['Thu 10 Dec', '5', '2', '3']])
+        days = [table for table in html.fromstring(week).xpath("//table[contains(@class, 'o_fwp_t')]")
+                if table.xpath("./thead/tr/th[contains(@class, 'o_fwp_barc')]")]
+        self.assertEqual(len(days), 1, "only the days have bars")
+        self.assertEqual([bar.get('style').strip() for bar in days[0].xpath(".//div[contains(@class, 'o_fwp_bar')]")],
+                         ['width: 100%;', 'width: 56%;'])
+        self.assertEqual([cell.text_content().strip() for cell in days[0].xpath("./tbody/tr[contains(@class, 'o_fwp_tot')]/td")],
+                         ['Total', '14', '3', '4'])
         # Asked for by its address, the report reads what the address names with the
         # reader's own rights - a table sent along with the request is not printed.
         Report = self.env['ir.actions.report'].with_user(self.ben)
