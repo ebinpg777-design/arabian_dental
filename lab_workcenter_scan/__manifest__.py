@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 {
     'name': 'Lab Work Centre Scanning',
-    'version': '20.0.4.13.0',
+    'version': '20.0.4.14.0',
     'summary': 'Move a work order to another work centre by scanning the station QR code',
     'description': """
 Work Centre Scanning
@@ -24,7 +24,7 @@ typing on a shared terminal.
     # below are written against it. A record rule cannot reference a field from a
     # module you do not depend on — it is evaluated at install, when that module
     # may not have loaded yet, and fails with "Invalid field".
-    'depends': ['mrp', 'web', 'sale_custom'],
+    'depends': ['mrp', 'web', 'hr', 'sale_custom'],
     'data': [
         'security/workcenter_security.xml',
         'data/ir_sequence_data.xml',
@@ -81,8 +81,10 @@ typing on a shared terminal.
             'lab_workcenter_scan/static/src/js/tech_day.js',
             'lab_workcenter_scan/static/src/xml/tech_day.xml',
             'lab_workcenter_scan/static/src/scss/finished_works.scss',
+            'lab_workcenter_scan/static/src/js/finished_print_dialog.js',
             'lab_workcenter_scan/static/src/js/finished_works.js',
             'lab_workcenter_scan/static/src/xml/finished_works.xml',
+            'lab_workcenter_scan/static/src/xml/finished_print_dialog.xml',
             'lab_workcenter_scan/static/src/xml/station.xml',
             'lab_workcenter_scan/static/src/xml/doing_it_dialog.xml',
             'lab_workcenter_scan/static/src/xml/pick_jobs_dialog.xml',

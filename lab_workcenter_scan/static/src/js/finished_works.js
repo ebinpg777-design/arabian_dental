@@ -2,10 +2,10 @@
 
 import { Component, onWillStart, proxy, usePlugin, useProps } from "@odoo/owl";
 import { _t } from "@web/core/l10n/translation";
-import { downloadFile } from "@web/core/network/download";
 import { registry } from "@web/core/registry";
 import { useService } from "@web/core/utils/hooks";
 import { ActionPlugin } from "@web/webclient/actions/action_plugin";
+import { FinishedPrintDialog } from "./finished_print_dialog";
 
 // A card on a phone shows this many rows before "Show all".
 const SHORT_CATEGS = 6;
@@ -35,6 +35,7 @@ export class LabFinishedWorks extends Component {
 
     setup() {
         this.orm = useService("orm");
+        this.dialog = useService("dialog");
         this.action = usePlugin(ActionPlugin);
         this.state = proxy({
             data: null,
@@ -50,8 +51,6 @@ export class LabFinishedWorks extends Component {
             // the long cards, opened whole
             allCategs: false,
             allPeople: false,
-            // the file being made, "pdf" or "xlsx": one at a time
-            exporting: false,
         });
         this.seq = 0;
         onWillStart(() => this.load());
@@ -343,30 +342,16 @@ export class LabFinishedWorks extends Component {
     }
 
     /**
-     * What is on the screen, as a file: the same person, period and category,
-     * and the words typed over the list. The server reads it again with the
-     * reader's own rights and sends the file back whole; a failure is said by
-     * the usual error window, and the buttons come back either way.
-     * (client, 2026-12-31: "needs to export report to PDF and excel")
+     * What is on the screen, as a file - after asking how: figures or every
+     * work, together or by department or employee. (client, 2026-12-31)
      */
-    async exportAs(format) {
-        if (this.state.exporting) {
-            return;
-        }
-        this.state.exporting = format;
-        try {
-            const file = await this.orm.call("lab.finished.work", "board_export", [format], {
-                day: this.state.day,
-                span: this.state.span,
-                who: this.state.who,
-                categ_id: this.state.categ,
-                query: this.state.query,
-            });
-            const bytes = Uint8Array.from(atob(file.data), (c) => c.charCodeAt(0));
-            downloadFile(new Blob([bytes], { type: file.mimetype }), file.name, file.mimetype);
-        } finally {
-            this.state.exporting = false;
-        }
+    exportAs(format) {
+        const { day, span, who, categ, query, data } = this.state;
+        this.dialog.add(FinishedPrintDialog, {
+            format,
+            whose: this.allLabel,
+            asked: { day, span, who, me: data.me.id, categ_id: categ, query },
+        });
     }
 }
 

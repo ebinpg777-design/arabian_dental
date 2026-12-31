@@ -33,17 +33,15 @@
                     </button>
                     <!-- what is on the screen, as a file: the person, the period, the
                          category picked and the words typed over the list -->
-                    <button class="o_fw_list_b o_fw_exp_pdf" t-att-disabled="this.state.exporting"
+                    <button class="o_fw_list_b o_fw_exp_pdf"
                             t-on-click="() => this.exportAs('pdf')" aria-label="PDF"
-                            title="This report as a PDF, to print or send">
-                        <i t-if="this.state.exporting === 'pdf'" class="fa fa-circle-o-notch fa-spin" aria-hidden="true"/>
-                        <i t-else="" class="fa fa-file-pdf-o" aria-hidden="true"/><span>PDF</span>
+                            title="Print these works or save them as a PDF">
+                        <i class="fa fa-file-pdf-o" aria-hidden="true"/><span>PDF</span>
                     </button>
-                    <button class="o_fw_list_b o_fw_exp_xlsx" t-att-disabled="this.state.exporting"
+                    <button class="o_fw_list_b o_fw_exp_xlsx"
                             t-on-click="() => this.exportAs('xlsx')" aria-label="Excel"
-                            title="This report as an Excel sheet: the figures, every work and every step">
-                        <i t-if="this.state.exporting === 'xlsx'" class="fa fa-circle-o-notch fa-spin" aria-hidden="true"/>
-                        <i t-else="" class="fa fa-file-excel-o" aria-hidden="true"/><span>Excel</span>
+                            title="These works as an Excel file">
+                        <i class="fa fa-file-excel-o" aria-hidden="true"/><span>Excel</span>
                     </button>
                 </div>
             </div>

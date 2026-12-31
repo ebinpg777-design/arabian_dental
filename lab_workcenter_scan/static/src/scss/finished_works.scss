@@ -585,3 +585,114 @@ html .o_web_client > .o_action_manager > .o_action.o_fw {
         .o_fw_main_h { position: sticky; top: 0; z-index: 1; background-color: #fff; }
     }
 }
+
+// ========================================================= how it is to be printed
+// The choices down the left, the report they make on the right; what is chosen is
+// filled and ticked. (client, 2026-12-31)
+.o_fpd {
+    color: $fw-ink;
+    .modal-body { padding: 0; overflow: hidden; display: flex; flex-direction: column; }
+    .modal-footer { padding: 10px 16px; border-top: 1px solid $fw-line; }
+    h3 { margin: 0 0 8px; font-size: 14px; font-weight: 700; small { margin-left: 6px; color: $fw-ink-3; font-weight: 500; } }
+    button { font: inherit; color: inherit; }
+    button:focus-visible, input:focus-visible { outline: 2px solid $fw-teal; outline-offset: 2px; }
+}
+.o_fpd_cols { display: grid; grid-template-columns: minmax(0, 1fr) 320px; flex: 1 1 auto; min-height: 0; }
+.o_fpd_ask { padding: 16px; overflow-y: auto; section + section { margin-top: 18px; } }
+.o_fpd_see { padding: 16px; overflow-y: auto; background-color: $fw-page; border-left: 1px solid $fw-line; }
+.o_fpd_wait { opacity: .5; }
+.o_fpd_cards { display: grid; gap: 8px; }
+.o_fpd_cards_2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.o_fpd_card {
+    display: flex; align-items: center; gap: 12px; min-height: 60px; padding: 8px 14px; text-align: left;
+    border: 1.5px solid $fw-ctl; border-radius: $fw-r; background-color: #fff;
+    &:hover { background-color: $fw-soft; }
+    b, small { display: block; line-height: 1.3; }
+    small { color: $fw-ink-3; font-size: 13px; }
+    .o_fpd_icon { width: 22px; font-size: 20px; text-align: center; color: $fw-teal; }
+    .o_fpd_tick { margin-left: auto; }
+}
+.o_fpd .o_fpd_on, .o_fpd .o_fpd_on:hover {
+    border-color: $fw-teal; background-color: $fw-teal; color: #fff;
+    small, .o_fpd_icon { color: #fff; }
+}
+// a page the size of a thumbnail: a heading, and what is under it
+.o_fpd_mini {
+    display: flex; flex-wrap: wrap; align-content: flex-start; gap: 3px; flex: 0 0 30px; height: 40px; padding: 5px 4px;
+    border: 1px solid $fw-ctl; border-radius: 3px; background-color: #fff;
+    i { width: 100%; height: 2px; background-color: $fw-ctl; }
+    .big { height: 5px; background-color: $fw-teal; }
+    .half { width: 8.5px; height: 12px; }
+}
+.o_fpd_line { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.o_fpd_chip, .o_fpd_b {
+    min-height: 38px; padding: 0 14px; border: 1.5px solid $fw-ctl; border-radius: 19px; background-color: #fff; font-size: 14px; font-weight: 500;
+    .fa { margin-right: 7px; }
+}
+.o_fpd_only { margin-top: 8px; background-color: $fw-amber-t; border-color: $fw-amber; .fa { margin: 0 0 0 8px; } }
+.o_fpd_dates { display: inline-flex; gap: 6px; input { height: 38px; padding: 0 8px; border: 1.5px solid $fw-ctl; border-radius: $fw-r; background-color: #fff; color: $fw-ink; } }
+.o_fpd_find {
+    display: flex; flex: 1 1 180px; align-items: center; gap: 8px; height: 38px; margin: 0; padding: 0 12px; border: 1.5px solid $fw-ctl; border-radius: $fw-r; background-color: #fff; color: $fw-ink-3;
+    input { flex: 1 1 auto; min-width: 0; border: 0; outline: 0; background: transparent; color: $fw-ink; }
+    &:focus-within { border-color: $fw-teal; }
+}
+.o_fpd_all, .o_fpd_team_h, .o_fpd_person { display: flex; align-items: center; gap: 9px; border: 0; background: transparent; text-align: left; .fa { width: 16px; font-size: 17px; color: $fw-ink-3; } .o_fpd_ticked { color: $fw-teal; } }
+.o_fpd_all { min-height: 38px; font-weight: 600; }
+.o_fpd_teams { margin-top: 8px; border: 1px solid $fw-line; border-radius: $fw-r; }
+.o_fpd_team {
+    display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); padding: 2px 6px 6px;
+    & + & { border-top: 1px solid $fw-line; }
+}
+.o_fpd_team_h { grid-column: 1 / -1; min-height: 36px; padding: 0 6px; small { color: $fw-ink-3; } }
+.o_fpd_person {
+    min-height: 32px; padding: 0 6px; border-radius: 8px; font-size: 14px;
+    &:hover { background-color: $fw-soft; }
+    span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    small { margin-left: auto; color: $fw-ink-3; font-variant-numeric: tabular-nums; }
+}
+.o_fpd_none { padding: 28px 12px; text-align: center; color: $fw-ink-3; }
+.o_fpd_error { display: flex; align-items: center; gap: 12px; padding: 10px 16px; background-color: #fdecea; color: $fw-red; }
+.o_fpd_paper {
+    margin: 0 10px 18px 0; padding: 14px; border: 1px solid $fw-ctl; background-color: #fff; font-size: 10px; color: $fw-ink-3;
+    b { color: $fw-ink; }
+}
+.o_fpd_stack { box-shadow: 4px 4px 0 -1px #fff, 4px 4px 0 0 $fw-ctl, 8px 8px 0 -1px #fff, 8px 8px 0 0 $fw-ctl; }
+.o_fpd_paper_t { font-size: 15px; font-weight: 700; color: #d3151c; }
+.o_fpd_paper_c { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: 6px 0; padding: 6px 8px; background-color: $fw-page; font-size: 11px; }
+.o_fpd_paper_f { display: flex; gap: 18px; padding-bottom: 6px; border-bottom: 1.5px solid $fw-ink-2; b { display: block; font-size: 17px; line-height: 1.1; font-variant-numeric: tabular-nums; } }
+.o_fpd_paper_s { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 8px; i { height: 34px; background-color: $fw-page; border-top: 4px solid $fw-ink-2; } }
+.o_fpd_paper_l { margin-top: 8px; i { display: block; height: 3px; margin-top: 5px; background-color: $fw-line; } i:first-child { background-color: $fw-ink-2; } }
+.o_fpd_out {
+    ol { margin: 0; padding: 0; list-style: none; }
+    li { display: flex; align-items: center; gap: 9px; min-height: 30px; border-bottom: 1px solid $fw-line; font-size: 14px; }
+    .fa { width: 16px; text-align: center; color: $fw-teal; }
+    span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    small { margin-left: auto; white-space: nowrap; color: $fw-ink-3; font-variant-numeric: tabular-nums; }
+    .o_fpd_inner { padding-left: 22px; }
+}
+.o_fpd_foot { display: flex; align-items: center; gap: 14px; width: 100%; margin: 0; }
+.o_fpd_seg {
+    display: inline-flex; overflow: hidden; border: 1.5px solid $fw-ctl; border-radius: $fw-r;
+    button { min-height: 42px; padding: 0 16px; border: 0; background-color: #fff; font-weight: 600; .fa { margin-right: 7px; } }
+}
+.o_fpd_said { flex: 1 1 auto; color: $fw-ink-2; }
+.o_fpd .o_fpd_go {
+    min-height: 44px; padding: 0 22px; border: 0; border-radius: $fw-r; background-color: $fw-teal; color: #fff; font-weight: 700; white-space: nowrap;
+    .fa { margin-right: 8px; }
+    &:hover { background-color: $fw-teal-d; }
+    &:disabled { background-color: $fw-ctl; color: $fw-ink-2; }
+}
+@media (max-width: 991.98px) {
+    .o_fpd_cols { display: block; overflow-y: auto; }
+    .o_fpd_ask { overflow: visible; }
+    .o_fpd_see { border-left: 0; border-top: 1px solid $fw-line; }
+    .o_fpd_paper { display: none; }
+    .o_fpd_team { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 575.98px) {
+    .o_fpd_card { flex-wrap: nowrap; gap: 8px; padding: 8px 10px; .o_fpd_mini { display: none; } small { font-size: 12px; } }
+    .o_fpd_team { grid-template-columns: minmax(0, 1fr); }
+    .o_fpd_person { min-height: 40px; }
+    .o_fpd_dates { flex: 1 1 100%; input { flex: 1 1 0; min-width: 0; } }
+    .o_fpd_foot { flex-wrap: wrap; gap: 8px; .o_fpd_said { order: -1; flex: 1 1 100%; text-align: center; } .o_fpd_go { flex: 1 1 auto; padding: 0 10px; } .o_fpd_seg button { padding: 0 12px; } }
+}

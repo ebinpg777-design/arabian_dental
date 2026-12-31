@@ -1,0 +1,171 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<templates xml:space="preserve">
+
+<!-- How the finished works are to be printed: the choices on the left, the report
+     they make on the right. (client, 2026-12-31). Drawn in finished_works.scss. -->
+<t t-name="lab_workcenter_scan.FinishedPrintDialog">
+    <Dialog title.translate="Print finished works" size="'xl'" contentClass="'o_fpd'">
+        <div t-if="this.state.error" class="o_fpd_error" role="alert">
+            <span t-out="this.state.error"/>
+            <button type="button" class="o_fpd_b" t-on-click="() => this.load()">Try again</button>
+        </div>
+        <div t-if="this.state.plan" class="o_fpd_cols">
+            <div class="o_fpd_ask">
+                <section>
+                    <h3>How much</h3>
+                    <div class="o_fpd_cards o_fpd_cards_2" role="group" aria-label="How much">
+                        <button type="button" class="o_fpd_card" t-att-class="{ o_fpd_on: !this.state.detail }"
+                                t-att-aria-pressed="!this.state.detail ? 'true' : 'false'"
+                                t-on-click="() => { this.state.detail = false; }">
+                            <span class="o_fpd_mini"><i class="big"/><i class="half"/><i class="half"/></span>
+                            <span><b>Summary</b><small>The figures only</small></span>
+                            <i t-if="!this.state.detail" class="fa fa-check o_fpd_tick" aria-hidden="true"/>
+                        </button>
+                        <button type="button" class="o_fpd_card" t-att-class="{ o_fpd_on: this.state.detail }"
+                                t-att-aria-pressed="this.state.detail ? 'true' : 'false'"
+                                t-on-click="() => { this.state.detail = true; }">
+                            <span class="o_fpd_mini"><i class="big"/><i/><i/><i/><i/></span>
+                            <span><b>Detailed</b><small>The figures and every work</small></span>
+                            <i t-if="this.state.detail" class="fa fa-check o_fpd_tick" aria-hidden="true"/>
+                        </button>
+                    </div>
+                </section>
+
+                <section t-if="this.chosen.length > 1">
+                    <h3>Arranged</h3>
+                    <div class="o_fpd_cards o_fpd_cards_2" role="group" aria-label="Arranged">
+                        <button t-foreach="this.arrangements" t-as="a" t-key="a.key" type="button" class="o_fpd_card"
+                                t-att-class="{ o_fpd_on: this.state.by === a.key }"
+                                t-att-aria-pressed="this.state.by === a.key ? 'true' : 'false'"
+                                t-on-click="() => { this.state.by = a.key; }">
+                            <i t-attf-class="fa {{a.icon}} o_fpd_icon" aria-hidden="true"/>
+                            <span><b t-out="a.label"/><small t-out="a.about"/></span>
+                            <i t-if="this.state.by === a.key" class="fa fa-check o_fpd_tick" aria-hidden="true"/>
+                        </button>
+                    </div>
+                </section>
+
+                <section>
+                    <h3>Dates</h3>
+                    <div class="o_fpd_line">
+                        <button type="button" class="o_fpd_chip" t-att-class="{ o_fpd_on: !this.state.own }"
+                                t-att-aria-pressed="!this.state.own ? 'true' : 'false'"
+                                t-on-click="() => this.setOwn(false)"><i t-if="!this.state.own" class="fa fa-check" aria-hidden="true"/>As on the screen</button>
+                        <button type="button" class="o_fpd_chip" t-att-class="{ o_fpd_on: this.state.own }"
+                                t-att-aria-pressed="this.state.own ? 'true' : 'false'"
+                                t-on-click="() => this.setOwn(true)"><i t-if="this.state.own" class="fa fa-check" aria-hidden="true"/>From and to</button>
+                        <span t-if="this.state.own" class="o_fpd_dates">
+                            <input type="date" aria-label="From" t-att-value="this.state.start" t-att-max="this.state.plan.today" t-on-change="(ev) => this.setDate('start', ev)"/>
+                            <input type="date" aria-label="To" t-att-value="this.state.end" t-att-max="this.state.plan.today" t-on-change="(ev) => this.setDate('end', ev)"/>
+                        </span>
+                    </div>
+                    <button t-if="this.state.categ_id or this.state.query" type="button" class="o_fpd_chip o_fpd_only" t-on-click="() => this.dropFilter()"
+                            title="Print everything instead">
+                        Only <t t-if="this.state.categ_id" t-out="this.state.plan.category"/><t t-if="this.state.categ_id and this.state.query">, </t><t t-if="this.state.query">“<t t-out="this.state.query"/>”</t><i class="fa fa-times" aria-hidden="true"/>
+                    </button>
+                </section>
+
+                <section>
+                    <h3>Include</h3>
+                    <div class="o_fpd_line">
+                        <button t-foreach="this.parts" t-as="p" t-key="p.key" type="button" class="o_fpd_chip"
+                                t-att-class="{ o_fpd_on: this.state[p.key] }" t-att-aria-pressed="this.state[p.key] ? 'true' : 'false'"
+                                t-on-click="() => this.toggle(p.key)"><i t-if="this.state[p.key]" class="fa fa-check" aria-hidden="true"/><t t-out="p.label"/></button>
+                    </div>
+                </section>
+
+                <section t-if="this.state.plan.people.length > 1" class="o_fpd_who">
+                    <h3>Whose <small><t t-out="this.chosen.length"/> of <t t-out="this.state.plan.people.length"/></small></h3>
+                    <div class="o_fpd_line">
+                        <button type="button" class="o_fpd_all" t-on-click="() => this.tapPeople(this.state.plan.people)">
+                            <i t-att-class="this.tickIcon(this.tickState(this.state.plan.people))" aria-hidden="true"/>Everyone
+                        </button>
+                        <label class="o_fpd_find">
+                            <i class="fa fa-search" aria-hidden="true"/>
+                            <input type="search" placeholder="Name or department" aria-label="Find a person" autocomplete="off"
+                                   t-att-value="this.state.term" t-on-input="(ev) => { this.state.term = ev.target.value; }"/>
+                        </label>
+                    </div>
+                    <div class="o_fpd_teams">
+                        <div t-foreach="this.teams" t-as="team" t-key="team.id" class="o_fpd_team">
+                            <button type="button" class="o_fpd_team_h" t-on-click="() => this.tapPeople(team.members)">
+                                <i t-att-class="this.tickIcon(this.tickState(team.members))" aria-hidden="true"/>
+                                <b t-out="team.name"/><small t-out="team.members.length"/>
+                            </button>
+                            <button t-foreach="team.members" t-as="p" t-key="p.id" type="button" class="o_fpd_person"
+                                    t-att-aria-pressed="this.isOn(p) ? 'true' : 'false'" t-on-click="() => this.tapPeople([p])">
+                                <i t-att-class="this.tickIcon(this.isOn(p) ? 'all' : 'none')" aria-hidden="true"/>
+                                <span t-out="p.name"/><small t-out="p.works"/>
+                            </button>
+                        </div>
+                        <div t-if="!this.teams.length" class="o_fpd_none">Nobody of that name.</div>
+                    </div>
+                </section>
+            </div>
+
+            <!-- WHAT COMES OUT -->
+            <div class="o_fpd_see" t-att-class="{ o_fpd_wait: this.state.busy }">
+                <t t-set="out" t-value="this.outline"/>
+                <div t-if="this.chosen.length" class="o_fpd_paper" aria-hidden="true"
+                     t-att-class="{ o_fpd_stack: out.pages > 1 and this.state.format === 'pdf' }">
+                    <div class="o_fpd_paper_t" t-out="this.wholeTitle"/>
+                    <div class="o_fpd_paper_c">
+                        <span><b t-out="this.wholeName"/></span>
+                        <span><b t-out="this.state.plan.period"/></span>
+                    </div>
+                    <div class="o_fpd_paper_f">
+                        <span><b t-out="this.chosen.length"/><t t-if="this.chosen.length === 1">person</t><t t-else="">people</t></span>
+                        <span><b t-out="out.parts[0].works"/>works</span>
+                    </div>
+                    <div t-if="this.state.splits or (this.state.days and this.manyDays)" class="o_fpd_paper_s"><i/><i/></div>
+                    <div t-if="this.state.detail and this.by === 'together'" class="o_fpd_paper_l"><i/><i/><i/><i/><i/></div>
+                </div>
+                <div t-if="this.chosen.length" class="o_fpd_out">
+                    <h3><t t-if="this.state.format === 'pdf'">The pages</t><t t-else="">The sheets</t></h3>
+                    <ol>
+                        <li t-if="this.state.format === 'xlsx'"><i class="fa fa-bar-chart" aria-hidden="true"/><span>Summary</span></li>
+                        <t t-if="this.state.format === 'pdf' or this.state.detail">
+                            <li t-foreach="out.parts" t-as="part" t-key="part.key" t-att-class="{ o_fpd_inner: part.inner }"
+                                t-if="this.state.format === 'pdf' or part.key[0] === 'p' or this.by === 'together' or (this.by === 'department' and part.key[0] === 'd')">
+                                <i t-attf-class="fa {{part.icon}}" aria-hidden="true"/><span t-if="this.state.format === 'xlsx' and part.key === 'all'">Works</span><span t-else="" t-out="part.label"/>
+                                <small t-if="this.state.format === 'pdf' and (this.state.pages or this.by === 'together')"><t t-out="part.pages"/> p.</small>
+                                <small t-else=""><t t-out="part.works"/> works</small>
+                            </li>
+                        </t>
+                        <li t-if="this.state.format === 'xlsx' and this.manyDays and this.state.days and this.chosen.length > 1"><i class="fa fa-calendar" aria-hidden="true"/><span>Units by day</span></li>
+                        <li t-if="this.state.format === 'xlsx' and this.state.detail and this.state.steps"><i class="fa fa-list-ul" aria-hidden="true"/><span>Steps</span></li>
+                    </ol>
+                </div>
+                <div t-else="" class="o_fpd_none">
+                    <t t-if="this.state.plan.people.length">Tick somebody to print.</t>
+                    <t t-else="">Nothing was finished in this period.</t>
+                </div>
+            </div>
+        </div>
+        <div t-elif="this.state.busy" class="o_fpd_none"><i class="fa fa-circle-o-notch fa-spin" title="Loading"/></div>
+
+        <t t-set-slot="footer">
+            <div class="o_fpd_foot">
+                <span class="o_fpd_seg" role="group" aria-label="File">
+                    <button type="button" t-att-class="{ o_fpd_on: this.state.format === 'pdf' }" t-att-aria-pressed="this.state.format === 'pdf' ? 'true' : 'false'"
+                            t-on-click="() => { this.state.format = 'pdf'; }"><i class="fa fa-file-pdf-o" aria-hidden="true"/>PDF</button>
+                    <button type="button" t-att-class="{ o_fpd_on: this.state.format === 'xlsx' }" t-att-aria-pressed="this.state.format === 'xlsx' ? 'true' : 'false'"
+                            t-on-click="() => { this.state.format = 'xlsx'; }"><i class="fa fa-file-excel-o" aria-hidden="true"/>Excel</button>
+                </span>
+                <span class="o_fpd_said" aria-live="polite">
+                    <t t-if="this.state.plan and this.chosen.length">
+                        <t t-if="this.tooMany">More than <t t-out="this.state.plan.most"/> works is too long for a PDF: choose Summary, fewer people or Excel.</t>
+                        <t t-elif="this.state.making">Making it. A long report can take a minute.</t>
+                        <t t-elif="this.state.format === 'pdf'">About <b><t t-out="this.outline.pages"/> <t t-if="this.outline.pages === 1">page</t><t t-else="">pages</t></b></t>
+                    </t>
+                </span>
+                <button type="button" class="o_fpd_go" t-att-disabled="this.cannot" t-on-click="() => this.make()">
+                    <i t-attf-class="fa {{this.state.making ? 'fa-circle-o-notch fa-spin' : 'fa-download'}}" aria-hidden="true"/>
+                    <t t-if="this.state.format === 'pdf'">Download PDF</t><t t-else="">Download Excel</t>
+                </button>
+            </div>
+        </t>
+    </Dialog>
+</t>
+
+</templates>

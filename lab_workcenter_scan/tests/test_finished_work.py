@@ -674,7 +674,7 @@ class TestFinishedWork(TransactionCase):
         self.assertEqual(only['category'], 'Fin Ortho Wire')
         self.assertEqual([w['product'] for w in only['works']], ['Fin Hawley'])
         self.assertEqual(only['listed'], {'units': 2, 'works': 1, 'steps': 1})
-        self.assertEqual(only['kpi']['units'], 5, "the number over the list is still the day's")
+        self.assertEqual(only['kpi'], only['listed'], "a page adds up to the figure at its top")
         typed = self._report(self.asha, who='me', query='  CROWN ')
         self.assertEqual(typed['query'], 'CROWN')
         self.assertEqual([w['product'] for w in typed['works']], ['Fin Crown'])
@@ -744,7 +744,7 @@ class TestFinishedWork(TransactionCase):
         page = base64.b64decode(file['data']).decode()
         for said in ('Technician Work Report', 'Daily report', 'Fin Asha', 'Thu 10 Dec 2026',
                      'Thursday 10 December 2026', 'Fin Crown', 'Fin Hawley', 'Fin Ceramic, Fin Ortho',
-                     'By work centre', 'Work details', 'End of report'):
+                     'By work centre', 'Work details', 'Printed '):
             self.assertIn(said, page)
         self.assertNotIn('Finished works', page, "the page is headed as a report, not as the screen")
         self.assertNotIn('By technician', page, "one person's page ranks nobody")
@@ -768,11 +768,19 @@ class TestFinishedWork(TransactionCase):
                          ['Total', '5', '2 works'])
 
         # the small tables hold their rows, not only their headings
+        def ranked_two_to_a_row(page):
+            """The people: [name, units, works, steps], read across."""
+            found = []
+            for row in html.fromstring(page).xpath("//table[contains(@class, 'o_fwp_t2')]/tbody/tr"):
+                cells = [cell.text_content().strip()
+                         for cell in row.xpath("./td[not(contains(concat(' ', @class, ' '), ' g '))]")]
+                found += [cells[at + 1:at + 5] for at in range(0, len(cells), 5)]
+            return found
+
         def figures(page):
-            """{what a table's rows are: its rows} - the people are in two tables side by
-            side; the bar beside a day and the total under the days are not rows of figures."""
+            """{what a table's rows are: its rows} - the bar beside a day and the total under the days are not rows of figures."""
             found = {}
-            for table in html.fromstring(page).xpath("//table[contains(@class, 'o_fwp_t')]"):
+            for table in html.fromstring(page).xpath("//table[@class='o_fwp_t']"):
                 heads = table.xpath("./thead/tr/th[not(contains(@class, 'o_fwp_barc'))]")
                 found.setdefault(heads[-4].text_content().strip(), []).extend(
                     [cell.text_content().strip()
@@ -790,8 +798,8 @@ class TestFinishedWork(TransactionCase):
             'Work centre': said(mine['benches']),
         })
         self.assertEqual(len(mine['benches']), 2)
-        ranked = figures(everyone)['Technician']
-        self.assertEqual(sorted(ranked), sorted(said(self._report(self.asha, who='all')['people'])))
+        ranked = ranked_two_to_a_row(everyone)
+        self.assertEqual(ranked, said(self._report(self.asha, who='all')['people']))
         self.assertIn('Fin Ben', [row[0] for row in ranked])
         # a week has its days, each with a bar as long as its share of the best day, and a total
         self._step(self.crown, self.ceramic, qty=9.0, bench_user_id=self.asha.id,
@@ -802,7 +810,7 @@ class TestFinishedWork(TransactionCase):
         self.assertEqual(boxed(week, 'o_fwp_period'),
                          ['Period', '07 Dec 2026 - 13 Dec 2026', 'Week 50, Monday to Sunday'])
         self.assertEqual(figures(week)['Day'], [['Wed 09 Dec', '9', '1', '1'], ['Thu 10 Dec', '5', '2', '3']])
-        days = [table for table in html.fromstring(week).xpath("//table[contains(@class, 'o_fwp_t')]")
+        days = [table for table in html.fromstring(week).xpath("//table[@class='o_fwp_t']")
                 if table.xpath("./thead/tr/th[contains(@class, 'o_fwp_barc')]")]
         self.assertEqual(len(days), 1, "only the days have bars")
         self.assertEqual([bar.get('style').strip() for bar in days[0].xpath(".//div[contains(@class, 'o_fwp_bar')]")],
@@ -818,6 +826,156 @@ class TestFinishedWork(TransactionCase):
         self.assertNotIn('SOMEBODY ELSE', sent)
         self.assertIn('Fin Dev', sent)
         self.assertIn('Nothing was finished in this period', sent)
+
+    # ------------------------------------------------------------------
+    # How it is printed. (client, 2026-12-31: "option needs detailed or not ...
+    # print department wise ... each employee in a page and more options")
+    # ------------------------------------------------------------------
+    def _two_departments(self):
+        """Asha in one department, Ben in another; Cara has no employee record."""
+        today = self._a_day_of_two_jobs()
+        Department = self.env['hr.department']
+        self.crowns = Department.create({'name': 'Fin Crowns Dept'})
+        self.wires = Department.create({'name': 'Fin Wires Dept'})
+        for user, home in ((self.asha, self.crowns), (self.ben, self.wires)):
+            self.env['hr.employee'].create(
+                {'name': user.name, 'user_id': user.id, 'department_id': home.id})
+        self._step(self.hawley, self.ceramic, qty=4.0, bench_user_id=self.cara.id,
+                   handed_over_at=self._at(today, 5))
+        return today
+
+    def _html(self, user, options, **asked):
+        import base64
+        from lxml import html
+        file = self.Work.with_user(user).board_export('pdf', options=options, **asked)
+        return html.fromstring(base64.b64decode(file['data']).decode())
+
+    @freeze_time(NOW)
+    def test_the_print_window_is_told_who_there_is_to_print(self):
+        self._two_departments()
+        plan = self.Work.with_user(self.asha).export_plan(who='all')
+        self.assertEqual([(d['name'], d['people']) for d in plan['departments']],
+                         [('Fin Crowns Dept', 1), ('Fin Wires Dept', 1), ('No department', 1)])
+        people = {p['name']: (p['units'], p['works'], p['department_id']) for p in plan['people']}
+        self.assertEqual(people, {'Fin Asha': (5, 2, self.crowns.id), 'Fin Ben': (3, 1, self.wires.id),
+                                  'Fin Cara': (4, 1, 0)})
+        self.assertEqual((plan['total']['works'], plan['total']['units']), (3, 9))
+        self.assertEqual((plan['start'], plan['end']), ('2026-12-10', '2026-12-10'))
+        # the words typed on the screen narrow it, and it says so
+        typed = self.Work.with_user(self.asha).export_plan(who='all', query='hawley')
+        self.assertEqual({p['name'] for p in typed['people']}, {'Fin Asha', 'Fin Cara'})
+        self.assertEqual(typed['total']['units'], 6)
+        # a bench user is told of nobody their screen does not show: of the step at their
+        # own bench, and not of its technician's work elsewhere
+        theirs = self.Work.with_user(self.dev).export_plan(who='all')
+        self.assertEqual([(p['name'], p['steps']) for p in theirs['people']], [('Fin Asha', 1)])
+
+    @freeze_time(NOW)
+    def test_the_figures_alone_or_every_work(self):
+        self._a_day_of_two_jobs()
+        short = self._html(self.asha, {'detail': False}, who='all')
+        self.assertFalse(short.xpath("//table[contains(@class, 'o_fwp_works')]"))
+        self.assertIn('By technician', short.text_content())
+        self.assertNotIn('Work details', short.text_content())
+        self.assertTrue(self._html(self.asha, {'detail': True}, who='all').xpath(
+            "//table[contains(@class, 'o_fwp_works')]"))
+        self.assertEqual(list(self._sheets(self.asha, who='all', options={'detail': False})[1]), ['Summary'])
+
+    @freeze_time(NOW)
+    def test_a_report_in_parts(self):
+        self._two_departments()
+
+        def parts(**options):
+            report = self._report(self.asha, who='all', options=options)
+            for part in report['sections']:
+                self.assertEqual(part['kpi']['units'], sum(w['units'] for w in part['works']))
+            return report, [[(p['title'].split()[0], p['whose'], p['kpi']['units'], p['listing'])
+                             for p in sheet] for sheet in report['sheets']]
+
+        total = [('Production', 'My bench', 9, False)]
+        asha, ben, cara = [[('Technician', name, units, True)] for name, units in (
+            ('Fin Asha', 5), ('Fin Ben', 3), ('Fin Cara', 4))]
+        report, sheets = parts(by='employee')
+        self.assertEqual(sheets, [total, asha, ben, cara], "a page for the totals, and one for each")
+        self.assertEqual(report['sections'][0]['whose_note'], 'Fin Crowns Dept: Fin Ceramic, Fin Ortho')
+        self.assertEqual(report['pdf_listed'], 4)
+        self.assertEqual(parts(by='employee', cover=False)[1], [asha, ben, cara])
+        self.assertEqual(parts(by='employee', pages=False)[1], [total + asha + ben + cara])
+        self.assertEqual(parts(by='department')[1], [
+            total, [('Department', 'Fin Crowns Dept', 5, True)],
+            [('Department', 'Fin Wires Dept', 3, True)], [('Department', 'No department', 4, True)]])
+        # a department's own totals, then the people in it, whose pages hold the works
+        self.assertEqual(parts(by='both')[1], [
+            total, [('Department', 'Fin Crowns Dept', 5, False)], asha,
+            [('Department', 'Fin Wires Dept', 3, False)], ben,
+            [('Department', 'No department', 4, False)], cara])
+        self.assertEqual([(d['name'], d['units']) for d in report['departments']],
+                         [('Fin Crowns Dept', 5), ('No department', 4), ('Fin Wires Dept', 3)])
+        # nonsense from a browser is a plain report
+        self.assertEqual(parts(by='planet', people='all', start='soon')[1], [
+            [('Production', 'My bench', 9, True)]])
+
+    @freeze_time(NOW)
+    def test_a_part_has_a_page_with_its_own_heading(self):
+        self._two_departments()
+        page = self._html(self.asha, {'by': 'employee', 'sign': True}, who='all')
+        sheets = page.xpath("//div[contains(@class, 'article')]")
+        self.assertEqual(len(sheets), 4)
+        self.assertEqual(len(page.xpath("//div[@class='header']")), 4, "a heading each: matched by their order")
+        self.assertEqual(len(page.xpath("//div[@class='footer']")), 4)
+        self.assertEqual([s.xpath(".//h2")[0].text_content() for s in sheets],
+                         ['Production Work Report'] + ['Technician Work Report'] * 3)
+        self.assertIn('Checked by', sheets[1].text_content())
+        self.assertNotIn('Fin Ben', sheets[1].text_content(), "one person's page is theirs alone")
+        together = self._html(self.asha, {'by': 'employee', 'pages': False}, who='all')
+        self.assertEqual(len(together.xpath("//div[contains(@class, 'article')]")), 1)
+        self.assertEqual(len(together.xpath("//div[contains(@class, 'o_fwp_next')]")), 3)
+
+    @freeze_time(NOW)
+    def test_chosen_people_and_chosen_dates(self):
+        today = self._two_departments()
+        some = self._report(self.asha, options={'people': [self.asha.id, self.ben.id]})
+        self.assertEqual((some['whose'], some['kpi']['units']), ('Chosen technicians', 5))
+        one = self._report(self.asha, options={'people': [self.ben.id]})
+        self.assertEqual((one['title'], one['whose'], one['kpi']['units']),
+                         ('Technician Work Report', 'Fin Ben', 3))
+        # picked by hand, somebody out of the reader's sight is still out of it
+        self.assertFalse(self._report(self.dev, options={'people': [self.cara.id]})['works'])
+        self._step(self.crown, self.ceramic, qty=9.0, bench_user_id=self.asha.id,
+                   handed_over_at=self._at(today - timedelta(days=9)))
+        spread = self._report(self.asha, who='me', options={'start': '2026-12-01', 'end': '2026-12-31'})
+        self.assertEqual((spread['period'], spread['range']), ('01 Dec 2026 - 10 Dec 2026', '10 days'))
+        self.assertEqual([d['units'] for d in spread['days']], [9, 5])
+        from odoo.exceptions import UserError
+        with self.assertRaises(UserError):
+            self._report(self.asha, options={'start': '2020-01-01', 'end': '2026-12-01'})
+
+    @freeze_time(NOW)
+    def test_the_sheet_of_each_part(self):
+        today = self._two_departments()
+        self._step(self.crown, self.ceramic, qty=9.0, bench_user_id=self.asha.id,
+                   handed_over_at=self._at(today - timedelta(days=1)))
+        book = self._sheets(self.asha, who='all', span='week', options={'by': 'employee', 'steps': False})[1]
+        self.assertEqual(list(book), ['Summary', 'Units by day', 'Fin Asha', 'Fin Ben', 'Fin Cara'])
+        grid = book['Units by day']
+        head = next(row for row in grid if row[0] == 'Technician' and row[1] == 'Department')
+        self.assertEqual(head[2:5], ['09 Dec', '10 Dec', 'Total'])
+        self.assertIn(['Fin Asha', 'Fin Crowns Dept', 9, 5, 14], [row[:5] for row in grid])
+        names = {row[0] for row in book['Summary']}
+        self.assertTrue({'By department', 'Fin Crowns Dept', 'By technician'} <= names)
+
+    @freeze_time(NOW)
+    def test_the_figures_worked_out_here_are_the_screens(self):
+        """The screen counts in the database, a file in its rows: one rule."""
+        self._two_departments()
+        for who in ('me', 'all'):
+            screen = self._board(self.asha, who=who)
+            report = self._report(self.asha, who=who)
+            self.assertEqual(report['kpi'], {key: screen['kpi'][key] for key in report['kpi']})
+            for mine, theirs in (('people', 'people'), ('categories', 'categories')):
+                if report[mine]:
+                    self.assertEqual({r['name']: (r['units'], r['works']) for r in report[mine]},
+                                     {r['name']: (r['units'], r['works']) for r in screen[theirs] if r['works']})
 
     def test_a_file_is_a_pdf_or_a_sheet(self):
         from odoo.exceptions import UserError

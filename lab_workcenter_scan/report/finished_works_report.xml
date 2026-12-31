@@ -5,14 +5,16 @@
         FINISHED WORKS ON PAPER. (client, 2026-12-31: "needs to export report to PDF
         and excel")
 
-        The page the day screen's PDF button makes: what the report is and, each in
-        a box of its own, whose it is and of when; the figures of the period, the
-        days, the people where several are read, the categories and work centres,
-        and then the works - each job once a day, so a reader can add the units
-        column up and arrive at the number at the top.
+        The pages the day screen's Print window makes. A report is sheets, and a
+        sheet is one or more parts: the totals, a department, an employee - every
+        part drawn by the same template, because every part is the same kind of
+        thing about fewer rows.
 
-        A list, so the small header and not the letterhead: a month is twenty pages
-        and the lab's address on each of them is a fifth of the paper.
+        In the lab's own dress, as its invoices and purchase orders are: the logo on
+        every page, the title in red. The line at the top of a page says what the
+        page belongs to, the line at its foot when it was printed and which page it
+        is, so a page that leaves the pile still explains itself.
+        (client, 2026-12-31: "Improve the report template")
 
         Borders are declared on the cells: wkhtmltopdf draws Bootstrap's zero-width
         borders on rows and sections as hairlines that come and go.
@@ -21,12 +23,12 @@
         <field name="name">Finished Works (A4)</field>
         <field name="format">A4</field>
         <field name="orientation">Portrait</field>
-        <field name="margin_top">18</field>
-        <field name="margin_bottom">12</field>
+        <field name="margin_top">20</field>
+        <field name="margin_bottom">13</field>
         <field name="margin_left">8</field>
         <field name="margin_right">8</field>
         <field name="header_line" eval="False"/>
-        <field name="header_spacing">12</field>
+        <field name="header_spacing">4</field>
         <field name="dpi">90</field>
     </record>
 
@@ -49,7 +51,6 @@
         <table class="o_fwp_t">
             <thead>
                 <tr>
-                    <th t-if="ranked" class="n" style="width:8%;">#</th>
                     <th t-out="first"/>
                     <th t-if="scale" class="o_fwp_barc" style="width:24%;"/>
                     <th class="n" style="width:14%;">Units</th>
@@ -59,7 +60,6 @@
             </thead>
             <tbody>
                 <tr t-foreach="rows" t-as="row">
-                    <td t-if="ranked" class="n q" t-out="row_index + 1 + (offset or 0)"/>
                     <td t-out="row.get('label') or row.get('name')"/>
                     <td t-if="scale" class="o_fwp_barc">
                         <div class="o_fwp_bar" t-attf-style="width: #{max(1, int(round(100.0 * row['units'] / scale)))}%;"/>
@@ -78,234 +78,421 @@
         </table>
     </template>
 
-    <template id="report_finished_works">
-        <t t-call="web.html_container">
-            <t t-call="web.internal_layout">
-                <t t-set="r" t-value="report"/>
-                <div class="page o_fwp">
-                    <style>
-                        .o_fwp { font-size: 11px; color: #1f2933; }
-                        .o_fwp table, .o_fwp thead, .o_fwp tbody, .o_fwp tr, .o_fwp th, .o_fwp td { border-style: none; border-width: 0; }
-                        .o_fwp table { width: 100%; border-collapse: collapse; }
-                        .o_fwp thead { display: table-header-group; }
-                        .o_fwp tr { page-break-inside: avoid; }
-                        .o_fwp th { border: 1px solid #b9c6cb; border-bottom: 2px solid #1f3a44; background-color: #e3ecee; padding: 4px 5px; text-align: left; font-weight: bold; font-size: 10px; text-transform: uppercase; color: #1f3a44; }
-                        .o_fwp td { border: 1px solid #d3dbde; padding: 3px 5px; vertical-align: top; }
-                        .o_fwp .n { text-align: right; white-space: nowrap; }
-                        .o_fwp .b { font-weight: bold; }
-                        .o_fwp .q { color: #5b6770; }
-                        .o_fwp .o_fwp_m { color: #5b6770; font-size: 10px; }
+    <!-- The same figures of a longer list - people, work centres - two to a row, biggest
+         first and read across, so that it runs over a page as any table does. -->
+    <template id="report_finished_works_pairs">
+        <table class="o_fwp_t2">
+            <thead>
+                <tr>
+                    <t t-foreach="range(2 if len(rows) > 1 else 1)" t-as="side">
+                        <th t-if="side" class="g"/>
+                        <th class="n" style="width:4%;">#</th>
+                        <th t-out="first"/>
+                        <th class="n" style="width:7%;">Units</th>
+                        <th class="n" style="width:7%;">Works</th>
+                        <th class="n" style="width:7%;">Steps</th>
+                    </t>
+                </tr>
+            </thead>
+            <tbody>
+                <tr t-foreach="range(0, len(rows), 2)" t-as="at">
+                    <t t-foreach="range(2 if len(rows) > 1 else 1)" t-as="side">
+                        <t t-set="row" t-value="rows[at + side] if at + side &lt; len(rows) else None"/>
+                        <td t-if="side" class="g"/>
+                        <t t-if="row">
+                            <td class="n q" t-out="at + side + 1"/>
+                            <td t-out="row['name']"/>
+                            <td class="n b" t-out="row['units']"/>
+                            <td class="n" t-out="row['works']"/>
+                            <td class="n q" t-out="row['steps']"/>
+                        </t>
+                        <td t-else="" colspan="5" class="g"/>
+                    </t>
+                </tr>
+            </tbody>
+        </table>
+    </template>
 
-                        /* the heading: what the report is, then whose and of when */
-                        .o_fwp .o_fwp_kind { font-size: 10px; font-weight: bold; letter-spacing: 2px; text-transform: uppercase; color: #5b6770; }
-                        .o_fwp h2 { font-size: 25px; font-weight: bold; line-height: 1.15; color: #1f3a44; margin: 0 0 8px 0; padding: 0 0 7px 0; border-bottom: 3px solid #1f3a44; }
-                        .o_fwp .o_fwp_meta { margin-bottom: 8px; }
-                        .o_fwp .o_fwp_meta td { padding: 7px 10px 8px 10px; border: 1px solid #b9c6cb; background-color: #f3f6f7; }
-                        .o_fwp .o_fwp_meta td.o_fwp_lead { border-left: 5px solid #1f3a44; }
-                        .o_fwp .o_fwp_k { color: #5b6770; font-size: 9px; font-weight: bold; letter-spacing: 1px; text-transform: uppercase; }
-                        .o_fwp .o_fwp_big { font-size: 18px; font-weight: bold; line-height: 1.25; color: #111a1f; }
-                        .o_fwp .o_fwp_mid { font-size: 13px; font-weight: bold; line-height: 1.7; }
+    <template id="report_finished_works_style">
+        <style>
+            .o_fwp { font-size: 11px; color: #2b3135; }
+            .o_fwp table, .o_fwp thead, .o_fwp tbody, .o_fwp tr, .o_fwp th, .o_fwp td { border-style: none; border-width: 0; }
+            .o_fwp table { width: 100%; border-collapse: collapse; }
+            .o_fwp thead { display: table-header-group; }
+            .o_fwp tr { page-break-inside: avoid; }
+            .o_fwp th { background-color: #474f54; padding: 5px 6px; text-align: left; font-weight: bold; font-size: 9.5px; letter-spacing: .4px; text-transform: uppercase; color: #ffffff; }
+            .o_fwp td { border-bottom: 1px solid #dfe3e5; padding: 4px 6px; vertical-align: top; }
+            .o_fwp .n { text-align: right; white-space: nowrap; }
+            .o_fwp .b { font-weight: bold; }
+            .o_fwp .q { color: #6b7479; }
+            .o_fwp .o_fwp_m { color: #6b7479; font-size: 10px; }
+            /* a heading takes the room of its first rows with it, so it is never the
+               last thing on a page: the room is given back by the margin */
+            .o_fwp .o_fwp_lead { page-break-inside: avoid; padding-bottom: 95px; margin-bottom: -95px; }
 
-                        /* the figures */
-                        .o_fwp .o_fwp_box td { width: 16.6%; padding: 6px 9px 7px 9px; border: 1px solid #b9c6cb; }
-                        .o_fwp .o_fwp_box td.o_fwp_main { border-top: 3px solid #1f3a44; }
-                        .o_fwp .o_fwp_v { font-size: 21px; font-weight: bold; line-height: 1.15; }
-                        .o_fwp .o_fwp_v2 { font-size: 13px; font-weight: bold; line-height: 1.8; }
+            /* the heading: what the report is, whose, and of when */
+            .o_fwp .o_fwp_head td { border: none; padding: 0; vertical-align: bottom; }
+            .o_fwp h2 { font-size: 27px; font-weight: bold; line-height: 1.1; letter-spacing: -.3px; color: #ed1c24; margin: 0; padding: 0; }
+            .o_fwp .o_fwp_kind { font-size: 11px; font-weight: bold; color: #474f54; text-align: right; padding-bottom: 3px; }
+            .o_fwp .o_fwp_card { margin-top: 9px; }
+            .o_fwp .o_fwp_card td { background-color: #f3f4f5; border: none; padding: 9px 14px 10px 14px; }
+            .o_fwp .o_fwp_card td.o_fwp_period { border-left: 1px solid #d5dadd; }
+            .o_fwp .o_fwp_k { color: #6b7479; font-size: 9px; letter-spacing: .7px; text-transform: uppercase; }
+            .o_fwp .o_fwp_big { font-size: 19px; font-weight: bold; line-height: 1.25; color: #2b3135; }
 
-                        /* the sections */
-                        .o_fwp h4 { font-size: 11px; font-weight: bold; letter-spacing: 1px; text-transform: uppercase; color: #1f3a44; margin: 15px 0 5px 0; padding: 1px 0 1px 7px; border-left: 4px solid #1f3a44; }
-                        .o_fwp h4 .o_fwp_m { font-weight: normal; letter-spacing: 0; text-transform: none; }
-                        .o_fwp .o_fwp_col { display: inline-block; width: 49%; vertical-align: top; }
-                        .o_fwp .o_fwp_col + .o_fwp_col { margin-left: 1.5%; }
-                        .o_fwp .o_fwp_note { color: #5b6770; font-size: 10px; margin-top: 3px; }
-                        .o_fwp td.o_fwp_barc { padding: 6px 6px 0 6px; }
-                        .o_fwp .o_fwp_bar { height: 7px; background-color: #1f3a44; }
-                        .o_fwp .o_fwp_tot td { font-weight: bold; background-color: #e3ecee; border-color: #b9c6cb; border-top: 2px solid #1f3a44; }
+            /* the figures: the three that are counted large, what they come to beside them */
+            .o_fwp .o_fwp_box { margin-top: 2px; }
+            .o_fwp .o_fwp_box td { padding: 8px 14px 7px 14px; border: none; border-bottom: 2px solid #474f54; }
+            .o_fwp .o_fwp_box td + td { border-left: 1px solid #dfe3e5; }
+            .o_fwp .o_fwp_v { font-size: 25px; font-weight: bold; line-height: 1.1; color: #2b3135; }
+            .o_fwp .o_fwp_v2 { font-size: 14px; font-weight: bold; line-height: 1.95; white-space: nowrap; }
 
-                        /* the works */
-                        .o_fwp .o_fwp_day td { background-color: #e9eff1; font-weight: bold; border-color: #b9c6cb; border-top: 2px solid #1f3a44; }
-                        .o_fwp .o_fwp_end { text-align: center; color: #5b6770; font-size: 10px; letter-spacing: 1px; text-transform: uppercase; margin-top: 12px; }
-                    </style>
+            /* a part that follows another on the same page */
+            .o_fwp .o_fwp_whole > tbody > tr > td { border: none; padding: 0; }
+            .o_fwp .o_fwp_whole.o_fwp_leads { margin-bottom: -95px; }
+            .o_fwp .o_fwp_whole.o_fwp_leads > tbody > tr > td { padding-bottom: 95px; }
+            .o_fwp .o_fwp_whole tr tr { page-break-inside: auto; }
+            .o_fwp .o_fwp_next { margin-top: 24px; border-top: 2px solid #ed1c24; }
+            .o_fwp .o_fwp_next td { border: none; background-color: #f3f4f5; padding: 7px 10px; vertical-align: middle; }
+            .o_fwp .o_fwp_next .o_fwp_name { font-size: 15px; font-weight: bold; line-height: 1.2; }
 
-                    <!--
-                        THE HEADING. What the report is, and then whose it is and of
-                        when - each in a box of its own, with its own label, not run
-                        together on one line. (client, 2026-12-31: "use a good report
-                        heading ... specify the technician name and period separately")
-                    -->
-                    <div class="o_fwp_kind" t-out="r['kind']"/>
-                    <h2 t-out="r['title']"/>
-                    <table class="o_fwp_meta">
-                        <tr>
-                            <td class="o_fwp_lead o_fwp_whose" style="width:38%;">
-                                <div class="o_fwp_k" t-out="r['whose_label']"/>
-                                <div class="o_fwp_big" t-out="r['whose']"/>
-                                <div t-if="r['whose_note']" class="o_fwp_m" t-out="r['whose_note']"/>
-                            </td>
-                            <td class="o_fwp_period" style="width:37%;">
-                                <div class="o_fwp_k">Period</div>
-                                <div class="o_fwp_big" t-out="r['period']"/>
-                                <div t-if="r['range']" class="o_fwp_m" t-out="r['range']"/>
-                            </td>
-                            <td style="width:25%;">
-                                <div class="o_fwp_k">Printed</div>
-                                <div class="o_fwp_mid" t-out="r['printed']"/>
-                                <div class="o_fwp_m">by <span t-out="r['printed_by']"/></div>
-                            </td>
+            /* the sections */
+            .o_fwp h4 { font-size: 12.5px; font-weight: bold; color: #2b3135; margin: 16px 0 5px 0; padding: 0; }
+            .o_fwp h4 .o_fwp_m { font-weight: normal; }
+            .o_fwp .o_fwp_col { display: inline-block; width: 49%; vertical-align: top; }
+            .o_fwp .o_fwp_col + .o_fwp_col { margin-left: 2%; }
+            .o_fwp .o_fwp_note { color: #6b7479; font-size: 10px; margin-top: 4px; }
+            .o_fwp .o_fwp_t td.o_fwp_barc { padding: 6px 6px 0 6px; }
+            .o_fwp .o_fwp_bar { height: 7px; background-color: #9aa3a8; }
+            .o_fwp .o_fwp_tot td { font-weight: bold; background-color: #f3f4f5; border-top: 1px solid #474f54; border-bottom: 1px solid #474f54; }
+
+            .o_fwp .o_fwp_t td, .o_fwp .o_fwp_t2 td { padding-top: 3px; padding-bottom: 3px; }
+            .o_fwp .o_fwp_t2 th.g, .o_fwp .o_fwp_t2 td.g { width: 2%; background-color: #ffffff; border: none; padding: 0; }
+
+            /* the works */
+            .o_fwp .o_fwp_works td { font-size: 10.5px; }
+            .o_fwp .o_fwp_day td { background-color: #e6e9eb; font-weight: bold; border-bottom: none; }
+            .o_fwp .o_fwp_sign { margin-top: 42px; page-break-inside: avoid; }
+            .o_fwp .o_fwp_sign td { width: 33%; border: none; padding: 0 22px 0 0; }
+            .o_fwp .o_fwp_sign div { border-top: 1px solid #474f54; padding-top: 4px; color: #6b7479; font-size: 10px; }
+        </style>
+    </template>
+
+    <!-- The name and the figures of one part: `r` is a section of the report, or the
+         whole of it. -->
+    <template id="report_finished_works_figured">
+        <!-- THE HEADING. What the report is, and then whose it is and of when - each in
+             a box of its own, with its own label. (client, 2026-12-31: "specify the
+             technician name and period separately"). When it was printed is at the foot. -->
+        <t t-if="not r['compact']">
+            <table class="o_fwp_head">
+                <tr>
+                    <td><h2 t-out="r['title']"/></td>
+                    <td class="o_fwp_kind" style="width:32%;" t-out="r['kind']"/>
+                </tr>
+            </table>
+            <table class="o_fwp_card">
+                <tr>
+                    <td class="o_fwp_whose" style="width:55%;">
+                        <div class="o_fwp_k" t-out="r['whose_label']"/>
+                        <div class="o_fwp_big" t-out="r['whose']"/>
+                        <div t-if="r['whose_note']" class="o_fwp_m" t-out="r['whose_note']"/>
+                    </td>
+                    <td class="o_fwp_period" style="width:45%;">
+                        <div class="o_fwp_k">Period</div>
+                        <div class="o_fwp_big" t-out="r['period']"/>
+                        <div t-if="r['range']" class="o_fwp_m" t-out="r['range']"/>
+                    </td>
+                </tr>
+            </table>
+            <table class="o_fwp_box">
+                <tr>
+                    <td class="o_fwp_main" t-att-style="'width:15%;' if r['stats'] else 'width:25%;'">
+                        <div class="o_fwp_k">Units</div>
+                        <div class="o_fwp_v" t-out="r['kpi']['units']"/>
+                    </td>
+                    <td class="o_fwp_main" t-att-style="'width:15%;' if r['stats'] else 'width:25%;'">
+                        <div class="o_fwp_k">Works finished</div>
+                        <div class="o_fwp_v" t-out="r['kpi']['works']"/>
+                    </td>
+                    <td class="o_fwp_main" t-att-style="'width:15%;' if r['stats'] else 'width:25%;'">
+                        <div class="o_fwp_k">Steps</div>
+                        <div class="o_fwp_v" t-out="r['kpi']['steps']"/>
+                    </td>
+                    <t t-if="r['stats']">
+                        <td>
+                            <div class="o_fwp_k">Days worked</div>
+                            <div class="o_fwp_v2" t-out="r['stats']['days']"/>
+                        </td>
+                        <td>
+                            <div class="o_fwp_k">Units a day</div>
+                            <div class="o_fwp_v2" t-out="r['stats']['avg_units']"/>
+                        </td>
+                        <td>
+                            <div class="o_fwp_k">Best day</div>
+                            <div class="o_fwp_v2"><t t-out="r['stats']['best']['label']"/>: <t t-out="r['stats']['best']['units']"/></div>
+                        </td>
+                    </t>
+                    <td t-elif="r['target']">
+                        <div class="o_fwp_k">Day target</div>
+                        <div class="o_fwp_v2"><t t-out="r['target']['done']"/> of <t t-out="r['target']['target']"/> jobs</div>
+                    </td>
+                </tr>
+            </table>
+        </t>
+        <div t-else="" class="o_fwp_next"><table>
+            <tr>
+                <td class="o_fwp_whose">
+                    <div class="o_fwp_name" t-out="r['whose']"/>
+                    <div class="o_fwp_m" t-out="r['whose_note'] or r['whose_label']"/>
+                </td>
+                <td class="n" style="width:12%;"><div class="o_fwp_name" t-out="r['kpi']['units']"/><div class="o_fwp_m">units</div></td>
+                <td class="n" style="width:12%;"><div class="o_fwp_name" t-out="r['kpi']['works']"/><div class="o_fwp_m">works</div></td>
+                <td class="n" style="width:12%;"><div class="o_fwp_name" t-out="r['kpi']['steps']"/><div class="o_fwp_m">steps</div></td>
+                <td t-if="r['stats']" class="n" style="width:14%;"><div class="o_fwp_name" t-out="r['stats']['avg_units']"/><div class="o_fwp_m">units a day</div></td>
+            </tr>
+        </table></div>
+        <div t-if="r['category'] or r['query']" class="o_fwp_note o_fwp_only">
+            Only <t t-if="r['category']">the category <b t-out="r['category']"/></t><t t-if="r['category'] and r['query']"> and </t><t t-if="r['query']">what matches “<b t-out="r['query']"/>”</t> is counted here.
+        </div>
+
+        <!-- THE FIGURES, in two columns filled from both sides: a long list of work
+             centres stands beside the short ones, not under an empty half page -->
+        <t t-set="with_days" t-value="r['days'] and r['show_days']"/>
+        <!-- one category at one work centre is said in the heading of a part that follows
+             another: two tables of one line each would say it again -->
+        <t t-set="with_splits" t-value="r['show_splits'] and (not r['compact'] or len(r['categories']) > 1 or len(r['benches']) > 1)"/>
+        <!-- a long list of work centres beside a month of days would be a column down
+             the next page: it goes under them, two to a row -->
+        <t t-set="benches_under" t-value="with_days and len(r['benches']) > 8"/>
+        <div t-if="r['kpi']['steps'] and (with_days or with_splits or r['departments'])">
+            <div class="o_fwp_col">
+                <t t-if="with_days">
+                    <h4>Day by day</h4>
+                    <t t-call="lab_workcenter_scan.report_finished_works_figures" first.translate="Day" rows="r['days']" scale="r['day_scale']" total="r['kpi']"/>
+                </t>
+                <t t-if="r['departments'] and not with_days">
+                    <h4>By department</h4>
+                    <t t-call="lab_workcenter_scan.report_finished_works_figures" first.translate="Department" scale="0" total="False" rows="r['departments']"/>
+                </t>
+                <t t-if="with_splits and not with_days">
+                    <h4>By product category</h4>
+                    <t t-call="lab_workcenter_scan.report_finished_works_figures" first.translate="Product category" scale="0" total="False" rows="r['categories']"/>
+                </t>
+            </div><div class="o_fwp_col" t-if="with_splits or r['departments']">
+                <t t-if="r['departments'] and with_days">
+                    <h4>By department</h4>
+                    <t t-call="lab_workcenter_scan.report_finished_works_figures" first.translate="Department" scale="0" total="False" rows="r['departments']"/>
+                </t>
+                <t t-if="with_splits and with_days">
+                    <h4>By product category</h4>
+                    <t t-call="lab_workcenter_scan.report_finished_works_figures" first.translate="Product category" scale="0" total="False" rows="r['categories']"/>
+                </t>
+                <t t-if="with_splits and not benches_under">
+                    <h4>By work centre</h4>
+                    <t t-call="lab_workcenter_scan.report_finished_works_figures" first.translate="Work centre" scale="0" total="False" rows="r['benches']"/>
+                    <div t-if="len(r['benches']) > 1" class="o_fwp_note">A work is counted at every work centre it passed.</div>
+                </t>
+            </div>
+        </div>
+        <t t-if="with_splits and benches_under">
+            <div class="o_fwp_lead"><h4>By work centre <span class="o_fwp_m">a work is counted at each one it passed</span></h4></div>
+            <t t-call="lab_workcenter_scan.report_finished_works_pairs" first.translate="Work centre" rows="r['benches']"/>
+        </t>
+    </template>
+
+    <!-- ONE PART, with the people and the works in it. One that follows another on the
+         same page keeps its name and its figures together: they are one row of a table,
+         the only thing wkhtmltopdf can be relied on not to break. -->
+    <template id="report_finished_works_part">
+        <table t-if="r['compact']" t-attf-class="o_fwp_whole #{'o_fwp_leads' if r['people'] or r['listing'] else ''}">
+            <tr><td><t t-call="lab_workcenter_scan.report_finished_works_figured" r="r"/></td></tr>
+        </table>
+        <t t-else="" t-call="lab_workcenter_scan.report_finished_works_figured" r="r"/>
+
+        <!-- THE PEOPLE, where several are read -->
+        <t t-if="r['people']">
+            <div class="o_fwp_lead"><h4>
+                By technician
+                <span t-if="len(r['people']) > 1" class="o_fwp_m">a work several had a step of is under each of them, and once in the total</span>
+            </h4></div>
+            <t t-call="lab_workcenter_scan.report_finished_works_pairs" first.translate="Technician" rows="r['people']"/>
+        </t>
+        <div t-if="not r['works']" class="o_fwp_note" style="font-size:12px; margin-top:14px;">Nothing was finished in this period.</div>
+
+        <!-- THE WORKS: each job once a day, numbered through the part -->
+        <t t-elif="r['listing']">
+            <div class="o_fwp_lead"><h4>
+                Work details
+                <span class="o_fwp_m">
+                    <t t-out="r['listed']['works']"/> <t t-if="r['listed']['works'] == 1">work</t><t t-else="">works</t>,
+                    <t t-out="r['listed']['units']"/> <t t-if="r['listed']['units'] == 1">unit</t><t t-else="">units</t>,
+                    <t t-out="r['listed']['steps']"/> <t t-if="r['listed']['steps'] == 1">step</t><t t-else="">steps</t>
+                </span>
+            </h4></div>
+            <div t-if="not list_works" class="o_fwp_note" style="font-size:11px;">
+                This report has more than <t t-out="pdf_works"/> works: too many to read on paper.
+                The Excel export lists every one of them.
+            </div>
+            <table t-else="" class="o_fwp_works">
+                <thead>
+                    <tr>
+                        <th class="n" style="width:4%;">#</th>
+                        <th style="width:6%;">Time</th>
+                        <th style="width:21%;">Patient</th>
+                        <th style="width:8%;">Order</th>
+                        <th style="width:25%;">Product</th>
+                        <th style="width:13%;">Category</th>
+                        <th class="n" style="width:6%;">Units</th>
+                        <th style="width:17%;">Steps finished</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <t t-foreach="r['groups']" t-as="g">
+                        <tr class="o_fwp_day">
+                            <td colspan="6" t-out="g['long']"/>
+                            <td class="n" t-out="g['units']"/>
+                            <td><t t-out="g['works']"/> <t t-if="g['works'] == 1">work</t><t t-else="">works</t></td>
                         </tr>
-                    </table>
-
-                    <!-- THE FIGURES -->
-                    <table class="o_fwp_box">
-                        <tr>
-                            <td class="o_fwp_main">
-                                <div class="o_fwp_k">Units</div>
-                                <div class="o_fwp_v" t-out="r['kpi']['units']"/>
+                        <tr t-foreach="g['rows']" t-as="w">
+                            <td class="n q" t-out="w['no']"/>
+                            <td class="q" t-out="w['last']"/>
+                            <td>
+                                <b t-out="w['patient']"/>
+                                <div t-if="w['clinic']" class="o_fwp_m" t-out="w['clinic']"/>
                             </td>
-                            <td class="o_fwp_main">
-                                <div class="o_fwp_k">Works finished</div>
-                                <div class="o_fwp_v" t-out="r['kpi']['works']"/>
-                            </td>
-                            <td class="o_fwp_main">
-                                <div class="o_fwp_k">Steps</div>
-                                <div class="o_fwp_v" t-out="r['kpi']['steps']"/>
-                            </td>
-                            <t t-if="r['stats']">
-                                <td>
-                                    <div class="o_fwp_k">Days worked</div>
-                                    <div class="o_fwp_v" t-out="r['stats']['days']"/>
-                                </td>
-                                <td>
-                                    <div class="o_fwp_k">Units a day</div>
-                                    <div class="o_fwp_v" t-out="r['stats']['avg_units']"/>
-                                </td>
-                                <td>
-                                    <div class="o_fwp_k">Best day</div>
-                                    <div class="o_fwp_v2">
-                                        <t t-out="r['stats']['best']['units']"/> · <t t-out="r['stats']['best']['label']"/>
-                                    </div>
-                                </td>
-                            </t>
-                            <td t-elif="r['target']">
-                                <div class="o_fwp_k">Day target</div>
-                                <div class="o_fwp_v2">
-                                    <t t-out="r['target']['done']"/> of <t t-out="r['target']['target']"/> jobs
+                            <td t-out="w['order'] or w['job']"/>
+                            <td>
+                                <t t-out="w['product']"/>
+                                <div t-if="w['arch'] or w['shade']" class="o_fwp_m">
+                                    <t t-out="' · '.join(v for v in (w['arch'], w['shade']) if v)"/>
                                 </div>
                             </td>
+                            <td t-out="w['categ']"/>
+                            <td class="n b" t-out="w['units']"/>
+                            <td>
+                                <t t-if="r['everyone']">
+                                    <div t-foreach="w['trail']" t-as="step">
+                                        <t t-out="step[0]"/> <span class="o_fwp_m">· <t t-out="step[1]"/></span>
+                                    </div>
+                                </t>
+                                <t t-else="" t-out="', '.join(w['benches'])"/>
+                            </td>
+                        </tr>
+                    </t>
+                    <tr class="o_fwp_tot">
+                        <td colspan="6">Total</td>
+                        <td class="n" t-out="r['listed']['units']"/>
+                        <td><t t-out="r['listed']['works']"/> <t t-if="r['listed']['works'] == 1">work</t><t t-else="">works</t></td>
+                    </tr>
+                </tbody>
+            </table>
+        </t>
+        <table t-if="r['sign']" class="o_fwp_sign">
+            <tr>
+                <td><div t-out="r['whose_label'] if r['level'] == 'employee' else 'Prepared by'"/></td>
+                <td><div>Checked by</div></td>
+                <td><div>Date</div></td>
+            </tr>
+        </table>
+    </template>
+
+    <!--
+        THE PAGE UNDER THE PAGES. Odoo's own (web.minimal_layout) reads its whole report
+        stylesheet for every part, and all the headers again for every page: with a part
+        for each employee and the logo inside every header, a month took minutes. This one
+        has the font, and the logo once; the rest of the dress is in the report itself.
+        The script is Odoo's: it leaves each page the header and footer of its own part.
+    -->
+    <template id="report_finished_works_layout">
+        &lt;!DOCTYPE html&gt;
+        <html style="height: 0;">
+            <head>
+                <base t-att-href="base_url"/>
+                <meta charset="utf-8"/>
+                <style>
+                    @font-face { font-family: 'Lato'; font-weight: 400; src: url('/web/static/fonts/lato/Lato-Reg-webfont.ttf') format('truetype'); }
+                    @font-face { font-family: 'Lato'; font-weight: 700; src: url('/web/static/fonts/lato/Lato-Bol-webfont.ttf') format('truetype'); }
+                    * { box-sizing: border-box; }
+                    body { margin: 0; font-family: Lato, Helvetica, Arial, sans-serif; line-height: 1.5; color: #2b3135; }
+                </style>
+                <!-- the wordmark the invoices print -->
+                <t t-set="wordmark" t-value="subst and env.company.logo1"/>
+                <style t-if="wordmark">
+                    .o_fwp_logo { height: 36px; width: 230px; background: url('<t t-out="image_data_uri(wordmark)"/>') no-repeat left center; background-size: contain; -webkit-background-size: contain; }
+                </style>
+                <script t-if="subst">
+                    function subst() {
+                        var vars = {};
+                        var x = document.location.search.substring(1).split('&amp;');
+                        for (var i in x) {
+                            var z = x[i].split('=', 2);
+                            vars[z[0]] = unescape(z[1]);
+                        }
+                        // first the part's own header and footer, then its numbers: the others are not touched
+                        var index = vars['webpage'].split('.', 4)[3];
+                        ['minimal_layout_report_headers', 'minimal_layout_report_footers'].forEach(function (id) {
+                            var all = document.getElementById(id);
+                            if (all) {
+                                var own = all.children[index];
+                                all.textContent = '';
+                                all.appendChild(own);
+                            }
+                        });
+                        var names = {'sitepage': 'page', 'sitepages': 'topage'};
+                        for (var name in names) {
+                            var found = document.getElementsByClassName(names[name]);
+                            for (var j = 0; j &lt; found.length; ++j) {
+                                found[j].textContent = vars[name];
+                            }
+                        }
+                    }
+                </script>
+            </head>
+            <body class="container" t-att-onload="subst and 'subst()'">
+                <t t-out="body"/>
+            </body>
+        </html>
+    </template>
+
+    <template id="report_finished_works">
+        <t t-call="web.html_container">
+            <t t-foreach="report['sheets']" t-as="sheet">
+                <!-- each sheet has a header and footer of its own: they are matched to it by their order -->
+                <div class="header">
+                    <style>.o_fwh, .o_fwh tbody, .o_fwh tr { border-style: none; border-width: 0; }</style>
+                    <table class="o_fwh" style="width:100%; border-collapse:collapse; color:#6b7479; font-size:11px;">
+                        <tr>
+                            <td style="border:none; border-bottom:1px solid #474f54; padding:0 0 5px 0; vertical-align:middle; white-space:nowrap;">
+                                <div t-if="company.logo1" class="o_fwp_logo"/>
+                                <span t-else="" style="font-size:14px; font-weight:bold; color:#2b3135;" t-out="company.name"/>
+                            </td>
+                            <td style="border:none; border-bottom:1px solid #474f54; padding:0 0 5px 0; vertical-align:middle; text-align:right;">
+                                <t t-out="sheet[0]['title']"/> · <b style="color:#2b3135;" t-out="sheet[0]['whose']"/> · <t t-out="sheet[0]['period']"/>
+                            </td>
                         </tr>
                     </table>
-
-                    <!-- THE DAYS, AND WHAT KIND OF WORK -->
-                    <div style="margin-top:2px;">
-                        <div class="o_fwp_col">
-                            <t t-if="r['days']">
-                                <h4>Day by day</h4>
-                                <t t-call="lab_workcenter_scan.report_finished_works_figures" first.translate="Day" rows="r['days']" ranked="False" offset="0" scale="r['day_scale']" total="r['kpi']"/>
-                            </t>
-                            <t t-else="">
-                                <h4>By product category</h4>
-                                <t t-call="lab_workcenter_scan.report_finished_works_figures" first.translate="Product category" scale="0" total="False" rows="r['categories']" ranked="False" offset="0"/>
-                            </t>
-                        </div><div class="o_fwp_col">
-                            <t t-if="r['days']">
-                                <h4>By product category</h4>
-                                <t t-call="lab_workcenter_scan.report_finished_works_figures" first.translate="Product category" scale="0" total="False" rows="r['categories']" ranked="False" offset="0"/>
-                            </t>
-                            <h4>By work centre</h4>
-                            <t t-call="lab_workcenter_scan.report_finished_works_figures" first.translate="Work centre" scale="0" total="False" rows="r['benches']" ranked="False" offset="0"/>
-                            <div class="o_fwp_note">A work is counted at every work centre it passed.</div>
+                </div>
+                <div class="article">
+                    <div class="page o_fwp">
+                        <t t-call="lab_workcenter_scan.report_finished_works_style"/>
+                        <t t-foreach="sheet" t-as="part">
+                            <t t-call="lab_workcenter_scan.report_finished_works_part" r="part"/>
+                        </t>
+                        <div t-if="sheet_last" class="o_fwp_note" style="margin-top:10px;">
+                            A work is a job, counted once a day, with its units once. Steps are counted
+                            under every name on them.
                         </div>
                     </div>
-
-                    <!-- THE PEOPLE, where several are read: two columns, ranked through -->
-                    <t t-if="r['people']">
-                        <t t-set="half" t-value="(len(r['people']) + 1) // 2"/>
-                        <h4>By technician</h4>
-                        <div>
-                            <div class="o_fwp_col">
-                                <t t-call="lab_workcenter_scan.report_finished_works_figures" first.translate="Technician" scale="0" total="False" rows="r['people'][:half]" ranked="True" offset="0"/>
-                            </div><div class="o_fwp_col" t-if="len(r['people']) > 1">
-                                <t t-call="lab_workcenter_scan.report_finished_works_figures" first.translate="Technician" scale="0" total="False" rows="r['people'][half:]" ranked="True" offset="half"/>
-                            </div>
-                        </div>
-                        <div class="o_fwp_note">
-                            A work several technicians had a step of is under each of them, and once in the total.
-                        </div>
-                    </t>
-
-                    <!-- THE WORKS: each job once a day, numbered through the report -->
-                    <h4 style="margin-top:17px;">
-                        Work details
-                        <span class="o_fwp_m">
-                            · <t t-out="r['listed']['works']"/> works, <t t-out="r['listed']['units']"/> units,
-                            in <t t-out="r['listed']['steps']"/> steps
-                            <t t-if="r['category']"> · only <t t-out="r['category']"/></t>
-                            <t t-if="r['query']"> · only those matching “<t t-out="r['query']"/>”</t>
-                        </span>
-                    </h4>
-                    <div t-if="not r['works']" class="o_fwp_note" style="font-size:11px;">Nothing was finished in this period.</div>
-                    <div t-elif="not list_works" class="o_fwp_note" style="font-size:11px;">
-                        More than <t t-out="pdf_works"/> works: too many to read on paper.
-                        The Excel export of the same screen lists every one of them.
-                    </div>
-                    <table t-else="" class="o_fwp_works">
-                        <thead>
-                            <tr>
-                                <th class="n" style="width:5%;">#</th>
-                                <th style="width:6%;">Time</th>
-                                <th style="width:18%;">Patient</th>
-                                <th style="width:9%;">Order</th>
-                                <th style="width:25%;">Product</th>
-                                <th style="width:12%;">Category</th>
-                                <th class="n" style="width:6%;">Units</th>
-                                <th style="width:19%;">Steps finished</th>
-                            </tr>
-                        </thead>
-                        <tbody>
-                            <t t-foreach="r['groups']" t-as="g">
-                                <tr class="o_fwp_day">
-                                    <td colspan="6" t-out="g['long']"/>
-                                    <td class="n" t-out="g['units']"/>
-                                    <td><t t-out="g['works']"/> works</td>
-                                </tr>
-                                <tr t-foreach="g['rows']" t-as="w">
-                                    <td class="n q" t-out="w['no']"/>
-                                    <td class="q" t-out="w['last']"/>
-                                    <td>
-                                        <t t-out="w['patient']"/>
-                                        <div t-if="w['clinic']" class="o_fwp_m" t-out="w['clinic']"/>
-                                    </td>
-                                    <td t-out="w['order']"/>
-                                    <td>
-                                        <t t-out="w['product']"/>
-                                        <div t-if="w['arch'] or w['shade']" class="o_fwp_m">
-                                            <t t-out="' · '.join(v for v in (w['arch'], w['shade']) if v)"/>
-                                        </div>
-                                    </td>
-                                    <td t-out="w['categ']"/>
-                                    <td class="n b" t-out="w['units']"/>
-                                    <td>
-                                        <t t-if="r['everyone']">
-                                            <div t-foreach="w['trail']" t-as="step">
-                                                <t t-out="step[0]"/> <span class="o_fwp_m">· <t t-out="step[1]"/></span>
-                                            </div>
-                                        </t>
-                                        <t t-else="" t-out="', '.join(w['benches'])"/>
-                                    </td>
-                                </tr>
-                            </t>
-                            <tr class="o_fwp_tot">
-                                <td colspan="6">Total</td>
-                                <td class="n" t-out="r['listed']['units']"/>
-                                <td><t t-out="r['listed']['works']"/> works</td>
-                            </tr>
-                        </tbody>
+                </div>
+                <div class="footer">
+                    <style>.o_fwh, .o_fwh tbody, .o_fwh tr { border-style: none; border-width: 0; }</style>
+                    <table class="o_fwh" style="width:100%; border-collapse:collapse; color:#6b7479; font-size:10.5px;">
+                        <tr>
+                            <td style="border:none; border-top:1px solid #d5dadd; padding:4px 0 0 0;">Printed <t t-out="report['printed']"/> by <t t-out="report['printed_by']"/></td>
+                            <td style="border:none; border-top:1px solid #d5dadd; padding:4px 0 0 0; text-align:right;">Page <span class="page"/> of <span class="topage"/></td>
+                        </tr>
                     </table>
-                    <div class="o_fwp_note" style="margin-top:8px;">
-                        A work is a job, counted once a day, with its units once. Steps are counted
-                        under every name on them.
-                    </div>
-                    <div class="o_fwp_end">End of report</div>
                 </div>
             </t>
         </t>
