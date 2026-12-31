@@ -9,10 +9,9 @@ Festival Wishes
 ===============
 * A list of the days the company celebrates, each with its wish: Employees >
   Festival Wishes. It comes filled with the usual ones.
-* On the day itself everyone sees the wish in the corner of the home screen: a
-  festive card with their name and their own photo from the employee profile. It
-  opens once, then folds into a small tab on the edge of the screen; a tap opens it again. It floats:
-  the page under it keeps its place and gets no longer.
+* On the day itself everyone sees the wish above the apps of the home screen: a
+  festive card with their name and their own photo from the employee profile. A
+  cross closes it for the day.
 * It has nothing to do with Time Off: a day on this list is a working day like any
   other.
 * **Every Year** for a day that keeps its date. The others (Diwali, Eid, Onam) get

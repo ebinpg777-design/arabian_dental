@@ -75,7 +75,6 @@ class FestivalWish(models.Model):
                 'message': message,
                 'quiet': day.quiet,
                 'to': called.title() if called.isupper() else called,
-                'sender': company.name,
                 'photo': photo or False,
             })
         return cards

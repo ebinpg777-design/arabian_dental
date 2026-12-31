@@ -6,8 +6,8 @@
     'description': """
 Lab Festival Wish
 =================
-The festival wish of the day, in the corner of the executive's My Day and of the
-production's Station Board.
+The festival wish of the day, above the executive's My Day and the production's
+Station Board.
 
 A module of its own, not a dependency of Lab Field Work: that would load the backend
 theme before Lab Field Work, and the theme then replaces the part of the top bar the
