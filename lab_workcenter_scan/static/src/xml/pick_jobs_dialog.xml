@@ -10,7 +10,7 @@
                 <input type="search" t-att-value="this.state.term" autofocus="autofocus"
                        t-on-input="(ev) => { this.state.term = ev.target.value; }"
                        t-on-keydown="(ev) => this.onKey(ev)"
-                       placeholder="Patient, job number, appliance, doctor, shade"
+                       placeholder="Patient, SO or MO number, appliance, doctor, shade"
                        aria-label="Search these jobs" autocomplete="off" spellcheck="false"/>
             </label>
             <label class="o_sb_list_by">Group by
@@ -40,6 +40,18 @@
                 <t t-elif="this.state.cards.length">No job matches. Clear the search or the filter above.</t>
                 <t t-else="">No jobs here.</t>
             </div>
+            <!-- what each column is; a phone's two lines need no headings -->
+            <div t-if="shown.length" class="o_sb_list_heads">
+                <span/>
+                <span>Patient</span>
+                <span>Appliance</span>
+                <span>Jaw · shade · qty</span>
+                <span>SO number</span>
+                <span>MO number</span>
+                <span t-if="this.isArrived">Doctor</span>
+                <span t-else="">Technician → next step</span>
+                <span class="o_sb_list_marks">Status</span>
+            </div>
             <t t-foreach="this.groups" t-as="g" t-key="g.key">
                 <button t-if="g.label" type="button" class="o_sb_list_group"
                         t-on-click="() => this.tapAll(g.cards)">
@@ -56,6 +68,7 @@
                     <span class="o_sb_list_patient" t-att-title="c.patient" t-out="c.patient or c.production or c.name"/>
                     <span class="o_sb_list_product" t-att-title="c.product_name"><span t-if="this.spec(c)" class="o_sb_list_spec_s"><t t-out="this.spec(c)"/> · </span><t t-out="c.product_name"/></span>
                     <span class="o_sb_list_spec" t-out="this.spec(c)"/>
+                    <span class="o_sb_list_so" t-att-title="c.order" t-out="c.order"/>
                     <span class="o_sb_list_mo" t-out="c.production"/>
                     <span class="o_sb_list_doctor" t-att-title="c.clinic">
                         <t t-if="this.isArrived" t-out="c.clinic"/>
