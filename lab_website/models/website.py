@@ -305,7 +305,7 @@ SERVICES = [
         'title': 'Orthodontic & Speciality',
         'kicker': 'Appliances & guards',
         'icon': 'fa-magic',
-        'img': WORK_IMG + 'clario-aligner.jpg',
+        'img': IMG + 'lab/braces-smile.jpg',
         'summary': 'Retainers, aligners, splints, night guards, space maintainers and the '
                    'one-off speciality work a general catalogue never lists.',
         'body': [
@@ -320,6 +320,13 @@ SERVICES = [
         'send': ['Impression or scan', 'Bite', 'Type of appliance', 'Any special instruction'],
         'match': ['ORTHO', 'ALIGNER', 'RETAINER', 'APPLIANCE', 'SPLINT', 'GUARD', 'TRAY'],
     },
+]
+
+# The makers named in the lab's own 2027 price list: (file in img/brands, name).
+BRANDS = [
+    ('arum', 'Arum'), ('ivoclar', 'Ivoclar Vivadent'), ('upcera', 'Upcera'), ('vita', 'VITA'),
+    ('dekema', 'Dekema'), ('ivobase', 'IvoBase'), ('runyes', 'Runyes'), ('jiny', 'Jiny'),
+    ('profeta', 'Profeta'),
 ]
 
 # What the lab's digital and manual workflow looks like, for the Technology page.
@@ -692,7 +699,7 @@ class Website(models.Model):
             'work': work, 'by_key': by_key, 'categories': CATEGORIES, 'story': [by_key[k] for k in STORY],
             'home_more': [by_key[k] for k in HOME_MORE],
             'reels': [self._lab_post(kind, code, date) for kind, code, date in REELS],
-            'clario': CLARIO, 'technology': technology, 'process': PROCESS, 'reasons': REASONS,
+            'clario': CLARIO, 'brands': BRANDS, 'technology': technology, 'process': PROCESS, 'reasons': REASONS,
             'courses': COURSES, 'audience': AUDIENCE, 'faq': FAQ, 'roles': ROLES,
             'gallery': work, 'testimonials': TESTIMONIALS, 'years': self._lab_years(),
         }

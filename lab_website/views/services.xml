@@ -87,7 +87,7 @@
 
                                 <t t-if="service.get('products')">
                                     <h3 class="o_lab_h3 mt-5">From the catalogue</h3>
-                                    <p class="text-muted">A few of the <t t-out="service['count']"/> designs in this line, from the lab's own price list.</p>
+                                    <p class="text-muted">A few of the <t t-out="service['count']"/> designs in this line.</p>
                                     <div class="o_lab_chips">
                                         <span t-foreach="service['products']" t-as="p" class="o_lab_chip" t-out="p"/>
                                         <span t-if="service['count'] &gt; len(service['products'])" class="o_lab_chip o_lab_chip_ghost">+<t t-out="service['count'] - len(service['products'])"/> more</span>

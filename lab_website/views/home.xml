@@ -122,7 +122,7 @@
                         <div class="o_lab_sec_head o_lab_reveal">
                             <span class="o_lab_kicker">From your chair to your chair</span>
                             <h2 class="o_lab_h2">Five stages, all of them visible</h2>
-                            <p>The same five your login shows, so the promise made here and the status you see later are one thing.</p>
+                            <p>The same five the lab works by, so the answer you get when you ask about a case is the stage it is really at.</p>
                         </div>
                         <t t-set="stage_icons" t-value="['fa-inbox', 'fa-flask', 'fa-check-circle', 'fa-motorcycle', 'fa-smile-o']"/>
                         <div class="o_lab_journey o_lab_reveal" data-interval="3400">

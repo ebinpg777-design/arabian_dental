@@ -12,7 +12,7 @@ from odoo.tools.binary import BinaryBytes
 
 from ..controllers.main import _sitemap_services
 from ..hooks import _drop_doctor_login, _set_favicon, _tidy_stock_pages, post_init_hook
-from ..models.website import (FAQ, LAB, REELS, SEO, SERVICES, STOCK_DESCRIPTIONS, STORY, WORK,
+from ..models.website import (BRANDS, FAQ, LAB, REELS, SEO, SERVICES, STOCK_DESCRIPTIONS, STORY, WORK,
                               _design, _designs, _readable, _round_down)
 
 PAGES = ('/', '/services', '/technology', '/gallery', '/academy', '/about-us',
@@ -62,6 +62,17 @@ class TestPublicPages(HttpCase):
             srcs = re.findall(r'src="(/lab_website/static/src/img/work/[^"]+)"', self.url_open(url).text)
             twice = sorted({p for p in srcs if srcs.count(p) > 1})
             self.assertFalse(twice, '%s shows twice: %s' % (url, twice))
+
+    def test_the_price_list_gives_pictures_and_no_prices(self):
+        """The pictures of the lab's price list are used; the list is not published."""
+        self.assertIn('/img/lab/adl-tower.jpg', self.url_open('/about-us').text)
+        tech = self.url_open('/technology').text
+        for name, label in BRANDS:
+            self.assertIn('/img/brands/%s.png' % name, tech)
+            self.assertIn('alt="%s"' % label, tech)
+        self.assertIn('/img/lab/braces-smile.jpg', self.url_open('/services/orthodontic-appliances').text)
+        for url in PAGES + tuple('/services/%s' % s['slug'] for s in SERVICES):
+            self.assertNotRegex(self.url_open(url).text, r'(₹|Rs\.?)\s?\d', url)
 
     def test_a_reel_plays_on_instagram_itself(self):
         """Each reel card is its own cover linking to the post: Instagram's in-page

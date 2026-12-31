@@ -19,7 +19,7 @@
                                 <span class="o_lab_kicker">The lab</span>
                                 <h2 class="o_lab_h2">One lab, the whole restoration</h2>
                                 <p class="o_lab_lead">Arabian Dental Lab makes fixed and removable prosthetics under one roof — from a single zirconia crown to a full-arch implant case — so a clinic sends every patient to one place and talks to one team about all of them.</p>
-                                <p>Every case moves through a numbered bench sequence, and every stage is recorded against your case rather than remembered. That is what lets us tell you where your work is without going to look for it — and what lets you see it yourself from your login.</p>
+                                <p>Every case moves through a numbered bench sequence, and every stage is recorded against your case rather than remembered. That is what lets us tell you where your work is without going to look for it.</p>
                                 <p>Our executives ride fixed routes through the district, collecting impressions from the clinic and bringing the finished work back to it. Clinics further afield are served by courier with a consignment number you can follow.</p>
                                 <p>The <strong><t t-out="lab['academy']"/></strong> trains the next generation of technicians on the same benches, and the <strong><t t-out="lab['hall']"/></strong> hosts continuing education for the clinicians who send us work.</p>
                             </div>
@@ -40,6 +40,27 @@
                                             <li><span>Training</span><strong t-out="lab['academy']"/></li>
                                         </ul>
                                     </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </section>
+
+                <!-- The building, from the lab's own 2027 price list cover. Wide on purpose:
+                     an upright frame cuts the name off its front. (client, 2026-12-31) -->
+                <section class="o_lab_sec o_lab_sec_paper" id="adl-tower">
+                    <div class="container">
+                        <div class="o_lab_tower">
+                            <figure class="o_lab_tower_art o_lab_reveal o_lab_curtain">
+                                <img src="/lab_website/static/src/img/lab/adl-tower.jpg" width="1295" height="1010" alt="ADL Tower, the Arabian Dental Lab building" loading="lazy"/>
+                            </figure>
+                            <div class="o_lab_tower_copy o_lab_reveal">
+                                <span class="o_lab_kicker">Where the work is made</span>
+                                <h2 class="o_lab_h2">ADL Tower</h2>
+                                <p class="o_lab_lead"><t t-out="lab['street']"/>, <t t-out="lab['street2']"/><br/><t t-out="lab['city']"/>, <t t-out="lab['district']"/> <t t-out="lab['zip']"/></p>
+                                <div class="o_lab_cta">
+                                    <a t-att-href="lab['maps']" target="_blank" rel="noopener" class="btn o_lab_btn">Get directions</a>
+                                    <a href="/contactus#numbers" class="btn o_lab_btn_ghost">Find your number</a>
                                 </div>
                             </div>
                         </div>
@@ -189,6 +210,21 @@
                     </div>
                 </section>
 
+                <!-- Logos from the lab's own 2027 price list. (client, 2026-12-31) -->
+                <section class="o_lab_sec o_lab_sec_paper" id="brands">
+                    <div class="container">
+                        <div class="o_lab_sec_head o_lab_reveal">
+                            <span class="o_lab_kicker">Machines and materials</span>
+                            <h2 class="o_lab_h2">Brands we work with</h2>
+                        </div>
+                        <ul class="o_lab_brands o_lab_reveal">
+                            <li t-foreach="content['brands']" t-as="brand">
+                                <img t-attf-src="/lab_website/static/src/img/brands/#{brand[0]}.png" t-att-alt="brand[1]" loading="lazy"/>
+                            </li>
+                        </ul>
+                    </div>
+                </section>
+
                 <t t-call="lab_website.services_rail"/>
                 <t t-call="lab_website.cta_band"/>
             </div>
@@ -313,7 +349,7 @@
 
                 <t t-call="lab_website.cta_band"
                     cta_title.f="Already sending us cases?"
-                    cta_text.f="Every case you have sent, which bench it is on and when it ships — from your own login."/>
+                    cta_text.f="Ring or message us with the patient's name: we can tell you which bench the case is on and when it ships."/>
             </div>
         </t>
     </template>
