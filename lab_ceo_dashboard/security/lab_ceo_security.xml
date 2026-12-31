@@ -9,6 +9,8 @@
             <field name="privilege_id" ref="lab_access_control.privilege_lab_access"/>
             <field name="comment">Sees the company-level executive dashboard: revenue,
                 cash position, receivables and alerts across the whole lab.</field>
+            <!-- management reads everybody's attendance on one page too -->
+            <field name="implied_ids" eval="[(4, ref('ebshel_hr_attendance_dashboard.group_attendance_dashboard'))]"/>
         </record>
     </data>
 </odoo>

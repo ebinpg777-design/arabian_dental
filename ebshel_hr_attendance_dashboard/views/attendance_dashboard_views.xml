@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="action_attendance_dashboard" model="ir.actions.client">
+        <field name="name">Attendance Dashboard</field>
+        <field name="tag">attendance_dashboard</field>
+        <field name="path">attendance-dashboard</field>
+    </record>
+
+    <!-- management need not hold an attendance role to open the app for this page -->
+    <record id="hr_attendance.menu_hr_attendance_root" model="ir.ui.menu">
+        <field name="group_ids" eval="[(4, ref('group_attendance_dashboard'))]"/>
+    </record>
+    <menuitem id="menu_attendance_dashboard" name="Attendance Dashboard"
+              parent="hr_attendance.menu_hr_attendance_root" sequence="1"
+              action="action_attendance_dashboard" groups="group_attendance_dashboard"/>
+</odoo>

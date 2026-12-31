@@ -1,0 +1,240 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<templates xml:space="preserve">
+
+<t t-name="ebshel_hr_attendance_dashboard.Dashboard">
+    <div class="o_ad o_action o_action_delegate_scroll">
+        <div class="o_ad_head">
+            <div class="o_ad_title">
+                <h1>Attendance</h1>
+                <span t-if="this.state.data" class="o_ad_date" t-out="this.state.data.today_label"/>
+            </div>
+            <div class="o_ad_chips" role="group" aria-label="Period">
+                <button t-foreach="this.periods" t-as="p" t-key="p[0]" type="button" class="o_ad_chip"
+                        t-att-class="{ o_ad_chip_on: this.state.period === p[0] }"
+                        t-att-aria-pressed="this.state.period === p[0] ? 'true' : 'false'"
+                        t-on-click="() => this.setPeriod(p[0])" t-out="p[1]"/>
+            </div>
+            <div t-if="this.state.period === 'own'" class="o_ad_own">
+                <input type="date" aria-label="From" t-att-value="this.state.from" t-on-change="(ev) => this.setDate('from', ev)"/>
+                <input type="date" aria-label="To" t-att-value="this.state.to" t-on-change="(ev) => this.setDate('to', ev)"/>
+            </div>
+            <span t-elif="this.state.data" class="o_ad_range" t-out="this.state.data.range_label"/>
+            <div class="o_ad_head_end" t-if="this.state.data">
+                <select aria-label="Department" t-on-change="(ev) => this.setNumber('department', ev)">
+                    <option value="0">All departments</option>
+                    <option t-foreach="this.state.data.departments" t-as="d" t-key="d.id" t-att-value="d.id"
+                            t-att-selected="this.state.department === d.id" t-out="d.name"/>
+                </select>
+                <select aria-label="Late after" t-on-change="(ev) => this.setNumber('grace', ev)">
+                    <option t-foreach="this.graces" t-as="g" t-key="g" t-att-value="g"
+                            t-att-selected="this.state.grace === g">Late after <t t-out="g"/> min</option>
+                </select>
+                <button type="button" class="o_ad_btn" title="Read again" aria-label="Read again" t-on-click="() => this.load()">
+                    <i class="fa fa-refresh" t-att-class="{ 'fa-spin': this.state.busy }"/>
+                    <span class="ms-1" t-out="this.state.data.time"/>
+                </button>
+            </div>
+        </div>
+
+        <div class="o_ad_scroll">
+            <div t-if="this.state.error" class="o_ad_error" role="alert">
+                <span t-out="this.state.error"/>
+                <button type="button" class="o_ad_btn" t-on-click="() => this.load()">Try again</button>
+            </div>
+            <t t-if="this.state.data">
+                <div class="o_ad_tiles" t-att-class="{ o_ad_dim: this.state.busy }">
+                    <div class="o_ad_rate">
+                        <strong><t t-if="this.state.data.total.rate === null">–</t><t t-else=""><t t-out="this.state.data.total.rate"/>%</t></strong>
+                        <span>Attendance</span>
+                        <small t-out="this.rateChange"/>
+                    </div>
+                    <button t-foreach="this.tiles" t-as="tile" t-key="tile.key" type="button"
+                            t-attf-class="o_ad_tile o_ad_tile_{{tile.tone}} {{this.state.filter === tile.key ? 'o_ad_tile_on' : ''}}"
+                            t-att-aria-pressed="this.state.filter === tile.key ? 'true' : 'false'"
+                            t-att-disabled="!tile.value and this.state.filter !== tile.key"
+                            t-on-click="() => this.toggleFilter(tile.key)">
+                        <strong t-out="tile.value"/>
+                        <span><i t-if="this.state.filter === tile.key" class="fa fa-check me-1"/><t t-out="tile.label"/></span>
+                        <small t-out="tile.sub"/>
+                    </button>
+                </div>
+
+                <div class="o_ad_body" t-att-class="{ o_ad_dim: this.state.busy }">
+                    <section class="o_ad_card o_ad_map">
+                        <div class="o_ad_card_head">
+                            <h2>Attendance map</h2>
+                            <label class="o_ad_search">
+                                <i class="fa fa-search"/>
+                                <input type="search" placeholder="Name, job or department" aria-label="Find a person"
+                                       t-att-value="this.state.term" t-on-input="(ev) => this.setTerm(ev)"/>
+                            </label>
+                            <button t-if="this.state.filter" type="button" class="o_ad_chip o_ad_chip_on"
+                                    t-on-click="() => this.toggleFilter(this.state.filter)">
+                                <t t-out="this.filterLabel"/><i class="fa fa-times ms-2"/>
+                            </button>
+                            <button t-elif="!this.state.term.trim()" type="button" class="o_ad_btn" t-on-click="() => this.toggleAll()">
+                                <t t-if="this.allOpen">Close all</t><t t-else="">Open all</t>
+                            </button>
+                        </div>
+                        <div class="o_ad_legend">
+                            <span t-foreach="this.legend" t-as="l" t-key="l[1]"><b t-attf-class="o_ad_c o_ad_c_{{l[1]}}" t-out="l[0]"/><t t-out="l[2]"/></span>
+                        </div>
+                        <div class="o_ad_grid_wrap">
+                            <table class="o_ad_grid">
+                                <thead>
+                                    <tr>
+                                        <th class="o_ad_who">Department and person</th>
+                                        <th class="o_ad_pct" title="Present days out of the days due">%</th>
+                                        <th t-foreach="this.state.data.days" t-as="d" t-key="d.date" t-att-title="d.label"
+                                            t-att-class="{ o_ad_closed: d.closed, o_ad_today: d.today, o_ad_picked: this.state.day === d_index }">
+                                            <small t-out="d.name"/><t t-out="d.day"/>
+                                        </th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    <t t-foreach="this.rows" t-as="g" t-key="g.id">
+                                        <tr class="o_ad_group">
+                                            <th class="o_ad_who">
+                                                <button type="button" t-on-click="() => this.toggleGroup(g.id)" t-att-aria-expanded="g.isOpen ? 'true' : 'false'">
+                                                    <i t-attf-class="fa fa-angle-{{g.isOpen ? 'down' : 'right'}}"/>
+                                                    <span t-out="g.name"/>
+                                                    <small><t t-if="this.narrowed"><t t-out="g.shown"/> of </t><t t-out="g.people"/></small>
+                                                </button>
+                                            </th>
+                                            <td class="o_ad_pct" t-out="this.whole(g.rate)"/>
+                                            <td t-foreach="g.rates" t-as="r" t-key="r_index"
+                                                t-att-title="this.state.data.days[r_index].label">
+                                                <span t-att-class="this.rateClass(r)" t-out="this.whole(r)"/>
+                                            </td>
+                                        </tr>
+                                        <t t-if="g.isOpen">
+                                            <tr t-foreach="g.members" t-as="p" t-key="p.id" class="o_ad_person"
+                                                t-att-class="{ o_ad_person_on: this.state.person === p.id }">
+                                                <th class="o_ad_who">
+                                                    <button type="button" t-on-click="() => this.choose(p.id)" t-att-title="p.job">
+                                                        <span t-out="p.name"/>
+                                                    </button>
+                                                </th>
+                                                <td class="o_ad_pct" t-out="this.whole(p.rate)"/>
+                                                <td t-foreach="p.cells" t-as="c" t-key="c_index" t-on-click="() => this.choose(p.id, c_index)">
+                                                    <span t-att-class="this.cellClass(c)" t-att-title="this.cellText(c, c_index)"
+                                                          t-out="c[0] === 'W' ? '' : c[0]"/>
+                                                </td>
+                                            </tr>
+                                        </t>
+                                    </t>
+                                </tbody>
+                            </table>
+                            <div t-if="!this.rows.length" class="o_ad_empty">Nobody here.</div>
+                        </div>
+                    </section>
+
+                    <aside class="o_ad_side">
+                        <section t-if="this.person" class="o_ad_card o_ad_one">
+                            <div class="o_ad_card_head">
+                                <h2><t t-out="this.person.name"/><small><t t-out="this.person.job or this.person.department"/></small></h2>
+                                <button type="button" class="o_ad_btn" aria-label="Close" t-on-click="() => this.closePerson()"><i class="fa fa-times"/></button>
+                            </div>
+                            <div class="o_ad_facts">
+                                <span><b t-out="this.person.present"/>present</span>
+                                <span><b t-out="this.person.leave"/>leave</span>
+                                <span><b t-out="this.person.absent"/>absent</span>
+                                <span><b t-out="this.person.late"/>late</span>
+                                <span><b t-out="this.person.hours"/>hours</span>
+                            </div>
+                            <p t-if="this.person.never" class="o_ad_note">No attendance has ever been recorded for this person.</p>
+                            <t t-else="">
+                                <t t-set="ribbon" t-value="this.ribbon"/>
+                                <div class="o_ad_scale"><span t-out="ribbon.low"/><span>working hours <t t-out="ribbon.dueText"/></span><span t-out="ribbon.high"/></div>
+                                <ul class="o_ad_ribbon">
+                                    <li t-foreach="ribbon.days" t-as="row" t-key="row.index" t-att-title="row.text"
+                                        t-att-class="{ o_ad_ribbon_on: this.state.day === row.index }">
+                                        <span class="o_ad_ribbon_d" t-out="row.name"/>
+                                        <span class="o_ad_ribbon_t">
+                                            <i class="o_ad_ribbon_due" t-att-style="ribbon.due"/>
+                                            <i t-if="row.bar" t-attf-class="o_ad_ribbon_b o_ad_ribbon_{{row.kind}}" t-att-style="row.bar"/>
+                                            <em t-else="" t-attf-class="o_ad_ribbon_x o_ad_ribbon_{{row.cell[0]}}">
+                                                <t t-if="row.cell[0] === 'L'" t-out="row.cell[5][0]"/>
+                                                <t t-elif="row.cell[0] === 'A'">Absent</t>
+                                                <t t-elif="row.cell[0] === 'H'">Holiday</t>
+                                                <t t-else="">Not in yet</t>
+                                            </em>
+                                        </span>
+                                        <span class="o_ad_ribbon_h"><t t-if="row.cell[3]" t-out="row.cell[3].toFixed(1)"/></span>
+                                    </li>
+                                </ul>
+                            </t>
+                            <button t-if="this.state.data.can_open" type="button" class="o_ad_btn o_ad_btn_wide" t-on-click="() => this.openEntries(this.person)">Open the entries</button>
+                        </section>
+
+                        <t t-else="">
+                            <section class="o_ad_card">
+                                <div class="o_ad_card_head"><h2>Today by department</h2></div>
+                                <ul class="o_ad_deps">
+                                    <li t-foreach="this.state.data.now.departments" t-as="d" t-key="d.id">
+                                        <button type="button" t-on-click="() => this.showDepartment(d.id)" t-att-title="this.departmentTitle(d)">
+                                            <span class="o_ad_deps_n" t-out="d.name"/>
+                                            <span class="o_ad_deps_b"><i t-foreach="this.segments(d)" t-as="s" t-key="s.key" t-attf-class="o_ad_s_{{s.key}}" t-attf-style="width:{{s.width}}"/></span>
+                                            <span class="o_ad_deps_c" t-out="d.people"/>
+                                        </button>
+                                    </li>
+                                </ul>
+                                <div class="o_ad_key">
+                                    <span><i class="o_ad_s_in"/>In</span><span><i class="o_ad_s_left"/>Gone home</span>
+                                    <span><i class="o_ad_s_out"/>Not in yet</span><span><i class="o_ad_s_leave"/>Leave</span>
+                                    <span><i class="o_ad_s_auto"/>Automatic</span>
+                                </div>
+                            </section>
+
+                            <section class="o_ad_card" t-if="this.state.data.arrivals.count">
+                                <div class="o_ad_card_head"><h2>When people come in</h2><small>half are in by <b t-out="this.state.data.arrivals.median"/></small></div>
+                                <div class="o_ad_arr" role="img" aria-label="Arrivals for each quarter of an hour">
+                                    <div t-foreach="this.state.data.arrivals.slots" t-as="s" t-key="s.time"
+                                         t-attf-title="{{s.time}}: {{s.ontime + s.late}} arrivals, {{s.late}} late">
+                                        <i class="o_ad_arr_late" t-attf-style="height:{{this.share(s.late, this.peak)}}"/>
+                                        <i class="o_ad_arr_ok" t-attf-style="height:{{this.share(s.ontime, this.peak)}}"/>
+                                    </div>
+                                </div>
+                                <div class="o_ad_scale">
+                                    <span t-out="this.state.data.arrivals.slots[0].time"/>
+                                    <span><t t-out="this.state.data.arrivals.count"/> check-ins</span>
+                                    <span t-out="this.state.data.arrivals.slots[this.state.data.arrivals.slots.length - 1].time"/>
+                                </div>
+                            </section>
+
+                            <section class="o_ad_card" t-if="this.attention.length or this.never.length">
+                                <div class="o_ad_card_head"><h2>Needs attention</h2></div>
+                                <div t-foreach="this.attention" t-as="list" t-key="list.key" class="o_ad_att">
+                                    <h3><t t-out="list.title"/><button type="button" t-on-click="() => this.toggleFilter(list.key)">
+                                        <t t-if="this.state.filter === list.key">Show all</t><t t-else="">Show in map</t></button></h3>
+                                    <button t-foreach="list.rows" t-as="p" t-key="p.id" type="button" class="o_ad_att_row" t-on-click="() => this.choose(p.id)">
+                                        <span t-out="p.name"/><b><t t-out="p[list.key]"/> <t t-out="list.unit"/></b>
+                                    </button>
+                                </div>
+                                <div t-if="this.never.length" class="o_ad_att">
+                                    <h3>No attendance ever recorded</h3>
+                                    <p class="o_ad_note" t-out="this.never.map((p) => p.name).join(', ')"/>
+                                </div>
+                            </section>
+
+                            <section class="o_ad_card" t-if="this.state.data.total.auto">
+                                <div class="o_ad_card_head"><h2>Where the figures come from</h2></div>
+                                <div class="o_ad_src"><i t-attf-style="width:{{100 - this.sourceShare}}%"/></div>
+                                <p class="o_ad_note">
+                                    <b><t t-out="this.sourceShare"/>%</b> of the present days were written automatically from the working hours.
+                                    They count as present, but say nothing about when somebody came or left.
+                                </p>
+                                <button t-if="this.state.data.now.auto.length" type="button" class="o_ad_btn o_ad_btn_wide" t-on-click="() => this.toggleFilter('auto')">
+                                    <t t-if="this.state.filter === 'auto'">Show everybody</t>
+                                    <t t-else="">Show the <t t-out="this.state.data.now.auto.length"/> people</t>
+                                </button>
+                            </section>
+                        </t>
+                    </aside>
+                </div>
+            </t>
+        </div>
+    </div>
+</t>
+
+</templates>

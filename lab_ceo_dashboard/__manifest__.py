@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 {
     'name': 'Lab Manager / CEO Dashboard',
-    'version': '20.0.1.20.1',
+    'version': '20.0.1.21.0',
     'summary': 'CEO-level board: revenue, cash, receivables, coverage and alerts',
     'description': """
 Lab Manager / CEO Dashboard
@@ -31,6 +31,8 @@ The board a lab owner opens, as opposed to the one a field manager opens.
         # Production Floor on the Management menu reuses this module's analysis rather
         # than forming a second opinion on the same numbers. (client, 2026-08-27)
         'lab_workcenter_scan',
+        # The Attendance Dashboard, given to the same management role.
+        'ebshel_hr_attendance_dashboard',
     ],
     'data': [
         'security/lab_ceo_security.xml',
