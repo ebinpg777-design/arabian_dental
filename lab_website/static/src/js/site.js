@@ -3,85 +3,316 @@
  * The public site's behaviour, as Odoo public interactions so they start and stop with
  * the page (and stay out of the way in the website editor). Nothing here is needed for
  * the page to read: every section renders complete without JavaScript, and these only
- * add the motion - the reveal, the counting numbers, the marquee loop, the story
- * player, the work wall and its viewer, the service panels, the case journey, the
- * scan-to-seat steps, the Instagram embeds and the academy's programme picker.
+ * add the motion - what arrives as it is scrolled to, the counting numbers, the line
+ * along the header that says how far down the page is, the phone's action bar tucking
+ * itself away, the marquee loop, the story player, the work wall and its viewer, the
+ * service panels, the case journey, the scan-to-seat steps, the marks under the rows
+ * that swipe, the services page's row of chips, the technology page's line and the
+ * academy's programme picker.
+ *
+ * Two classes on <html>, set by the page's head before anything is drawn, say what the
+ * stylesheet may hide: `o_lab_js` (the widgets are driven from here) and
+ * `o_lab_motion` (things may arrive; absent for a visitor who asked for less motion).
+ * This file answers with `o_lab_live`; if that never comes, the head takes both back
+ * and the page stands as written.
  */
 import { Interaction } from "@web/public/interaction";
 import { registry } from "@web/core/registry";
 
+const root = document.documentElement;
+
+// The head waits for this. If the script comes very late the head has already taken
+// `o_lab_js` back: the widgets get it again, but nothing that has since been shown
+// goes away to arrive a second time (`o_lab_motion` stays off).
+root.classList.add("o_lab_live", "o_lab_js");
+
 const reduceMotion = () =>
     window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
-/* Elements fade and rise into place as they scroll into view. */
-export class LabReveal extends Interaction {
-    static selector = ".o_lab_reveal";
+/* Whether things may arrive: script is here and the visitor has not asked for less. */
+const motionOn = () => root.classList.contains("o_lab_motion");
 
-    setup() {
-        if (reduceMotion() || !("IntersectionObserver" in window)) {
-            this.el.classList.add("is-in");
+const clamp = (n, low, high) => Math.min(high, Math.max(low, n));
+
+/* Run `fn` once on the next frame however many times it is asked for before then.
+   Returns the asker, with `cancel()`. For scroll, resize and pointer handlers: raw
+   requestAnimationFrame, because the interaction's own helper repaints its dynamic
+   content every time. */
+function onNextFrame(fn) {
+    let frame = 0;
+    const ask = () => {
+        if (!frame) {
+            frame = window.requestAnimationFrame(() => {
+                frame = 0;
+                fn();
+            });
+        }
+    };
+    ask.cancel = () => window.cancelAnimationFrame(frame);
+    return ask;
+}
+
+/*
+ * The page as a whole: writes how far down the page is on the header (its red line),
+ * keeps the header's foot where sticky things can read it, tucks the phone's action
+ * bar away while it would be in the way, and glides to a place on the same page
+ * instead of jumping to it.
+ */
+export class LabPage extends Interaction {
+    static selector = "#wrapwrap";
+
+    start() {
+        this.header = this.el.querySelector(":scope > header");
+        this.dock = this.el.querySelector(":scope > .o_lab_dock");
+        this.foot = -1;
+        this.size = -1;
+        const measure = onNextFrame(() => this.measure());
+        this.addListener(window, "scroll", measure, { passive: true });
+        this.addListener(window, "resize", measure);
+        if (this.header) {
+            // the header changes height without the page moving, as it tightens
+            this.addListener(this.header, "transitionend", measure);
+        }
+        this.registerCleanup(() => {
+            measure.cancel();
+            root.style.removeProperty("--lab-header-h");
+            root.style.removeProperty("--lab-header-size");
+            if (this.header) {
+                this.header.style.removeProperty("--lab-progress");
+            }
+        });
+        this.measure();
+
+        if (this.dock) {
+            this.buttonsSeen = this.dock.classList.contains("is-away");
+            this.typing = false;
+            // the page's own pair of buttons (the home hero): while they are in view
+            // the bar would only say the same thing twice
+            const buttons = this.el.querySelector(".o_lab_hero2 .o_lab_cta");
+            if (buttons && "IntersectionObserver" in window) {
+                const observer = new IntersectionObserver((entries) => {
+                    this.buttonsSeen = entries[entries.length - 1].isIntersecting;
+                    this.paintDock();
+                });
+                observer.observe(buttons);
+                this.registerCleanup(() => observer.disconnect());
+            } else {
+                this.buttonsSeen = false;
+            }
+            // a field being typed in: the keyboard is up, and the bar would sit on it
+            const isField = (el) =>
+                el && el.matches && el.matches("input:not([type=checkbox]):not([type=radio]):not([type=hidden]), textarea, select");
+            this.addListener(document, "focusin", (ev) => {
+                this.typing = isField(ev.target);
+                this.paintDock();
+            });
+            this.addListener(document, "focusout", () => {
+                this.typing = false;
+                this.paintDock();
+            });
+            this.paintDock();
+        }
+
+        this.addListener(this.el, "click", (ev) => this.onClick(ev));
+        // A page opened at a place (/services#implants): the browser has gone there
+        // on its own, measured the same short way - go again. Not on a reload or a
+        // step back, where the browser puts the page where it was left.
+        const [arrival] = window.performance.getEntriesByType ? window.performance.getEntriesByType("navigation") : [];
+        const place = this.place(window.location.hash);
+        if (place && arrival && arrival.type === "navigate") {
+            this.waitForTimeout(() => this.glide(place, "auto"), 80);
+        }
+    }
+
+    /* The element a `#name` points at, when it is one this page glides to: a place in
+       the lab's own pages. Odoo does the same for its own anchors - the ones marked
+       `data-anchor`, the header among them - and those, like every place on a page
+       this module did not write (the portal, the login), are left alone. */
+    place(hash) {
+        let id = (hash || "").slice(1);
+        try {
+            id = decodeURIComponent(id);
+        } catch {
+            // a stray % in the address: take it as written
+        }
+        const target = id ? document.getElementById(id) : null;
+        return target && !target.dataset.anchor && target.closest(".o_lab") ? target : null;
+    }
+
+    /* Scroll to a place, stopping clear of the header (the stylesheet's scroll margin).
+       Measured on the page as it is laid out, not as it is drawn: a section still
+       waiting to arrive sits a little lower than it will, and a jump measured to
+       that stops short and leaves the heading under the header. */
+    glide(target, behavior) {
+        let top = 0;
+        for (let el = target; el; el = el.offsetParent) {
+            top += el.offsetTop + (el === target ? 0 : el.clientTop);
+        }
+        const margin = parseFloat(getComputedStyle(target).scrollMarginTop) || 0;
+        window.scrollTo({ top: Math.max(0, top - margin), behavior });
+    }
+
+    measure() {
+        if (!this.header) {
             return;
         }
+        const room = Math.max(1, root.scrollHeight - window.innerHeight);
+        this.header.style.setProperty("--lab-progress", clamp(window.scrollY / room, 0, 1).toFixed(4));
+        // The header's foot while it is stuck to the window (nothing while it is part
+        // of the page and scrolls away), for what sticks under it; and its height at
+        // rest, for how far short of a heading a jump should stop.
+        const stuck = this.header.classList.contains("o_header_affixed");
+        const foot = stuck ? Math.max(0, Math.round(this.header.getBoundingClientRect().bottom)) : 0;
+        if (foot !== this.foot) {
+            this.foot = foot;
+            root.style.setProperty("--lab-header-h", `${foot}px`);
+        }
+        const size = Math.round(this.header.offsetHeight);
+        if (size > this.size) {
+            this.size = size;
+            root.style.setProperty("--lab-header-size", `${size}px`);
+        }
+    }
+
+    paintDock() {
+        this.dock.classList.toggle("is-away", Boolean(this.buttonsSeen || this.typing));
+    }
+
+    /* A link to a place on this page glides there instead of jumping. */
+    onClick(ev) {
+        const link = ev.target.closest ? ev.target.closest("a[href^='#']") : null;
+        if (!link || ev.defaultPrevented || ev.button || ev.ctrlKey || ev.metaKey || ev.shiftKey || ev.altKey) {
+            return;
+        }
+        const ours = !link.dataset.bsToggle && link.closest(".o_lab, .o_lab_dock");
+        const target = ours ? this.place(link.getAttribute("href")) : null;
+        if (!target) {
+            return;
+        }
+        ev.preventDefault();
+        this.glide(target, reduceMotion() ? "auto" : "smooth");
+        window.history.replaceState(window.history.state, "", link.getAttribute("href"));
+    }
+}
+
+/*
+ * What arrives as it is scrolled to: every `.o_lab_reveal` in the page, watched by one
+ * observer. Things that come into view together follow one another - top to bottom,
+ * left to right - unless the template already said how long each waits (`--d`).
+ */
+export class LabReveal extends Interaction {
+    static selector = "#wrapwrap > main";
+
+    setup() {
+        const all = [...this.el.querySelectorAll(".o_lab_reveal")];
+        const show = (el) => el.classList.add("is-in");
+        if (!all.length) {
+            return;
+        }
+        if (!motionOn() || !("IntersectionObserver" in window)) {
+            all.forEach(show);
+            return;
+        }
+        const staggered = [];
         const observer = new IntersectionObserver(
             (entries) => {
-                for (const entry of entries) {
-                    if (entry.isIntersecting) {
-                        entry.target.classList.add("is-in");
-                        observer.unobserve(entry.target);
+                const arriving = entries.filter((entry) => entry.isIntersecting);
+                arriving.sort(
+                    (a, b) =>
+                        a.boundingClientRect.top - b.boundingClientRect.top ||
+                        a.boundingClientRect.left - b.boundingClientRect.left
+                );
+                let turn = 0;
+                for (const { target } of arriving) {
+                    if (!target.style.getPropertyValue("--d")) {
+                        if (turn) {
+                            target.style.setProperty("--d", `${Math.min(turn, 7) * 70}ms`);
+                            staggered.push(target);
+                        }
+                        turn++;
                     }
+                    show(target);
+                    observer.unobserve(target);
                 }
             },
             { rootMargin: "0px 0px -8% 0px", threshold: 0.08 }
         );
-        observer.observe(this.el);
-        this.registerCleanup(() => observer.disconnect());
+        all.forEach((el) => observer.observe(el));
+        this.registerCleanup(() => {
+            observer.disconnect();
+            all.forEach(show);
+            staggered.forEach((el) => el.style.removeProperty("--d"));
+        });
     }
 }
 
-/* A number counts up from zero the first time it is seen. */
+/* A number counts up from zero the first time it is seen. `data-lab-decimals` keeps
+   that many places (a rating), `data-lab-wait` holds the start back (the hero's
+   figures, which arrive a moment after the page). The figure keeps the width of its
+   last value while it counts, so nothing beside it moves. */
 export class LabCounter extends Interaction {
     static selector = "[data-lab-count]";
 
     setup() {
         const target = parseFloat(this.el.dataset.labCount);
-        const done = () => (this.el.textContent = this.format(target));
         if (isNaN(target)) {
             return;
         }
-        if (reduceMotion() || !("IntersectionObserver" in window)) {
+        this.decimals = parseInt(this.el.dataset.labDecimals) || 0;
+        const done = () => {
+            this.el.textContent = this.format(target);
+            this.el.style.minWidth = "";
+        };
+        if (!motionOn() || !("IntersectionObserver" in window)) {
             done();
             return;
         }
-        this.el.textContent = "0";
+        this.el.textContent = this.format(target);
+        const width = this.el.getBoundingClientRect().width;
+        if (width) {
+            this.el.style.minWidth = `${Math.ceil(width)}px`;
+        }
+        this.el.textContent = this.format(0);
         const observer = new IntersectionObserver((entries) => {
             if (entries.some((e) => e.isIntersecting)) {
                 observer.disconnect();
-                this.run(target);
+                const wait = parseInt(this.el.dataset.labWait) || 0;
+                if (wait) {
+                    this.waitForTimeout(() => this.run(target, done), wait);
+                } else {
+                    this.run(target, done);
+                }
             }
         }, { threshold: 0.5 });
         observer.observe(this.el);
         this.registerCleanup(() => {
             observer.disconnect();
+            window.cancelAnimationFrame(this.frame);
             done();
         });
     }
 
     format(n) {
-        return Math.round(n).toLocaleString("en-IN");
+        return n.toLocaleString("en-IN", {
+            minimumFractionDigits: this.decimals,
+            maximumFractionDigits: this.decimals,
+        });
     }
 
-    run(target) {
+    run(target, done) {
         const duration = 1400;
         const start = performance.now();
         const tick = () => {
             const t = Math.min(1, (performance.now() - start) / duration);
             const eased = 1 - Math.pow(1 - t, 3);
-            this.el.textContent = this.format(target * eased);
-            if (t < 1 && !this.isDestroyed) {
-                this.waitForAnimationFrame(tick);
+            if (t < 1) {
+                this.el.textContent = this.format(target * eased);
+                this.frame = window.requestAnimationFrame(tick);
+            } else {
+                done();
             }
         };
-        this.waitForAnimationFrame(tick);
+        this.frame = window.requestAnimationFrame(tick);
     }
 }
 
@@ -228,6 +459,38 @@ export class LabStory extends LabCycler {
             }
         });
         this.registerCleanup(() => this.show(0));
+        this.setupDepth();
+    }
+
+    /* The deck leans a little toward the pointer: `--px` and `--py`, from -1 to 1 over
+       the hero, which the stylesheet turns into a few pixels. A mouse only. */
+    setupDepth() {
+        const hero = this.el.closest(".o_lab_hero2");
+        if (!hero || !motionOn() || !(window.matchMedia && window.matchMedia("(hover: hover) and (pointer: fine)").matches)) {
+            return;
+        }
+        let x = 0;
+        let y = 0;
+        const paint = onNextFrame(() => {
+            this.el.style.setProperty("--px", x.toFixed(3));
+            this.el.style.setProperty("--py", y.toFixed(3));
+        });
+        this.addListener(hero, "pointermove", (ev) => {
+            const box = hero.getBoundingClientRect();
+            x = clamp(((ev.clientX - box.left) / box.width) * 2 - 1, -1, 1);
+            y = clamp(((ev.clientY - box.top) / box.height) * 2 - 1, -1, 1);
+            paint();
+        });
+        this.addListener(hero, "pointerleave", () => {
+            x = 0;
+            y = 0;
+            paint();
+        });
+        this.registerCleanup(() => {
+            paint.cancel();
+            this.el.style.removeProperty("--px");
+            this.el.style.removeProperty("--py");
+        });
     }
 
     togglePause() {
@@ -332,7 +595,11 @@ export class LabSteps extends LabCycler {
 }
 
 /* The service panels: the one under the pointer (or the keyboard) opens. On a phone
-   they are a row of open cards and this does nothing that shows. */
+   they are a row of open cards and this does nothing that shows. The panels only
+   glide from one width to another once a visitor has reached for one (`is-armed`):
+   while the page is laid out, or the window is resized across the point where the
+   row becomes cards, they take their places at once, so a closed panel is never
+   caught half way with its words cut off. */
 export class LabSvcPanels extends Interaction {
     static selector = ".o_lab_svcpanels";
 
@@ -342,11 +609,148 @@ export class LabSvcPanels extends Interaction {
             this.addListener(panel, "pointerenter", () => this.open(panel));
             this.addListener(panel, "focus", () => this.open(panel));
         }
-        this.registerCleanup(() => this.open(this.panels[0]));
+        this.addListener(window, "resize", () => this.el.classList.remove("is-armed"));
+        this.registerCleanup(() => {
+            this.el.classList.remove("is-armed");
+            this.open(this.panels[0], false);
+        });
     }
 
-    open(panel) {
+    open(panel, armed = true) {
+        this.el.classList.toggle("is-armed", armed);
         this.panels.forEach((p) => p.classList.toggle("is-on", p === panel));
+    }
+}
+
+/* Under a row that is swiped sideways: a short track whose red mark is as long as the
+   share of the row in view, and moves with it. Not there at all where the row fits. */
+export class LabScroller extends Interaction {
+    static selector = ".o_lab_scroller";
+
+    start() {
+        this.mark = document.createElement("div");
+        this.mark.className = "o_lab_scrollmark";
+        this.mark.setAttribute("aria-hidden", "true");
+        this.mark.hidden = true;
+        this.thumb = document.createElement("i");
+        this.mark.appendChild(this.thumb);
+        this.insert(this.mark, this.el, "afterend");
+        const paint = onNextFrame(() => this.paint());
+        this.addListener(this.el, "scroll", paint, { passive: true });
+        this.addListener(window, "resize", paint);
+        this.registerCleanup(() => paint.cancel());
+        this.paint();
+    }
+
+    paint() {
+        const { scrollWidth, clientWidth, scrollLeft } = this.el;
+        const spare = scrollWidth - clientWidth;
+        this.mark.hidden = spare < 8;
+        if (this.mark.hidden) {
+            return;
+        }
+        const track = this.mark.clientWidth || 72;
+        const size = Math.max(14, Math.round((track * clientWidth) / scrollWidth));
+        const at = clamp(Math.abs(scrollLeft) / spare, 0, 1) * (track - size);
+        this.thumb.style.width = `${size}px`;
+        this.thumb.style.transform = `translateX(${at.toFixed(1)}px)`;
+    }
+}
+
+/* The services page's row of chips: the chip of the service being read is the filled
+   one, and the row moves to keep it in sight. (A tap on a chip is a link to a place on
+   the page, which `LabPage` glides to.) */
+export class LabSpy extends Interaction {
+    static selector = ".o_lab_jump";
+
+    start() {
+        this.row = this.el.querySelector(".container") || this.el;
+        this.links = [...this.el.querySelectorAll("a[href^='#']")];
+        this.targets = this.links.map((link) => document.getElementById(decodeURIComponent(link.getAttribute("href").slice(1))));
+        this.current = null;
+        const look = onNextFrame(() => this.look());
+        this.addListener(window, "scroll", look, { passive: true });
+        this.addListener(window, "resize", look);
+        this.registerCleanup(() => {
+            look.cancel();
+            this.mark(null);
+            this.el.classList.remove("is-past");
+        });
+        this.look();
+    }
+
+    look() {
+        // the service whose top has passed a line a little under the row of chips
+        const line = this.el.getBoundingClientRect().bottom + Math.min(160, window.innerHeight * 0.25);
+        let current = null;
+        let last = null;
+        this.targets.forEach((target, k) => {
+            if (target) {
+                last = target;
+                if (target.getBoundingClientRect().top <= line) {
+                    current = this.links[k];
+                }
+            }
+        });
+        if (current !== this.current) {
+            this.mark(current);
+        }
+        // past the last service the row has nothing left to point at, and steps aside
+        this.el.classList.toggle("is-past", Boolean(last) && last.getBoundingClientRect().bottom < this.el.getBoundingClientRect().bottom);
+    }
+
+    mark(current) {
+        this.current = current;
+        for (const link of this.links) {
+            link.classList.toggle("is-on", link === current);
+            if (link === current) {
+                link.setAttribute("aria-current", "location");
+            } else {
+                link.removeAttribute("aria-current");
+            }
+        }
+        if (current && this.row.scrollWidth > this.row.clientWidth) {
+            const box = this.row.getBoundingClientRect();
+            const chip = current.getBoundingClientRect();
+            this.row.scrollTo({
+                left: this.row.scrollLeft + chip.left - box.left - (box.width - chip.width) / 2,
+                behavior: reduceMotion() ? "auto" : "smooth",
+            });
+        }
+    }
+}
+
+/* The technology page's line: the red runs down it as far as the page has been read,
+   and each station's mark fills as the red reaches it. Without motion the line is
+   simply whole, as the stylesheet draws it. */
+export class LabTimeline extends Interaction {
+    static selector = ".o_lab_timeline";
+
+    start() {
+        if (!motionOn()) {
+            return;
+        }
+        this.items = [...this.el.querySelectorAll(".o_lab_tl_item")];
+        const look = onNextFrame(() => this.look());
+        this.addListener(window, "scroll", look, { passive: true });
+        this.addListener(window, "resize", look);
+        this.registerCleanup(() => {
+            look.cancel();
+            this.el.style.removeProperty("--p");
+            this.items.forEach((item) => item.classList.remove("is-past"));
+        });
+        this.look();
+    }
+
+    look() {
+        const box = this.el.getBoundingClientRect();
+        const line = window.innerHeight * 0.62;
+        this.el.style.setProperty("--p", clamp((line - box.top) / Math.max(1, box.height), 0, 1).toFixed(4));
+        for (const item of this.items) {
+            const dot = item.querySelector(".o_lab_tl_dot") || item;
+            const at = dot.getBoundingClientRect();
+            item.classList.toggle("is-past", at.top + at.height / 2 <= line);
+        }
     }
 }
 
@@ -383,8 +787,10 @@ export function wallGaps(spans, cols) {
 }
 
 /* The work wall: the chips filter the tiles; a tile opens the viewer on its photograph,
-   with the arrows (and a swipe) stepping through the tiles still showing. The last row
-   never ends short: the tile after the photographs takes the cells they leave. */
+   with the arrows (the keys, and a swipe) stepping through the tiles still showing -
+   each photograph steps back while the next is fetched, and the keyboard stays among
+   the viewer's three buttons until it is closed. The last row never ends short: the
+   tile after the photographs takes the cells they leave. */
 export class LabWall extends Interaction {
     static selector = ".o_lab_wall";
 
@@ -417,6 +823,8 @@ export class LabWall extends Interaction {
         }
         if (this.viewer) {
             this.img = this.viewer.querySelector(".o_lab_viewer_img");
+            this.fig = this.viewer.querySelector(".o_lab_viewer_fig");
+            this.turn = 0;
             this.addListener(this.viewer.querySelector(".o_lab_viewer_close"), "click", () => this.close());
             this.addListener(this.viewer.querySelector(".o_lab_viewer_prev"), "click", () => this.step(-1));
             this.addListener(this.viewer.querySelector(".o_lab_viewer_next"), "click", () => this.step(1));
@@ -435,17 +843,28 @@ export class LabWall extends Interaction {
                     this.step(1);
                 } else if (ev.key === "ArrowLeft") {
                     this.step(-1);
+                } else if (ev.key === "Tab") {
+                    // the page behind is out of reach while the viewer is open
+                    const buttons = [...this.viewer.querySelectorAll("button")];
+                    const at = buttons.indexOf(document.activeElement);
+                    const next = at < 0 ? 0 : (at + (ev.shiftKey ? -1 : 1) + buttons.length) % buttons.length;
+                    ev.preventDefault();
+                    buttons[next].focus();
                 }
             });
-            let x0 = null;
-            this.addListener(this.viewer, "touchstart", (ev) => (x0 = ev.touches[0].clientX), { passive: true });
+            // a swipe sideways steps; one that is mostly up or down is a scroll, not a step
+            let from = null;
+            this.addListener(this.viewer, "touchstart", (ev) => {
+                from = ev.touches.length === 1 ? { x: ev.touches[0].clientX, y: ev.touches[0].clientY } : null;
+            }, { passive: true });
             this.addListener(this.viewer, "touchend", (ev) => {
-                if (x0 === null) {
+                if (!from) {
                     return;
                 }
-                const dx = ev.changedTouches[0].clientX - x0;
-                x0 = null;
-                if (Math.abs(dx) > 40) {
+                const dx = ev.changedTouches[0].clientX - from.x;
+                const dy = ev.changedTouches[0].clientY - from.y;
+                from = null;
+                if (Math.abs(dx) > 40 && Math.abs(dx) > Math.abs(dy) * 1.5) {
                     this.step(dx < 0 ? 1 : -1);
                 }
             });
@@ -496,6 +915,7 @@ export class LabWall extends Interaction {
             const hide = Boolean(cat) && item.dataset.cat !== cat;
             item.classList.toggle("is-hidden", hide);
             item.classList.remove("is-shown");
+            item.classList.add("is-in");    // sorted by hand: none is left waiting to arrive
             if (!hide && !reduceMotion()) {
                 // restart the little pop for the tiles that stay or come back
                 void item.offsetWidth;
@@ -508,7 +928,7 @@ export class LabWall extends Interaction {
     open(item) {
         const list = this.shown();
         this.current = Math.max(0, list.indexOf(item));
-        this.paint(list);
+        this.paint(list, true);
         this.viewer.hidden = false;
         document.body.classList.add("o_lab_noscroll");
         this.lastFocus = document.activeElement;
@@ -520,6 +940,7 @@ export class LabWall extends Interaction {
             return;
         }
         this.viewer.hidden = true;
+        this.turn++;
         document.body.classList.remove("o_lab_noscroll");
         if (this.lastFocus && this.lastFocus.focus) {
             this.lastFocus.focus();
@@ -535,13 +956,39 @@ export class LabWall extends Interaction {
         this.paint(list);
     }
 
-    paint(list) {
+    /* Put the current photograph in the viewer. The one before steps back at once and
+       the new one takes its place when it has been fetched (and, when stepping, not
+       before the old one has had a moment to go) - never a photograph under the
+       wrong words, never a jump from one to the next. */
+    paint(list, opening = false) {
         const item = list[this.current];
         if (!item) {
             return;
         }
-        this.img.src = item.getAttribute("href");
-        this.img.alt = item.dataset.caption || "";
+        const src = item.getAttribute("href");
+        const turn = ++this.turn;
+        const pending = { fetched: false, waited: opening || reduceMotion() };
+        const swap = () => {
+            if (turn !== this.turn || this.isDestroyed || !pending.fetched || !pending.waited) {
+                return;
+            }
+            this.img.src = src;
+            this.img.alt = item.dataset.caption || "";
+            this.fig.classList.remove("is-loading");
+        };
+        this.fig.classList.add("is-loading");
+        const probe = new Image();
+        probe.onload = probe.onerror = () => {
+            pending.fetched = true;
+            swap();
+        };
+        probe.src = src;
+        if (!pending.waited) {
+            this.waitForTimeout(() => {
+                pending.waited = true;
+                swap();
+            }, 160);
+        }
         this.viewer.querySelector(".o_lab_viewer_cap").textContent = item.dataset.caption || "";
         this.viewer.querySelector(".o_lab_viewer_label").textContent = item.dataset.label || "";
         this.viewer.querySelector(".o_lab_viewer_n").textContent = `${this.current + 1} / ${list.length}`;
@@ -612,6 +1059,7 @@ export class LabProgrammes extends Interaction {
 }
 
 const category = registry.category("public.interactions");
+category.add("lab_website.page", LabPage);
 category.add("lab_website.reveal", LabReveal);
 category.add("lab_website.counter", LabCounter);
 category.add("lab_website.marquee", LabMarquee);
@@ -620,5 +1068,8 @@ category.add("lab_website.story", LabStory);
 category.add("lab_website.journey", LabJourney);
 category.add("lab_website.steps", LabSteps);
 category.add("lab_website.svc_panels", LabSvcPanels);
+category.add("lab_website.scroller", LabScroller);
+category.add("lab_website.spy", LabSpy);
+category.add("lab_website.timeline", LabTimeline);
 category.add("lab_website.wall", LabWall);
 category.add("lab_website.programmes", LabProgrammes);

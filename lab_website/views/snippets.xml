@@ -4,14 +4,28 @@
     <!-- Shared pieces. One template each so every page prints the same address, the
          same form and the same closing band, and a change is made once. -->
 
-    <!-- Page hero for every inner page: the words on the dark ground, the photograph
+    <!-- Page hero for every inner page: the words on the light ground, the photograph
          beside them as a card, so a tall photograph is shown whole-ish rather than cut
-         into a letterbox. -->
+         into a letterbox. The words and the photograph arrive by the stylesheet alone
+         (they are the first thing on the page and must not wait for a script), and the
+         photograph stands on a red frame set a little off it.
+
+         `hero_crumbs`, a list of (label, address), puts the way back above the title:
+         a service page says "Services" there, as its structured data does. -->
     <template id="page_hero" name="Page hero">
         <section class="o_lab_pagehero">
             <div class="container">
                 <div t-attf-class="o_lab_pagehero_grid #{'' if hero_img else 'o_lab_pagehero_grid_solo'}">
-                    <div class="o_lab_pagehero_in o_lab_reveal">
+                    <div class="o_lab_pagehero_in">
+                        <nav t-if="hero_crumbs" class="o_lab_crumbs" aria-label="Breadcrumb">
+                            <a href="/">Home</a>
+                            <t t-foreach="hero_crumbs" t-as="crumb">
+                                <i class="fa fa-angle-right" aria-hidden="true"/>
+                                <a t-att-href="crumb[1]" t-out="crumb[0]"/>
+                            </t>
+                            <i class="fa fa-angle-right" aria-hidden="true"/>
+                            <span aria-current="page" t-out="hero_title"/>
+                        </nav>
                         <span t-if="hero_kicker" class="o_lab_kicker o_lab_kicker_light" t-out="hero_kicker"/>
                         <h1 t-out="hero_title"/>
                         <p t-if="hero_text" t-out="hero_text"/>
@@ -20,9 +34,11 @@
                             <a t-if="hero_cta2" t-att-href="hero_cta2[1]" class="btn o_lab_btn_ghost"><t t-out="hero_cta2[0]"/></a>
                         </div>
                     </div>
-                    <figure t-if="hero_img" class="o_lab_pagehero_art o_lab_reveal">
-                        <img t-att-src="hero_img" alt="" fetchpriority="high" t-attf-style="object-position: #{hero_pos or 'center'}"/>
-                    </figure>
+                    <div t-if="hero_img" class="o_lab_pagehero_media">
+                        <figure class="o_lab_pagehero_art">
+                            <img t-att-src="hero_img" alt="" fetchpriority="high" t-attf-style="object-position: #{hero_pos or 'center'}"/>
+                        </figure>
+                    </div>
                 </div>
             </div>
         </section>
@@ -210,7 +226,7 @@
                 </t>
             </div>
             <div class="o_lab_wall_grid">
-                <a t-foreach="items" t-as="w" t-att-href="w['img']" t-attf-class="o_lab_wall_item #{'o_lab_wall_wide' if w['wide'] else ''}"
+                <a t-foreach="items" t-as="w" t-att-href="w['img']" t-attf-class="o_lab_wall_item o_lab_reveal #{'o_lab_wall_wide' if w['wide'] else ''}"
                    t-att-data-cat="w['cat']" t-att-data-caption="w['title']" t-att-data-label="w['cat_label']" data-lab-view="1">
                     <img t-att-src="w['img']" t-att-alt="w['title']" loading="lazy"/>
                     <span class="o_lab_wall_cap"><small t-out="w['cat_label']"/><strong t-out="w['title']"/></span>
@@ -235,16 +251,18 @@
 
     <!-- Full-size viewer for any wall: arrows, swipe, Escape, and a count. Its image
          starts as one transparent dot: an empty address makes some browsers ask for
-         the page a second time, and an image with no address at all is not valid. -->
+         the page a second time, and an image with no address at all is not valid.
+         The caption is announced as it changes; Tab stays among the three buttons
+         while the viewer is open (the wall's script keeps it there). -->
     <template id="viewer" name="Photo viewer">
         <div class="o_lab_viewer" role="dialog" aria-modal="true" aria-label="Photograph" hidden="hidden">
-            <button type="button" class="o_lab_viewer_btn o_lab_viewer_close" aria-label="Close"><i class="fa fa-times"/></button>
-            <button type="button" class="o_lab_viewer_btn o_lab_viewer_prev" aria-label="Previous"><i class="fa fa-angle-left"/></button>
+            <button type="button" class="o_lab_viewer_btn o_lab_viewer_close" aria-label="Close"><i class="fa fa-times" aria-hidden="true"/></button>
+            <button type="button" class="o_lab_viewer_btn o_lab_viewer_prev" aria-label="Previous photograph"><i class="fa fa-angle-left" aria-hidden="true"/></button>
             <figure class="o_lab_viewer_fig">
                 <img src="data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw==" alt="" class="o_lab_viewer_img"/>
-                <figcaption><small class="o_lab_viewer_label"/><span class="o_lab_viewer_cap"/><b class="o_lab_viewer_n"/></figcaption>
+                <figcaption aria-live="polite"><small class="o_lab_viewer_label"/><span class="o_lab_viewer_cap"/><b class="o_lab_viewer_n"/></figcaption>
             </figure>
-            <button type="button" class="o_lab_viewer_btn o_lab_viewer_next" aria-label="Next"><i class="fa fa-angle-right"/></button>
+            <button type="button" class="o_lab_viewer_btn o_lab_viewer_next" aria-label="Next photograph"><i class="fa fa-angle-right" aria-hidden="true"/></button>
         </div>
     </template>
 
@@ -253,7 +271,7 @@
          computer. Instagram's in-page player is not used: some browsers refuse it
          inside another site and showed a broken frame instead. (client, 2026-12-17) -->
     <template id="reels" name="Instagram reels">
-        <div class="o_lab_reels">
+        <div class="o_lab_reels o_lab_scroller">
             <figure t-foreach="posts" t-as="r" class="o_lab_reel">
                 <a t-att-href="r['url']" target="_blank" rel="noopener" class="o_lab_reel_media"
                    t-attf-aria-label="Watch the reel of #{r['date']} on Instagram">
@@ -266,6 +284,25 @@
                 </figcaption>
             </figure>
         </div>
+    </template>
+
+    <!-- The three things a clinic comes for, one tap away along the bottom of a phone:
+         ring the lab, message it, send a case. Plain links, so they work without
+         script; the site's script only tucks the bar away while the page's own
+         buttons are in view or the keyboard is up. -->
+    <template id="action_dock" name="Phone action bar">
+        <t t-set="lab" t-value="env['website'].sudo().lab_info()"/>
+        <!-- `dock_path` is the page the bar is on. The home page opens on its own pair
+             of buttons, so there the bar starts tucked away and comes up once they
+             have scrolled off. On "Send a case" the last button would only lead to the
+             page it is on, so it leads to that page's form - the one that asks the lab
+             to ring back - instead. -->
+        <nav t-attf-class="o_lab_dock #{'is-away' if dock_path == '/' else ''}" aria-label="Reach the lab">
+            <a t-attf-href="tel:#{lab['phones'][0][1]}" class="o_lab_dock_i"><i class="fa fa-phone" aria-hidden="true"/><span>Call</span></a>
+            <a t-attf-href="https://wa.me/#{lab['whatsapp']}" target="_blank" rel="noopener" class="o_lab_dock_i o_lab_dock_wa"><i class="fa fa-whatsapp" aria-hidden="true"/><span>WhatsApp</span></a>
+            <a t-if="dock_path == '/send-a-case'" href="#call-back" class="o_lab_dock_i o_lab_dock_main"><span>Call me back</span><i class="fa fa-long-arrow-down" aria-hidden="true"/></a>
+            <a t-else="" href="/send-a-case" class="o_lab_dock_i o_lab_dock_main"><span>Send a case</span><i class="fa fa-long-arrow-right" aria-hidden="true"/></a>
+        </nav>
     </template>
 
     <!-- WhatsApp, one tap away on every page. -->

@@ -79,6 +79,66 @@ class TestPublicPages(HttpCase):
         for url in PAGES:
             self.assertIn('class="o_lab_fab"', self.url_open(url).text, url)
 
+    def test_a_phone_has_call_whatsapp_and_send_a_case_along_the_bottom(self):
+        """The bar a phone shows in place of the round button. It is in the page
+        before the button (the stylesheet hides the button that follows a bar, so
+        the two never sit on top of each other), on the pages this module writes
+        and not on the doctor's login."""
+        for url in PAGES + ('/services/%s' % SERVICES[0]['slug'],):
+            html = self.url_open(url).text
+            bars = re.findall(r'<nav [^>]*class="o_lab_dock[ "].*?</nav>', html, re.S)
+            self.assertEqual(len(bars), 1, url)
+            for href in ('tel:%s' % LAB['phones'][0][1], 'https://wa.me/%s' % LAB['whatsapp']):
+                self.assertIn('href="%s"' % href, bars[0], url)
+            self.assertLess(html.index('class="o_lab_dock'), html.index('class="o_lab_fab"'), url)
+            # the home page opens on its own two buttons: there the bar waits below
+            self.assertEqual('is-away' in bars[0], url == '/', url)
+            if url == '/send-a-case':
+                # a button to the page it is on would lead nowhere: it leads to the form
+                self.assertNotIn('href="/send-a-case"', bars[0])
+                self.assertIn('href="#call-back"', bars[0])
+                self.assertRegex(html, r'<div [^>]*id="call-back"[^>]*>(?s:.*?)<form ')
+            else:
+                self.assertIn('href="/send-a-case"', bars[0], url)
+        self.assertNotIn('o_lab_dock', self.url_open('/web/login').text)
+        self.assertNotIn('o_lab_dock', self.url_open('/no-such-page-here').text)
+
+    def test_a_figure_that_counts_up_is_written_in_the_page(self):
+        """The script counts these from zero; the page itself carries the figure,
+        so a visitor without the script - or a search engine - reads the number."""
+        counted = re.findall(r'<span [^>]*data-lab-count="([^"]+)"[^>]*>([^<]*)</span>', self.url_open('/').text)
+        self.assertGreaterEqual(len(counted), 3, 'the three in the hero, at least')
+        for target, written in counted:
+            self.assertEqual(written.strip(), target)
+            float(target)
+
+    def test_a_page_can_take_back_what_it_hides_until_scrolled_to(self):
+        """Sections arrive as they are scrolled to only under a class the page's
+        head puts on itself - never for a visitor who asked for less motion - and
+        the head takes it back if the site's script does not say it is alive."""
+        html = self.url_open('/').text
+        head = html[:html.index('</head>')]
+        for said in ('o_lab_motion', 'prefers-reduced-motion', 'o_lab_live', 'setTimeout'):
+            self.assertIn(said, head)
+        self.assertNotIn('o_lab_motion', html[html.index('</head>'):], 'only the head decides')
+
+    def test_a_service_page_says_where_it_is(self):
+        for service in SERVICES:
+            html = self.url_open('/services/%s' % service['slug']).text
+            crumbs = re.findall(r'<nav class="o_lab_crumbs" aria-label="Breadcrumb">.*?</nav>', html, re.S)
+            self.assertEqual(len(crumbs), 1, service['slug'])
+            self.assertLess(crumbs[0].index('href="/"'), crumbs[0].index('href="/services"'))
+            self.assertIn('<span aria-current="page">%s</span>' % escape(service['title']), crumbs[0])
+
+    def test_the_viewer_says_what_it_is_showing(self):
+        """The full-size viewer is a dialog whose caption is read out as the
+        photograph changes, and each of its buttons has a name."""
+        for url in ('/', '/gallery'):
+            viewer = re.search(r'<div class="o_lab_viewer"[^>]*>.*?</figure>.*?</div>', self.url_open(url).text, re.S).group(0)
+            for said in ('role="dialog"', 'aria-modal="true"', 'hidden="hidden"', '<figcaption aria-live="polite">',
+                         'aria-label="Close"', 'aria-label="Previous photograph"', 'aria-label="Next photograph"'):
+                self.assertIn(said, viewer, url)
+
     def test_the_address_phone_and_email_are_on_the_contact_pages(self):
         for url in ('/', '/about-us', '/contactus', '/send-a-case'):
             html = self.url_open(url).text
@@ -296,6 +356,30 @@ class TestPublicPages(HttpCase):
                      for a in re.findall(r'<a [^>]*class="o_lab_wall_item[^>]*>', html)]
             self.assertEqual([src.rsplit('/', 1)[1][:-4] for src in shown], service.get('photos', []), service['slug'])
             self.assertNotIn(service['img'], shown, 'not the photograph the page opens with')
+
+
+@tagged('post_install', '-at_install')
+class TestStylesheet(TransactionCase):
+
+    def test_the_stylesheet_compiles_and_hides_nothing_on_its_own(self):
+        """One expression the compiler cannot take and the whole public stylesheet
+        is replaced by an error notice - every page loses its look at once. And a
+        section that waits to be scrolled to may only be hidden under the class the
+        page's head sets and can take back (`o_lab_motion`), or a visitor whose
+        browser runs no script would be left with blank bands."""
+        website = self.env['website'].search([], limit=1)
+        bundle = self.env['ir.qweb']._get_asset_bundle(
+            'web.assets_frontend', js=False, assets_params={'website_id': website.id})
+        css = bundle.preprocess_css()
+        self.assertFalse(bundle.css_errors)
+        self.assertIn('.o_lab_dock', css, "the lab's stylesheet is in the bundle")
+        waiting = [selectors for selectors, body in re.findall(r'([^{}]+)\{([^{}]*)\}', css)
+                   if '.o_lab_reveal' in selectors and re.search(r'opacity:\s*0\s*(;|$)|clip-path:\s*inset\([^)]*100%', body)]
+        self.assertTrue(waiting, 'sections do arrive')
+        for selectors in waiting:
+            for selector in selectors.split(','):
+                if '.o_lab_reveal' in selector:
+                    self.assertTrue(selector.strip().startswith('html.o_lab_motion '), selector)
 
 
 class TestServices(TransactionCase):

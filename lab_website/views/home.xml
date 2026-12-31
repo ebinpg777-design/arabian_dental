@@ -3,8 +3,11 @@
 
     <!-- The homepage (December 2026): the lab's own photographs throughout - the story
          player in the hero, the service panels, the work wall, the scan-to-seat steps -
-         Clario Aligners, and the lab's reels from Instagram. Sections alternate dark and
-         light so the page reads as a series of chapters on a phone. -->
+         Clario Aligners, and the lab's reels from Instagram. Light throughout: white,
+         paper and a cool grey take turns, so the page reads as a series of chapters on
+         a phone. The hero arrives by the stylesheet alone; everything below it arrives
+         as it is scrolled to, and is simply there for a visitor without script or one
+         who asked for less motion. -->
     <template id="page_home" name="Arabian Dental Lab — Home">
         <t t-set="lab" t-value="env['website'].sudo().lab_info()"/>
         <t t-set="content" t-value="env['website'].sudo().lab_content()"/>
@@ -31,9 +34,9 @@
                                     <a t-attf-href="https://wa.me/#{lab['whatsapp']}" target="_blank" rel="noopener" class="btn o_lab_btn_ghost o_lab_btn_lg"><i class="fa fa-whatsapp me-2"/>WhatsApp the lab</a>
                                 </div>
                                 <ul class="o_lab_hero2_facts">
-                                    <li><strong t-out="content['years']"/><span>years at the bench</span></li>
-                                    <li><strong t-out="len(services)"/><span>service lines</span></li>
-                                    <li><strong><t t-out="lab['google_rating']"/><i class="fa fa-star"/></strong><span><t t-out="lab['google_reviews']"/> Google reviews</span></li>
+                                    <li><strong><span t-att-data-lab-count="content['years']" data-lab-wait="500" t-out="content['years']"/></strong><span>years at the bench</span></li>
+                                    <li><strong><span t-att-data-lab-count="len(services)" data-lab-wait="500" t-out="len(services)"/></strong><span>service lines</span></li>
+                                    <li><strong><span t-att-data-lab-count="lab['google_rating']" data-lab-decimals="1" data-lab-wait="500" t-out="lab['google_rating']"/><i class="fa fa-star" aria-hidden="true"/></strong><span><t t-out="lab['google_reviews']"/> Google reviews</span></li>
                                 </ul>
                             </div>
                             <div class="o_lab_hero2_art">
@@ -62,7 +65,7 @@
                             </div>
                             <a href="/services" class="o_lab_link">All services <i class="fa fa-long-arrow-right ms-1"/></a>
                         </div>
-                        <div class="o_lab_svcpanels o_lab_reveal">
+                        <div class="o_lab_svcpanels o_lab_scroller o_lab_reveal">
                             <a t-foreach="services" t-as="s" t-attf-href="/services/#{s['slug']}"
                                t-attf-class="o_lab_svcpanel #{'is-on' if s_first else ''}">
                                 <img t-att-src="s['img']" t-att-alt="s['title']" loading="lazy"/>
@@ -162,7 +165,7 @@
                                 </div>
                                 <a href="/technology" class="btn o_lab_btn_ghost mt-4">How the lab works</a>
                             </div>
-                            <div class="col-lg-7 o_lab_reveal">
+                            <div class="col-lg-7 o_lab_reveal o_lab_curtain">
                                 <div class="o_lab_steps2_view">
                                     <t t-foreach="content['technology']" t-as="t">
                                         <img t-if="t['img']" t-att-src="t['img']" t-att-alt="t['title']" loading="lazy" t-attf-class="#{'is-on' if t_first else ''}" t-attf-data-i="#{t_index}"/>
@@ -238,7 +241,7 @@
                 <section class="o_lab_academy2">
                     <div class="container">
                         <div class="o_lab_academy2_grid">
-                            <div class="o_lab_academy2_art o_lab_reveal">
+                            <div class="o_lab_academy2_art o_lab_reveal o_lab_curtain">
                                 <img src="/lab_website/static/src/img/work/bridge-polishing.jpg" alt="Final polish at the bench" loading="lazy"/>
                                 <img src="/lab_website/static/src/img/work/long-span-bridge.jpg" alt="Long-span bridge" loading="lazy"/>
                             </div>

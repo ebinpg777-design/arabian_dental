@@ -10,6 +10,13 @@
 // sit on a photograph they sit on a solid translucent plate, not a fade. Built
 // mobile-first - the dentists this is aimed at open it on a phone between patients -
 // and nothing depends on hover.
+//
+// Motion (December 2026): the page is complete and visible as written. What arrives -
+// sections as they are scrolled to, photographs unveiled, the hero's words - is hidden
+// first only under `html.o_lab_motion`, a class the page's head sets for a visitor
+// with script who has not asked for less motion, and takes back if the site's script
+// never comes alive. So every "from" state in this file hangs off that class, and
+// nowhere else.
 
 // Straight off the lab's brand sheet (ADL LOGO CODE.pdf, committed at
 // lab_website/static/src/img/brand/): red CMYK 0 100 100 0, grey CMYK 10 0 0 70.
@@ -33,6 +40,18 @@ $lab-display:    "Sora", "Segoe UI", system-ui, -apple-system, sans-serif;
 $lab-sans:       "Manrope", "Segoe UI", system-ui, -apple-system, sans-serif;
 
 $lab-ease: cubic-bezier(.2, .7, .2, 1);
+
+// A card answers the pointer: it rises a little and its edge turns red. `translate`
+// rather than `transform`, so it adds to whatever the card's arrival is doing. Only
+// where there is a pointer to hover with - a phone keeps the last tapped card "hovered".
+@mixin lab-lift($by: -3px) {
+    @media (hover: hover) {
+        &:hover { translate: 0 $by; border-color: rgba(237, 28, 36, .45); }
+    }
+}
+// What a card eases when it answers: joined to an arrival's own list where a card is
+// also something that arrives (see .o_lab_reveal).
+$lab-answer: unquote("translate .25s cubic-bezier(.2, .7, .2, 1), border-color .2s ease, background-color .2s ease, color .2s ease");
 
 // ------------------------------------------------------------------ type
 // The two families, from the module's own files (see static/src/fonts/README.md).
@@ -63,12 +82,40 @@ $lab-latin-ext: "U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF
     background: #fff;
     border-bottom: 1px solid $lab-line;
 
+    .navbar { transition: padding .25s ease; }
     .navbar-brand img, .o_website_logo { max-height: 54px; width: auto; }
     .nav-link {
-        font-weight: 600; font-size: .95rem; color: $lab-ink;
+        font-weight: 600; font-size: .95rem; color: $lab-ink; transition: color .15s ease;
         &:hover, &:focus { color: $lab-red; }
+        &:focus-visible { outline: 3px solid rgba(237, 28, 36, .45); outline-offset: 1px; border-radius: 8px; }
     }
     .nav-item.active > .nav-link, .nav-link.active { color: $lab-red; }
+    // The menu on a desktop: a red line grows under the word the pointer is on, and
+    // stays under the page being read.
+    .top_menu > .nav-item > .nav-link > span {
+        position: relative; display: inline-block;
+        &::after {
+            content: ""; position: absolute; left: 0; right: 0; bottom: -5px; height: 2px; border-radius: 2px;
+            background: $lab-red; transform: scaleX(0); transform-origin: 0 50%; transition: transform .28s $lab-ease;
+        }
+    }
+    .navbar-expand-lg .top_menu > .nav-item > .nav-link:hover > span::after,
+    .navbar-expand-lg .top_menu > .nav-item > .nav-link:focus-visible > span::after,
+    .navbar-expand-lg .top_menu > .nav-item > .nav-link.active > span::after,
+    .navbar-expand-lg .top_menu > .nav-item.active > .nav-link > span::after { transform: none; }
+    .o_navbar_mobile .top_menu > .nav-item > .nav-link > span::after { display: none; }
+    // Scrolled: the bar tightens (Odoo marks it and keeps the page's top padding in
+    // step while it does), and a red line along its foot says how far down the page
+    // is. The line is the bar's own, so it rides with it; its length comes from
+    // `--lab-progress`, which the site's script writes on the bar.
+    &.o_header_is_scrolled {
+        .navbar { padding-top: .2rem; padding-bottom: .2rem; }
+        .btn_cta { padding-top: .42rem; padding-bottom: .42rem; }
+    }
+    &.o_header_affixed::after {
+        content: ""; position: absolute; left: 0; right: 0; bottom: -1px; height: 2px; background: $lab-red;
+        transform: scaleX(var(--lab-progress, 0)); transform-origin: 0 50%;
+    }
     .dropdown-menu {
         border: 1px solid $lab-line; border-radius: 14px; padding: .5rem;
         box-shadow: 0 8px 24px rgba(12, 17, 15, .1);
@@ -84,30 +131,58 @@ $lab-latin-ext: "U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF
     .btn_cta, .btn-primary {
         background: $lab-red; border-color: $lab-red; color: #fff;
         border-radius: 12px; font-weight: 700; padding: .55rem 1.2rem;
+        transition: background .14s ease, border-color .14s ease, padding .25s ease, transform .12s ease;
         &:hover, &:focus { background: $lab-red-deep; border-color: $lab-red-deep; color: #fff; }
+        &:active { transform: scale(.97); }
     }
 }
 
 #wrapwrap > footer {
     background: $lab-foot; color: rgba(255, 255, 255, .78);
-    a { color: rgba(255, 255, 255, .78); text-decoration: none; &:hover { color: #fff; } }
+    a { color: rgba(255, 255, 255, .78); text-decoration: none; transition: color .15s ease; &:hover { color: #fff; }
+        &:focus-visible { outline: 2px solid #fff; outline-offset: 3px; border-radius: 4px; } }
     h5 { color: #fff; font-family: $lab-display; font-weight: 600; font-size: 1rem; margin-bottom: 1rem; }
     .o_footer_copyright { border-top: 1px solid $lab-night-line; background: $lab-foot; color: rgba(255, 255, 255, .62); }
 }
 .o_lab_footer {
-    padding: 3.5rem 0 2rem;
+    padding: 3.5rem 0 1.4rem;
     ul li { padding: .22rem 0; font-size: .95rem; }
+    // a link in the two lists steps aside for a short red dash when it is pointed at
+    .col-6 ul li a {
+        display: inline-block; position: relative; transition: color .15s ease, padding-left .2s $lab-ease;
+        &::before { content: ""; position: absolute; left: 0; top: 50%; width: 0; height: 2px; border-radius: 2px; background: $lab-red; transition: width .2s $lab-ease; }
+        @media (hover: hover) { &:hover { padding-left: 16px; &::before { width: 10px; } } }
+    }
     .o_lab_footer_logo { height: 46px; width: auto; margin-bottom: 1.1rem; }
     .o_lab_footer_tag { font-family: $lab-display; font-weight: 600; font-size: 1.15rem; color: #fff; margin-bottom: .6rem; }
     .o_lab_footer_text { font-size: .92rem; line-height: 1.65; max-width: 30em; }
     .o_lab_footer_social {
         display: flex; gap: .5rem; margin-top: 1rem;
-        a { display: grid; place-items: center; width: 40px; height: 40px; border-radius: 12px;
+        a { display: grid; place-items: center; width: 44px; height: 44px; border-radius: 12px;
             border: 1px solid $lab-night-line; color: #fff; font-size: 1.05rem;
-            transition: background .15s ease, border-color .15s ease;
-            &:hover { background: $lab-red; border-color: $lab-red; } }
+            transition: background .15s ease, border-color .15s ease, translate .2s $lab-ease;
+            &:hover { background: $lab-red; border-color: $lab-red; }
+            @media (hover: hover) { &:hover { translate: 0 -2px; } } }
     }
     .o_lab_footer_contact li { display: grid; grid-template-columns: 24px 1fr; gap: .4rem; align-items: start; i { color: $lab-red; margin-top: .2rem; } }
+    // the foot of the footer: the lab's three words, and the way back up
+    .o_lab_footer_bar {
+        display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .6rem 1.5rem;
+        margin-top: 2.4rem; padding-top: 1.2rem; border-top: 1px solid $lab-night-line; font-size: .88rem; color: rgba(255, 255, 255, .62);
+    }
+    .o_lab_totop {
+        display: inline-flex; align-items: center; min-height: 44px; padding: 0 1rem; border-radius: 12px;
+        border: 1px solid $lab-night-line; color: #fff; font-weight: 700;
+        transition: background .15s ease, border-color .15s ease;
+        i { transition: transform .2s $lab-ease; }
+        &:hover { background: $lab-red; border-color: $lab-red; color: #fff; i { transform: translateY(-3px); } }
+    }
+    // a finger needs more room than a pointer
+    @media (pointer: coarse) {
+        ul li { padding: 0; }
+        ul li a { display: inline-flex; align-items: center; min-height: 44px; }
+        .o_lab_footer_contact li { align-items: center; min-height: 44px; i { margin-top: 0; } }
+    }
 }
 
 // WhatsApp, bottom right on every page. A round button on a phone, a labelled one on
@@ -121,10 +196,59 @@ $lab-latin-ext: "U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF
     i { font-size: 1.6rem; }
     span { display: none; }
     &:hover, &:focus { background: darken($lab-wa, 7%); color: #fff; }
+    transition: background .15s ease, translate .2s $lab-ease;
+    @media (hover: hover) { &:hover { translate: 0 -2px; } }
+    &:focus-visible { outline: 3px solid rgba(29, 168, 81, .45); outline-offset: 3px; }
     @media (min-width: 992px) {
         width: auto; height: auto; border-radius: 999px; padding: .7rem 1.15rem .7rem 1rem; right: 1.5rem; bottom: 1.5rem;
         i { font-size: 1.35rem; } span { display: inline; }
     }
+}
+
+// The phone's action bar: call, WhatsApp, send a case, along the bottom of the lab's
+// own pages on anything narrower than the desktop header. It is the last thing in the
+// page and sticks to the bottom of the window, so at the very end of the page it sits
+// under the footer instead of over it. Where there is a bar, the round WhatsApp button
+// that follows it is not shown: never one on top of the other.
+.o_lab_dock { display: none; }
+@media (max-width: 991.98px) {
+    .o_lab_dock {
+        position: sticky; bottom: 0; z-index: 1035;
+        display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr) minmax(0, 1.6fr); gap: .5rem;
+        padding: .5rem .75rem; padding-bottom: calc(.5rem + env(safe-area-inset-bottom, 0px));
+        background: #fff; border-top: 1px solid $lab-line;
+        transition: transform .32s $lab-ease;
+    }
+    // tucked away while the page's own buttons are in view, or the keyboard is up
+    html.o_lab_js .o_lab_dock.is-away { transform: translateY(105%); }
+    .o_lab_dock + .o_lab_fab { display: none; }
+}
+.o_lab_dock_i {
+    display: flex; align-items: center; justify-content: center; gap: .45rem; min-height: 48px; padding: 0 .4rem;
+    border-radius: 12px; border: 1px solid rgba(17, 22, 20, .18); background: #fff; color: $lab-ink;
+    font-weight: 700; font-size: .9rem; text-decoration: none; white-space: nowrap;
+    transition: background .14s ease, transform .12s ease;
+    i { font-size: 1.05rem; color: $lab-red; }
+    &:hover, &:focus { color: $lab-ink; }
+    &:active { transform: scale(.97); background: $lab-paper; }
+    &:focus-visible { outline: 3px solid rgba(237, 28, 36, .45); outline-offset: 2px; }
+}
+.o_lab_dock_wa i { color: $lab-wa; font-size: 1.2rem; }
+.o_lab_dock_main {
+    background: $lab-red; border-color: $lab-red; color: #fff;
+    i { color: #fff; font-size: .9rem; }
+    &:hover, &:focus { color: #fff; }
+    &:active { background: $lab-red-deep; }
+}
+@media (max-width: 379.98px) { .o_lab_dock_i { font-size: .82rem; gap: .35rem; } }
+// the narrowest phones: the middle word is the longest, so it gets the room
+@media (max-width: 339.98px) {
+    .o_lab_dock {
+        grid-template-columns: minmax(0, .9fr) minmax(0, 1.3fr) minmax(0, 1.6fr); gap: .35rem;
+        padding-left: .5rem; padding-right: .5rem;
+    }
+    .o_lab_dock_i { font-size: .78rem; gap: .3rem; padding: 0 .25rem; }
+    .o_lab_dock_wa i { font-size: 1rem; }
 }
 
 // ------------------------------------------------------------------ foundations
@@ -132,10 +256,14 @@ $lab-latin-ext: "U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF
     color: $lab-ink;
     overflow-x: clip;
 
-    h1, h2, h3, h4 { font-family: $lab-display; color: $lab-ink; font-weight: 600; letter-spacing: -.02em; }
+    // a headline breaks into lines of like length, a paragraph never ends on one word
+    h1, h2, h3, h4 { font-family: $lab-display; color: $lab-ink; font-weight: 600; letter-spacing: -.02em; text-wrap: balance; }
     h3, h4 { font-weight: 600; }
-    p { line-height: 1.7; }
+    p { line-height: 1.7; text-wrap: pretty; }
     img, svg, iframe { max-width: 100%; }
+    // a link reached from another place on the page stops clear of the bar at the top
+    [id] { scroll-margin-top: calc(var(--lab-header-size, 64px) + 20px); }
+    a:focus-visible { outline: 3px solid rgba(237, 28, 36, .45); outline-offset: 3px; border-radius: 6px; }
 
     .o_lab_h2 { font-size: clamp(1.8rem, calc(1.2rem + 2.2vw), 3rem); line-height: 1.08; margin-bottom: 1rem; letter-spacing: -.03em; }
     .o_lab_h3 { font-size: 1.2rem; }
@@ -143,13 +271,18 @@ $lab-latin-ext: "U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF
     .o_lab_kicker {
         display: inline-flex; align-items: center; gap: .55rem;
         font-size: .84rem; font-weight: 700; color: $lab-red; margin-bottom: .8rem;
-        &::before { content: ""; width: 18px; height: 2px; background: currentColor; border-radius: 2px; }
+        &::before { content: ""; width: 22px; height: 2px; background: currentColor; border-radius: 2px; }
     }
     .o_lab_kicker_light { color: $lab-red; }
 
     .o_lab_cta { display: flex; flex-wrap: wrap; gap: .65rem; margin-top: 1.5rem; align-items: center; }
+    // Every button: it darkens under the pointer, gives a little when pressed, and an
+    // arrow in it steps forward.
     .btn { border-radius: 12px; font-weight: 700; padding: .72rem 1.3rem; border: 1px solid transparent;
-           transition: background .14s ease, color .14s ease, border-color .14s ease;
+           transition: background .14s ease, color .14s ease, border-color .14s ease, transform .12s ease;
+           .fa-long-arrow-right, .fa-paper-plane { transition: transform .2s $lab-ease; }
+           &:hover .fa-long-arrow-right, &:hover .fa-paper-plane { transform: translateX(4px); }
+           &:active { transform: scale(.97); }
            &:focus-visible { outline: 3px solid rgba(237, 28, 36, .45); outline-offset: 2px; } }
     .o_lab_btn { background: $lab-red; border-color: $lab-red; color: #fff;
                  &:hover, &:focus { background: $lab-red-deep; border-color: $lab-red-deep; color: #fff; } }
@@ -166,7 +299,9 @@ $lab-latin-ext: "U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF
     .o_lab_link_btn { padding-left: .4rem; padding-right: .4rem; color: $lab-ink; font-weight: 700;
                       &:hover { color: $lab-red; } }
     .o_lab_link { font-weight: 700; color: $lab-red; text-decoration: none; white-space: nowrap;
-                  &:hover { color: $lab-red-deep; text-decoration: underline; } }
+                  i { transition: transform .2s $lab-ease; }
+                  &:hover { color: $lab-red-deep; text-decoration: underline; i { transform: translateX(4px); } }
+                  @media (pointer: coarse) { display: inline-flex; align-items: center; min-height: 44px; } }
     .o_lab_inline_link { display: inline-block; margin-top: .3rem; font-size: .82rem; font-weight: 700; color: $lab-red; text-decoration: none; }
 
     .o_lab_sec { padding: clamp(3.5rem, 8vw, 6rem) 0; position: relative; }
@@ -186,19 +321,74 @@ $lab-latin-ext: "U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF
 
     .o_lab_sticky { position: sticky; top: 96px; }
 
-    // Reveal-on-scroll. `--d` staggers siblings; without JS everything is simply visible.
-    .o_lab_reveal { opacity: 0; transform: translateY(20px); transition: opacity .7s $lab-ease var(--d, 0ms), transform .7s $lab-ease var(--d, 0ms); }
-    .o_lab_reveal.is-in { opacity: 1; transform: none; }
-    @media (prefers-reduced-motion: reduce) { .o_lab_reveal { opacity: 1; transform: none; transition: none; } }
 }
-// A visitor without JavaScript (or a crawler) must still see the page.
-html:not(.o_lab_js) .o_lab .o_lab_reveal { opacity: 1; transform: none; }
+
+// ------------------------------------------------------------------ arriving
+// A section, a card or a photograph arrives as it is scrolled to: it fades and rises,
+// or (photographs, `.o_lab_curtain`) what is inside it is unveiled from the top edge,
+// one after another. `--d` holds one back behind its neighbour; the site's script sets
+// it for things that arrive together, where the template has not. All of it under
+// `html.o_lab_motion` - see the note at the top of this file - so without that class
+// the page is simply there.
+//
+// The curtain is on the children, never on the element that is watched: a browser
+// counts a thing clipped to nothing as out of view, so it would never be told to
+// arrive. For the same reason the curtain is never quite shut - two pixels stay open,
+// unseen (`opacity`) - or a photograph that loads only when it is near the window
+// would not be fetched until its curtain had already gone up. The clip stops 40px
+// outside the box, so it cuts no outline off.
+html.o_lab_motion .o_lab {
+    .o_lab_reveal {
+        opacity: 0; transform: translateY(26px);
+        transition: opacity .7s $lab-ease var(--d, 0ms), transform .8s $lab-ease var(--d, 0ms), #{$lab-answer};
+    }
+    .o_lab_reveal.is-in { opacity: 1; transform: none; }
+    .o_lab_reveal.o_lab_curtain {
+        opacity: 1; transform: none;
+        > * {
+            clip-path: inset(-40px -40px calc(100% - 2px) -40px); opacity: 0;
+            // (and `translate`, the way a photograph answers the pointer once it is there)
+            transition: clip-path 1.1s $lab-ease var(--d, 0ms), opacity .01s linear var(--d, 0ms), translate .5s $lab-ease;
+        }
+        > :nth-child(2) { transition-delay: calc(var(--d, 0ms) + 150ms), calc(var(--d, 0ms) + 150ms), 0s; }
+        > :nth-child(3) { transition-delay: calc(var(--d, 0ms) + 300ms), calc(var(--d, 0ms) + 300ms), 0s; }
+    }
+    .o_lab_reveal.o_lab_curtain.is-in > * { clip-path: inset(-40px -40px -40px -40px); opacity: 1; }
+    // the dash before a section's small heading draws itself as the heading arrives
+    .o_lab_reveal .o_lab_kicker::before, .o_lab_kicker.o_lab_reveal::before {
+        transform: scaleX(0); transform-origin: 0 50%; transition: transform .7s $lab-ease calc(var(--d, 0ms) + 200ms);
+    }
+    .o_lab_reveal.is-in .o_lab_kicker::before, .o_lab_kicker.o_lab_reveal.is-in::before { transform: none; }
+}
+// In the website editor, and on paper, nothing waits to arrive.
+body.editor_enable .o_lab .o_lab_reveal { opacity: 1 !important; transform: none !important; }
+body.editor_enable .o_lab .o_lab_curtain > * { clip-path: none !important; opacity: 1 !important; }
+@media print {
+    .o_lab .o_lab_reveal { opacity: 1 !important; transform: none !important; }
+    .o_lab .o_lab_curtain > * { clip-path: none !important; opacity: 1 !important; }
+    .o_lab_dock, .o_lab_fab { display: none !important; }
+}
+// One page gives way to the next with a short cross-fade, where the browser can.
+@media (prefers-reduced-motion: no-preference) {
+    @view-transition { navigation: auto; }
+    ::view-transition-old(root), ::view-transition-new(root) { animation-duration: .22s; }
+}
+
+// A visitor who asked for less motion: what slides into place simply takes its place.
+@media (prefers-reduced-motion: reduce) {
+    .o_lab_dock, .o_lab_jump, .o_lab_svcpanels.is-armed .o_lab_svcpanel, .o_lab_svcpanel.is-on .o_lab_svcpanel_body { transition: none; }
+}
 
 @keyframes lab-fade { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
 @keyframes lab-rise { from { opacity: 0; transform: translateY(.45em); } to { opacity: 1; transform: none; } }
+@keyframes lab-up   { from { opacity: 0; transform: translateY(18px); } to { opacity: 1; transform: none; } }
 @keyframes lab-pop  { from { opacity: 0; transform: scale(.96); } to { opacity: 1; transform: none; } }
 @keyframes lab-ring { from { transform: scale(1); opacity: .55; } to { transform: scale(1.55); opacity: 0; } }
 @keyframes lab-marquee { to { transform: translateX(-100%); } }
+@keyframes lab-unveil { from { clip-path: inset(0 0 100% 0); } to { clip-path: inset(0 0 0 0); } }
+@keyframes lab-settle { from { transform: scale(1.1); } to { transform: none; } }
+// the two plain cards behind the story start square behind it and fan out
+@keyframes lab-fan { from { transform: scale(.9); opacity: 0; } }
 
 // ------------------------------------------------------------------ home hero
 .o_lab_hero2 {
@@ -222,25 +412,42 @@ html:not(.o_lab_js) .o_lab .o_lab_reveal { opacity: 1; transform: none; }
     span { display: block; }
     em { font-style: normal; color: $lab-red; }
 }
-html.o_lab_js .o_lab_hero2_title span { animation: lab-rise .8s $lab-ease both; }
-html.o_lab_js .o_lab_hero2_title span:nth-child(2) { animation-delay: .12s; }
-html.o_lab_js .o_lab_hero2_title span:nth-child(3) { animation-delay: .24s; }
-@media (prefers-reduced-motion: reduce) { html.o_lab_js .o_lab_hero2_title span { animation: none; } }
+// The hero arrives in order - the badge, the three words one after another, the line
+// under them, the buttons, the figures, and the story card with its deck fanning out
+// behind it - by the stylesheet alone, so it starts with the first paint and waits for
+// no script. Only opacity and transform move: nothing changes size, nothing shifts.
+html.o_lab_motion {
+    .o_lab_hero2_copy > .o_lab_badge { animation: lab-up .7s $lab-ease both; }
+    .o_lab_hero2_title span { animation: lab-rise .8s $lab-ease both; }
+    .o_lab_hero2_title span:nth-child(1) { animation-delay: .08s; }
+    .o_lab_hero2_title span:nth-child(2) { animation-delay: .2s; }
+    .o_lab_hero2_title span:nth-child(3) { animation-delay: .32s; }
+    .o_lab_hero2_copy > .o_lab_hero2_lead { animation: lab-up .7s $lab-ease .46s both; }
+    .o_lab_hero2_copy > .o_lab_cta { animation: lab-up .7s $lab-ease .56s both; }
+    .o_lab_hero2_copy > .o_lab_hero2_facts { animation: lab-up .7s $lab-ease .66s both; }
+    // `backwards`: once it has arrived the card goes back to its own transform, which
+    // is the one that answers the pointer
+    .o_lab_story_card, .o_lab_story_follow { animation: lab-up .9s $lab-ease .2s backwards; }
+    .o_lab_story_ghost { animation: lab-fan .9s $lab-ease .55s backwards; }
+}
 .o_lab .o_lab_hero2_lead { font-size: clamp(1.02rem, calc(.95rem + .35vw), 1.2rem); max-width: 33em; color: $lab-muted; margin: 0; }
 .o_lab_hero2_facts {
     list-style: none; display: flex; flex-wrap: wrap; row-gap: 1rem; margin: 2.2rem 0 0; padding: 0;
     li { padding: 0 1.4rem; border-left: 1px solid $lab-line; &:first-child { padding-left: 0; border-left: 0; } }
     strong { display: block; font-family: $lab-display; font-weight: 600; font-size: 1.9rem; color: $lab-ink; line-height: 1.05;
              i { font-size: .85rem; color: #f5b301; margin-left: .25rem; vertical-align: .45em; } }
-    span { font-size: .82rem; color: $lab-muted; }
+    li > span { font-size: .82rem; color: $lab-muted; }
     // three across on a phone too, a little smaller
     @media (max-width: 575.98px) {
         flex-wrap: nowrap;
         li { padding: 0 .8rem; }
         strong { font-size: 1.45rem; }
-        span { font-size: .72rem; }
+        li > span { font-size: .72rem; }
     }
 }
+// A figure that counts up keeps the width of its last value while it does, so nothing
+// beside it moves (the site's script measures that width before it starts).
+[data-lab-count] { display: inline-block; font-variant-numeric: tabular-nums; }
 
 // ------------------------------------------------------------------ story player
 .o_lab_story {
@@ -259,8 +466,13 @@ html.o_lab_js .o_lab_hero2_title span:nth-child(3) { animation-delay: .24s; }
     position: absolute; inset: 6% 0; z-index: 1; border-radius: 20px;
     background: #fff; border: 1px solid $lab-line;
 }
-.o_lab_story_ghost1 { transform: translateX(-20%) rotate(-7deg) scale(.9); }
-.o_lab_story_ghost2 { transform: translateX(20%) rotate(6deg) scale(.9); background: #e7eae8; }
+// The deck leans a little toward the pointer (`--px`, `--py`, from -1 to 1, written by
+// the story's script while the pointer is over the hero): depth with nothing but
+// position.
+.o_lab_story_ghost { transition: transform .6s $lab-ease; }
+.o_lab_story_ghost1 { transform: translate(calc(-20% - var(--px, 0) * 10px), calc(var(--py, 0) * -8px)) rotate(calc(-7deg - var(--px, 0) * 1.5deg)) scale(.9); }
+.o_lab_story_ghost2 { transform: translate(calc(20% - var(--px, 0) * 16px), calc(var(--py, 0) * -12px)) rotate(calc(6deg - var(--px, 0) * 2deg)) scale(.9); background: #e7eae8; }
+.o_lab_story_card { transition: transform .6s $lab-ease; transform: translate(calc(var(--px, 0) * 5px), calc(var(--py, 0) * 4px)); }
 .o_lab_story_bars {
     position: absolute; top: .7rem; left: .7rem; right: .7rem; z-index: 3; display: flex; gap: 4px;
     span { flex: 1; height: 3px; border-radius: 3px; background: rgba(255, 255, 255, .34); overflow: hidden; }
@@ -277,7 +489,9 @@ html.o_lab_js .o_lab_hero2_title span:nth-child(3) { animation-delay: .24s; }
 }
 .o_lab_story_who { display: grid; line-height: 1.15; strong { font-size: .84rem; font-weight: 700; } small { font-size: .72rem; opacity: .82; } }
 .o_lab_story_pause {
-    margin-left: auto; width: 32px; height: 32px; border-radius: 50%; border: 0; background: rgba(0, 0, 0, .38); color: #fff; font-size: .72rem;
+    position: relative; margin-left: auto; width: 32px; height: 32px; border-radius: 50%; border: 0; background: rgba(0, 0, 0, .38); color: #fff; font-size: .72rem;
+    // a finger's worth of room around a small button
+    &::after { content: ""; position: absolute; inset: -6px; }
     &:focus-visible { outline: 2px solid #fff; }
 }
 .o_lab_story_frames { position: absolute; inset: 0; }
@@ -307,6 +521,7 @@ html.o_lab_js .o_lab_hero2_title span:nth-child(3) { animation-delay: .24s; }
     .o_lab_story { width: unquote("min(78vw, 320px)"); }
     .o_lab_story_ghost1 { transform: translateX(-16%) rotate(-6deg) scale(.88); }
     .o_lab_story_ghost2 { transform: translateX(16%) rotate(5deg) scale(.88); }
+    .o_lab_story_card { transform: none; }
 }
 
 // ------------------------------------------------------------------ marquee
@@ -330,8 +545,11 @@ html.o_lab_js .o_lab_hero2_title span:nth-child(3) { animation-delay: .24s; }
 .o_lab_svcpanel {
     position: relative; flex: 0 0 80%; height: 440px; scroll-snap-align: start; border-radius: 18px; overflow: hidden;
     background: $lab-night; color: #fff; text-decoration: none;
-    img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; filter: brightness(.8); transition: transform .8s $lab-ease, filter .4s ease; }
+    img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; filter: brightness(.8); transition: transform .9s $lab-ease, filter .4s ease; }
     &:hover, &:focus { color: #fff; }
+    &:focus-visible { outline: 3px solid $lab-red; outline-offset: 3px; }
+    .o_lab_svcpanel_more i { transition: transform .2s $lab-ease; }
+    @media (hover: hover) { &:hover .o_lab_svcpanel_more i { transform: translateX(4px); } }
 }
 .o_lab_svcpanel_n {
     position: absolute; top: .9rem; left: .9rem; z-index: 2; font-family: $lab-display; font-weight: 700; font-size: .85rem;
@@ -348,24 +566,53 @@ html.o_lab_js .o_lab_hero2_title span:nth-child(3) { animation-delay: .24s; }
 }
 @media (min-width: 576px) { .o_lab_svcpanel { flex-basis: 46%; } }
 @media (min-width: 992px) {
-    .o_lab_svcpanels { overflow: visible; height: 540px; padding: 0; }
+    // The row is the measure (`cqw`) the open card's words are set to, below.
+    .o_lab_svcpanels { overflow: visible; height: 540px; padding: 0; container-type: inline-size; }
     .o_lab_svcpanel {
-        flex: 1 1 0; min-width: 0; height: auto; transition: flex-grow .55s $lab-ease;
+        flex: 1 1 0; min-width: 0; height: auto;
         img { filter: brightness(.6) saturate(.9); }
-        &.is-on { flex-grow: 4.4; img { filter: none; } }
+        &.is-on { flex-grow: 4.4; img { filter: none; transform: scale(1.03); } }
     }
+    // The cards only glide once a visitor has pointed at one (the row's script arms
+    // them): a window dragged across this width, or a tablet turned, must not set six
+    // cards sliding.
+    .o_lab_svcpanels.is-armed .o_lab_svcpanel { transition: flex-grow .5s $lab-ease; }
     .o_lab_svcpanel_spine {
         display: block; position: absolute; left: 50%; bottom: 1.4rem; z-index: 2; transform: translateX(-50%) rotate(180deg);
         writing-mode: vertical-rl; white-space: nowrap; font-family: $lab-display; font-weight: 600; font-size: 1.05rem;
-        transition: opacity .25s ease;
+        transition: opacity .25s ease .2s;
     }
-    .o_lab_svcpanel.is-on .o_lab_svcpanel_spine { opacity: 0; }
+    .o_lab_svcpanel.is-on .o_lab_svcpanel_spine { opacity: 0; transition-delay: 0s; }
+    // A closed card shows its photograph, its number and its name up the side, and
+    // nothing else. Its words are not faded out or clipped by the card's edge - they
+    // are not drawn at all (`visibility`), and they go at once, with no fade a
+    // narrowing card could cut through. (A closed card used to keep them at opacity 0
+    // and fade them, 288 px of text in a 130 px card: any moment the fade was caught
+    // part-way, half letters showed behind the name.)
+    //
+    // An open card's words are set once, to the width the card will have when it has
+    // finished opening - the row less its five gaps, by the card's share of it - and
+    // come in after the card is nearly there, so they never re-wrap or meet its edge.
     .o_lab_svcpanel_body {
-        left: 1rem; right: 1rem; bottom: 1rem; min-width: 18rem; padding: 1.2rem 1.3rem;
-        opacity: 0; transform: translateY(10px); transition: opacity .3s ease, transform .3s ease; pointer-events: none;
+        left: 1rem; right: 1rem; bottom: 1rem; padding: 1.2rem 1.3rem;
+        visibility: hidden; opacity: 0; transform: translateY(10px); transition: none; pointer-events: none;
         strong { font-size: 1.65rem; }
+        @supports (width: 1cqw) { right: auto; width: calc((100cqw - 3.75rem) * 4.4 / 9.4 - 2rem); }
     }
-    .o_lab_svcpanel.is-on .o_lab_svcpanel_body { opacity: 1; transform: none; transition-delay: .18s; }
+    .o_lab_svcpanel.is-on .o_lab_svcpanel_body {
+        visibility: visible; opacity: 1; transform: none; transition: opacity .35s ease .26s, transform .35s $lab-ease .26s;
+    }
+}
+
+// ------------------------------------------------------------------ rows to swipe
+// Under a row that scrolls sideways (the service cards, the reels and the academy's
+// programmes on a phone): a short track with a red mark that is as long as the share
+// of the row in view and moves as the row is swiped. Put there by the site's script,
+// and only where the row really does scroll.
+.o_lab_scrollmark {
+    width: 72px; height: 4px; margin: .9rem auto 0; border-radius: 4px; background: rgba(17, 22, 20, .12); overflow: hidden;
+    &[hidden] { display: none; }
+    i { display: block; height: 100%; width: 24px; border-radius: 4px; background: $lab-red; }
 }
 
 // ------------------------------------------------------------------ work wall
@@ -376,10 +623,13 @@ html.o_lab_js .o_lab_hero2_title span:nth-child(3) { animation-delay: .24s; }
 }
 .o_lab_fchip {
     flex: 0 0 auto; border: 1px solid $lab-line; background: #fff; color: $lab-ink; border-radius: 999px;
-    padding: .45rem .95rem; font-weight: 600; font-size: .88rem; cursor: pointer; transition: background .15s, color .15s, border-color .15s;
+    padding: .45rem .95rem; font-weight: 600; font-size: .88rem; cursor: pointer; transition: background .15s, color .15s, border-color .15s, transform .12s ease;
     b { font-weight: 700; color: $lab-muted; margin-left: .3rem; font-size: .78rem; }
     &.active { background: $lab-ink; border-color: $lab-ink; color: #fff; b { color: rgba(255, 255, 255, .7); } }
-    &:hover:not(.active) { border-color: $lab-red; color: $lab-red; }
+    @media (hover: hover) { &:hover:not(.active) { border-color: $lab-red; color: $lab-red; } }
+    &:active { transform: scale(.96); }
+    &:focus-visible { outline: 3px solid rgba(237, 28, 36, .45); outline-offset: 2px; }
+    @media (pointer: coarse) { min-height: 44px; padding-inline: 1.05rem; }
 }
 .o_lab_wall_grid {
     display: grid; grid-template-columns: repeat(2, 1fr); grid-auto-rows: 92px; grid-auto-flow: dense; gap: .6rem;
@@ -388,12 +638,13 @@ html.o_lab_js .o_lab_hero2_title span:nth-child(3) { animation-delay: .24s; }
 }
 .o_lab_wall_item {
     position: relative; display: block; grid-row: span 3; border-radius: 14px; overflow: hidden; background: $lab-night;
-    img { width: 100%; height: 100%; object-fit: cover; transition: transform .6s $lab-ease; }
+    img { width: 100%; height: 100%; object-fit: cover; transition: transform .7s $lab-ease; }
     &.o_lab_wall_wide { grid-column: span 2; grid-row: span 3; }
     .o_lab_wall_grid.is-plain &.o_lab_wall_wide { grid-column: span 1; }
     &.is-hidden { display: none; }
     &.is-shown { animation: lab-pop .35s $lab-ease both; }
-    &:hover img, &:focus img { transform: scale(1.05); }
+    &:hover img, &:focus img { transform: scale(1.06); }
+    &:active img { transform: scale(1.02); }
     &:focus-visible { outline: 3px solid $lab-red; outline-offset: 2px; }
 }
 // The tile that closes the last row: a link, as wide as the cells the photographs
@@ -447,19 +698,27 @@ html.o_lab_js .o_lab_hero2_title span:nth-child(3) { animation-delay: .24s; }
 }
 .o_lab_viewer_fig {
     margin: 0; display: grid; justify-items: center; gap: .8rem; min-width: 0;
-    img { max-width: 100%; max-height: calc(100vh - 8rem); max-height: calc(100svh - 8rem); border-radius: 12px; object-fit: contain; }
+    img { max-width: 100%; max-height: calc(100vh - 8rem); max-height: calc(100svh - 8rem); border-radius: 12px; object-fit: contain;
+          transition: opacity .25s ease, transform .35s $lab-ease; }
+    // the next photograph is on its way: the one before steps back until it is here
+    &.is-loading img { opacity: 0; transform: scale(.985); }
+    @media (prefers-reduced-motion: reduce) { img { transition: none; } }
     figcaption { color: #fff; text-align: center; font-weight: 600;
         small { display: block; color: $lab-red-tint; font-weight: 700; font-size: .76rem; }
         b { display: block; color: rgba(255, 255, 255, .5); font-weight: 600; font-size: .78rem; margin-top: .2rem; } }
 }
 .o_lab_viewer_btn {
     width: 48px; height: 48px; border-radius: 50%; border: 1px solid rgba(255, 255, 255, .22); background: transparent; color: #fff; font-size: 1.3rem;
-    display: grid; place-items: center; cursor: pointer;
+    display: grid; place-items: center; cursor: pointer; transition: background .15s ease, border-color .15s ease, transform .12s ease;
     &:hover, &:focus-visible { background: $lab-red; border-color: $lab-red; }
+    &:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+    &:active { transform: scale(.94); }
 }
 .o_lab_viewer_close { position: absolute; top: 1rem; right: 1rem; font-size: 1.1rem; }
 @media (max-width: 767.98px) {
     .o_lab_viewer { grid-template-columns: 1fr; padding: 4rem .75rem 5rem; }
+    // room for the words under a tall photograph, clear of the two arrows below them
+    .o_lab_viewer_fig img { max-height: calc(100vh - 15.5rem); max-height: calc(100svh - 15.5rem); }
     .o_lab_viewer_prev, .o_lab_viewer_next { position: absolute; bottom: 1rem; }
     .o_lab_viewer_prev { left: calc(50% - 60px); }
     .o_lab_viewer_next { right: calc(50% - 60px); }
@@ -470,7 +729,7 @@ body.o_lab_noscroll { overflow: hidden; }
 .o_lab_numbers {
     background: #fff; color: $lab-ink; padding: clamp(2.5rem, 5vw, 4rem) 0; border-top: 1px solid $lab-line; border-bottom: 1px solid $lab-line;
     .o_lab_number { text-align: center; padding: .8rem 0; }
-    .o_lab_number_n { display: block; font-family: $lab-display; font-weight: 600; font-size: clamp(2.2rem, calc(1.6rem + 2.4vw), 3.8rem); line-height: 1; color: $lab-red; letter-spacing: -.03em; }
+    .o_lab_number_n { display: block; font-family: $lab-display; font-weight: 600; font-size: clamp(2.2rem, calc(1.6rem + 2.4vw), 3.8rem); line-height: 1; color: $lab-red; letter-spacing: -.03em; font-variant-numeric: tabular-nums; }
     .o_lab_number_l { display: block; font-size: .84rem; color: $lab-muted; margin-top: .55rem; }
     [class*="col-"] + [class*="col-"] .o_lab_number { border-left: 1px solid $lab-line; }
     @media (max-width: 991.98px) { .col-6:nth-child(odd) .o_lab_number { border-left: 0; } .col-6:nth-child(n + 3) .o_lab_number { border-top: 1px solid $lab-line; } }
@@ -524,7 +783,7 @@ html:not(.o_lab_js) .o_lab_journey_panel { display: block; }
     strong { display: block; font-weight: 600; line-height: 2.5rem; }
     small { display: block; max-height: 0; overflow: hidden; opacity: 0; color: $lab-muted; font-size: .87rem; line-height: 1.5;
             transition: max-height .4s ease, opacity .3s ease; }
-    &:hover { border-color: rgba(17, 22, 20, .25); }
+    @media (hover: hover) { &:hover { border-color: rgba(17, 22, 20, .25); background: #fff; } }
     &.is-on { background: #fff; border-color: rgba(237, 28, 36, .45);
         > i { background: $lab-red; color: #fff; }
         strong { line-height: 1.3; padding-top: .55rem; }
@@ -567,7 +826,8 @@ html:not(.o_lab_js) .o_lab_step2 small { max-height: none; opacity: 1; }
 .o_lab_reel {
     flex: 0 0 unquote("min(72vw, 300px)"); scroll-snap-align: start; margin: 0;
     border-radius: 16px; overflow: hidden; background: #fff; border: 1px solid $lab-line;
-    display: flex; flex-direction: column;
+    display: flex; flex-direction: column; transition: $lab-answer;
+    @include lab-lift;
     figcaption { border-top: 1px solid $lab-line;
         a { display: flex; align-items: center; justify-content: center; padding: .7rem; font-weight: 700; font-size: .88rem; color: $lab-ink; text-decoration: none;
             i.fa-instagram { color: $lab-red; } i.fa-external-link { font-size: .75rem; color: $lab-muted; }
@@ -586,6 +846,7 @@ html:not(.o_lab_js) .o_lab_step2 small { max-height: none; opacity: 1; }
     transition: transform .2s ease;
 }
 .o_lab_reel_media:hover .o_lab_reel_play { transform: translate(-50%, -50%) scale(1.08); }
+.o_lab_reel_media:active .o_lab_reel_play { transform: translate(-50%, -50%) scale(.96); }
 .o_lab_reel_date {
     position: absolute; left: .7rem; bottom: .7rem; background: rgba(12, 17, 15, .78); color: #fff; border-radius: 999px;
     padding: .25rem .7rem; font-size: .78rem; font-weight: 600;
@@ -597,6 +858,7 @@ html:not(.o_lab_js) .o_lab_step2 small { max-height: none; opacity: 1; }
     display: flex; flex-wrap: wrap; align-items: center; gap: 1rem 1.2rem; padding: 1.3rem 1.5rem; border-radius: 18px;
     background: #fff; border: 1px solid $lab-line; text-decoration: none; color: $lab-ink;
     &:hover { border-color: rgba(237, 28, 36, .45); color: $lab-ink; }
+    @include lab-lift(-2px);
     .btn { margin-left: auto; }
 }
 .o_lab_follow_icon { width: 52px; height: 52px; border-radius: 14px; background: $lab-red-soft; color: $lab-red; display: grid; place-items: center; font-size: 1.6rem; }
@@ -620,6 +882,12 @@ html:not(.o_lab_js) .o_lab_step2 small { max-height: none; opacity: 1; }
     li { display: flex; gap: .65rem; align-items: center; padding: .7rem .9rem; border: 1px solid $lab-line; background: #fff; border-radius: 12px; font-weight: 600; font-size: .9rem; color: $lab-ink;
          i { color: $lab-red; width: 1.1rem; text-align: center; } }
 }
+// the two photographs of the band: the pointer brings the one behind forward a touch
+.o_lab_academy2_art img { transition: translate .5s $lab-ease; }
+@media (hover: hover) {
+    .o_lab_academy2_art:hover img:first-child { translate: -6px 0; }
+    .o_lab_academy2_art:hover img:last-child { translate: 6px -6px; }
+}
 
 // ------------------------------------------------------------------ intro art (about)
 .o_lab_intro_art {
@@ -641,11 +909,14 @@ html:not(.o_lab_js) .o_lab_step2 small { max-height: none; opacity: 1; }
 .o_lab_reasons { display: grid; gap: 1rem; grid-template-columns: 1fr; @media (min-width: 768px) { grid-template-columns: repeat(2, 1fr); } }
 .o_lab_reason, .o_lab_value {
     padding: 1.5rem; border-radius: 16px; background: #fff; border: 1px solid $lab-line; height: 100%;
-    transition: border-color .2s ease;
-    i { display: grid; place-items: center; width: 46px; height: 46px; border-radius: 13px; background: $lab-red-soft; color: $lab-red; font-size: 1.2rem; margin-bottom: .9rem; }
+    transition: $lab-answer;
+    i { display: grid; place-items: center; width: 46px; height: 46px; border-radius: 13px; background: $lab-red-soft; color: $lab-red; font-size: 1.2rem; margin-bottom: .9rem;
+        transition: background-color .2s ease, color .2s ease; }
     h3 { font-size: 1.08rem; margin-bottom: .4rem; }
     p { font-size: .92rem; color: $lab-muted; margin: 0; }
-    &:hover { border-color: rgba(237, 28, 36, .45); }
+    @include lab-lift;
+    // the card's mark fills with the red as the card answers
+    @media (hover: hover) { &:hover i { background: $lab-red; color: #fff; } }
 }
 .o_lab_why_img { width: 100%; aspect-ratio: 4 / 5; object-fit: cover; border-radius: 16px; margin-top: 1.5rem; }
 
@@ -659,30 +930,43 @@ html:not(.o_lab_js) .o_lab_step2 small { max-height: none; opacity: 1; }
     }
     .o_lab_rail_btn {
         width: 44px; height: 44px; border-radius: 50%; border: 1px solid $lab-line; background: #fff; color: $lab-ink; font-size: 1.2rem;
-        display: grid; place-items: center; cursor: pointer; transition: background .15s, color .15s;
+        display: grid; place-items: center; cursor: pointer; transition: background .15s, color .15s, transform .12s ease;
         &:hover { background: $lab-red; border-color: $lab-red; color: #fff; }
+        &:active { transform: scale(.94); }
+        &:focus-visible { outline: 3px solid rgba(237, 28, 36, .45); outline-offset: 2px; }
     }
     @media (max-width: 575.98px) { grid-template-columns: 1fr; .o_lab_rail_btn { display: none; } }
 }
 .o_lab_svc_card {
     width: 260px; border-radius: 16px; overflow: hidden; background: #fff; border: 1px solid $lab-line; text-decoration: none; color: $lab-ink;
-    display: flex; flex-direction: column; transition: border-color .2s ease;
+    display: flex; flex-direction: column; transition: $lab-answer;
+    @include lab-lift;
     .o_lab_svc_card_img { display: block; aspect-ratio: 4 / 3; overflow: hidden; img { width: 100%; height: 100%; object-fit: cover; transition: transform .5s $lab-ease; } }
     .o_lab_svc_card_body { padding: 1rem 1.1rem 1.2rem; display: grid; gap: .15rem; i { color: $lab-red; margin-bottom: .3rem; } strong { font-family: $lab-display; font-weight: 600; font-size: 1.08rem; } small { color: $lab-muted; } }
     &:hover { color: $lab-ink; border-color: rgba(237, 28, 36, .45); img { transform: scale(1.05); } }
 }
 
 // ------------------------------------------------------------------ technology timeline
+// The line down the six stations. A pale line the whole way, and over it the red one,
+// which is as long as the page has been read (`--p`, 0 to 1, from the timeline's
+// script); a station's mark fills as the red reaches it. Without the script the red
+// line is simply whole and every mark is outlined.
 .o_lab_timeline {
     position: relative; max-width: 900px; margin: 0 auto; padding-left: 2.6rem;
-    &::before { content: ""; position: absolute; left: 1.15rem; top: 0; bottom: 0; width: 2px; background: $lab-red; opacity: .35; }
+    &::before, &::after { content: ""; position: absolute; left: 1.15rem; top: 0; bottom: 0; width: 2px; border-radius: 2px; }
+    &::before { background: rgba(237, 28, 36, .2); }
+    &::after { background: $lab-red; transform: scaleY(var(--p, 1)); transform-origin: 50% 0; }
     .o_lab_tl_item { position: relative; margin-bottom: 1.5rem; }
-    .o_lab_tl_dot { position: absolute; left: -2.6rem; top: .3rem; width: 2.3rem; height: 2.3rem; border-radius: 50%; background: #fff; border: 2px solid $lab-red; display: grid; place-items: center; color: $lab-red; font-size: .95rem; }
+    .o_lab_tl_dot { position: absolute; z-index: 1; left: -2.6rem; top: .3rem; width: 2.3rem; height: 2.3rem; border-radius: 50%; background: #fff; border: 2px solid $lab-red; display: grid; place-items: center; color: $lab-red; font-size: .95rem;
+                    transition: background-color .3s ease, color .3s ease, transform .3s $lab-ease; }
+    .o_lab_tl_item.is-past .o_lab_tl_dot { background: $lab-red; color: #fff; transform: scale(1.08); }
     .o_lab_tl_card { background: #fff; border: 1px solid $lab-line; border-radius: 16px; padding: 1.4rem 1.5rem; position: relative;
-        .o_lab_tl_n { position: absolute; right: 1.2rem; top: .9rem; font-family: $lab-display; font-weight: 600; font-size: 1.5rem; color: rgba(17, 22, 20, .12); }
+        transition: border-color .3s ease;
+        .o_lab_tl_n { position: absolute; right: 1.2rem; top: .9rem; font-family: $lab-display; font-weight: 600; font-size: 1.5rem; color: rgba(17, 22, 20, .12); transition: color .3s ease; }
         h3 { font-size: 1.08rem; margin-bottom: .3rem; } p { margin: 0; color: $lab-muted; font-size: .94rem; } }
+    .o_lab_tl_item.is-past .o_lab_tl_card { border-color: rgba(237, 28, 36, .4); .o_lab_tl_n { color: rgba(237, 28, 36, .5); } }
     @media (min-width: 992px) {
-        padding: 0; &::before { left: 50%; }
+        padding: 0; &::before, &::after { left: calc(50% - 1px); }
         .o_lab_tl_item { width: calc(50% - 2.4rem); }
         .o_lab_tl_item .o_lab_tl_dot { left: auto; right: -3.55rem; }
         .o_lab_tl_item_alt { margin-left: auto; .o_lab_tl_dot { right: auto; left: -3.55rem; } }
@@ -703,7 +987,8 @@ html:not(.o_lab_js) .o_lab_step2 small { max-height: none; opacity: 1; }
     strong { display: block; font-weight: 700; color: $lab-ink; font-size: .96rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
     small { display: block; color: $lab-muted; font-size: .8rem; }
     > i { color: $lab-muted; display: none; }
-    &:hover:not(.is-on) { border-color: rgba(17, 22, 20, .28); }
+    @media (hover: hover) { &:hover:not(.is-on) { border-color: rgba(17, 22, 20, .28); > i { transform: translateX(3px); } } }
+    > i { transition: transform .2s $lab-ease; }
     &.is-on { border-color: $lab-red; background: $lab-red-soft; .o_lab_prog_n, > i { color: $lab-red; } }
     &:focus-visible { outline: 3px solid rgba(237, 28, 36, .45); outline-offset: 2px; }
     @media (min-width: 992px) { max-width: none; > i { display: block; } strong { white-space: normal; } }
@@ -722,6 +1007,7 @@ html:not(.o_lab_js) .o_lab_prog_card { display: block; margin-bottom: 1rem; heig
     list-style: none; padding: 0; margin: 0 0 1.5rem; display: grid; gap: 1rem;
     @media (min-width: 768px) { grid-template-columns: repeat(4, 1fr); }
     li { position: relative; background: #fff; border: 1px solid $lab-line; border-radius: 16px; padding: 1.4rem 1.2rem 1.2rem;
+         transition: #{$lab-answer}; @include lab-lift;
          strong { display: block; font-family: $lab-display; font-weight: 600; font-size: 1.1rem; margin: .7rem 0 .3rem; }
          p { margin: 0; color: $lab-muted; font-size: .92rem; } }
     @media (min-width: 768px) {
@@ -734,7 +1020,7 @@ html:not(.o_lab_js) .o_lab_prog_card { display: block; margin-bottom: 1rem; heig
 html:not(.o_lab_js) .o_lab_batch li::after { transform: scaleX(1); }
 .o_lab_batch_n { width: 40px; height: 40px; border-radius: 50%; background: $lab-red; color: #fff; display: grid; place-items: center; font-family: $lab-display; font-weight: 700; }
 .o_lab_batch_photos {
-    display: grid; grid-template-columns: 1fr 1.5fr 1fr; gap: .75rem;
+    display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.5fr) minmax(0, 1fr); gap: .75rem;
     img { width: 100%; height: 170px; object-fit: cover; border-radius: 14px; }
     @media (min-width: 768px) { gap: 1rem; img { height: 320px; } }
 }
@@ -754,16 +1040,43 @@ html:not(.o_lab_js) .o_lab_batch li::after { transform: scaleX(1); }
     p { color: $lab-muted; max-width: 38em; font-size: clamp(1rem, calc(.95rem + .3vw), 1.15rem); margin-bottom: 0; }
 }
 .o_lab_pagehero_grid {
-    display: grid; gap: 2rem; align-items: center;
+    display: grid; gap: 2.4rem; align-items: center;
     @media (min-width: 992px) { grid-template-columns: minmax(0, 1.35fr) minmax(0, .65fr); gap: 3.5rem; }
 }
 .o_lab .o_lab_pagehero_grid_solo { grid-template-columns: minmax(0, 1fr); }
+// The way back, above a service's name.
+.o_lab_crumbs {
+    display: flex; flex-wrap: wrap; align-items: center; gap: .1rem .55rem; margin-bottom: 1.1rem; font-size: .86rem; font-weight: 600;
+    a { color: $lab-muted; text-decoration: none; &:hover { color: $lab-red; }
+        @media (pointer: coarse) { display: inline-flex; align-items: center; min-height: 44px; } }
+    i { color: rgba(17, 22, 20, .35); font-size: .8rem; }
+    span { color: $lab-ink; }
+}
+// The photograph stands on a red frame set a little down and to the right of it: a
+// line, not a block, so the page stays light.
+.o_lab_pagehero_media {
+    position: relative; margin: 0 12px 12px 0;
+    &::before { content: ""; position: absolute; inset: 12px -12px -12px 12px; border: 2px solid $lab-red; border-radius: 22px; }
+    @media (min-width: 992px) { margin: 0 16px 16px 0; &::before { inset: 16px -16px -16px 16px; } }
+}
 .o_lab_pagehero_art {
-    margin: 0; border-radius: 20px; overflow: hidden; border: 1px solid $lab-line; aspect-ratio: 16 / 10; max-height: 300px;
+    position: relative; margin: 0; border-radius: 20px; overflow: hidden; border: 1px solid $lab-line; aspect-ratio: 16 / 10; max-height: 300px; background: $lab-mist;
     img { width: 100%; height: 100%; object-fit: cover; }
     @media (min-width: 992px) { aspect-ratio: 4 / 5; max-height: 470px; }
 }
+// It arrives by the stylesheet alone, like the home hero: the words in order, the
+// photograph unveiled and its frame after it.
+html.o_lab_motion {
+    .o_lab_pagehero_in > * { animation: lab-up .7s $lab-ease both; }
+    .o_lab_pagehero_in > *:nth-child(2) { animation-delay: .08s; }
+    .o_lab_pagehero_in > *:nth-child(3) { animation-delay: .16s; }
+    .o_lab_pagehero_in > *:nth-child(4) { animation-delay: .24s; }
+    .o_lab_pagehero_in > *:nth-child(5) { animation-delay: .32s; }
+    .o_lab_pagehero_art { animation: lab-unveil 1s $lab-ease .1s backwards; img { animation: lab-settle 1.5s $lab-ease .1s backwards; } }
+    .o_lab_pagehero_media::before { animation: lab-fade .7s $lab-ease .75s both; }
+}
 .o_lab_hero_strip_wrap_inner { margin-top: -2.4rem; position: relative; z-index: 4; }
+html.o_lab_motion .o_lab_hero_strip { animation: lab-up .8s $lab-ease .45s both; }
 .o_lab_hero_strip {
     display: grid; grid-template-columns: repeat(2, 1fr);
     background: #fff; border-radius: 16px; border: 1px solid $lab-line; overflow: hidden;
@@ -771,33 +1084,48 @@ html:not(.o_lab_js) .o_lab_batch li::after { transform: scaleX(1); }
     > div {
         display: flex; align-items: center; gap: .8rem; padding: 1rem 1.1rem;
         border-right: 1px solid $lab-line; border-bottom: 1px solid $lab-line;
-        i { display: grid; place-items: center; width: 40px; height: 40px; border-radius: 12px; background: $lab-red-soft; color: $lab-red; font-size: 1.05rem; flex: 0 0 auto; }
+        i { display: grid; place-items: center; width: 40px; height: 40px; border-radius: 12px; background: $lab-red-soft; color: $lab-red; font-size: 1.05rem; flex: 0 0 auto;
+            transition: background-color .2s ease, color .2s ease; }
         strong { display: block; font-size: .92rem; line-height: 1.2; }
         span { font-size: .78rem; color: $lab-muted; }
+        @media (hover: hover) { &:hover i { background: $lab-red; color: #fff; } }
     }
     @media (min-width: 992px) { grid-template-columns: repeat(4, 1fr); > div { border-bottom: 0; } > div:last-child { border-right: 0; } }
     @media (max-width: 991.98px) { > div:nth-child(2n) { border-right: 0; } > div:nth-last-child(-n + 2) { border-bottom: 0; } }
 }
+// The row of services that stays under the header while the page is read. `top` is
+// the header's foot (`--lab-header-h`, written by the site's script; 0 until the
+// header itself is stuck). The service being read is the filled chip.
 .o_lab_jump {
-    position: sticky; top: 0; z-index: 5; background: #fff; border-bottom: 1px solid $lab-line;
+    position: sticky; top: var(--lab-header-h, 0px); z-index: 5; background: #fff; border-bottom: 1px solid $lab-line;
+    transition: top .25s ease, opacity .25s ease, visibility 0s;
+    // the last service has been read: the row has nothing left to point at
+    &.is-past { opacity: 0; visibility: hidden; transition: top .25s ease, opacity .25s ease, visibility 0s linear .25s; }
     > .container { display: flex; gap: .5rem; overflow-x: auto; padding-block: .6rem; scrollbar-width: none; &::-webkit-scrollbar { display: none; } }
 }
 .o_lab_jump_i {
     flex: 0 0 auto; display: inline-flex; align-items: center; gap: .5rem; padding: .4rem .9rem; border-radius: 999px; border: 1px solid $lab-line; background: #fff;
     color: $lab-ink; text-decoration: none; font-size: .84rem; font-weight: 700; white-space: nowrap;
-    i { color: $lab-red; } b { font-size: .72rem; color: $lab-red; background: $lab-red-soft; border-radius: 999px; padding: .05rem .45rem; }
-    &:hover { border-color: $lab-red; color: $lab-red; }
+    transition: background-color .2s ease, color .2s ease, border-color .2s ease;
+    i { color: $lab-red; transition: color .2s ease; }
+    b { font-size: .72rem; color: $lab-red; background: $lab-red-soft; border-radius: 999px; padding: .05rem .45rem; transition: background-color .2s ease, color .2s ease; }
+    @media (hover: hover) { &:hover:not(.is-on) { border-color: $lab-red; color: $lab-red; } }
+    &.is-on { background: $lab-ink; border-color: $lab-ink; color: #fff; i { color: #fff; } b { background: rgba(255, 255, 255, .16); color: #fff; } }
+    &:focus-visible { outline: 3px solid rgba(237, 28, 36, .45); outline-offset: 2px; }
+    @media (pointer: coarse) { min-height: 44px; }
 }
+.o_lab .o_lab_svcrow { scroll-margin-top: calc(var(--lab-header-size, 64px) + 76px); }   // the header and the row of chips
 .o_lab_svcrow {
-    display: grid; gap: 1.5rem; grid-template-columns: 1fr; padding: clamp(1.5rem, 4vw, 2.5rem) 0; border-bottom: 1px solid $lab-line; scroll-margin-top: 120px;
+    display: grid; gap: 1.5rem; grid-template-columns: 1fr; padding: clamp(1.5rem, 4vw, 2.5rem) 0; border-bottom: 1px solid $lab-line;
     &:last-child { border-bottom: 0; }
     h2 { font-size: clamp(1.6rem, 2.4vw, 2.2rem); i { color: $lab-red; font-size: .8em; } }
     @media (min-width: 992px) { grid-template-columns: 5fr 7fr; gap: 3rem; align-items: center; &.o_lab_svcrow_alt { .o_lab_svcrow_img { order: 2; } .o_lab_svcrow_body { order: 1; } } }
 }
 .o_lab_svcrow_img {
     position: relative; display: block; border-radius: 18px; overflow: hidden;
-    img { width: 100%; aspect-ratio: 4 / 3; object-fit: cover; display: block; transition: transform .5s $lab-ease; }
-    &:hover img { transform: scale(1.04); }
+    img { width: 100%; aspect-ratio: 4 / 3; object-fit: cover; display: block; transition: transform .7s $lab-ease; }
+    &:hover img { transform: scale(1.05); }
+    &:focus-visible { outline: 3px solid $lab-red; outline-offset: 3px; }
 }
 .o_lab_pill { position: absolute; left: .9rem; bottom: .9rem; background: #fff; color: $lab-ink; border-radius: 999px; padding: .3rem .8rem; font-size: .78rem; font-weight: 600; b { color: $lab-red; } }
 .o_lab_chips { display: flex; flex-wrap: wrap; gap: .4rem; margin-top: .9rem; }
@@ -805,7 +1133,9 @@ html:not(.o_lab_js) .o_lab_batch li::after { transform: scaleX(1); }
 .o_lab_chip_ghost { background: transparent; color: $lab-muted; }
 
 .o_lab_materials { display: grid; gap: .5rem; grid-template-columns: 1fr; @media (min-width: 576px) { grid-template-columns: repeat(2, 1fr); } }
-.o_lab_material { display: flex; gap: .6rem; align-items: center; padding: .7rem .9rem; border-radius: 12px; background: $lab-paper; font-weight: 600; font-size: .92rem; i { color: $lab-red; } }
+.o_lab_material { display: flex; gap: .6rem; align-items: center; padding: .7rem .9rem; border-radius: 12px; background: $lab-paper; border: 1px solid transparent; font-weight: 600; font-size: .92rem;
+                  transition: border-color .2s ease, background-color .2s ease; i { color: $lab-red; }
+                  @media (hover: hover) { &:hover { background: #fff; border-color: rgba(237, 28, 36, .45); } } }
 .o_lab_panel {
     background: #fff; border-radius: 18px; padding: 1.6rem; border: 1px solid $lab-line;
     h4 { font-size: 1.05rem; margin-bottom: .8rem; } p { color: $lab-muted; font-size: .92rem; }
@@ -828,11 +1158,18 @@ html:not(.o_lab_js) .o_lab_batch li::after { transform: scaleX(1); }
 .o_lab_prevnext {
     border-top: 1px solid $lab-line; border-bottom: 1px solid $lab-line; background: $lab-paper;
     .container { display: flex; justify-content: space-between; align-items: center; gap: 1rem; padding-block: 1.2rem; }
-    .o_lab_prevnext_i { text-decoration: none; color: $lab-ink; display: grid; gap: .1rem; small { color: $lab-muted; font-weight: 700; font-size: .78rem; } strong { font-family: $lab-display; font-weight: 600; font-size: 1.05rem; } &:hover strong { color: $lab-red; } }
-    .o_lab_prevnext_all { color: $lab-grey; font-size: 1.2rem; &:hover { color: $lab-red; } }
+    .o_lab_prevnext_i { text-decoration: none; color: $lab-ink; display: grid; gap: .1rem; min-height: 44px; align-content: center;
+        small { color: $lab-muted; font-weight: 700; font-size: .78rem; i { transition: transform .2s $lab-ease; } }
+        strong { font-family: $lab-display; font-weight: 600; font-size: 1.05rem; transition: color .15s ease; }
+        &:hover strong { color: $lab-red; }
+        &:hover .fa-long-arrow-left { transform: translateX(-4px); } &:hover .fa-long-arrow-right { transform: translateX(4px); } }
+    .o_lab_prevnext_all { color: $lab-grey; font-size: 1.2rem; display: grid; place-items: center; width: 44px; height: 44px; border-radius: 12px; &:hover { color: $lab-red; background: #fff; } }
 }
 .o_lab_way {
     position: relative; height: 100%; padding: 1.8rem 1.5rem; border-radius: 18px; background: #fff; border: 1px solid $lab-line;
+    transition: #{$lab-answer}; @include lab-lift;
+    .o_lab_way_n { transition: color .25s ease; }
+    @media (hover: hover) { &:hover .o_lab_way_n { color: rgba(237, 28, 36, .55); } }
     .o_lab_way_n { position: absolute; right: 1.3rem; top: 1rem; font-family: $lab-display; font-weight: 600; font-size: 1.8rem; color: rgba(17, 22, 20, .1); }
     // the card's own icon only: the arrow inside its link stays on the link's line
     > i { font-size: 1.6rem; color: $lab-red; margin-bottom: 1rem; display: block; }
@@ -841,21 +1178,49 @@ html:not(.o_lab_js) .o_lab_batch li::after { transform: scaleX(1); }
 .o_lab_formcard { background: #fff; border-radius: 20px; padding: clamp(1.4rem, 3vw, 2.2rem); border: 1px solid $lab-line; }
 .o_lab_form {
     .s_website_form_label { font-weight: 700; font-size: .84rem; color: $lab-ink; margin-bottom: .3rem; }
-    .form-control, .form-select { border-radius: 12px; border: 1px solid rgba(17, 22, 20, .18); padding: .7rem .9rem; &:focus { border-color: $lab-red; box-shadow: 0 0 0 3px rgba(237, 28, 36, .14); } }
+    .form-control, .form-select { border-radius: 12px; border: 1px solid rgba(17, 22, 20, .18); padding: .7rem .9rem; transition: border-color .15s ease, box-shadow .15s ease;
+        &:hover { border-color: rgba(17, 22, 20, .34); }
+        &:focus { border-color: $lab-red; box-shadow: 0 0 0 3px rgba(237, 28, 36, .14); } }
     .s_website_form_submit { margin-top: .5rem; }
 }
 .o_lab_contact_rows {
     display: grid; gap: .75rem; margin: 1.2rem 0 1.5rem;
     li { display: grid; grid-template-columns: 28px 1fr; align-items: start; gap: .2rem; line-height: 1.5; }
     i { color: $lab-red; margin-top: .3rem; }
-    a { color: $lab-ink; text-decoration: none; font-weight: 600; &:hover { color: $lab-red; } }
+    a { color: $lab-ink; text-decoration: none; font-weight: 600; transition: color .15s ease; &:hover { color: $lab-red; } }
+    @media (pointer: coarse) {
+        gap: .35rem;
+        li > span > a:only-child { display: inline-flex; align-items: center; min-height: 44px; }
+        li:has(> span > a:only-child) > i { margin-top: .85rem; }
+        .o_lab_inline_link { display: inline-flex; align-items: center; min-height: 44px; margin-top: 0; }
+    }
 }
 .o_lab_map { border-radius: 18px; overflow: hidden; border: 1px solid $lab-line; background: #e9ebe7; iframe { display: block; width: 100%; height: 420px; border: 0; } }
 .o_lab_map_sm iframe { height: 240px; }
-.o_lab_contactpage .form-control { border-radius: 12px; }
+// The contact page's form is Odoo's own (it stays editable); it is dressed like the
+// site's other forms - on a card, with the same labels, fields and button.
+.o_lab_contactpage {
+    .s_website_form {
+        background: #fff; border: 1px solid $lab-line; border-radius: 20px; padding: clamp(1.2rem, 3vw, 2rem);
+        > .container, > .container-fluid { padding-inline: 0; }
+    }
+    .lead { font-size: clamp(1rem, calc(.95rem + .3vw), 1.16rem); color: $lab-muted; margin-bottom: 1.3rem; }
+    .s_website_form_label { font-weight: 700; font-size: .84rem; color: $lab-ink; margin-bottom: .3rem; }
+    .form-control, .form-select {
+        border-radius: 12px; border: 1px solid rgba(17, 22, 20, .18); padding: .7rem .9rem; transition: border-color .15s ease, box-shadow .15s ease;
+        &:hover { border-color: rgba(17, 22, 20, .34); }
+        &:focus { border-color: $lab-red; box-shadow: 0 0 0 3px rgba(237, 28, 36, .14); }
+    }
+    .s_website_form_send {
+        border-radius: 12px; font-weight: 700; padding: .72rem 1.4rem; transition: background .14s ease, border-color .14s ease, transform .12s ease;
+        &:active { transform: scale(.97); }
+    }
+}
 
 .o_lab_accordion {
-    .accordion-item { border: 1px solid $lab-line; border-radius: 14px !important; margin-bottom: .7rem; overflow: hidden; background: #fff; }
+    .accordion-item { border: 1px solid $lab-line; border-radius: 14px !important; margin-bottom: .7rem; overflow: hidden; background: #fff; transition: border-color .2s ease;
+        &:has(.accordion-button:not(.collapsed)) { border-color: rgba(237, 28, 36, .45); }
+        @media (hover: hover) { &:hover { border-color: rgba(17, 22, 20, .28); } } }
     .accordion-button { font-family: $lab-sans; font-weight: 700; font-size: 1.02rem; padding: 1.1rem 1.3rem; background: #fff; color: $lab-ink; box-shadow: none;
         &:not(.collapsed) { color: $lab-red; background: $lab-paper; } &:focus { box-shadow: none; } }
     .o_lab_faq_n { font-family: $lab-display; color: $lab-red; margin-right: .9rem; font-weight: 600; }
@@ -872,6 +1237,7 @@ html:not(.o_lab_js) .o_lab_batch li::after { transform: scaleX(1); }
 .o_lab_promises { display: grid; gap: .8rem; grid-template-columns: 1fr; @media (min-width: 768px) { grid-template-columns: repeat(2, 1fr); } }
 .o_lab_promise {
     display: grid; grid-template-columns: 36px 1fr; gap: .7rem; padding: 1.1rem 1.2rem; border-radius: 14px; background: #fff; border: 1px solid $lab-line;
+    transition: #{$lab-answer}; @include lab-lift(-2px);
     i { display: grid; place-items: center; width: 30px; height: 30px; border-radius: 50%; background: $lab-red-soft; color: $lab-red; font-size: .8rem; }
     strong { display: block; font-size: .95rem; } span { font-size: .86rem; color: $lab-muted; }
 }
@@ -880,6 +1246,7 @@ html:not(.o_lab_js) .o_lab_batch li::after { transform: scaleX(1); }
 // ------------------------------------------------------------------ closing band
 .o_lab_ctaband {
     position: relative; overflow: hidden; color: #fff; padding: clamp(3rem, 7vw, 5rem) 0; background: $lab-red;
+    .btn:focus-visible { outline-color: #fff; }
     h2 { color: #fff; font-size: clamp(1.8rem, 3vw, 2.6rem); margin-bottom: .4rem; letter-spacing: -.03em; }
     p { color: rgba(255, 255, 255, .9); max-width: 40em; margin: 0; }
     .o_lab_kicker_light { color: rgba(255, 255, 255, .85); }

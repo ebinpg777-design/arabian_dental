@@ -33,7 +33,7 @@
                             <p>Taught by the technicians who do the work every day, on the cases the lab is making that week.</p>
                         </div>
                         <div class="o_lab_prog o_lab_reveal">
-                            <div class="o_lab_prog_list" role="tablist" aria-label="Programmes">
+                            <div class="o_lab_prog_list o_lab_scroller" role="tablist" aria-label="Programmes">
                                 <button t-foreach="content['courses']" t-as="c" type="button" role="tab"
                                         t-attf-class="o_lab_prog_tab #{'is-on' if c_first else ''}"
                                         t-att-aria-selected="'true' if c_first else 'false'" t-attf-data-i="#{c_index}">
@@ -71,7 +71,7 @@
                             <li><span class="o_lab_batch_n">3</span><strong>Review</strong><p>Every piece checked the way the lab's quality gate checks it.</p></li>
                             <li><span class="o_lab_batch_n">4</span><strong>Certificate</strong><p>And a bench to come back to.</p></li>
                         </ol>
-                        <div class="o_lab_batch_photos o_lab_reveal">
+                        <div class="o_lab_batch_photos o_lab_reveal o_lab_curtain">
                             <img src="/lab_website/static/src/img/work/bridge-polishing.jpg" alt="Final polish at the bench" loading="lazy"/>
                             <img src="/lab_website/static/src/img/work/crowns-printed-model.jpg" alt="Crowns on the printed model" loading="lazy"/>
                             <img src="/lab_website/static/src/img/work/cast-partial-on-model.jpg" alt="Cast partial on the working model" loading="lazy"/>

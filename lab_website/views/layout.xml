@@ -30,17 +30,43 @@
                t-set="structured_data" t-value="website.sudo().lab_structured_data(request.httprequest.path)"/>
         </xpath>
         <xpath expr="//head" position="inside">
-            <script>document.documentElement.classList.add('o_lab_js');</script>
+            <!-- `o_lab_js`: the widgets are driven by script. `o_lab_motion`: things may
+                 arrive as they are scrolled to - only for a visitor who has not asked for
+                 less motion. The page is complete without either, and the site's script
+                 says it is alive with `o_lab_live`. If that has not come in four seconds
+                 (a slow line), whatever is waiting to arrive is simply shown; if it has
+                 not come in twelve (a blocked or broken bundle), the widgets go back to
+                 the page as written too. No visitor is left looking at an empty band. -->
+            <script>(function (h) {
+    var live = function () { return h.classList.contains('o_lab_live'); };
+    h.classList.add('o_lab_js');
+    if (!(window.matchMedia &amp;&amp; window.matchMedia('(prefers-reduced-motion: reduce)').matches)) {
+        h.classList.add('o_lab_motion');
+    }
+    setTimeout(function () { if (!live()) { h.classList.remove('o_lab_motion'); } }, 4000);
+    setTimeout(function () { if (!live()) { h.classList.remove('o_lab_js'); } }, 12000);
+})(document.documentElement);</script>
             <link rel="preload" as="font" type="font/woff2" crossorigin="anonymous" href="/lab_website/static/src/fonts/sora-latin.woff2"/>
             <link rel="preload" as="font" type="font/woff2" crossorigin="anonymous" href="/lab_website/static/src/fonts/manrope-latin.woff2"/>
         </xpath>
     </template>
 
     <!-- WhatsApp on every public page, bottom right. Left out of the editor, where it
-         would sit over the builder's own controls. -->
+         would sit over the builder's own controls.
+
+         On a phone or a tablet the lab's own pages carry a bar along the bottom
+         instead - call, WhatsApp, send a case - and the round button makes way for it
+         (the stylesheet hides the button that follows a bar), so the two never sit
+         one on top of the other. The bar is only on the pages this module writes
+         (the ones `lab_seo` knows, and the thank-you page): the doctor's login and
+         the portal keep their own foot. -->
     <template id="lab_whatsapp_fab" inherit_id="website.layout" name="Arabian Dental Lab: WhatsApp button">
         <xpath expr="//div[@id='wrapwrap']" position="inside">
-            <t t-if="not editable and not translatable" t-call="lab_website.whatsapp_fab"/>
+            <t t-if="not editable and not translatable">
+                <t t-if="lab_seo or request.httprequest.path.rstrip('/').endswith('/contactus-thank-you')"
+                   t-call="lab_website.action_dock" dock_path="lab_seo and lab_seo['path'] or ''"/>
+                <t t-call="lab_website.whatsapp_fab"/>
+            </t>
         </xpath>
     </template>
 
@@ -148,6 +174,10 @@
                                 <li><i class="fa fa-clock-o fa-fw"/><span><t t-out="lab['hours']"/> · <t t-out="lab['closed']"/></span></li>
                             </ul>
                         </div>
+                    </div>
+                    <div class="o_lab_footer_bar">
+                        <span>Precision. Quality. Smiles. Since <t t-out="lab['since']"/>.</span>
+                        <a href="#top" class="o_lab_totop">Back to top<i class="fa fa-long-arrow-up ms-2" aria-hidden="true"/></a>
                     </div>
                 </div>
             </section>

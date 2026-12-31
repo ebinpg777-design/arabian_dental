@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 {
     'name': 'Arabian Dental Lab Website',
-    'version': '20.0.4.2.0',
+    'version': '20.0.4.3.0',
     'summary': "The lab's public site — services, technology, academy, gallery, doctor login",
     'description': """
 Arabian Dental Lab Website
@@ -23,6 +23,12 @@ front-end editor.
   viewer, and the lab's reels), **Academy** (a programme picker that fills in the
   enquiry form, how a batch runs, the Crown Conference Hall, the academy's Instagram), **About**, **Send a case** (three ways, a
   checklist, a call-back form), **Careers**, **FAQ**, and the contact page with a map.
+
+The pages move, quietly: sections arrive as they are scrolled to, the hero's figures
+count up, a line along the header says how far down the page is, and on a phone a bar
+along the bottom keeps call, WhatsApp and "send a case" one tap away. A visitor who
+has asked their device for less motion gets the same pages standing still, and so
+does one whose browser runs no script.
 
 Enquiry forms use Odoo's own website form mechanics and land in the lab's inbox; no
 extra app is needed. The lab's facts live in one place (`models/website.py`), and the

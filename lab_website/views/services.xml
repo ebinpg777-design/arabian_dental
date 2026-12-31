@@ -13,7 +13,8 @@
                     hero_text.f="Six service lines, one quality gate. Where a count is shown it is live from our own catalogue, not a brochure figure."/>
 
                 <!-- Jump nav: six services is too many to scroll past on a phone looking
-                     for one. Sticks under the header. -->
+                     for one. Sticks under the header; the site's script marks the service
+                     being read and keeps its chip in view. -->
                 <nav class="o_lab_jump" aria-label="Jump to a service">
                     <div class="container">
                         <a t-foreach="services" t-as="s" t-attf-href="##{s['slug']}" class="o_lab_jump_i">
@@ -65,6 +66,7 @@
                     hero_kicker="service['kicker']"
                     hero_title="service['title']"
                     hero_text="service['summary']"
+                    hero_crumbs="[('Services', '/services')]"
                     hero_cta="('Send a case', '/send-a-case')"
                     hero_cta2="('Ask a question', '/contactus')"/>
 
