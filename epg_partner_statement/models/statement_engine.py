@@ -562,7 +562,8 @@ class PartnerStatement(models.AbstractModel):
         own = (self.env['ir.config_parameter'].sudo().get_str(
             'epg_partner_statement.confirmation_message') or '').strip()
         return own or _(
-            "Dear Sir / Madam, we humbly request you to kindly verify this statement "
+            "Dear Sir / Madam,\n"
+            "\tWe humbly request you to kindly verify this statement "
             "with your records and confirm the balance by signing below. If anything "
             "differs, kindly let us know. Thank you.")
 

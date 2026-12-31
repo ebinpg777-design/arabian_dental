@@ -994,6 +994,8 @@ class TestBalanceConfirmation(TransactionCase):
         # asked in two lines, and signed with a date and a seal - no name, no designation
         # (client, 2026-12-31)
         self.assertLess(len(self.Engine.confirmation_message().split()), 35)
+        # the greeting on a line of its own, the request indented under it (client, 2026-12-31)
+        self.assertTrue(self.Engine.confirmation_message().startswith('Dear Sir / Madam,\n\tWe humbly request'))
         for gone in ('>Name<', '>Designation<', 'periodic review'):
             self.assertNotIn(gone, html)
         self.assertEqual(html.count('epg-confirm-tick'), 2, "the two answers, each with its box to tick")
