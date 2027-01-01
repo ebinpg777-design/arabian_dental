@@ -143,6 +143,20 @@ class PartnerStatement(models.AbstractModel):
         return _('Journal Entry')
 
     @api.model
+    def aged_on(self):
+        """The day the ageing is counted to: today, whatever period is printed.
+
+        What is open on a statement is what is unpaid NOW - the residual of each
+        item as it stands - so how late it is has one honest answer, the number of
+        days to today. Counting to the end of the period instead gave two answers
+        for the same unpaid invoices on the same morning: the statement of the
+        month just ended said "nothing overdue" and the one of the month just begun,
+        whose last day was four weeks away, said all of it was 1-30 days late.
+        (client, 2027-01-01: "Ageing should be based on the current date")
+        """
+        return fields.Date.context_today(self)
+
+    @api.model
     def compute(self, partners, options):
         """Build the statement for `partners`.
 
@@ -154,6 +168,7 @@ class PartnerStatement(models.AbstractModel):
         """
         company = options['company']
         date_from, date_to = options['date_from'], options['date_to']
+        aged_on = self.aged_on()
         sign = -1 if options['statement_type'] == 'payable' else 1
         Line = self.env['account.move.line']
         has_patient = 'patient_name' in Line._fields
@@ -189,7 +204,8 @@ class PartnerStatement(models.AbstractModel):
                     'open_count': 0, 'overdue_amount': 0.0,
                     'ageing': {key: 0.0 for key, *_ in AGEING_BUCKETS}})
                 delta = sign * (debit - credit)
-                # ageing on what is still open at the statement date, by due date.
+                # ageing on what is still open, by due date, counted to TODAY (see
+                # `aged_on`) and not to the end of the period.
                 # Open *credits* (unallocated payments / credit notes) are kept apart so the
                 # buckets only ever show what is owed; they net off in the total.
                 if not line.reconciled and residual:
@@ -198,7 +214,7 @@ class PartnerStatement(models.AbstractModel):
                         bucket['credits_open'] += -signed
                     else:
                         due = line.date_maturity or line.date
-                        overdue = (date_to - due).days
+                        overdue = (aged_on - due).days
                         key = 'not_due'
                         for k, _label, lo, hi in AGEING_BUCKETS:
                             if lo is None:
@@ -272,7 +288,7 @@ class PartnerStatement(models.AbstractModel):
                     'name': label,
                     'patient': line.patient_name if has_patient else '',
                     'due': due,
-                    'days_overdue': max((date_to - due).days, 0) if residual and not line.reconciled else 0,
+                    'days_overdue': max((aged_on - due).days, 0) if residual and not line.reconciled else 0,
                     'debit': debit,
                     'credit': credit,
                     'delta': delta,
@@ -680,7 +696,8 @@ class PartnerStatement(models.AbstractModel):
                     ws.write(r, C['qty'], block.get('total_qty', 0.0), bold)
                 ws.write(r, bal, block['closing'], money_b); r += 2
                 if options.get('show_ageing'):
-                    ws.write(r, desc, _('Ageing (open items by due date)'), bold); r += 1
+                    ws.write(r, desc, _('Ageing (open items by due date, as of %s)',
+                                        format_date(self.env, self.aged_on())), bold); r += 1
                     for label, amount, _late in block['ageing_rows']:
                         ws.write(r, desc, label); ws.write(r, bal, amount, money); r += 1
                     if block['credits_open']:

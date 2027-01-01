@@ -170,6 +170,14 @@ export class StatementView extends Component {
     qty(value) {
         return Number.isInteger(value) ? String(value) : formatFloat(value || 0, { digits: [false, 2] });
     }
+    /** What the PDF button will make, said on its hint. */
+    get pdfHint() {
+        const count = this.visible.length;
+        return count === 1
+            ? _t("This statement as a PDF")
+            : _t("%(count)s statements in one PDF", { count });
+    }
+
     get periodText() {
         const s = this.state.summary;
         return s ? `${this.date(s.date_from)} – ${this.date(s.date_to)}` : "";

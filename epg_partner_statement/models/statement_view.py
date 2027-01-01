@@ -101,6 +101,7 @@ class PartnerStatementView(models.AbstractModel):
             'date_to': fields.Date.to_string(options['date_to']),
             'open_items_only': options['open_items_only'],
             'show_ageing': bool(options['show_ageing']),
+            'aged_on': fields.Date.to_string(self.aged_on()),
             # the screen lists items for both: a patient-wise run shows each item's patient
             'itemwise': options['itemwise'] or options['patientwise'],
             'patientwise': options['patientwise'],

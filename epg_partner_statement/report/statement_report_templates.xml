@@ -226,7 +226,7 @@
                                 <t t-set="age_late" t-value="sum(a[1] for a in block['ageing_rows'] if a[2])"/>
                                 <!-- the heading stands outside the table: a spanning first row
                                      makes a fixed-layout table deal every column the same width -->
-                                <div class="epg-age-title"><span class="epg-age-as">By due date · as of <span t-out="date_to" t-options="{'widget': 'date'}"/></span><span>Ageing of open items</span></div>
+                                <div class="epg-age-title"><span class="epg-age-as">By due date · as of <span t-out="aged_on" t-options="{'widget': 'date'}"/></span><span>Ageing of open items</span></div>
                                 <table class="epg-age">
                                     <tbody>
                                         <tr>

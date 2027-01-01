@@ -33,6 +33,7 @@ class ReportPartnerStatement(models.AbstractModel):
             'statement_type_label': dict(STATEMENT_TYPES)[options['statement_type']],
             'layout': Engine.layout_template(),
             'printed_on': fields.Date.context_today(self),
+            'aged_on': Engine.aged_on(),
             'labels': Engine.labels(options['statement_type']),
             'confirmation_message': Engine.confirmation_message() if options.get('ask_confirmation') else '',
             'payment_qr': company.payment_qr if 'payment_qr' in company._fields else False,

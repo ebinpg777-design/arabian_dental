@@ -19,8 +19,12 @@
                     </div>
                 </div>
                 <div class="o_esv_acts">
-                    <button class="o_esv_btn" t-on-click="() => this.print('all')" t-att-disabled="!this.visible.length or this.state.busy">
-                        <i t-att-class="'fa ' + (this.state.busy === 'print-all' ? 'fa-circle-o-notch fa-spin' : 'fa-print')"/> Print <t t-out="this.visible.length"/></button>
+                    <!-- Named for what comes out, like Excel beside it; how many statements
+                         it holds is in the heading and on the button's hint.
+                         (client, 2027-01-01: "Change Print 1 to PDF") -->
+                    <button class="o_esv_btn" t-on-click="() => this.print('all')" t-att-disabled="!this.visible.length or this.state.busy"
+                            t-att-title="this.pdfHint">
+                        <i t-att-class="'fa ' + (this.state.busy === 'print-all' ? 'fa-circle-o-notch fa-spin' : 'fa-file-pdf-o')"/> PDF</button>
                     <button class="o_esv_btn" t-on-click="() => this.excel('all')" t-att-disabled="!this.visible.length or this.state.busy">
                         <i t-att-class="'fa ' + (this.state.busy === 'xlsx-all' ? 'fa-circle-o-notch fa-spin' : 'fa-file-excel-o')"/> Excel</button>
                     <button class="o_esv_btn" t-on-click="() => this.email('all')" t-att-disabled="!this.visible.length or this.state.busy">
@@ -95,8 +99,8 @@
                                 <div class="o_esv_addr" t-if="st.address and st.address.length"><t t-out="st.address.join(', ')"/></div>
                             </div>
                             <div class="o_esv_docacts">
-                                <button class="o_esv_btn" t-on-click="() => this.print('one')" t-att-disabled="this.state.busy" title="Print this statement">
-                                    <i t-att-class="'fa ' + (this.state.busy === 'print-one' ? 'fa-circle-o-notch fa-spin' : 'fa-print')"/> Print</button>
+                                <button class="o_esv_btn" t-on-click="() => this.print('one')" t-att-disabled="this.state.busy" title="This statement as a PDF">
+                                    <i t-att-class="'fa ' + (this.state.busy === 'print-one' ? 'fa-circle-o-notch fa-spin' : 'fa-file-pdf-o')"/> PDF</button>
                                 <button class="o_esv_btn" t-on-click="() => this.excel('one')" t-att-disabled="this.state.busy" title="Download this statement as Excel">
                                     <i t-att-class="'fa ' + (this.state.busy === 'xlsx-one' ? 'fa-circle-o-notch fa-spin' : 'fa-file-excel-o')"/></button>
                                 <button class="o_esv_btn" t-on-click="() => this.email('one')" t-att-disabled="this.state.busy or !st.email"
@@ -126,6 +130,8 @@
                                           t-att-class="'a' + a.i" t-attf-style="width: {{ a.pct }}%" t-att-title="a.label + ': ' + this.money(a.amount, b.currency)"/>
                                 </div>
                                 <div class="o_esv_agelegend">
+                                    <!-- counted to today, not to the end of the period -->
+                                    <span t-if="s.aged_on" class="text-muted">Ageing as of <t t-out="this.date(s.aged_on)"/></span>
                                     <span t-foreach="this.ageingBar(b)" t-as="a" t-key="a.i" t-att-class="a.amount ? '' : 'nil'">
                                         <i t-att-class="'a' + a.i"/><t t-out="a.label"/> <b t-out="this.money(a.amount, b.currency)"/>
                                     </span>

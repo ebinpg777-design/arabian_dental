@@ -28,7 +28,8 @@ class TestPartnerStatement(TransactionCase):
             'property_payment_term_id': False})
         cls.product = cls.env['product.product'].create({'name': 'Appliance', 'type': 'service', 'list_price': 100})
         cls.Engine = cls.env['epg.partner.statement']
-        cls.today = fields.Date.today()
+        # the day the ageing is counted to: the user's own today, not the server's
+        cls.today = cls.Engine.aged_on()
 
     def _invoice(self, amount, inv_date, post=True, partner=None):
         inv = self.env['account.move'].create({
@@ -88,6 +89,45 @@ class TestPartnerStatement(TransactionCase):
         self.assertEqual(block['ageing_total'], 300.0)
         overdue = {l['move']: l['days_overdue'] for l in block['lines']}
         self.assertEqual(overdue[old.name], 45)
+
+    def test_ageing_counts_to_today_whatever_the_period(self):
+        """How late an unpaid invoice is does not depend on the period printed: the
+        statement of a month that ended weeks ago and the one of a month that still
+        has weeks to run say the same of it. (client, 2027-01-01)"""
+        late = self._invoice(100, self.today - timedelta(days=40))
+        fresh = self._invoice(300, self.today)                    # due today: not late
+
+        def aged(date_from, date_to):
+            block = self.Engine.compute(
+                self.partner, self._options(date_from, date_to))[self.partner.id]['blocks'][0]
+            return ({label: amount for label, amount, _late in block['ageing_rows'] if amount},
+                    block['overdue_amount'],
+                    {l['move']: l['days_overdue'] for l in block['lines']})
+
+        # a period that ended twenty days ago: the old invoice is forty days late,
+        # not the twenty it was on the period's last day
+        ageing, overdue, days = aged(self.today - timedelta(days=50), self.today - timedelta(days=20))
+        self.assertEqual(ageing, {'31-60 days': 100.0})
+        self.assertEqual((overdue, days[late.name]), (100.0, 40))
+        # a period with thirty days still to run: what is due today is not late,
+        # though the period's last day is a month past its due date
+        ageing, overdue, days = aged(self.today - timedelta(days=50), self.today + timedelta(days=30))
+        self.assertEqual(ageing, {'Not due': 300.0, '31-60 days': 100.0})
+        self.assertEqual((overdue, days[late.name], days[fresh.name]), (100.0, 40, 0))
+
+    def test_the_ageing_strip_names_the_day_it_is_counted_to(self):
+        from lxml import html as lxml_html
+        from odoo.tools.misc import format_date
+        self._invoice(300, self.today)
+        options = self._options(self.today, self.today + timedelta(days=30))
+        page = self.env['ir.actions.report']._render_qweb_html(
+            self.Engine.report_for(options).report_name, self.partner.ids,
+            data=self.Engine.report_data(self.partner, options))[0].decode()
+        title, = lxml_html.fromstring(page).xpath("//span[contains(@class, 'epg-age-as')]")
+        self.assertEqual(' '.join(title.text_content().split()),
+                         'By due date · as of %s' % format_date(self.env, self.today))
+        total, = lxml_html.fromstring(page).xpath("//td[contains(@class, 'epg-age-total')]")
+        self.assertIn('Nothing overdue', ' '.join(total.text_content().split()))
 
     def test_the_ageing_strip_says_each_buckets_share(self):
         """The printed strip: the width of the page, every bucket with its share of what
