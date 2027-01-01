@@ -103,6 +103,7 @@
                                     <field name="days_holiday"/>
                                     <field name="days_leave_paid"/>
                                     <field name="days_leave_unpaid"/>
+                                    <field name="days_leave_over" invisible="not days_leave_over"/>
                                     <field name="days_absent" invisible="not days_absent"/>
                                     <field name="days_out" invisible="not days_out"/>
                                     <field name="leave_summary" invisible="not leave_summary"/>

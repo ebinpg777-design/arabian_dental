@@ -17,6 +17,12 @@
                         <setting string="Absence Without Leave" company_dependent="1" help="For employees paid from their attendance: a working day with no attendance and no approved time off is a loss of pay day.">
                             <field name="payroll_absence_is_lop"/>
                         </setting>
+                        <setting string="Limit the Paid Leave" company_dependent="1" help="Leave over the limit is loss of pay, whatever the type of time off. A salary structure can have its own limit.">
+                            <field name="payroll_limit_leave"/>
+                            <div class="content-group mt-2" invisible="not payroll_limit_leave">
+                                <field name="payroll_leave_days" class="oe_inline"/> <span>paid leave days a month</span>
+                            </div>
+                        </setting>
                     </block>
                     <block title="Advances &amp; Loans" name="payroll_loans">
                         <setting string="Salary Advance Limit" company_dependent="1" help="The most an employee may ask, in percent of the monthly wage. 0 = no limit.">

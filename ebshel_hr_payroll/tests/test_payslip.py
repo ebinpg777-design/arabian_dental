@@ -222,3 +222,48 @@ class TestPayslip(PayrollCommon):
         slip.write({'days_paid': 24.0, 'days_lop': 6.0, 'days_manual': True})
         slip.action_compute()
         self.assertEqual(self._amounts(slip), {'WAGES': 12000.0}, "the rate prints no line of its own")
+
+    def _leave(self, employee, first, last, unpaid=False):
+        kind = self.env['hr.work.entry.type'].create({
+            'name': 'Limit test leave', 'code': 'LIMT%s' % unpaid, 'requires_allocation': False,
+            'unpaid': unpaid, 'count_days_as': 'working'})
+        leave = self.env['hr.leave'].with_context(leave_skip_state_check=True, mail_create_nolog=True).create({
+            'employee_id': employee.id, 'work_entry_type_id': kind.id,
+            'request_date_from': first, 'request_date_to': last})
+        leave.sudo().write({'state': 'validate'})
+        return leave
+
+    def test_leave_over_the_limit_is_loss_of_pay(self):
+        self._leave(self.emp_a, date(2026, 11, 2), date(2026, 11, 5))  # Mon-Thu, 4 days
+        slip = self._slip(self.emp_a)
+        self.assertEqual((slip.days_leave, slip.days_lop), (4.0, 0.0), "no limit set: all of it is paid")
+        self.company.write({'payroll_limit_leave': True, 'payroll_leave_days': 2.0})
+        slip.action_compute()
+        self.assertEqual((slip.days_leave_over, slip.days_lop, slip.days_paid), (2.0, 2.0, 28.0))
+        self.assertAlmostEqual(self._amounts(slip)['BASIC'], 20000.0 * 28 / 30, 2)
+        self.assertEqual(self._slip(self.emp_b).days_lop, 0.0, "nobody without leave is cut")
+        # the structure's own limit, and none at all
+        self.structure.write({'leave_limit': 'own', 'leave_days': 1.0})
+        slip.action_compute()
+        self.assertEqual(slip.days_lop, 3.0)
+        self.structure.leave_limit = 'none'
+        slip.action_compute()
+        self.assertEqual(slip.days_lop, 0.0)
+
+    def test_leave_limit_and_typed_days(self):
+        self.company.write({'payroll_limit_leave': True, 'payroll_leave_days': 2.0})
+        slip = self._slip(self.emp_a)
+        slip.write({'days_leave': 3.5, 'leave_manual': True})
+        slip.action_compute()
+        self.assertEqual(slip.days_lop, 1.5, "leave typed from a paper sheet counts too")
+        slip.write({'days_lop': 1.0, 'days_manual': True})
+        slip.action_compute()
+        self.assertEqual(slip.days_lop, 1.0, "what payroll typed stands")
+        slip.action_reset_days()
+        self.assertEqual(slip.days_lop, 0.0)
+
+    def test_unpaid_leave_is_not_cut_twice(self):
+        self.company.write({'payroll_limit_leave': True, 'payroll_leave_days': 2.0})
+        self._leave(self.emp_a, date(2026, 11, 2), date(2026, 11, 5), unpaid=True)
+        slip = self._slip(self.emp_a)
+        self.assertEqual((slip.days_leave_over, slip.days_lop), (0.0, 4.0))

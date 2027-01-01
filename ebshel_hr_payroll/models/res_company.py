@@ -36,6 +36,15 @@ class ResCompany(models.Model):
         'Absence Without Leave Is Loss of Pay', default=True,
         help="For employees paid from their attendance: a working day with no attendance "
              "and no approved time off is not paid.")
+    payroll_limit_leave = fields.Boolean(
+        'Limit the Paid Leave of a Month',
+        help="Leave over the limit is loss of pay, whatever the type of time off.")
+    payroll_leave_days = fields.Float(
+        'Paid Leave Days a Month', digits=(16, 2), default=2.0,
+        help="Leave of one month up to this many days is paid; each day over it is a loss of "
+             "pay day. A salary structure can have its own limit.")
+    _payroll_leave_days_check = models.Constraint(
+        'CHECK(payroll_leave_days >= 0)', 'The paid leave days of a month cannot be below zero.')
     payroll_pay_days_off_before_joining = fields.Boolean(
         'Pay the Days Off Before the Joining Day', default=True,
         help="Someone who joins on the first working day of a month is paid the weekly days "

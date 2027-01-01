@@ -70,6 +70,10 @@ class HrPayslip(models.Model):
     days_holiday = fields.Float('Public Holidays', digits=(16, 2), readonly=True)
     days_leave_paid = fields.Float('Paid Time Off', digits=(16, 2), readonly=True)
     days_leave_unpaid = fields.Float('Unpaid Time Off', digits=(16, 2), readonly=True)
+    days_leave_over = fields.Float(
+        'Leave Over the Limit', digits=(16, 2), readonly=True,
+        help="Leave of the month over the paid leave days allowed: counted as loss of pay, "
+             "unless the loss of pay days were typed.")
     days_absent = fields.Float('Absent', digits=(16, 2), readonly=True)
     days_lop = fields.Float('Loss of Pay Days', digits=(16, 2), tracking=True)
     days_paid = fields.Float('Paid Days', digits=(16, 2), tracking=True)
@@ -301,7 +305,12 @@ class HrPayslip(models.Model):
                 facts['worked'] += rest
         month = float(len(dates))
         out = month - len(in_service)
-        lop = self.days_lop if self.days_manual else facts['leave_unpaid'] + facts['absent']
+        # Over the paid leave allowed in a month: loss of pay. Unpaid time off is that already.
+        limit = self.structure_id._paid_leave_limit(self.company_id)
+        taken = self.days_leave if self.leave_manual else facts['leave_paid'] + facts['leave_unpaid']
+        facts['leave_over'] = 0.0 if limit is None else max(0.0, taken - facts['leave_unpaid'] - limit)
+        lop = self.days_lop if self.days_manual else (
+            facts['leave_unpaid'] + facts['absent'] + facts['leave_over'])
         basis_kind = self.structure_id.day_basis
         if basis_kind == 'working':
             basis = float(len(scheduled))
@@ -513,7 +522,8 @@ class HrPayslip(models.Model):
             'days_month': facts['month'], 'days_basis': facts['basis'], 'days_out': facts['out'],
             'days_worked': facts['worked'], 'days_weekly_off': facts['weekly_off'],
             'days_holiday': facts['holiday'], 'days_leave_paid': facts['leave_paid'],
-            'days_leave_unpaid': facts['leave_unpaid'], 'days_absent': facts['absent'],
+            'days_leave_unpaid': facts['leave_unpaid'], 'days_leave_over': facts['leave_over'],
+            'days_absent': facts['absent'],
             'days_lop': facts['lop'], 'days_paid': facts['paid'],
             'days_leave': self.days_leave if self.leave_manual else facts['leave_paid'] + facts['leave_unpaid'],
             'leave_summary': facts['leave_summary'],

@@ -85,7 +85,25 @@ class PayrollStructure(models.Model):
         help="How unpaid days show on the payslip. Reduced: Basic, allowances... are each "
              "paid for the paid days only. One deduction line: the earnings print in full "
              "and a Loss of Pay component (formula on lop_base) takes the unpaid days off.")
+    leave_limit = fields.Selection(
+        [('company', 'As the company'), ('own', 'Its own limit'), ('none', 'No limit')],
+        string='Paid Leave Limit', default='company', required=True,
+        help="Leave of a month over the limit is loss of pay. As the company: the limit of the "
+             "Payroll settings, when one is set.")
+    leave_days = fields.Float('Paid Leave Days a Month', digits=(16, 2))
     employee_count = fields.Integer(compute='_compute_employee_count')
+
+    _leave_days_check = models.Constraint(
+        'CHECK(leave_days >= 0)', 'The paid leave days of a month cannot be below zero.')
+
+    def _paid_leave_limit(self, company):
+        """Days of leave paid in a month, or None when there is no limit."""
+        self.ensure_one()
+        if self.leave_limit == 'own':
+            return self.leave_days
+        if self.leave_limit == 'company' and company.payroll_limit_leave:
+            return company.payroll_leave_days
+        return None
 
     def _compute_employee_count(self):
         # a head count, not anyone's pay: also for someone who may not read the field

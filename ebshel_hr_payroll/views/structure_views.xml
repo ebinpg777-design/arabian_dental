@@ -90,6 +90,8 @@
                             <field name="code"/>
                             <field name="day_basis"/>
                             <field name="lop_mode" widget="radio"/>
+                            <field name="leave_limit"/>
+                            <field name="leave_days" invisible="leave_limit != 'own'"/>
                         </group>
                         <group>
                             <field name="country_id" options="{'no_create': True, 'no_open': True}"/>

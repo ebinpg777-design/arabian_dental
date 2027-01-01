@@ -1,7 +1,7 @@
 # Part of ebshel_hr_payroll. See LICENSE file for full copyright and licensing details.
 {
     "name": "Payroll",
-    "version": "20.0.1.6.0",
+    "version": "20.0.1.7.0",
     "category": "Human Resources/Payroll",
     "summary": "Payroll for Odoo Community: salary structures and formulas, pay runs with "
     "a pay sheet, payslips from time off and attendance, salary advances and loans "
@@ -19,7 +19,8 @@ Pay your employees from Odoo Community: no Enterprise module needed.
   A salary revision is a new version of the employee; old payslips keep old amounts.
 * **Pay runs**: one button makes the payslips of everyone for the month. Paid days
   come from the schedule, the approved time off, the public holidays and (for
-  employees paid from attendance) the attendance. Type the loss of pay days on the
+  employees paid from attendance) the attendance. A limit on the paid leave of a
+  month turns every day over it into loss of pay. Type the loss of pay days on the
   pay sheet when you know better.
 * **Other earnings and deductions**: bonus, incentive, arrears, fine... on one
   payslip, on many at once, or pasted from a spreadsheet.

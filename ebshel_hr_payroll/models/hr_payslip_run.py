@@ -244,13 +244,14 @@ class HrPayslipRun(models.Model):
         return True
 
     def set_leave(self, slip_id, days):
-        """The pay sheet typed the leave taken by one payslip's employee. Only the
-        count changes: what is unpaid is the loss of pay, typed beside it."""
+        """The pay sheet typed the leave taken by one payslip's employee. Days over the
+        paid leave limit become loss of pay, unless that was typed beside it."""
         self.ensure_one()
         slip = self.slip_ids.filtered(lambda s: s.id == slip_id and s.state == 'draft')
         if not slip:
             raise UserError(self.env._("Only a draft payslip of this pay run can be changed."))
         slip.write({'days_leave': max(0.0, float(days or 0.0)), 'leave_manual': True})
+        slip.action_compute()
         return True
 
     # ------------------------------------------------------------------ the desk
