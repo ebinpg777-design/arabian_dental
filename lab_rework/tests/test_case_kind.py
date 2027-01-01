@@ -103,3 +103,66 @@ class TestCaseKind(TransactionCase):
         self.assertEqual(order.name, was, "the number it had comes back")
         with self.assertRaises(ValidationError):
             order.write({'is_trial': True, 'is_rework': True})
+
+    # -- "The trials don't need invoicing" (client, 2027-01-01) ----------------
+    def _confirmed_trial(self):
+        """A trial of a product billed on what is ordered: the kind that asked for
+        an invoice from the day it was confirmed."""
+        product = self.env['product.product'].create({
+            'name': 'ZZ Kind Try-in', 'sale_ok': True, 'list_price': 700,
+            'type': 'consu', 'is_storable': False, 'invoice_policy': 'order'})
+        order = self.env['sale.order'].create({
+            'partner_id': self.clinic.id, 'patient': 'Kind Patient', 'is_trial': True,
+            'order_line': [(0, 0, {'product_id': product.id, 'product_uom_qty': 2})]})
+        vals = {'company_warning': True}
+        if 'verification_state' in order._fields:
+            vals['verification_state'] = 'verified'
+        order.write(vals)
+        order.action_confirm()
+        self.assertEqual(order.state, 'sale')
+        return order
+
+    def test_a_trial_never_asks_for_an_invoice(self):
+        order = self._confirmed_trial()
+        line = order.order_line
+        self.assertEqual(line.qty_to_invoice, 0.0)
+        self.assertEqual((line.invoice_status, order.invoice_status), ('no', 'no'))
+        self.assertFalse(order.lab_has_delivered_to_invoice, "no Invoice & Print on a trial")
+        with self.assertRaises(UserError, msg="there is nothing on a trial to invoice"):
+            order._create_invoices()
+        # the same order as work the clinic pays for asks for its bill again
+        order.is_trial = False
+        self.assertEqual(line.qty_to_invoice, 2.0)
+        self.assertEqual(order.invoice_status, 'to invoice')
+
+    def test_a_delivered_trial_is_finished_with(self):
+        order = self._confirmed_trial()
+        transfers = order.picking_ids.filtered(lambda p: p.picking_type_code == 'outgoing')
+        if not transfers:
+            self.skipTest("this database makes no delivery transfer for the product")
+        self.assertFalse(order.invoicing_closed)
+        for move in transfers.move_ids:
+            move.quantity = move.product_uom_qty
+            move.picked = True
+        transfers.with_context(skip_sms=True, skip_backorder=True).button_validate()
+        self.assertEqual(set(transfers.mapped('state')), {'done'})
+        self.assertTrue(order.invoicing_closed, "gone out: nothing is left to do on it")
+        self.assertEqual(order.invoice_status, 'invoiced', "so it leaves the lists of open work")
+        self.assertFalse(order.invoice_ids, "and it was never billed")
+        # turned into charged work after all, it is open for its bill again
+        order.is_trial = False
+        self.assertFalse(order.invoicing_closed)
+        self.assertEqual(order.invoice_status, 'to invoice')
+
+    def test_a_charged_order_is_not_closed_by_its_delivery(self):
+        order = self._confirmed_trial()
+        order.is_trial = False
+        transfers = order.picking_ids.filtered(lambda p: p.picking_type_code == 'outgoing')
+        if not transfers:
+            self.skipTest("this database makes no delivery transfer for the product")
+        for move in transfers.move_ids:
+            move.quantity = move.product_uom_qty
+            move.picked = True
+        transfers.with_context(skip_sms=True, skip_backorder=True).button_validate()
+        self.assertFalse(order.invoicing_closed)
+        self.assertEqual(order.invoice_status, 'to invoice')

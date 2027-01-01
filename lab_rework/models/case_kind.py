@@ -156,6 +156,12 @@ class SaleOrder(models.Model):
         changed.filtered(
             lambda o: kind_was[o.id] in FREE_KINDS and o._lab_kind() not in FREE_KINDS
         )._lab_charge_again()
+        # a trial that was closed and turns out to be work the clinic pays for
+        # is open for its bill again
+        reopened = changed.filtered(
+            lambda o: kind_was[o.id] == 'trial' and o.invoicing_closed)
+        if reopened:
+            reopened.invoicing_closed = False
         changed._lab_case_follows_order()
 
     def _lab_charge_again(self):
@@ -238,6 +244,27 @@ class SaleOrder(models.Model):
         case = self.env['lab.case'].sudo().search([('sale_order_id', '=', self.id)], limit=1)
         return self.env['lab.kind.change']._open(order=self, case=case)
 
+    # -- A trial is never billed ("The trials don't need invoicing", client,
+    #    2027-01-01; and of reworks and trials both, 2026-12-23). Nothing on it
+    #    waits for an invoice (the lines below), and once it is finished with it
+    #    is closed the way core closes an order that will not be billed any
+    #    further - so it leaves every list of work that is still open.
+    def _lab_trial_closes_on_delivery(self):
+        """A trial entered as a case is finished with once it has gone out. (One
+        sent from a bench waits for the doctor's word instead: lab_trial.)"""
+        self.ensure_one()
+        return bool(self.is_trial)
+
+    def _lab_close_delivered_trials(self):
+        for order in self.sudo():
+            if order.state != 'sale' or order.invoicing_closed \
+                    or not order._lab_trial_closes_on_delivery():
+                continue
+            transfers = order.picking_ids.filtered(
+                lambda p: p.picking_type_code == 'outgoing' and p.state != 'cancel')
+            if transfers and all(p.state == 'done' for p in transfers):
+                order.invoicing_closed = True
+
 
 class SaleOrderLine(models.Model):
     _inherit = 'sale.order.line'
@@ -250,6 +277,15 @@ class SaleOrderLine(models.Model):
         for line in self:
             if line.order_id.is_trial and not line.display_type:
                 line.price_unit = 0.0
+
+    # Nothing of a trial is ever "to invoice": a product billed on what is ordered
+    # made its trial ask for an invoice from the day it was confirmed.
+    @api.depends('order_id.is_trial')
+    def _compute_qty_to_invoice(self):
+        super()._compute_qty_to_invoice()
+        for line in self:
+            if line.order_id.is_trial and line.qty_to_invoice:
+                line.qty_to_invoice = 0.0
 
     def _lab_zero_rework_prices(self):
         super()._lab_zero_rework_prices()

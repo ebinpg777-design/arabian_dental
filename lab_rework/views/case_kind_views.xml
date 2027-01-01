@@ -16,6 +16,28 @@
                 <widget name="web_ribbon" title="TRIAL" bg_color="text-bg-warning"
                         class="o_lab_ribbon_second" invisible="not is_trial"/>
             </xpath>
+            <!-- A trial is never billed: no invoice button on it, and once it is
+                 finished with it says so instead of "Invoiced". (client, 2027-01-01) -->
+            <xpath expr="//header/button[@id='create_invoice']" position="attributes">
+                <attribute name="invisible">is_trial or (invoice_status != 'to invoice' and not (has_overages and invoice_status == 'upselling'))</attribute>
+            </xpath>
+            <xpath expr="//header/button[@id='create_invoice_percentage']" position="attributes">
+                <attribute name="invisible">is_trial or invoice_status != 'no' or state != 'sale'</attribute>
+            </xpath>
+            <xpath expr="//header/button[@name='action_reopen_order']" position="attributes">
+                <attribute name="invisible">is_trial or not invoicing_closed or state != 'sale'</attribute>
+            </xpath>
+            <xpath expr="//div[@role='alert'][.//field[@name='invoice_banner']]" position="attributes">
+                <attribute name="invisible">invoice_status != 'invoiced' or is_trial</attribute>
+            </xpath>
+            <xpath expr="//div[@role='alert'][.//field[@name='invoice_banner']]" position="after">
+                <div class="alert alert-secondary m-0 mb-2 rounded d-flex align-items-center"
+                     role="status" invisible="not is_trial or state != 'sale'">
+                    <i class="fa fa-flask me-2" title="Trial"/>
+                    <span invisible="invoice_status == 'invoiced'"><b>Trial</b> — not invoiced.</span>
+                    <span invisible="invoice_status != 'invoiced'"><b>Trial closed</b> — not invoiced, nothing left to do on it.</span>
+                </div>
+            </xpath>
         </field>
     </record>
 
