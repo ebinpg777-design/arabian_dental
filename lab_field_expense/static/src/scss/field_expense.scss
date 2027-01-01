@@ -2,6 +2,7 @@
 // pressed in a hurry. SCSS variables only.
 $fx-act: #0a717c;          // as My Day's buttons (fieldwork.scss)
 $fx-act-fill: linear-gradient(180deg, #119aa6 0%, #09808b 55%, #087580 100%);
+$fx-on: #4f46e5;           // what is chosen, as the chips of My Day's forms (fieldwork.scss)
 $fx-soft: #f6f3f3;
 $fx-ink: #1f2937;
 $fx-muted: #5b6470;
@@ -29,9 +30,9 @@ $fx-line: #dfe3e8;
     border-radius: 1rem 1rem 0 0; background: #fff; color: $fx-ink; overflow: hidden;
 }
 .o_fx_head { flex: 0 0 auto; display: flex; align-items: center; gap: .5rem; padding: .7rem .5rem .5rem 1rem; }
-.o_fx_tabs { flex: 1 1 auto; display: flex; border: 1px solid $fx-act; border-radius: .6rem; overflow: hidden; }
-.o_fx .o_fx_tab { flex: 1 1 50%; min-height: 44px; border: 0; background: #fff; color: $fx-act; font-weight: 600; }
-.o_fx .o_fx_tab_on { background: $fx-act; color: #fff; }
+.o_fx_tabs { flex: 1 1 auto; display: flex; border: 1px solid $fx-on; border-radius: .6rem; overflow: hidden; }
+.o_fx .o_fx_tab { flex: 1 1 50%; min-height: 44px; border: 0; background: #fff; color: $fx-on; font-weight: 600; }
+.o_fx .o_fx_tab_on { background: $fx-on; color: #fff; }
 .o_fx_x { flex: 0 0 auto; width: 44px; height: 44px; border: 0; background: transparent; font-size: 1.1rem; }
 .o_fx_body {
     flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain;
@@ -87,7 +88,7 @@ $fx-line: #dfe3e8;
     flex: 0 0 auto; display: inline-flex; align-items: center; min-height: 40px; margin: 0; padding: .3rem .75rem;
     border: 1px solid $fx-line; border-radius: 1.25rem; background: #fff; font-size: .875rem; font-weight: 600; white-space: nowrap;
 }
-.o_fx .o_fx_chip_on { border-color: $fx-act; background: $fx-act; color: #fff; }
+.o_fx .o_fx_chip_on { border-color: $fx-on; background: $fx-on; color: #fff; }
 .o_fx .o_fx_chip_place { max-width: 15rem; overflow: hidden; text-overflow: ellipsis; }
 .o_fx_chip_date {
     position: relative; cursor: pointer;

@@ -8,6 +8,8 @@ $ro-page: #f4f5f7;
 $ro-act: #0a717c;          // as My Day's buttons (fieldwork.scss)
 $ro-act-fill: linear-gradient(180deg, #119aa6 0%, #09808b 55%, #087580 100%);
 $ro-act-soft: #e8f5f6;
+$ro-on: #4f46e5;           // what is chosen, as the chips of My Day's forms (fieldwork.scss)
+$ro-on-soft: #eef0fe;
 
 // A stage's colour, used for its tile, its pill, the card's edge and the sheet's top.
 $ro-tones: (
@@ -163,9 +165,9 @@ html .o_web_client > .o_action_manager > .o_action.o_fw_ro,
 
     .o_fw_ro_scope_on,
     .o_fw_ro_tool_on {
-        border-color: $ro-act;
-        background: $ro-act-soft;
-        color: $ro-act;
+        border-color: $ro-on;
+        background: $ro-on-soft;
+        color: $ro-on;
     }
 
     // On a narrow phone the two tools keep their icons and counts, not their words.
@@ -326,8 +328,8 @@ html .o_web_client > .o_action_manager > .o_action.o_fw_ro,
     }
 
     .o_fw_ro_chip_on {
-        background: $ro-act-fill;
-        border-color: $ro-act;
+        background: $ro-on;
+        border-color: $ro-on;
         color: #fff;
 
         b { color: #fff; }
@@ -411,10 +413,10 @@ html .o_web_client > .o_action_manager > .o_action.o_fw_ro,
     .o_fw_ro_heat_4 { background: #a78bfa; border-color: #8b5cf6; color: #2a0a5c; }
 
     .o_fw_ro_tooth_on {
-        background: $ro-act-fill;
-        border-color: $ro-act;
+        background: $ro-on;
+        border-color: $ro-on;
         color: #fff;
-        box-shadow: 0 0 0 2px #fff, 0 0 0 4px $ro-act;
+        box-shadow: 0 0 0 2px #fff, 0 0 0 4px $ro-on;
     }
 
     .o_fw_ro_jaws {
@@ -968,8 +970,8 @@ html .o_web_client > .o_action_manager > .o_action.o_fw_ro,
     }
 
     .o_fw_ro_facet_on {
-        background: $ro-act-soft;
-        color: $ro-act;
+        background: $ro-on-soft;
+        color: $ro-on;
         font-weight: 700;
 
         b { color: $ro-act; }

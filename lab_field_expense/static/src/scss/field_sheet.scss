@@ -1,5 +1,6 @@
 // The collection and expense sheet. Colours as the rest of the field screens.
 $fs-act: #0a717c;
+$fs-on: #4f46e5;            // what is chosen (fieldwork.scss)
 $fs-line: #dfe3e8;
 $fs-muted: #5b6470;
 
@@ -25,7 +26,7 @@ $fs-muted: #5b6470;
     display: flex; flex-wrap: wrap; gap: .4rem; margin-bottom: .6rem;
     button { min-height: 40px; padding: .3rem .8rem; border: 1px solid $fs-line; border-radius: 1.25rem; background: #fff; font-size: .875rem; font-weight: 600; }
 }
-.o_fs .o_fs_on, .o_fs .o_fs_on:disabled { border-color: $fs-act; background: $fs-act; color: #fff; }
+.o_fs .o_fs_on, .o_fs .o_fs_on:disabled { border-color: $fs-on; background: $fs-on; color: #fff; }
 .o_fs_dates {
     display: flex; flex-wrap: wrap; gap: .6rem; margin-bottom: .75rem; font-size: .85rem; color: $fs-muted;
     input { min-height: 40px; padding: 0 .5rem; border: 1px solid $fs-line; border-radius: .6rem; background: #fff; color: #1f2937; }

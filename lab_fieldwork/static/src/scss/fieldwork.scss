@@ -29,6 +29,10 @@ $fw-violet-deep: #a21caf;
 $fw-red:         #ad2229;                 // the header's
 $fw-act:         #0a717c;                 // lines and words of what can be pressed
 $fw-act-fill:    linear-gradient(180deg, #119aa6 0%, #09808b 55%, #087580 100%);
+// What has been CHOSEN - a chip, a tab - is not what can be pressed: the indigo of the
+// chosen clinic's card, never the buttons' teal. (client, 2027-01-01: "Button and
+// selection widget has same color. that's not good")
+$fw-on:          #4f46e5;
 $fw-indigo:      #3730a3;
 $fw-teal:        #0d7c8a;
 
@@ -828,14 +832,14 @@ $fw-teal:        #0d7c8a;
     // colour beat the chosen style: the chip just picked lost its text, the same
     // colour as its fill. (client, 2026-11-27: "letters are not visible")
     @media (hover: hover) {
-        &:hover:not(:disabled):not(.o_fw_choice_on) { border-color: $fw-act; }
+        &:hover:not(:disabled):not(.o_fw_choice_on) { border-color: $fw-on; }
     }
     &:disabled { opacity: .75; }
 }
 
 .o_fw_choice_on {
-    background-color: $fw-act;   // plain: the case form gives its own
-    border-color: $fw-act;
+    background-color: $fw-on;   // plain: the case form gives its own
+    border-color: $fw-on;
     color: #fff;
     &:hover, &:focus, &:active { color: #fff; }
 }

@@ -2,6 +2,7 @@
 // Sized like the rest of My Day: 44px targets, one column, thumbs on the right.
 $rd-act: #0a717c;          // as My Day's buttons (fieldwork.scss)
 $rd-act-fill: linear-gradient(180deg, #119aa6 0%, #09808b 55%, #087580 100%);
+$rd-on: #4f46e5;           // what is chosen (fieldwork.scss)
 $rd-ink: #111827;
 $rd-muted: #6b7280;
 $rd-line: #e5e7eb;
@@ -114,7 +115,7 @@ $rd-regular: #3730a3;
         .fa { color: $rd-muted; margin-bottom: .2rem; }
         &:hover { border-color: #cbd5e1; }
     }
-    .o_fw_rd_kind_on { border-color: $rd-act; box-shadow: 0 0 0 2px rgba($rd-act, .2); .fa { color: $rd-act; } }
+    .o_fw_rd_kind_on { border-color: $rd-on; box-shadow: 0 0 0 2px rgba($rd-on, .2); .fa { color: $rd-on; } }
     .o_fw_rd_kind_t { font-weight: 700; font-size: .9rem; }
     .o_fw_rd_kind_s { font-size: .75rem; color: $rd-muted; }
 
@@ -134,7 +135,7 @@ $rd-regular: #3730a3;
         cursor: pointer;
         &:hover { border-color: #cbd5e1; }
     }
-    .o_fw_rd_chip_on { border-color: var(--fw-rc, $rd-act); background: rgba(0, 0, 0, .03); box-shadow: inset 0 0 0 1px var(--fw-rc, $rd-act); }
+    .o_fw_rd_chip_on { border-color: var(--fw-rc, $rd-on); background: rgba(0, 0, 0, .03); box-shadow: inset 0 0 0 1px var(--fw-rc, $rd-on); }
     .o_fw_rd_dot { width: 9px; height: 9px; border-radius: 50%; background: var(--fw-rc, $rd-muted); }
     .o_fw_rd_chip_n { color: $rd-muted; font-weight: 500; }
 
@@ -150,7 +151,7 @@ $rd-regular: #3730a3;
         border-radius: .625rem; border: 1px solid $rd-line; background: #fff; color: $rd-ink; text-align: left; cursor: pointer;
         &:hover { border-color: #cbd5e1; }
     }
-    .o_fw_rd_person_on { border-color: $rd-act; box-shadow: 0 0 0 2px rgba($rd-act, .2); }
+    .o_fw_rd_person_on { border-color: $rd-on; box-shadow: 0 0 0 2px rgba($rd-on, .2); }
     .o_fw_rd_avatar {
         width: 32px; height: 32px; border-radius: 50%; border: 2px solid $rd-line; overflow: hidden; flex: 0 0 auto; background: $rd-bg;
         img { width: 100%; height: 100%; object-fit: cover; display: block; }
