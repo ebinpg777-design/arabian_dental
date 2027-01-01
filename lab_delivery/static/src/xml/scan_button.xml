@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<templates xml:space="preserve">
+    <t t-name="lab_delivery.ScanHandOverButton">
+        <button type="button" class="btn me-1 o_fws_open"
+                t-att-class="this.props.btn_class || 'btn-secondary'"
+                t-on-click="this.onClick">
+            <i t-att-class="'fa ' + (this.props.icon || 'fa-qrcode') + ' me-1'"
+               title="Scan the case's sticker"/>
+            <t t-out="this.props.label || 'Scan'"/>
+        </button>
+    </t>
+</templates>

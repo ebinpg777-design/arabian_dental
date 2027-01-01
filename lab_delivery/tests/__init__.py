@@ -9,3 +9,4 @@ from . import test_phone_exceptions
 from . import test_desk_undelivered
 from . import test_sales_user_opens_order
 from . import test_sticker_scan
+from . import test_visit_scan_button

@@ -452,6 +452,10 @@
                 <button name="action_hand_over" type="object" string="Hand Over Work"
                         class="btn-secondary" icon="fa-cube"
                         invisible="state != 'open'"/>
+                <!-- The same hand-over by the case's sticker: the Scan Station of My
+                     Day, opened from the visit. (client, 2027-01-01) -->
+                <widget name="lab_scan_hand_over" label="Scan to Hand Over" icon="fa-qrcode"
+                        btn_class="btn-secondary" invisible="state != 'open'"/>
             </xpath>
         </field>
     </record>

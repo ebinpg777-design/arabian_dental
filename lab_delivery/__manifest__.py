@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 {
     'name': 'Lab Delivery',
-    'version': '20.0.1.34.1',
+    'version': '20.0.1.35.0',
     'summary': "Hand-delivery of finished lab work: who carries what where, and what happened (R4–R8)",
     'author': 'Ebin P G',
     'maintainer': 'Ebin P G',
@@ -30,7 +30,9 @@
             'lab_delivery/static/src/js/photo_barcode.js',
             'lab_delivery/static/src/js/scan_station.js',
             'lab_delivery/static/src/js/my_day_delivery.js',
+            'lab_delivery/static/src/js/scan_button.js',
             'lab_delivery/static/src/xml/scan_station.xml',
+            'lab_delivery/static/src/xml/scan_button.xml',
             'lab_delivery/static/src/xml/my_day_delivery.xml',
             'lab_delivery/static/src/scss/receipt_scan.scss',
             'lab_delivery/static/src/js/receipt_scan_field.js',
