@@ -195,6 +195,23 @@ class TestAmend(TransactionCase):
         with self.assertRaises(UserError):
             draft.with_user(self.manager).action_amend()
 
+    def test_an_order_made_from_a_request_is_amended_by_whoever_has_the_button(self):
+        """It used to want a purchase request administrator as well, and the person
+        with the button in front of them was turned away."""
+        if "pr_direct" not in self.po._fields:
+            self.skipTest("ebshel_purchase_request is not installed")
+        self.po.pr_direct = True
+        self.po.company_id.pr_require_po_approval = True
+        self.assertFalse(self.manager.has_group("ebshel_purchase_request.group_pr_admin"))
+        action = self.po.with_user(self.manager).action_amend()
+        self.assertEqual(action["res_model"], "purchase.order.amend")
+        amend = self.env["purchase.order.amend"].with_user(self.manager).browse(action["res_id"])
+        amend.line_ids[0].product_qty = 5
+        amend.reason = "Two more"
+        amend.action_apply()
+        self.assertEqual(self.po.order_line[0].product_qty, 5)
+        self.assertEqual(self.po.amendment_count, 1)
+
     def test_what_waited_downstream_takes_stock(self):
         warehouse = self.env["stock.warehouse"].search(
             [("company_id", "=", self.env.company.id)], limit=1)

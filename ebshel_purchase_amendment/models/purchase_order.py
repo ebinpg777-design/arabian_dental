@@ -17,17 +17,8 @@ class PurchaseOrder(models.Model):
             raise UserError(_("%s is not a confirmed order: change it directly.", self.name))
         if self.locked:
             raise UserError(_("%s is locked. Unlock it first.", self.name))
-        # An order made straight from a purchase request is confirmed by a request
-        # administrator where the company approves awards; an amendment is no way round it.
-        if (
-            "pr_direct" in self._fields
-            and self.pr_direct
-            and self.company_id.pr_require_po_approval
-            and not self.env.user.has_group("ebshel_purchase_request.group_pr_admin")
-        ):
-            raise AccessError(_(
-                "%s was made straight from a purchase request, so a Purchase Request "
-                "administrator amends it.", self.name))
+        # Whoever has the button amends the order, wherever it came from: an order
+        # made straight from a purchase request is no exception.
 
     def action_amend(self):
         self._check_can_amend()

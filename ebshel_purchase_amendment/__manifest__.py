@@ -1,7 +1,7 @@
 # Part of ebshel_purchase_amendment. See LICENSE file for full copyright and licensing details.
 {
     "name": "Purchase Order Amendment",
-    "version": "20.0.1.0.0",
+    "version": "20.0.1.0.1",
     "category": "Supply Chain/Purchase",
     "summary": "Change the products of a confirmed purchase order: swap, add or remove "
     "lines, with the open receipt kept in step and every change on record.",
