@@ -21,12 +21,14 @@
 // apart, and a shared colour makes them momentarily indistinguishable.
 $fw-violet:      #6d28d9;
 $fw-violet-deep: #a21caf;
-// What an executive presses: the logo's grey running into a reddish grey, with the
-// tiles' icons each in a colour of its own (client, 2026-12-31, choosing "option C,
-// dark grey to ruddish grey gradient"). The violet is left to the managers' screens.
+// What an executive presses: a fresh teal, light above and deeper below, with the tiles'
+// icons each in a colour of its own. (client, 2026-12-31: a dark grey to reddish grey
+// gradient; 2027-01-01: "over darkish gradient kills cool feeling of app", choosing
+// "Fresh teal".) The deeper end is kept dark enough for white words in sunlight. The
+// violet is left to the managers' screens.
 $fw-red:         #ad2229;                 // the header's
-$fw-act:         #6f3a40;                 // lines and words of what can be pressed
-$fw-act-fill:    linear-gradient(180deg, #9a5057 0%, #704047 50%, #4b3d43 100%);
+$fw-act:         #0a717c;                 // lines and words of what can be pressed
+$fw-act-fill:    linear-gradient(180deg, #119aa6 0%, #09808b 55%, #087580 100%);
 $fw-indigo:      #3730a3;
 $fw-teal:        #0d7c8a;
 
@@ -1546,8 +1548,9 @@ html .o_web_client > .o_action_manager > .o_action {
 // The executive's own header wears the logo's two colours: its grey, running into its
 // red at the far side, the day's figures on a darker band and the shield behind them.
 // The Control Tower and Field Health keep theirs. (client, 2026-12-31: red, then "don't
-// take this much ruddish, add a greyish gradient also")
-$fw-grey: #53585e;
+// take this much ruddish, add a greyish gradient also"; 2027-01-01: "reduce the darkish
+// gradient little" - the grey a step lighter, the band under the figures thinner)
+$fw-grey: #6a6f75;
 
 .o_fw_day .o_fw_hero {
     flex: 0 0 auto;                       // cut to its corners, never shrunk by the column
@@ -1572,7 +1575,7 @@ $fw-grey: #53585e;
     .o_fw_stats {
         margin: 1rem -1.25rem 0;
         padding: .85rem 1.25rem 1rem;
-        background: rgba(30, 16, 18, .3);
+        background: rgba(30, 16, 18, .18);
     }
     .o_fw_stat_l { opacity: .88; }
     // nothing under the first line while the day is being read
@@ -2299,8 +2302,8 @@ $fw-grey: #53585e;
 // that goes in under the thumb, and its picture on a light disc. Light from above, dark
 // below: across, the same colours read as a banner and not as something to press.
 // (client, 2026-12-31: "not feeling it is a button")
-$fw-raised: inset 0 1px 0 rgba(255, 255, 255, .35), 0 3px 0 #30272b, 0 6px 12px rgba(30, 20, 24, .28);
-$fw-pressed: inset 0 2px 4px rgba(0, 0, 0, .35), 0 0 0 #30272b;
+$fw-raised: inset 0 1px 0 rgba(255, 255, 255, .35), 0 3px 0 #075d66, 0 6px 12px rgba(7, 93, 102, .28);
+$fw-pressed: inset 0 2px 4px rgba(0, 0, 0, .35), 0 0 0 #075d66;
 @mixin fw-main-button {
     border-radius: .75rem;
     background: $fw-act-fill border-box;

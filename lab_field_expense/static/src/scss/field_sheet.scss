@@ -1,5 +1,5 @@
 // The collection and expense sheet. Colours as the rest of the field screens.
-$fs-act: #6f3a40;
+$fs-act: #0a717c;
 $fs-line: #dfe3e8;
 $fs-muted: #5b6470;
 
@@ -17,8 +17,8 @@ $fs-muted: #5b6470;
 .o_fs .o_fs_back { flex: 0 0 auto; width: 44px; height: 44px; border: 1px solid $fs-line; border-radius: .75rem; background: #fff; }
 .o_fs .o_fs_print {
     flex: 0 0 auto; min-height: 44px; padding: 0 1rem; border: 0; border-radius: .75rem; color: #fff; font-weight: 700;
-    background: linear-gradient(180deg, #9a5057 0%, #704047 50%, #4b3d43 100%);
-    box-shadow: inset 0 1px 0 rgba(255, 255, 255, .35), 0 3px 0 #30272b;
+    background: linear-gradient(180deg, #119aa6 0%, #09808b 55%, #087580 100%);
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, .35), 0 3px 0 #075d66;
     &:active { transform: translateY(3px); box-shadow: none; }
 }
 .o_fs_periods {

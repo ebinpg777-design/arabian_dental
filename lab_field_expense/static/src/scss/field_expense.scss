@@ -1,7 +1,7 @@
 // The expense sheet of My Day. Flat, sized for a thumb: nothing under 44px that is
 // pressed in a hurry. SCSS variables only.
-$fx-act: #6f3a40;          // as My Day's buttons (fieldwork.scss)
-$fx-act-fill: linear-gradient(180deg, #9a5057 0%, #704047 50%, #4b3d43 100%);
+$fx-act: #0a717c;          // as My Day's buttons (fieldwork.scss)
+$fx-act-fill: linear-gradient(180deg, #119aa6 0%, #09808b 55%, #087580 100%);
 $fx-soft: #f6f3f3;
 $fx-ink: #1f2937;
 $fx-muted: #5b6470;
@@ -188,7 +188,7 @@ $fx-line: #dfe3e8;
 // as My Day's main button (fieldwork.scss)
 .o_fx .o_fx_go, .o_fx .o_fx_tonight button {
     border-radius: .75rem;
-    box-shadow: inset 0 1px 0 rgba(255, 255, 255, .35), 0 3px 0 #30272b, 0 6px 12px rgba(30, 20, 24, .28);
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, .35), 0 3px 0 #075d66, 0 6px 12px rgba(7, 93, 102, .28);
     text-shadow: 0 1px 1px rgba(0, 0, 0, .35);
     touch-action: manipulation;
     &:active:not(:disabled) { transform: translateY(3px); box-shadow: inset 0 2px 4px rgba(0, 0, 0, .35); }

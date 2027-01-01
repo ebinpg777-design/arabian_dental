@@ -5,7 +5,7 @@
     <div class="o_fw_cp">
         <!-- The clinic chosen: a card that says where it is. -->
         <t t-set="chosen" t-value="this.chosen"/>
-        <div t-if="this.value and !this.state.open" class="o_fw_cp_card"
+        <div t-if="this.value and !this.open" class="o_fw_cp_card"
              t-att-class="{ o_fw_cp_card_ro: this.props.readonly }"
              t-on-click="() => this.openPicker()">
             <span class="o_fw_cp_ico"><i class="fa fa-hospital-o" title="Clinic"/></span>
@@ -20,8 +20,11 @@
             <span t-if="!this.props.readonly" class="o_fw_cp_change">Change</span>
         </div>
 
+        <!-- Locked with none chosen: said, and not left as a gap. -->
+        <div t-if="!this.value and this.props.readonly" class="o_fw_cp_empty">No clinic chosen.</div>
+
         <!-- Picking one. -->
-        <div t-if="this.state.open" class="o_fw_cp_sheet">
+        <div t-if="this.open" class="o_fw_cp_sheet">
             <div class="o_fw_cp_search">
                 <i class="fa fa-search" title="Search"/>
                 <input type="search" class="o_fw_cp_input" t-ref="this.inputRef"

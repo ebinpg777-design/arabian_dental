@@ -1,6 +1,6 @@
 /** @odoo-module **/
 
-import { Component, onMounted, onWillStart, proxy, signal, t, useProps } from "@odoo/owl";
+import { Component, onMounted, onWillStart, onWillUpdateProps, proxy, signal, t, useProps } from "@odoo/owl";
 import { _t } from "@web/core/l10n/translation";
 import { registry } from "@web/core/registry";
 import { useService } from "@web/core/utils/hooks";
@@ -210,21 +210,42 @@ export class FwClinicPicker extends Component {
             near: null, locating: false, nearError: "",
         });
         onWillStart(() => {
-            if (!this.value && !this.props.readonly) {
-                this.state.open = true;
-            }
             // not awaited: the form is drawn at once, the rows arrive into it. A form
             // whose clinic is already chosen needs the book for the card's second
             // line only, so an older book will do and nothing is asked for.
-            if (this.state.open || !book.rows || Date.now() - book.at > WARM_MS) {
+            if (this.open || !book.rows || Date.now() - book.at > WARM_MS) {
+                this.loadBook();
+            }
+        });
+        // "New" pressed inside a form, or the next record of a list: the form keeps
+        // this picker and hands it another record. It starts over for that one.
+        let shown = this.props.record;
+        onWillUpdateProps((next) => {
+            if (next.record === shown) {
+                return;
+            }
+            shown = next.record;
+            Object.assign(this.state, { open: false, query: "", filter: "all", shown: ROWS_QUIET, cursor: -1 });
+            if (!next.readonly && !next.record.data[next.name]) {
                 this.loadBook();
             }
         });
         onMounted(() => {
-            if (this.state.open && !this.ui.isSmall) {
+            if (this.open && !this.ui.isSmall) {
                 this.focusInput();
             }
         });
+    }
+
+    /**
+     * Whether the list is showing: when "Change" was tapped, and always while no
+     * clinic is chosen yet. It is read from the record each time and not remembered:
+     * a picker that remembered "closed" from a saved case stayed closed, and empty,
+     * on the new case opened from it. (client, 2027-01-01: "unable to select the
+     * customer")
+     */
+    get open() {
+        return !this.props.readonly && (this.state.open || !this.value);
     }
 
     // ------------------------------------------------------------ data

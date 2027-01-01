@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 {
     'name': 'Lab Field Expenses',
-    'version': '20.0.1.1.0',
+    'version': '20.0.1.2.0',
     'summary': "An expense from My Day in three taps: what it was, how much, a photo of the bill",
     'description': """
 The field executives' expenses, on the screen they already work from
