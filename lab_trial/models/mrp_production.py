@@ -24,6 +24,28 @@ class MrpProduction(models.Model):
         help="The final work of a case whose trial is out: nobody works on it until "
              "the department records the doctor's word on that trial.")
 
+    # ------------------------------------------------------------------ close
+    def button_mark_done(self):
+        """A trial's job takes no material out of stock, whoever closes it.
+
+        The trial is the case's own piece part-way through: the bench sends the
+        work in hand, and the case's fresh job carries the same bill of materials
+        again. Closing the trial's job the ordinary way took the whole bill out of
+        stock for a piece that had only been designed, and the case's job took it
+        a second time. So the materials a trial's job has not taken are left in
+        stock - the case's own job takes them, once."""
+        trials = self.filtered(lambda job: job.sudo().sale_id.trial_of_id)
+        if not trials:
+            return super().button_mark_done()
+        materials = trials.sudo().move_raw_ids.filtered(lambda m: m.state not in OPEN)
+        if materials:
+            materials.write({'picked': False, 'quantity': 0})
+        res = super(MrpProduction, trials.with_context(skip_raw_moves=True)).button_mark_done()
+        rest = self - trials
+        if rest:
+            res = super(MrpProduction, rest).button_mark_done()
+        return res
+
     # ------------------------------------------------------------------ steps
     def _lab_trial_chains(self):
         """The job's steps, one list per piece (arch), in route order."""

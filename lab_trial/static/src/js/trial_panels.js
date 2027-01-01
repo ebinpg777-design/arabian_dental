@@ -15,8 +15,10 @@ import { ActionPlugin } from "@web/webclient/actions/action_plugin";
  *
  *  - Send: which trial, after which step it goes out, what the doctor should
  *    check - and, in three lines, what is about to happen to the job and the case.
- *  - The doctor's word: what was said, what was not right, and the step the
- *    case's waiting final work goes on from - the department's decision.
+ *  - The doctor's word: one tap on what was said. The step the case's waiting
+ *    final work goes on from follows the answer; it can be changed, and a word
+ *    or two added, but nothing else is asked ("Make it simple to the
+ *    technicians", client, 2027-01-01).
  */
 
 function errorText(error) {
@@ -137,18 +139,16 @@ export class TrialDecidePanel extends Component {
             resumeId: false,
             issues: [],
             feedback: "",
-            via: "back",
-            photo: false,
-            photoUrl: "",
+            showSteps: false,
             busy: false,
             error: this.props.data.refusal || "",
         });
         this.tones = { approved: "ok", changes: "fix", redo: "redo" };
         this.icons = { approved: "fa-check", changes: "fa-pencil", redo: "fa-repeat" };
         this.hints = {
-            approved: _t("Go on to the next step"),
+            approved: _t("Go on with the work"),
             changes: _t("Correct it, then go on"),
-            redo: _t("Make it again from an earlier step"),
+            redo: _t("Make it again"),
         };
     }
 
@@ -160,12 +160,23 @@ export class TrialDecidePanel extends Component {
         return !!this.props.data.refusal;
     }
 
+    /** The case's work still waits for this trial: there is a step to go on from. */
+    get hasSteps() {
+        return this.props.data.steps.length > 0;
+    }
+
+    verdictName(verdict) {
+        return verdict.label.split(" - ")[0];
+    }
+
     pickVerdict(key) {
-        if (this.readOnly) {
+        if (this.readOnly || this.state.busy) {
             return;
         }
         this.state.verdict = key;
-        this.state.resumeId = this.props.data.defaults[key] || this.state.resumeId;
+        // the step follows the answer, each time it is changed
+        this.state.resumeId = this.props.data.defaults[key] || false;
+        this.state.showSteps = false;
     }
 
     pickResume(step) {
@@ -182,22 +193,11 @@ export class TrialDecidePanel extends Component {
             o_lt_step_cancel: step.state === "cancel",
             o_lt_step_pick: step.id === this.state.resumeId,
             o_lt_step_covered: at >= 0 && index < at && step.state !== "cancel",
-            o_lt_step_dept: step.dept_id && step.dept === this.deptName,
         };
-    }
-
-    get deptName() {
-        const out = this.props.data.steps.find((s) => s.bench === this.trial.out_after);
-        return out ? out.dept : "";
     }
 
     get resumeStep() {
         return this.props.data.steps.find((s) => s.id === this.state.resumeId);
-    }
-
-    get coveredCount() {
-        const at = this.props.data.steps.findIndex((s) => s.id === this.state.resumeId);
-        return at > 0 ? this.props.data.steps.slice(0, at).filter((s) => s.state !== "cancel").length : 0;
     }
 
     toggleIssue(id) {
@@ -216,44 +216,13 @@ export class TrialDecidePanel extends Component {
         return [...all.filter((c) => asked.includes(c.id)), ...all.filter((c) => !asked.includes(c.id))];
     }
 
-    onPhoto(ev) {
-        const file = ev.target.files && ev.target.files[0];
-        if (!file) {
-            return;
-        }
-        const reader = new FileReader();
-        reader.onload = () => {
-            const url = String(reader.result || "");
-            this.state.photoUrl = url;
-            this.state.photo = url.split(",")[1] || false;
-        };
-        reader.readAsDataURL(file);
-    }
-
-    dropPhoto() {
-        this.state.photo = false;
-        this.state.photoUrl = "";
-    }
-
-    get needsWords() {
-        return this.state.verdict && this.state.verdict !== "approved"
-            && !this.state.feedback.trim() && !this.state.issues.length;
-    }
-
     get canSave() {
-        return !this.readOnly && this.state.verdict && this.state.resumeId
-            && !this.needsWords && !this.state.busy;
+        return !this.readOnly && !!this.state.verdict && !this.state.busy;
     }
 
     get saveLabel() {
-        const step = this.resumeStep;
         const verdict = this.props.data.verdicts.find((v) => v.key === this.state.verdict);
-        if (!verdict) {
-            return _t("Choose what the doctor said");
-        }
-        return step
-            ? _t("Save — %(verdict)s, on from %(step)s", { verdict: verdict.label.split(" - ")[0], step: step.name })
-            : verdict.label;
+        return verdict ? _t("Save — %s", this.verdictName(verdict)) : _t("Choose what the doctor said");
     }
 
     async save() {
@@ -266,11 +235,9 @@ export class TrialDecidePanel extends Component {
             await this.props.onDecide({
                 trial_id: this.trial.id,
                 verdict: this.state.verdict,
-                resume_id: this.state.resumeId,
-                issue_ids: [...this.state.issues],
+                resume_id: this.state.resumeId || false,
+                issue_ids: this.state.verdict === "approved" ? [] : [...this.state.issues],
                 feedback: this.state.feedback.trim() || false,
-                via: this.state.via,
-                photo: this.state.photo || false,
             });
         } catch (error) {
             this.state.error = errorText(error);
@@ -424,7 +391,7 @@ class TrialDecideAction extends Component {
 
     async decide(p) {
         const result = await this.orm.call("sale.order", "lab_trial_office_decide", [
-            p.trial_id, p.verdict, p.resume_id, p.issue_ids, p.feedback, p.via, p.photo,
+            p.trial_id, p.verdict, p.resume_id, p.issue_ids, p.feedback,
         ]);
         this.notification.add(result.message, { type: "success" });
         await this.action.doAction({ type: "ir.actions.act_window_close" });

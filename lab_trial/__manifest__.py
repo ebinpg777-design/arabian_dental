@@ -1,15 +1,16 @@
 # -*- coding: utf-8 -*-
 {
     'name': 'Lab Trials',
-    'version': '20.0.1.0.2',
-    'summary': "Resin, metal and bisque trials: sent from the bench, decided by the department",
+    'version': '20.0.1.1.0',
+    'summary': "Resin, metal and bisque trials: sent from the bench, answered at the scan of the real work",
     'description': """
 A trial is the work in hand sent to the clinic before it is finished - a resin
 copy of the design, the metal coping, the ceramic at bisque. The bench that
 holds the job sends it: the job and its job sheet become a Trial order (TR)
 and the case gets a fresh job of its own that waits, off every bench, for the
-doctor's word. When the word comes back the department that made the trial
-decides where the case's job goes on from.
+doctor's word. The bench that next scans the real work is asked what the doctor
+said, in one tap: the case's job goes on, and the trial is closed - never
+billed, with no step left waiting and no material taken out of stock for it.
 """,
     'author': 'Ebin P G',
     'maintainer': 'Ebin P G',
@@ -20,6 +21,7 @@ decides where the case's job goes on from.
     'data': [
         'security/ir.access.csv',
         'data/trial_data.xml',
+        'data/trial_cron.xml',
         'views/trial_type_views.xml',
         'views/sale_order_views.xml',
         'views/lab_delivery_views.xml',

@@ -118,7 +118,10 @@
     </div>
 </t>
 
-<!-- THE DOCTOR'S WORD ========================================================= -->
+<!-- THE DOCTOR'S WORD =========================================================
+     One question, three answers. The step the work goes on from follows the
+     answer and can be changed; a word or two can be added. (client, 2027-01-01:
+     "Make it simple to the technicians") -->
 <t t-name="lab_trial.DecidePanel">
     <t t-set="d" t-value="this.props.data"/>
     <t t-set="tr" t-value="d.trial"/>
@@ -127,11 +130,10 @@
             <span class="o_lt_type_icon"><i t-attf-class="fa {{ tr.icon }}" aria-hidden="true"/></span>
             <span class="o_lt_banner_body">
                 <span class="o_lt_banner_t"><t t-out="tr.type"/> · <t t-out="tr.name"/>
-                    <span class="o_lt_note_s"> trial no. <t t-out="tr.seq"/> of <t t-out="d.case_order"/></span>
+                    <span class="o_lt_note_s"> of <t t-out="d.case_order"/></span>
                 </span>
                 <span class="o_lt_banner_s">
-                    Sent by <t t-out="tr.sent_by"/> on <t t-out="tr.sent_on"/>, after <t t-out="tr.out_after"/>
-                    · trial work <t t-out="tr.trial_job"/>
+                    Sent by <t t-out="tr.sent_by"/> on <t t-out="tr.sent_on"/>
                 </span>
             </span>
             <span class="o_lt_stage" t-attf-class="o_lt_alert_{{ tr.alert }}">
@@ -152,50 +154,47 @@
                 <button t-foreach="d.verdicts" t-as="v" t-key="v.key" type="button" class="o_lt_verdict"
                         t-attf-class="o_lt_verdict_{{ this.tones[v.key] }}"
                         t-att-class="{ o_lt_verdict_on: this.state.verdict === v.key }"
+                        t-att-aria-pressed="this.state.verdict === v.key ? 'true' : 'false'"
                         t-att-disabled="this.state.busy"
                         t-on-click="() => this.pickVerdict(v.key)">
-                    <i t-attf-class="fa {{ this.icons[v.key] }}" aria-hidden="true"/>
-                    <span class="o_lt_verdict_t" t-out="v.label.split(' - ')[0]"/>
+                    <i t-attf-class="fa {{ this.state.verdict === v.key ? 'fa-check' : this.icons[v.key] }}" aria-hidden="true"/>
+                    <span class="o_lt_verdict_t" t-out="this.verdictName(v)"/>
                     <span class="o_lt_verdict_s" t-out="this.hints[v.key]"/>
                 </button>
             </div>
 
             <t t-if="this.state.verdict">
-                <div class="o_lt_label">
-                    <t t-if="this.state.verdict === 'approved'">Anything to note?</t>
-                    <t t-else="">What was not right?</t>
-                </div>
-                <div class="o_lt_chips">
-                    <button t-foreach="this.issueChoices" t-as="c" t-key="c.id" type="button"
-                            class="o_lt_chipbtn o_lt_chipbtn_issue"
-                            t-att-class="{ o_lt_chipbtn_on: this.state.issues.includes(c.id) }"
-                            t-att-disabled="this.state.busy"
-                            t-on-click="() => this.toggleIssue(c.id)" t-out="c.name"/>
-                </div>
+                <t t-if="this.state.verdict !== 'approved'">
+                    <div class="o_lt_label">What was not right? <span class="o_lt_label_hint">if you know</span></div>
+                    <div class="o_lt_chips">
+                        <button t-foreach="this.issueChoices" t-as="c" t-key="c.id" type="button"
+                                class="o_lt_chipbtn o_lt_chipbtn_issue"
+                                t-att-class="{ o_lt_chipbtn_on: this.state.issues.includes(c.id) }"
+                                t-att-disabled="this.state.busy"
+                                t-on-click="() => this.toggleIssue(c.id)">
+                            <i t-if="this.state.issues.includes(c.id)" class="fa fa-check me-1" aria-hidden="true"/><t t-out="c.name"/>
+                        </button>
+                    </div>
+                </t>
                 <textarea class="o_lt_text" rows="2" t-model.proxy="this.state.feedback"
-                          t-att-class="{ o_lt_text_need: this.needsWords }"
-                          placeholder="The doctor's words…"/>
+                          placeholder="The doctor's words, if any…"/>
 
-                <div class="o_lt_label">How did the word come?</div>
-                <div class="o_lt_chips">
-                    <button t-foreach="d.via" t-as="w" t-key="w.key" type="button" class="o_lt_chipbtn"
-                            t-att-class="{ o_lt_chipbtn_on: this.state.via === w.key }"
-                            t-on-click="() => this.state.via = w.key" t-out="w.label"/>
-                    <label class="o_lt_chipbtn o_lt_photo_btn">
-                        <i class="fa fa-camera me-1" aria-hidden="true"/>
-                        <t t-if="this.state.photo">Photo added</t><t t-else="">Add a photo</t>
-                        <input type="file" accept="image/*" capture="environment" class="d-none"
-                               t-on-change="(ev) => this.onPhoto(ev)"/>
-                    </label>
-                    <span t-if="this.state.photoUrl" class="o_lt_thumb">
-                        <img t-att-src="this.state.photoUrl" alt="Trial photo"/>
-                        <button type="button" class="o_lt_thumb_x" title="Remove the photo"
-                                t-on-click="() => this.dropPhoto()"><i class="fa fa-times" aria-hidden="true"/></button>
+                <div t-if="this.hasSteps" class="o_lt_goes">
+                    <i class="fa fa-play" aria-hidden="true"/>
+                    <span class="o_lt_goes_t">
+                        <t t-if="this.resumeStep"><t t-out="tr.final_job"/> goes on from <strong t-out="this.resumeStep.name"/></t>
+                        <t t-else="">Choose the step <t t-out="tr.final_job"/> goes on from</t>
                     </span>
+                    <button type="button" class="btn btn-link o_lt_goes_change"
+                            t-on-click="() => this.state.showSteps = !this.state.showSteps">
+                        <t t-if="this.state.showSteps">Hide the steps</t><t t-else="">Another step</t>
+                    </button>
                 </div>
-
-                <div class="o_lt_label"><t t-out="tr.final_job"/> goes on from <span class="o_lt_label_hint">tap a step</span></div>
-                <div class="o_lt_route" role="list">
+                <div t-else="" class="o_lt_goes o_lt_goes_none">
+                    <i class="fa fa-info-circle" aria-hidden="true"/>
+                    <span class="o_lt_goes_t">The case's work is not waiting for this trial any more: this only closes the trial.</span>
+                </div>
+                <div t-if="this.hasSteps and (this.state.showSteps or !this.resumeStep)" class="o_lt_route" role="list">
                     <t t-foreach="d.steps" t-as="s" t-key="s.id">
                         <button type="button" role="listitem" class="o_lt_step" t-att-class="this.stepClass(s, s_index)"
                                 t-att-disabled="s.state === 'done' or s.state === 'cancel' or this.state.busy"
@@ -207,18 +206,11 @@
                         <span t-if="!s_last" class="o_lt_step_join" aria-hidden="true"/>
                     </t>
                 </div>
-                <div t-if="this.resumeStep" class="o_lt_story o_lt_story_one">
-                    <i class="fa fa-info-circle me-1" aria-hidden="true"/>
-                    <t t-if="this.coveredCount"><t t-out="this.coveredCount"/> step(s) before
-                        <strong t-out="this.resumeStep.name"/> are covered by the trial and come off.</t>
-                    <t t-else="">The work starts again from the first step.</t>
-                    It shows at <strong t-out="this.resumeStep.bench"/> at once.
-                </div>
             </t>
         </t>
         <div t-else="" class="o_lt_said_done">
             <t t-if="tr.verdict">
-                <i class="fa fa-check-circle me-1" aria-hidden="true"/>Already decided.
+                <i class="fa fa-check-circle me-1" aria-hidden="true"/>Already recorded: <strong t-out="tr.verdict_label"/>.
                 <span t-if="tr.feedback">“<t t-out="tr.feedback"/>”</span>
             </t>
         </div>
@@ -230,7 +222,9 @@
                 <i class="fa fa-undo me-1" aria-hidden="true"/>Undo this trial
             </button>
             <span class="o_lt_foot_gap"/>
-            <button type="button" class="btn btn-secondary" t-on-click="() => this.props.onCancel()">Close</button>
+            <button type="button" class="btn btn-secondary" t-on-click="() => this.props.onCancel()">
+                <t t-if="this.readOnly">Close</t><t t-else="">Not now</t>
+            </button>
             <button t-if="!this.readOnly" type="button" class="btn btn-primary o_lt_go" t-att-disabled="!this.canSave"
                     t-attf-style="--trial-hue: {{ tr.color }}" t-on-click="() => this.save()">
                 <t t-if="this.state.busy">Saving…</t>
@@ -248,7 +242,7 @@
 </t>
 
 <t t-name="lab_trial.DecideDialog">
-    <Dialog title="'The doctor\'s word'" size="'lg'" footer="false" contentClass="'o_lt_dlg'">
+    <Dialog title="'The doctor\'s word'" size="'md'" footer="false" contentClass="'o_lt_dlg'">
         <TrialDecidePanel data="this.props.data" onDecide.bind="this.decide"
                           onUndo="this.props.onUndo ? this.undo.bind(this) : undefined"
                           onCancel="() => this.props.close()"/>
@@ -281,8 +275,7 @@
                             </span>
                             <span class="o_lt_stage" t-attf-class="o_lt_alert_{{ r.alert }}"><t t-out="r.days"/> d</span>
                             <span class="o_lt_row_go">
-                                <t t-if="st.key === 'making'">Open</t>
-                                <t t-else="">Doctor's word</t>
+                                Doctor's word
                                 <i class="fa fa-angle-right ms-1" aria-hidden="true"/>
                             </span>
                         </button>

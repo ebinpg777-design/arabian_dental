@@ -137,8 +137,11 @@ class TestTrial(TransactionCase):
         self.assertEqual(live, job, "the trial is made; the final work waits")
         board = self.Station.with_user(self.cad_tech).get_station(self.designing.id)
         self.assertNotIn(final.name, [c['production'] for c in board['incoming']])
-        with self.assertRaises(UserError, msg="the order's number finds only work that waits"):
-            self.Station.with_user(self.cad_tech).scan(order.name, self.designing.id)
+        # the order's number finds only work that waits: the scan asks, and writes nothing
+        answer = self.Station.with_user(self.cad_tech).scan(order.name, self.designing.id)
+        self.assertEqual((answer['action'], answer['trial_id']), ('trial', trial.id))
+        self.assertEqual((final.lab_trial_wait_id, final.lab_pending), (trial, True))
+        self.assertFalse(trial.trial_verdict)
         with self.assertRaises(UserError):
             final.with_user(self.metal_tech).action_lab_resume()
 
@@ -166,59 +169,237 @@ class TestTrial(TransactionCase):
         self.assertEqual(preview['types'][0]['default_out'], casting.id)
 
     # ------------------------------------------------------------------ decide
-    def test_the_department_decides_and_the_final_work_goes_on(self):
+    def test_the_real_work_scanned_asks_for_the_doctors_word(self):
+        """The trial went out with its last steps never scanned, and the case came
+        back to Ceramic. Whatever the bench scans - the order's number, the final
+        work's, or the old job sheet, which carries the trial job's number - it is
+        asked what the doctor said, answers in one tap, and the scan goes on.
+        (client, 2027-01-01)"""
         order, job = self._order()
         self._do(job, self.designing, self.casting)
         trial, _result = self._send(job)
         final = trial.trial_final_job_id
-        with self.assertRaises(UserError, msg="still being made"):
-            trial._lab_trial_decide('approved', self._step(final, self.opaque))
-        self._do(job, self.polishing, self.packing)
-        self.assertEqual(trial.trial_state, 'ready')
-        # the trial's own sheet, scanned back at a Metal bench, asks for the word
-        answer = self.Station.with_user(self.metal_tech).scan(job.name, self.polishing.id)
-        self.assertEqual((answer['action'], answer['trial_id']), ('trial', trial.id))
-        card = self.Station.with_user(self.metal_tech).trial_card(trial.id, self.polishing.id)
-        self.assertFalse(card['refusal'])
+        self.assertEqual(trial.trial_state, 'making', "Polishing and Packing were never scanned")
+        Ceramic = self.Station.with_user(self.ceramic_tech)
+        for code in (order.name, final.name, job.name):
+            answer = Ceramic.scan(code, self.opaque.id)
+            self.assertEqual((answer['action'], answer['trial_id'], answer['code']),
+                             ('trial', trial.id, code))
+        card = answer['card']
+        self.assertFalse(card['refusal'], "a trial still being made is no reason to refuse")
         opaque = self._step(final, self.opaque)
         self.assertEqual(card['defaults']['approved'], opaque.id, "after the step it went out after")
         self.assertEqual(card['defaults']['changes'], self._step(final, self.polishing).id)
         self.assertEqual(card['defaults']['redo'], self._step(final, self.casting).id)
-        # Ceramic does not decide a metal trial
-        other = self.Station.with_user(self.ceramic_tech).trial_card(trial.id, self.opaque.id)
-        self.assertIn('Metal', other['refusal'])
-        with self.assertRaises(UserError):
-            self.Station.with_user(self.ceramic_tech).decide_trial(
-                trial.id, 'approved', opaque.id, workcenter_id=self.opaque.id)
-        self.Station.with_user(self.metal_tech).decide_trial(
-            trial.id, 'approved', opaque.id, [], 'Fit is good', 'phone',
-            workcenter_id=self.polishing.id)
+        self.assertFalse(trial.trial_verdict, "asking writes nothing")
+        self.assertFalse(opaque.accepted_at)
+        # one tap, as the board sends it: the verdict and nothing else
+        result = call_kw(Ceramic, 'decide_trial',
+                         [trial.id, 'approved', False, [], False, 'back', False, self.opaque.id, False], {})
         self.assertEqual((trial.trial_state, trial.trial_verdict), ('decided', 'approved'))
         self.assertEqual(trial.trial_resume_step, 'Opaque')
+        self.assertIn('Opaque', result['message'])
+        self.assertTrue(result['rescan'], "it goes on from this bench: the same scan is sent again")
+        self.assertEqual(trial.trial_decided_by_id, self.ceramic_tech)
         states = self._states(final)
         self.assertEqual([states[n] for n in ('Designing', 'Casting', 'Polishing')], ['cancel'] * 3)
         self.assertNotIn(states['Opaque'], ('cancel', 'done'))
         self.assertFalse(final.lab_trial_wait_id or final.lab_pending)
-        # Ceramic sees it, with what the doctor said
-        board = self.Station.with_user(self.ceramic_tech).get_station(self.opaque.id)
-        card = next(c for c in board['incoming'] if c['production'] == final.name)
-        self.assertEqual(card['trial_after']['feedback'], 'Fit is good')
-        # and the trial's job sheet still works: it finds the final work
-        answer = self.Station.with_user(self.ceramic_tech).scan(job.name, self.opaque.id)
-        # a lead's scan accepts it and asks who is doing it
+        # the same scan again - the sheet in hand still carries the trial job's number
+        answer = Ceramic.scan(job.name, self.opaque.id)
         self.assertIn(answer['action'], ('accepted', 'needs_person'))
         self.assertTrue(opaque.accepted_at, "the final work's step at Opaque is taken")
+        board = Ceramic.get_station(self.opaque.id)
+        cards = [c for group in board.values() if isinstance(group, list)
+                 for c in group if isinstance(c, dict) and c.get('production') == final.name]
+        self.assertTrue(cards and cards[0]['trial_after'], "and it says what the doctor said")
 
-    def test_changes_need_words(self):
+    def test_approved_work_goes_on_from_the_bench_that_has_it(self):
+        """The first bench to scan the real work may be well past the step the
+        trial went out after: nobody scanned the steps between. Approved, it goes
+        on from the bench that has it, and no earlier bench is left waiting for
+        work that has already passed."""
+        order, job = self._order()
+        self._do(job, self.designing)
+        trial, _result = self._send(job, bench=self.casting)
+        final = trial.trial_final_job_id
+        Ceramic = self.Station.with_user(self.ceramic_tech)
+        answer = Ceramic.scan(order.name, self.finishing.id)
+        self.assertEqual(answer['action'], 'trial')
+        defaults = answer['card']['defaults']
+        self.assertEqual(defaults['approved'], self._step(final, self.finishing).id)
+        self.assertEqual(defaults['changes'], self._step(final, self.casting).id)
+        # asked anywhere else, it is the step after the one the trial went out after
+        self.assertEqual(trial._lab_trial_card()['defaults']['approved'],
+                         self._step(final, self.polishing).id)
+        result = Ceramic.decide_trial(trial.id, 'approved', workcenter_id=self.finishing.id)
+        self.assertTrue(result['rescan'])
+        self.assertEqual(trial.trial_resume_step, 'Finishing')
+        states = self._states(final)
+        self.assertEqual([states[n] for n in ('Designing', 'Casting', 'Polishing', 'Opaque')],
+                         ['cancel'] * 4)
+        self.assertNotIn(states['Finishing'], ('cancel', 'done'))
+        answer = Ceramic.scan(order.name, self.finishing.id)
+        self.assertIn(answer['action'], ('accepted', 'needs_person'))
+        self.assertTrue(self._step(final, self.finishing).accepted_at)
+
+    def test_work_sent_back_is_not_taken_by_the_bench_that_asked(self):
+        order, job = self._order()
+        self._do(job, self.designing, self.casting)
+        trial, _result = self._send(job)
+        final = trial.trial_final_job_id
+        result = self.Station.with_user(self.ceramic_tech).decide_trial(
+            trial.id, 'changes', workcenter_id=self.opaque.id)
+        self.assertEqual(trial.trial_resume_step, 'Polishing')
+        self.assertFalse(result['rescan'], "it goes back to Polishing: not this bench's to take")
+        self.assertIn('Polishing', result['message'])
+        self.assertFalse(self._step(final, self.opaque).accepted_at)
+
+    def test_the_trial_sheet_still_makes_the_trial_where_it_has_a_step(self):
+        order, job = self._order()
+        self._do(job, self.designing, self.casting)
+        trial, _result = self._send(job)
+        answer = self.Station.with_user(self.metal_tech).scan(job.name, self.polishing.id)
+        self.assertIn(answer['action'], ('accepted', 'needs_person'))
+        self.assertTrue(self._step(job, self.polishing).accepted_at, "the trial's own step")
+        self.assertFalse(trial.trial_verdict)
+
+    def _with_material(self):
+        wax = self.env['product.product'].create(
+            {'name': 'TT Wax', 'type': 'consu', 'is_storable': False})
+        bom = self.env['mrp.bom'].search(
+            [('product_tmpl_id', '=', self.product.product_tmpl_id.id)], limit=1)
+        bom.write({'bom_line_ids': [(0, 0, {'product_id': wax.id, 'product_qty': 2.0})]})
+        return wax
+
+    def test_the_word_closes_the_trial(self):
+        """Nothing of a decided trial is left to make, to deliver or to bill - and
+        closing its job takes no material: the case's own job takes it, once."""
+        wax = self._with_material()
+        order, job = self._order()
+        self._do(job, self.designing, self.casting)
+        trial, _result = self._send(job)
+        final = trial.trial_final_job_id
+        note = self.env['lab.delivery'].create(
+            {'sale_order_id': trial.id, 'scheduled_date': '2027-01-02 10:00:00'})
+        self.assertEqual(note.state, 'draft')
+        said = []
+        self.patch(type(self.env['lab.whatsapp.mixin']), '_whatsapp_send_event',
+                   lambda records, event: said.append((records, event)))
+        self.Station.with_user(self.ceramic_tech).decide_trial(
+            trial.id, 'changes', feedback='Open margin', workcenter_id=self.opaque.id)
+        self.assertEqual(trial.trial_resume_step, 'Polishing', "changes: the step it went out after")
+        self.assertEqual(trial.trial_feedback, 'Open margin')
+        # at once, while the bench waits: no step of the trial is left on any bench,
+        # nothing is left to deliver or to bill
+        states = self._states(job)
+        self.assertEqual((states['Designing'], states['Casting']), ('done', 'done'))
+        self.assertEqual((states['Polishing'], states['Packing']), ('cancel', 'cancel'),
+                         "steps nobody finished are nobody's work")
+        self.assertEqual(note.state, 'cancel')
+        self.assertTrue(trial.invoicing_closed)
+        self.assertTrue(trial.trial_books_open, "the bookkeeping is the scheduler's, a moment later")
+        self.assertNotEqual(job.state, 'done')
+        # ... and the scheduler's half: the trial's job is closed as it stands
+        self.assertTrue(self.env['sale.order']._cron_lab_trial_close())
+        self.assertFalse(trial.trial_books_open)
+        self.assertEqual(job.state, 'done')
+        taken = job.move_raw_ids.filtered(lambda m: m.product_id == wax and m.state == 'done')
+        self.assertFalse(sum(taken.mapped('quantity')), "the close took nothing out of stock")
+        own = final.move_raw_ids.filtered(lambda m: m.product_id == wax)
+        self.assertTrue(own and all(m.state not in ('done', 'cancel') for m in own),
+                        "the case's own job still has its material to take")
+        # nothing left to deliver
+        notes = self.env['lab.delivery'].search([('sale_order_id', '=', trial.id)])
+        self.assertFalse(notes.filtered(lambda d: d.state != 'cancel'), "and none was made by the close")
+        out = trial.picking_ids.filtered(
+            lambda p: p.picking_type_code == 'outgoing' and p.state != 'cancel')
+        self.assertTrue(out)
+        self.assertEqual(set(out.mapped('state')), {'done'})
+        self.assertFalse([records for records, event in said if event == 'dispatch' and records],
+                         "the clinic is not told a trial it has tried in has left the lab")
+        # nothing to bill, and off the lists of open work
+        self.assertEqual(trial.invoice_status, 'invoiced')
+        self.assertFalse(trial.invoice_ids)
+        # the case itself is untouched by all that
+        self.assertFalse(order.invoicing_closed)
+        self.assertNotEqual(final.state, 'done')
+
+    def test_a_trial_job_takes_no_material_whoever_closes_it(self):
+        """The trial is the case's own piece part-way through; its job closed the
+        ordinary way - by the delivery, or by the office - took the whole bill of
+        materials, and the case's job took it again."""
+        wax = self._with_material()
+
+        def taken(job):
+            return sum(job.move_raw_ids.filtered(
+                lambda m: m.product_id == wax and m.state == 'done').mapped('quantity'))
+
+        order, job = self._order()
+        self._do(job, self.designing, self.casting)
+        trial, _result = self._send(job)
+        final = trial.trial_final_job_id
+        self._do(job, self.polishing, self.packing)
+        self.assertTrue(job.sudo()._lab_mark_done_quietly(), "closed with no word from the doctor")
+        self.assertEqual(job.state, 'done')
+        self.assertFalse(taken(job))
+        self.assertFalse(trial.trial_verdict)
+        # the case's own job takes it, once
+        self.assertEqual(final.lab_trial_wait_id, trial)
+        trial._lab_trial_decide('approved')
+        self._do(final, self.opaque, self.finishing, self.packing)
+        self.assertTrue(final.sudo()._lab_mark_done_quietly())
+        self.assertEqual(taken(final), 2.0)
+
+    def test_a_trial_in_the_making_never_asks_for_an_invoice(self):
         order, job = self._order()
         trial, _result = self._send(job)
-        self._do(job, self.designing, self.casting, self.polishing, self.packing)
+        self.assertEqual(trial.invoice_status, 'no')
+        self.assertFalse(trial.order_line.qty_to_invoice)
+        self.assertFalse(trial.invoicing_closed, "open until the doctor has spoken")
+        self.assertFalse(trial._lab_trial_closes_on_delivery(),
+                         "reaching the clinic does not finish a bench's trial")
+
+    def test_words_are_welcome_not_demanded(self):
+        order, job = self._order()
+        trial, _result = self._send(job)
         final = trial.trial_final_job_id
-        with self.assertRaises(UserError):
-            trial._lab_trial_decide('changes', self._step(final, self.polishing))
-        trial._lab_trial_decide('redo', self._step(final, self.casting), feedback='Open margin')
+        trial._lab_trial_decide('redo')
+        self.assertEqual((trial.trial_verdict, trial.trial_resume_step), ('redo', 'Casting'))
+        self.assertFalse(trial.trial_feedback)
         self.assertEqual(self._states(final)['Designing'], 'cancel')
         self.assertNotIn(self._states(final)['Casting'], ('cancel', 'done'))
+        with self.assertRaises(UserError, msg="one word per trial"):
+            trial._lab_trial_decide('approved')
+
+    def test_the_bench_may_choose_another_step(self):
+        order, job = self._order()
+        trial, _result = self._send(job)
+        final = trial.trial_final_job_id
+        finishing = self._step(final, self.finishing)
+        self.Station.with_user(self.metal_tech).decide_trial(
+            trial.id, 'approved', finishing.id, workcenter_id=self.polishing.id)
+        self.assertEqual(trial.trial_resume_step, 'Finishing')
+        self.assertEqual(self._states(final)['Opaque'], 'cancel')
+        with self.assertRaises(UserError, msg="not posted at that bench"):
+            self.Station.with_user(self.packer).trial_card(trial.id, self.opaque.id)
+
+    def test_a_trial_of_a_case_already_finished_can_still_be_closed(self):
+        """A case finished and billed with its trial never decided: the trial stood
+        as being made for good. The word can still be recorded; it only has
+        nothing left to send on."""
+        order, job = self._order()
+        trial, _result = self._send(job)
+        final = trial.trial_final_job_id
+        final.sudo().action_cancel()
+        card = trial._lab_trial_card()
+        self.assertFalse(card['refusal'])
+        self.assertFalse(card['steps'])
+        trial._lab_trial_decide('approved')
+        self.assertEqual((trial.trial_state, trial.trial_resume_step), ('decided', False))
+        self.assertTrue(trial.invoicing_closed)
+        self.env['sale.order']._cron_lab_trial_close()
+        self.assertEqual(job.state, 'done')
 
     def test_a_second_trial_from_the_final_work(self):
         order, job = self._order()

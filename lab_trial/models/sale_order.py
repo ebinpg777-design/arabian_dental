@@ -12,12 +12,14 @@ A trial is a Trial order (TR, zero price - lab_rework) pointing at the case's
 order (`trial_of_id`). Its one job is the job the bench was holding; the case's
 order gets a fresh job for the same line that waits for the doctor's word.
 """
-from datetime import timedelta
+import logging
 
 import psycopg2.errors
 
 from odoo import _, api, fields, models
 from odoo.exceptions import UserError
+
+_logger = logging.getLogger(__name__)
 
 TRIAL_STATES = [
     ('making', 'Being Made'),
@@ -107,6 +109,10 @@ class SaleOrder(models.Model):
     trial_resume_step = fields.Char('Went On From', copy=False, readonly=True)
     trial_decided_by_id = fields.Many2one('res.users', 'Decided By', copy=False, readonly=True)
     trial_decided_at = fields.Datetime('Decided On', copy=False, readonly=True)
+    trial_books_open = fields.Boolean(
+        'Trial Closing Pending', copy=False, readonly=True, index='btree_not_null',
+        help="The doctor's word is recorded; the trial's job and stock transfer are "
+             "closed by the scheduler a moment later, not while the bench waits.")
     trial_stage_days = fields.Integer('Days at Stage', compute='_compute_trial_age')
     trial_alert = fields.Selection([('ok', 'On time'), ('warn', 'Watch'), ('late', 'Late')],
                                    compute='_compute_trial_age')
@@ -374,25 +380,54 @@ class SaleOrder(models.Model):
 
     # ---------------------------------------------------------------- decide
     def _lab_trial_decide_refusal(self):
+        """Why the doctor's word cannot be recorded on this trial, or False.
+
+        A trial still "being made" is no reason: "the trial's job may not complete
+        all its steps" (client, 2027-01-01) - it goes to the clinic with a step or
+        two never scanned, and the word comes back all the same."""
         self.ensure_one()
         trial = self.sudo()
         if not trial.trial_of_id:
             return _("%s is not a trial sent from a bench.", trial.name)
-        if trial.trial_state == 'making':
-            return _("%(trial)s is still being made (%(job)s). The doctor's word comes after "
-                     "it has gone out.", trial=trial.name, job=trial.trial_job_id.name)
         if trial.trial_state in ('decided', 'cancelled'):
             return _("%s is already decided.", trial.name) if trial.trial_state == 'decided' \
                 else _("%s was cancelled.", trial.name)
-        final = trial.trial_final_job_id
-        if not final or final.state in OPEN or final.lab_trial_wait_id != trial:
-            return _("The final work of %s is no longer waiting for it.", trial.name)
         return False
 
-    def _lab_trial_decide(self, verdict, resume_step, issues=None, feedback=False,
-                          via='back', photo=False):
-        """Record the doctor's word and let the final work go on from `resume_step`:
-        the steps before it, on every piece, are covered by the trial."""
+    def _lab_trial_waiting_final(self):
+        """The case's final work, while it still waits for this trial. A case
+        finished and billed with its trial never decided has none: the word can
+        still be recorded, it only has nothing left to send on."""
+        self.ensure_one()
+        final = self.sudo().trial_final_job_id
+        if final and final.state not in OPEN and final.lab_trial_wait_id == self:
+            return final
+        return self.env['mrp.production'].sudo()
+
+    def _lab_trial_default_resume(self, verdict, bench=None):
+        """The step of the waiting final work a verdict sends it on from - what the
+        bench's one tap means (see `_lab_trial_defaults`)."""
+        self.ensure_one()
+        final = self._lab_trial_waiting_final()
+        Step = self.env['mrp.workorder'].sudo()
+        if not final:
+            return Step
+        defaults = self._lab_trial_defaults(self._lab_trial_steps(final), bench)
+        return Step.browse(defaults.get(verdict) or []).exists()
+
+    def _lab_trial_decide(self, verdict, resume_step=None, issues=None, feedback=False,
+                          via='back', photo=False, bench=None):
+        """Record the doctor's word, let the final work go on and close the trial.
+
+        `resume_step`: where the final work goes on from - the steps before it, on
+        every piece, are covered by the trial. Left out, it follows the verdict:
+        approved goes on to the step after the one the trial went out after - or
+        from `bench`, the bench that has the real work in its hand, when its step
+        comes later; changes take that step again, redo starts the department's
+        steps again.
+
+        The words are welcome, never demanded: the bench that scans the real work
+        has the doctor's note in its hand and one tap to give."""
         self.ensure_one()
         trial = self.sudo()
         refusal = trial._lab_trial_decide_refusal()
@@ -400,23 +435,28 @@ class SaleOrder(models.Model):
             raise UserError(refusal)
         if verdict not in dict(VERDICTS):
             raise UserError(_("Choose what the doctor said."))
-        if verdict != 'approved' and not (feedback or '').strip() and not issues:
-            raise UserError(_("Say what has to change: tick what was not right, or write "
-                              "the doctor's words."))
-        final = trial.trial_final_job_id
-        resume_step = resume_step.sudo()
-        if not resume_step or resume_step.production_id != final or resume_step.state in OPEN:
-            raise UserError(_("Choose the step of %s the work goes on from.", final.name))
-        self._lab_trial_lock(final)
-        skipped = final._lab_trial_cut_before(resume_step)
-        final.write({'lab_trial_wait_id': False})
+        final = trial._lab_trial_waiting_final()
+        resume_step = (resume_step or self.env['mrp.workorder']).sudo()
+        if final and not resume_step:
+            resume_step = trial._lab_trial_default_resume(verdict, bench)
+        skipped = self.env['mrp.workorder'].sudo()
+        if final:
+            still_open = final.workorder_ids.filtered(lambda w: w.state not in OPEN)
+            if still_open and (not resume_step or resume_step.production_id != final
+                               or resume_step.state in OPEN):
+                raise UserError(_("Choose the step of %s the work goes on from.", final.name))
+            self._lab_trial_lock(final)
+            if resume_step:
+                skipped = final._lab_trial_cut_before(resume_step)
+            final.write({'lab_trial_wait_id': False})
         verdict_label = dict(VERDICTS)[verdict]
-        final._lab_resume(_("%(trial)s: %(verdict)s", trial=trial.name, verdict=verdict_label))
+        if final:
+            final._lab_resume(_("%(trial)s: %(verdict)s", trial=trial.name, verdict=verdict_label))
         vals = {
             'trial_verdict': verdict, 'trial_feedback': (feedback or '').strip() or False,
             'trial_feedback_via': via or 'back',
             'trial_issue_ids': [fields.Command.set(issues.ids if issues else [])],
-            'trial_resume_step': resume_step.name,
+            'trial_resume_step': resume_step.name if final and resume_step else False,
             'trial_skipped_step_ids': [fields.Command.set(skipped.ids)],
             'trial_decided_by_id': self.env.uid, 'trial_decided_at': fields.Datetime.now(),
         }
@@ -424,14 +464,134 @@ class SaleOrder(models.Model):
             vals['trial_photo'] = photo
         trial.write(vals)
         said = trial.trial_feedback or ', '.join(trial.trial_issue_ids.mapped('name'))
-        body = _("%(type)s %(trial)s: %(verdict)s (%(via)s, %(who)s)%(said)s. %(final)s goes "
-                 "on from %(step)s.", type=trial.trial_type_id.name, trial=trial.name,
-                 verdict=verdict_label, via=dict(VIA).get(trial.trial_feedback_via, ''),
-                 who=self.env.user.name, said=(' - "%s"' % said) if said else '',
-                 final=final.name, step=resume_step.name)
+        values = dict(type=trial.trial_type_id.name, trial=trial.name, verdict=verdict_label,
+                      via=dict(VIA).get(trial.trial_feedback_via, ''), who=self.env.user.name,
+                      said=(' - "%s"' % said) if said else '')
+        if final and resume_step:
+            body = _("%(type)s %(trial)s: %(verdict)s (%(via)s, %(who)s)%(said)s. %(final)s goes "
+                     "on from %(step)s.", final=final.name, step=resume_step.name, **values)
+        else:
+            body = _("%(type)s %(trial)s: %(verdict)s (%(via)s, %(who)s)%(said)s.", **values)
         for record in (trial, trial.trial_of_id, final):
-            record.message_post(body=body)
+            if record:
+                record.message_post(body=body)
+        trial._lab_trial_close()
         return True
+
+    # ---------------------------------------------------------------- close
+    def _lab_trial_close(self):
+        """The doctor's word ends a trial: nothing of it is left to make, to hand
+        over or to bill.
+
+        "The trials don't need invoicing and the job may not complete all its
+        steps" (client, 2027-01-01). Until then a trial whose last steps were
+        never scanned stood as being made for good, its case's work could not be
+        touched at any bench, and the office had to finish the trial's job by
+        hand.
+
+        Two halves. What the floor and the office look at is settled here, while
+        the bench waits: the steps nobody finished come off, a delivery nobody
+        has set out with is cancelled, and the order leaves the lists of open
+        work. The bookkeeping - the job marked done, the stock transfer closed -
+        re-values the product's whole stock history, which is seconds nobody
+        should spend looking at a Save button: the scheduler does it a moment
+        later (`_cron_lab_trial_close`)."""
+        Delivery = self.env['lab.delivery'].sudo()
+        trials = self.sudo().filtered('trial_of_id')
+        for trial in trials:
+            trial._lab_trial_clear_job()
+            # a note nobody has set out with: the word is in, nothing is left to carry
+            idle = Delivery.search([('sale_order_id', '=', trial.id), ('direction', '=', 'out'),
+                                    ('state', 'in', ('draft', 'assigned'))])
+            if idle:
+                idle.action_cancel()
+                trial.message_post(body=_(
+                    "%(notes)s cancelled: the doctor's word on this trial is recorded, so "
+                    "nothing is left to deliver.", notes=', '.join(idle.mapped('name'))))
+            vals = {'trial_books_open': True}
+            if not trial.invoicing_closed:
+                vals['invoicing_closed'] = True
+            trial.write(vals)
+        if trials:
+            cron = self.env.ref('lab_trial.cron_trial_close', raise_if_not_found=False)
+            if cron:
+                cron.sudo()._trigger()
+
+    def _lab_trial_clear_job(self):
+        """The steps nobody finished come off the trial's job - they are not
+        counted as anybody's work, and no bench is left holding them."""
+        self.ensure_one()
+        job = self.trial_job_id
+        if not job or job.state in OPEN:
+            return
+        if job.state == 'draft':
+            job.action_confirm()
+        unfinished = job.workorder_ids.filtered(lambda w: w.state not in OPEN)
+        if unfinished:
+            unfinished.action_cancel()
+            self.trial_cut_step_ids = [fields.Command.link(step.id) for step in unfinished]
+            job.message_post(body=_(
+                "%(trial)s: the doctor's word is recorded. Steps not finished on the "
+                "trial: %(steps)s.", trial=self.name, steps=', '.join(unfinished.mapped('name'))))
+
+    def _lab_trial_close_books(self):
+        """The bookkeeping half of the close: the trial's job marked done as it
+        stands, and its transfer closed without a word to the clinic. Never
+        raises: what could not be closed is said on the trial, for the office."""
+        for trial in self.sudo().filtered('trial_of_id'):
+            job = trial.trial_job_id
+            if job and job.state not in OPEN:
+                finished = [d for d in job.workorder_ids.filtered(
+                    lambda w: w.state == 'done').mapped('date_finished') if d]
+                job.with_context(mail_notrack=True)._lab_mark_done_quietly(
+                    finished_on=max(finished, default=False),
+                    note=_("Closed with the doctor's word on %s. A trial's job takes no "
+                           "material out of stock: the case's own job takes it, once.",
+                           trial.name))
+                job.invalidate_recordset(['state'])
+                if job.state != 'done':
+                    trial.message_post(body=_(
+                        "%s could not be closed automatically. Close it from the job.", job.name))
+            trial._lab_trial_ship()
+            trial.trial_books_open = False
+
+    @api.model
+    def _cron_lab_trial_close(self):
+        """Close the books of the trials the doctor has spoken on."""
+        trials = self.sudo().search([('trial_books_open', '=', True)], order='id')
+        for trial in trials:
+            trial._lab_trial_close_books()
+        if trials:
+            _logger.info("lab_trial: books closed on %s", ', '.join(trials.mapped('name')))
+        return len(trials)
+
+    def _lab_trial_ship(self):
+        """The trial's own transfer, closed without a word to the clinic: the piece
+        is not on the lab's shelf, wherever it is, and a "your work has left the
+        lab" message about a trial already tried in would be last week's news
+        (see stock.picking._whatsapp_send_event). Never allowed to fail the word."""
+        self.ensure_one()
+        try:
+            with self.env.cr.savepoint():
+                transfers = self.picking_ids.filtered(
+                    lambda p: p.picking_type_code == 'outgoing' and p.state not in OPEN)
+                if transfers:
+                    transfers.with_context(skip_sms=True, skip_backorder=True).button_validate()
+        except Exception as exc:                                        # noqa: BLE001
+            _logger.warning("trial %s: could not close its transfer: %s", self.name, exc)
+            self.message_post(body=_(
+                "The trial's stock transfer could not be closed automatically: %s", exc))
+
+    def _lab_ensure_delivery(self):
+        # a trial the doctor has spoken on has nothing left to deliver: closing its
+        # job must not put a delivery on an executive's phone
+        return super(SaleOrder, self.filtered(
+            lambda o: not (o.sudo().trial_of_id and o.sudo().trial_verdict)))._lab_ensure_delivery()
+
+    def _lab_trial_closes_on_delivery(self):
+        # sent from a bench: it is over when the doctor has spoken, not when it
+        # reaches the clinic
+        return super()._lab_trial_closes_on_delivery() and not self.sudo().trial_of_id
 
     # ---------------------------------------------------------------- undo
     def _lab_trial_undo_refusal(self):
@@ -480,7 +640,7 @@ class SaleOrder(models.Model):
         first_open = next((w for w in chain if w.state not in OPEN), None)
         return [{
             'id': w.id, 'name': w.name or w.workcenter_id.name,
-            'bench': w.workcenter_id.name or '',
+            'bench': w.workcenter_id.name or '', 'bench_id': w.workcenter_id.id,
             'dept_id': w.workcenter_id.department_id.id or False,
             'dept': w.workcenter_id.department_id.name or '',
             'state': ('done' if w.state == 'done' else 'cancel' if w.state == 'cancel'
@@ -550,13 +710,14 @@ class SaleOrder(models.Model):
             'refusal': self._lab_trial_send_refusal(job) or '',
         }
 
-    def _lab_trial_card(self):
-        """What the feedback panel shows for this trial."""
+    def _lab_trial_card(self, bench=None):
+        """What the doctor's-word panel shows for this trial. `bench`: the bench
+        that asks - the one that scanned the real work."""
         self.ensure_one()
         trial = self.sudo()
-        final = trial.trial_final_job_id
+        final = trial._lab_trial_waiting_final()
         steps = self._lab_trial_steps(final) if final else []
-        defaults = trial._lab_trial_defaults(steps)
+        defaults = trial._lab_trial_defaults(steps, bench)
         return {
             'trial': {
                 'id': trial.id, 'name': trial.name, 'seq': trial.trial_seq,
@@ -576,21 +737,26 @@ class SaleOrder(models.Model):
                 'trial_job': trial.trial_job_id.name or '',
                 'final_job': final.name or '',
                 'verdict': trial.trial_verdict or '',
+                'verdict_label': dict(VERDICTS).get(trial.trial_verdict, ''),
                 'feedback': trial.trial_feedback or '',
             },
-            'job': self._lab_trial_job_head(final or trial.trial_job_id),
+            'job': self._lab_trial_job_head(final or trial.trial_final_job_id or trial.trial_job_id),
             'case_order': trial.trial_of_id.name or '',
             'steps': steps, 'defaults': defaults, 'checks': self._lab_trial_checks(),
             'verdicts': [{'key': k, 'label': v} for k, v in VERDICTS],
-            'via': [{'key': k, 'label': v} for k, v in VIA],
             'refusal': trial._lab_trial_decide_refusal() or '',
             'can_undo': not trial._lab_trial_undo_refusal(),
         }
 
-    def _lab_trial_defaults(self, steps):
+    def _lab_trial_defaults(self, steps, bench=None):
         """Where the final work goes on from, by verdict: approved - the step after
         the one the trial went out after; changes - that step again; redo - the
-        first step of the trial's department."""
+        first step of the trial's department.
+
+        `bench`: the bench that scanned the real work and is asked the word. An
+        approved piece in its hand goes on from there when its step comes later:
+        the steps between were never scanned, and left open they would stand on
+        those benches' lists as work still to come."""
         self.ensure_one()
         if not steps:
             return {}
@@ -603,9 +769,13 @@ class SaleOrder(models.Model):
         if at is None:
             dept_at = [i for i, s in enumerate(open_steps) if s['dept_id'] == dept]
             at = dept_at[-1] if dept_at else 0
-        after = open_steps[min(at + 1, len(open_steps) - 1)]
+        after = min(at + 1, len(open_steps) - 1)
+        if bench:
+            here = next((i for i, s in enumerate(open_steps) if s['bench_id'] == bench.id), None)
+            if here is not None and here > after:
+                after = here
         first_dept = next((s for s in open_steps if s['dept_id'] == dept), open_steps[0])
-        return {'approved': after['id'], 'changes': open_steps[at]['id'],
+        return {'approved': open_steps[after]['id'], 'changes': open_steps[at]['id'],
                 'redo': first_dept['id']}
 
     # ---------------------------------------------------------------- office
@@ -655,7 +825,7 @@ class SaleOrder(models.Model):
         return self.browse(int(trial_id)).sudo()._lab_trial_card()
 
     @api.model
-    def lab_trial_office_decide(self, trial_id, verdict, resume_id, issue_ids=None,
+    def lab_trial_office_decide(self, trial_id, verdict, resume_id=False, issue_ids=None,
                                 feedback=False, via='back', photo=False):
         self._lab_trial_office_check()
         trial = self.browse(int(trial_id)).sudo()

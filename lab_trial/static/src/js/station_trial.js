@@ -9,8 +9,11 @@ import { TrialDecideDialog, TrialSendDialog, TrialsTrayDialog } from "@lab_trial
  * Trials on the Station Board (client, 2026-12-16).
  *
  * A bench of a department that makes trials gets "Send for trial" on its jobs;
- * the header says how many of the department's trials are out, and opens them;
- * a trial's job sheet scanned when it comes back opens the doctor's-word panel.
+ * the header says how many of the department's trials are out, and opens them.
+ * Work that waits for a trial is scanned like any other: the board asks what
+ * the doctor said, in one tap, and sends the same scan again (client,
+ * 2027-01-01: "when scanning the real work then ask to mark the doctor's
+ * feedback of the trial ... make it simple to the technicians").
  */
 patch(LabStation.prototype, {
     get trialTypes() {
@@ -58,24 +61,68 @@ patch(LabStation.prototype, {
     async openTrial(trialId) {
         const wc = this.state.data.workcenter.id;
         const data = await this.orm.call("lab.station", "trial_card", [trialId, wc]);
-        this.dialog.add(TrialDecideDialog, {
-            data,
-            onDecide: async (p) => {
-                const result = await this.orm.call("lab.station", "decide_trial", [
-                    p.trial_id, p.verdict, p.resume_id, p.issue_ids, p.feedback, p.via, p.photo,
-                    wc, this.state.person,
-                ]);
-                this.state.data = result.board;
-                this.buzz(true);
-                this.notification.add(result.message, { type: "success" });
-            },
-            onUndo: async (id) => {
-                const result = await this.orm.call("lab.station", "undo_trial", [
-                    id, wc, this.state.person,
-                ]);
-                this.state.data = result.board;
-                this.notification.add(result.message, { type: "info" });
-            },
+        await this.askTrialWord(data, null, false);
+    },
+
+    /**
+     * The doctor's word on a trial. `code`: the scan that asked for it - sent
+     * again once the word is in and the work goes on from this bench, so the
+     * work in hand is taken here without a second scan. Work sent back for
+     * changes or a redo is another bench's to take, and is not. Resolves when
+     * the panel has closed and that scan has been answered.
+     */
+    askTrialWord(data, code, keepGoing) {
+        const wc = this.state.data.workcenter.id;
+        return new Promise((resolve) => {
+            let decided = false;
+            // the work goes on from this bench: the scan that asked is sent again
+            let goesOnHere = false;
+            const props = {
+                data,
+                onDecide: async (p) => {
+                    const result = await this.orm.call("lab.station", "decide_trial", [
+                        p.trial_id, p.verdict, p.resume_id, p.issue_ids, p.feedback, "back", false,
+                        wc, this.state.person,
+                    ]);
+                    decided = true;
+                    goesOnHere = !!result.rescan;
+                    this.state.data = result.board;
+                    this.buzz(true);
+                    this.notification.add(result.message, { type: "success" });
+                },
+            };
+            if (!code) {
+                // opened from the department's own list, not asked by a scan
+                props.onUndo = async (id) => {
+                    const result = await this.orm.call("lab.station", "undo_trial", [
+                        id, wc, this.state.person,
+                    ]);
+                    this.state.data = result.board;
+                    this.notification.add(result.message, { type: "info" });
+                };
+            }
+            this.dialog.add(TrialDecideDialog, props, {
+                // Not async: the dialog service waits for what this returns before
+                // it takes the panel away, and the panel must not stand there
+                // "saving" while the scan after it is answered.
+                onClose: () => {
+                    if (!(decided && goesOnHere && code)) {
+                        resolve(decided);
+                        return;
+                    }
+                    setTimeout(async () => {
+                        try {
+                            await this.submitCode(code, keepGoing);
+                        } catch (error) {
+                            // the word is recorded; only the scan after it was refused
+                            this.notification.add(error.data?.message || error.message, {
+                                type: "warning",
+                            });
+                        }
+                        resolve(decided);
+                    }, 0);
+                },
+            });
         });
     },
 
@@ -90,14 +137,10 @@ patch(LabStation.prototype, {
     async onScanResult(result, code, keepGoing) {
         if (result.action === "trial") {
             this.buzz(true);
+            const asked = this.askTrialWord(result.card, result.code || code, keepGoing);
             if (keepGoing) {
-                // the camera is still open for the tray: say it, open it after
-                this.notification.add(
-                    _t("%s — open Trials to record the doctor's word.", result.message),
-                    { type: "warning" }
-                );
-            } else {
-                await this.openTrial(result.trial_id);
+                // "Scan many": the camera waits for the answer, not on top of it
+                await asked;
             }
             return true;
         }

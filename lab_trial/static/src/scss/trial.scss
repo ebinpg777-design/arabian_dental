@@ -116,21 +116,42 @@ $lt-redo: #c53030;
         &.o_lt_alert_warn { background: #fdf2dc; color: #8a5a00; }
         &.o_lt_alert_late { background: #fde2e1; color: #9b1c1c; }
     }
-    .o_lt_verdicts { display: grid; grid-template-columns: repeat(auto-fit, minmax(11rem, 1fr)); gap: 0.5rem; }
+    // Three answers, big enough for a gloved thumb. The chosen one is filled and
+    // ticked: an outline alone did not read as chosen.
+    .o_lt_verdicts { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0.5rem; }
     .o_lt_verdict {
         --tone: #{$lt-ok};
-        display: grid; grid-template-columns: auto 1fr; column-gap: 0.55rem; align-items: center; text-align: left;
+        display: grid; grid-template-columns: auto 1fr; column-gap: 0.6rem; align-items: center; text-align: left;
         border: 1px solid $lt-line; border-left: 4px solid var(--tone); background: #fff; border-radius: 4px;
-        padding: 0.55rem 0.65rem; cursor: pointer;
-        > .fa { grid-row: span 2; width: 1.9rem; height: 1.9rem; border-radius: 50%; display: grid; place-items: center;
-                background: var(--tone); color: #fff; }
+        padding: 0.75rem 0.7rem; min-height: 4rem; cursor: pointer; color: $lt-ink;
+        > .fa { grid-row: span 2; width: 2.2rem; height: 2.2rem; border-radius: 50%; display: grid; place-items: center;
+                background: var(--tone); color: #fff; font-size: 1rem; }
         &.o_lt_verdict_fix { --tone: #{$lt-fix}; }
         &.o_lt_verdict_redo { --tone: #{$lt-redo}; }
-        &:hover:not(:disabled) { background: $lt-soft; }
-        &.o_lt_verdict_on { box-shadow: inset 0 0 0 1px var(--tone); border-color: var(--tone); }
+        &:hover:not(:disabled):not(.o_lt_verdict_on) { background: $lt-soft; }
+        &:focus-visible { outline: 2px solid var(--tone); outline-offset: 2px; }
+        &.o_lt_verdict_on {
+            background: var(--tone); border-color: var(--tone); color: #fff;
+            > .fa { background: #fff; color: var(--tone); }
+            .o_lt_verdict_s { color: rgba(255, 255, 255, 0.9); }
+        }
     }
-    .o_lt_verdict_t { font-weight: 700; }
-    .o_lt_verdict_s { color: $lt-muted; font-size: 0.8rem; }
+    .o_lt_verdict_t { font-weight: 700; font-size: 1.05rem; line-height: 1.2; }
+    .o_lt_verdict_s { color: $lt-muted; font-size: 0.8rem; line-height: 1.25; }
+    @media (max-width: 575.98px) {
+        .o_lt_verdicts { grid-template-columns: 1fr; }
+        .o_lt_verdict { min-height: 3.4rem; padding: 0.6rem 0.7rem; }
+    }
+    // where the work goes on from: said in one line, changed only if it is wrong
+    .o_lt_goes {
+        display: flex; align-items: center; gap: 0.5rem; margin-top: 0.7rem; padding: 0.45rem 0.65rem;
+        background: $lt-soft; border-left: 3px solid var(--trial-hue); border-radius: 0 4px 4px 0; font-size: 0.92rem;
+        > .fa { color: var(--trial-hue); }
+        &.o_lt_goes_none { border-left-color: $lt-line; color: $lt-muted; > .fa { color: $lt-muted; } }
+    }
+    .o_lt_goes_t { flex: 1; min-width: 0; }
+    .o_lt_goes_change { padding: 0; white-space: nowrap; }
+    .o_lt_goes + .o_lt_route { margin-top: 0.5rem; }
     .o_lt_photo_btn { display: inline-flex; align-items: center; }
     .o_lt_thumb { position: relative; display: inline-block;
         img { height: 2.6rem; border-radius: 4px; border: 1px solid $lt-line; }
@@ -142,6 +163,10 @@ $lt-redo: #c53030;
     .o_lt_error { margin-top: 0.7rem; padding: 0.45rem 0.65rem; background: #fde2e1; color: #9b1c1c; border-radius: 4px; }
     .o_lt_foot { display: flex; align-items: center; gap: 0.5rem; margin-top: 1rem; flex-wrap: wrap; justify-content: flex-end; }
     .o_lt_foot_gap { flex: 1; }
+    // the doctor's word: Save stays in reach on a phone, whatever is open above it
+    &.o_lt_decide .o_lt_foot { position: sticky; bottom: 0; z-index: 2; background: #fff;
+                               margin-top: 0.6rem; padding: 0.6rem 0 0.15rem;
+                               border-top: 1px solid rgba(0, 0, 0, 0.08); }
     .o_lt_go { background: var(--trial-hue); border-color: var(--trial-hue);
                &:hover:not(:disabled) { filter: brightness(0.92); background: var(--trial-hue); border-color: var(--trial-hue); } }
     .o_lt_undo { color: $lt-redo; padding-left: 0; }

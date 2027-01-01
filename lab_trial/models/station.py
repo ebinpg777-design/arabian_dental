@@ -3,9 +3,9 @@
 
 A bench of a department that makes trials gets a Trial button on the jobs it
 holds; the department's trials out at the clinic sit behind a chip in the
-board's header; scanning a trial's job sheet when it comes back opens the
-doctor's-word panel. The final work waiting for a trial is never offered to a
-bench - a scan of it says what it waits for.
+board's header. The final work waiting for a trial is never on a bench's list:
+the bench that has it in hand scans it, is asked in one tap what the doctor
+said, and the same scan goes on.
 """
 from datetime import timedelta
 
@@ -13,6 +13,16 @@ from odoo import _, api, fields, models
 from odoo.exceptions import UserError
 
 OPEN = ('done', 'cancel')
+
+
+class TrialWord(UserError):
+    """The scanned work waits for the doctor's word on a trial. To a scan it is a
+    question (`LabStation.scan`); to every other act that reads a code it is the
+    refusal it always was, in the same words."""
+
+    def __init__(self, message, trial):
+        super().__init__(message)
+        self.trial = trial
 
 
 class LabStation(models.AbstractModel):
@@ -35,19 +45,14 @@ class LabStation(models.AbstractModel):
         return workcenter
 
     @api.model
-    def _trial_check_dept(self, trial, workcenter):
-        """The department that made the trial decides on it - at one of its benches,
-        posted there. A production manager anywhere."""
+    def _trial_check_bench(self, workcenter):
+        """Whoever is posted at the bench that has the work in hand records the
+        doctor's word: "when scanning the real work then ask" (client,
+        2027-01-01). It used to be the trial's own department only, and a case
+        back at Ceramic could not be touched until CAD had answered for it."""
         role = self.env['mrp.workorder']._bench_role(workcenter)
         if not role:
             raise UserError(_("You are not posted to %s.", workcenter.display_name))
-        if role == 'manager':
-            return role
-        dept = trial.sudo().trial_type_id.department_id
-        if dept and workcenter.sudo().department_id != dept:
-            raise UserError(_(
-                "%(type)s %(trial)s is decided by %(dept)s: scan it at one of its benches.",
-                type=trial.trial_type_id.name, trial=trial.name, dept=dept.name))
         return role
 
     @api.model
@@ -167,33 +172,39 @@ class LabStation(models.AbstractModel):
         trial = self.env['sale.order'].sudo().browse(int(trial_id)).exists()
         if not trial or not trial.trial_of_id:
             raise UserError(_("That trial no longer exists."))
-        if not self.env['mrp.workorder']._bench_role(bench):
-            raise UserError(_("You are not posted to %s.", bench.display_name))
-        card = trial._lab_trial_card()
-        try:
-            self._trial_check_dept(trial, bench)
-        except UserError as error:
-            card['refusal'] = card['refusal'] or str(error.args[0])
-        return card
+        self._trial_check_bench(bench)
+        return trial._lab_trial_card(bench)
 
     @api.model
-    def decide_trial(self, trial_id, verdict, resume_id, issue_ids=None, feedback=False,
+    def decide_trial(self, trial_id, verdict, resume_id=False, issue_ids=None, feedback=False,
                      via='back', photo=False, workcenter_id=None, person_id=None):
+        """The doctor's word, from a bench. Only the verdict is asked for: the
+        step the work goes on from follows it unless the bench picks another.
+
+        `rescan`: the work goes on from this very bench, so the scan that asked
+        is sent again and the bench takes it. Work sent back for changes or a
+        redo is another bench's to take."""
         bench = self._trial_bench(workcenter_id)
         trial = self.env['sale.order'].sudo().browse(int(trial_id)).exists()
         if not trial:
             raise UserError(_("That trial no longer exists."))
-        self._trial_check_dept(trial, bench)
+        self._trial_check_bench(bench)
+        step = self.env['mrp.workorder'].sudo().browse(int(resume_id or 0)).exists() \
+            or trial._lab_trial_default_resume(verdict, bench)
         trial._lab_trial_decide(
-            verdict, self.env['mrp.workorder'].sudo().browse(int(resume_id or 0)).exists(),
+            verdict, step,
             self.env['lab.trial.check'].sudo().browse([int(c) for c in issue_ids or []]).exists(),
             feedback, via, photo)
-        return {
-            'board': self.get_station(bench.id, person_id),
-            'message': _("%(trial)s decided: %(job)s goes on from %(step)s.",
-                         trial=trial.name, job=trial.trial_final_job_id.name,
-                         step=trial.trial_resume_step),
-        }
+        verdict_label = dict(trial._fields['trial_verdict'].selection)[verdict].split(' - ')[0]
+        if trial.trial_resume_step:
+            message = _("%(trial)s: %(verdict)s. %(job)s goes on from %(step)s.",
+                        trial=trial.name, verdict=verdict_label,
+                        job=trial.trial_final_job_id.name, step=trial.trial_resume_step)
+        else:
+            message = _("%(trial)s: %(verdict)s.", trial=trial.name, verdict=verdict_label)
+        return {'board': self.get_station(bench.id, person_id), 'message': message,
+                'rescan': bool(trial.trial_resume_step and step
+                               and step.workcenter_id == bench)}
 
     @api.model
     def undo_trial(self, trial_id, workcenter_id=None, person_id=None):
@@ -201,7 +212,7 @@ class LabStation(models.AbstractModel):
         trial = self.env['sale.order'].sudo().browse(int(trial_id)).exists()
         if not trial:
             raise UserError(_("That trial no longer exists."))
-        self._trial_check_dept(trial, bench)
+        self._trial_check_bench(bench)
         trial._lab_trial_undo()
         return {'board': self.get_station(bench.id, person_id),
                 'message': _("%(trial)s undone: %(job)s is the case's job again.",
@@ -242,65 +253,66 @@ class LabStation(models.AbstractModel):
 
     # ------------------------------------------------------------------ scans
     @api.model
-    def _trial_from_code(self, code):
-        """The trial a scanned code is waiting on: the trial job's own number once
-        it has gone out, or any number of a case whose final work waits for it."""
-        code = (code or '').strip()
-        if not code:
-            return self.env['sale.order']
-        jobs = self._trial_jobs_for_code(code)
-        for job in jobs:
-            trial = job.sale_id if job.sale_id.trial_of_id else self.env['sale.order']
-            if trial and trial.trial_state in ('ready', 'at_clinic'):
-                return trial
-            if job.lab_trial_wait_id and job.state not in OPEN:
-                return job.lab_trial_wait_id
-        # the order's number: only when every open job of it is waiting - a
-        # two-job case still scans its other job by the order's number
-        orders = self.env['sale.order'].sudo().search(
-            [('name', 'in', list({code, code.upper()}))], limit=5)
-        open_jobs = orders.mrp_production_ids.filtered(lambda m: m.state not in OPEN)
-        if open_jobs and all(open_jobs.mapped('lab_trial_wait_id')):
-            return open_jobs[:1].lab_trial_wait_id
-        return self.env['sale.order']
+    def scan(self, code, workcenter_id=None, person_id=None, confirmed=False, team=None):
+        """A scan of work that waits for a trial is a question, not a refusal:
+        what did the doctor say? The board asks it in one tap and sends the same
+        scan again, so the bench goes on with the work it has in its hand.
+        Nothing is written before the answer."""
+        try:
+            return super().scan(code, workcenter_id, person_id, confirmed, team)
+        except TrialWord as ask:
+            bench = self._trial_bench(workcenter_id)
+            trial = ask.trial.sudo()
+            return {'action': 'trial', 'trial_id': trial.id, 'code': code,
+                    'message': str(ask.args[0]), 'card': trial._lab_trial_card(bench),
+                    'board': self.get_station(bench.id, person_id)}
 
     @api.model
-    def scan(self, code, workcenter_id=None, person_id=None, confirmed=False, team=None):
-        trial = self._trial_from_code(code)
-        if trial:
-            bench = self._trial_bench(workcenter_id)
-            if trial.trial_state == 'making':
-                raise UserError(_(
-                    "%(order)s's work waits for %(trial)s, which is still being made "
-                    "(%(job)s). Scan the trial's own job sheet.", order=trial.trial_of_id.name,
-                    trial=trial.name, job=trial.trial_job_id.name))
-            return {'action': 'trial', 'trial_id': trial.id,
-                    'message': _("%(trial)s (%(type)s) is waiting for the doctor's word.",
-                                 trial=trial.name, type=trial.trial_type_id.name),
-                    'board': self.get_station(bench.id, person_id)}
-        return super().scan(code, workcenter_id, person_id, confirmed, team)
+    def _trial_word(self, trial, job):
+        return TrialWord(_(
+            "%(job)s waits for the doctor's word on %(trial)s (%(type)s). Scan it with "
+            "Scan, or open Trials, and say what the doctor said.", job=job.name,
+            trial=trial.name, type=trial.trial_type_id.name), trial)
 
     @api.model
     def _workorder_from_code(self, code, workcenter, finished_here=False):
-        """The trial job's sheet goes on working once the trial is decided - it
-        finds the case's final work. The final work waiting for a trial is never
-        handed to a bench act."""
+        """Which step a code means, where a trial is involved.
+
+        The trial's job keeps the case's old number and job sheet, and that sheet
+        is what comes back with the real work. So the sheet means the trial only
+        where the trial still has a step to make at this bench; anywhere else it
+        means the case's work: once the doctor has spoken it finds the final
+        work's step here, and before that it asks for the word.
+        """
         try:
             found = super()._workorder_from_code(code, workcenter, finished_here)
         except UserError:
             if finished_here:
                 raise
+            trial = self._trial_for_sheet(code)
+            if trial and trial._lab_trial_waiting_final():
+                raise self._trial_word(trial, trial.trial_final_job_id)
             final = self._trial_final_for_code(code)
             if not final:
                 raise
             found = super()._workorder_from_code(final.name, workcenter, finished_here)
+        if finished_here:
+            return found
         job = found.sudo().production_id
-        if job.lab_trial_wait_id and not finished_here:
-            raise UserError(_(
-                "%(job)s waits for the doctor's word on %(trial)s (%(type)s). The department "
-                "records it first - scan the trial's job sheet, or open Trials.",
-                job=job.name, trial=job.lab_trial_wait_id.name,
-                type=job.lab_trial_wait_id.trial_type_id.name))
+        if job.lab_trial_wait_id:
+            raise self._trial_word(job.lab_trial_wait_id, job)
+        order = job.sale_id
+        if order.trial_of_id and found.workcenter_id != workcenter:
+            # the trial's sheet at a bench with nothing of the trial to make
+            if order._lab_trial_waiting_final() and not order.trial_verdict \
+                    and order.state != 'cancel':
+                raise self._trial_word(order, order.trial_final_job_id)
+            final = self._trial_final_for_code(code)
+            if final:
+                try:
+                    return super()._workorder_from_code(final.name, workcenter, finished_here)
+                except UserError:
+                    return found
         return found
 
     @api.model
@@ -316,6 +328,15 @@ class LabStation(models.AbstractModel):
             jobs = self.env['mrp.workorder'].sudo().search(
                 [('barcode', 'in', names)], limit=1).production_id
         return jobs
+
+    @api.model
+    def _trial_for_sheet(self, code):
+        """The undecided trial whose own job the code names."""
+        for job in self._trial_jobs_for_code(code):
+            trial = job.sale_id
+            if trial.trial_of_id and not trial.trial_verdict and trial.state != 'cancel':
+                return trial
+        return self.env['sale.order'].sudo()
 
     @api.model
     def _trial_final_for_code(self, code):
