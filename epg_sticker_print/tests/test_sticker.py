@@ -234,6 +234,40 @@ class TestStickerWizardPartners(TransactionCase):
         self.assertNotIn(self.o_two, wiz.order_ids)
         self.assertEqual(wiz.available_count, 0, "nothing left to add")
 
+    def test_a_clinic_chosen_without_its_orders_says_why_there_is_no_sticker(self):
+        """(client, 2027-01-01: "Why sticker is not coming for the partner") - the
+        clinic was picked, none of its orders, and the page only looked empty."""
+        wiz = self._wizard()
+        wiz.partner_ids = self.dr_one
+        self.assertEqual((wiz.mode, wiz.sticker_count), ('order', 0))
+        self.assertIn('the clinic is chosen, but none of its orders', wiz.preview_html)
+        self.assertIn('Customer', wiz.preview_html, "and the way to an address label")
+        nobody = self._wizard()
+        self.assertNotIn('the clinic is chosen', nobody.preview_html)
+
+    def test_the_orders_of_the_last_days_are_added_in_one_press(self):
+        from datetime import timedelta
+        from odoo import fields
+        old = self.o_one.copy({'date_order': fields.Datetime.now() - timedelta(days=30)})
+        wiz = self._wizard()
+        wiz.partner_ids = self.dr_one
+        self.assertEqual(wiz.available_count - wiz.recent_count, 1, "the old one is not a recent one")
+        action = wiz.action_add_recent_orders()
+        self.assertEqual(action['res_id'], wiz.id, "and the page stays")
+        self.assertIn(self.o_one, wiz.order_ids)
+        self.assertIn(self.o_branch, wiz.order_ids, "a clinic's contacts are the same clinic")
+        self.assertNotIn(old, wiz.order_ids)
+        self.assertNotIn(self.o_two, wiz.order_ids)
+        self.assertEqual((wiz.recent_count, wiz.available_count), (0, 1))
+        self.assertTrue(wiz.sticker_count, "now there is a sticker")
+
+    def test_the_last_days_orders_are_added_to_what_is_picked(self):
+        wiz = self._wizard()
+        wiz.partner_ids = self.dr_one | self.dr_two
+        wiz.order_ids = self.o_two
+        wiz.action_add_recent_orders()
+        self.assertEqual(wiz.order_ids, self.o_one | self.o_branch | self.o_two)
+
     def test_dropping_a_clinic_drops_its_parcels(self):
         wiz = self._wizard()
         wiz.partner_ids = self.dr_one | self.dr_two

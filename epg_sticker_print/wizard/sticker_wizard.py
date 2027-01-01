@@ -4,6 +4,7 @@ import json
 import hashlib
 import logging
 import base64
+from datetime import timedelta
 from markupsafe import Markup
 
 from odoo import _, api, fields, models
@@ -18,6 +19,11 @@ _logger = logging.getLogger(__name__)
 # morning's parcels, not just the first label (client, 2026-10-14: "print sticker
 # should show the previews of multiple selected orders"). Past it, Preview all.
 PREVIEW_MAX = 20
+# A clinic's stickers are printed for the cases that have just come in, not for its
+# every order since it became a customer: the orders of these last days are the
+# ones offered in one press. (client, 2027-01-01: "Why sticker is not coming for
+# the partner" - the clinic was chosen, none of its orders)
+RECENT_DAYS = 3
 
 
 class StickerPreviewCache(models.TransientModel):
@@ -64,6 +70,7 @@ class StickerPrintWizard(models.TransientModel):
     # "these partners and their contacts" on its own.
     order_domain = fields.Char(compute='_compute_order_choice')
     available_count = fields.Integer(compute='_compute_order_choice')
+    recent_count = fields.Integer(compute='_compute_order_choice')
     mode = fields.Selection(MODES, string='One sticker per', required=True,
                             default=lambda self: self._default_mode())
     format_id = fields.Many2one('epg.sticker.format', string='Label Format', required=True,
@@ -170,6 +177,14 @@ class StickerPrintWizard(models.TransientModel):
             wiz.order_domain = str(domain)
             wiz.available_count = Order.search_count(
                 domain + [('id', 'not in', wiz.order_ids.ids)]) if wiz.partner_ids else 0
+            wiz.recent_count = Order.search_count(
+                wiz._recent_domain() + [('id', 'not in', wiz.order_ids.ids)]) if wiz.partner_ids else 0
+
+    def _recent_domain(self):
+        """The chosen clinics' orders of the last RECENT_DAYS days."""
+        self.ensure_one()
+        return [('partner_id', 'child_of', self.partner_ids.ids), ('state', '!=', 'cancel'),
+                ('date_order', '>=', fields.Datetime.now() - timedelta(days=RECENT_DAYS))]
 
     @api.onchange('partner_ids')
     def _onchange_partner_ids(self):
@@ -183,8 +198,16 @@ class StickerPrintWizard(models.TransientModel):
         allowed = self.env['res.partner'].search([('id', 'child_of', self.partner_ids.ids)])
         self.order_ids = self.order_ids.filtered(lambda o: o.partner_id.id in allowed.ids)
 
+    def action_add_recent_orders(self):
+        """The chosen clinics' newest orders, on top of what is already picked."""
+        self.ensure_one()
+        if not self.partner_ids:
+            raise UserError(_("Choose at least one doctor or clinic first."))
+        self.order_ids |= self.env['sale.order'].search(self._recent_domain())
+        return self._reopen()
+
     def action_add_partner_orders(self):
-        """Every open order of the chosen clinics, in one press."""
+        """Every order of the chosen clinics that is not cancelled, in one press."""
         self.ensure_one()
         if not self.partner_ids:
             raise UserError(_("Choose at least one doctor or clinic first."))
@@ -262,9 +285,18 @@ class StickerPrintWizard(models.TransientModel):
                 wiz.format_hint = fmt and _('%(w)s x %(h)s mm, 1 per page', w=fmt.width_mm, h=fmt.height_mm) or ''
             if not wiz.order_ids and not wiz._can_print_from_partners():
                 wiz.sticker_count = 0
-                wiz.preview_html = Markup(
-                    '<div class="text-muted fst-italic">Select at least one order, or pick the '
-                    'clinics for a customer / route label, to see the sticker.</div>')
+                if wiz.partner_ids:
+                    # the clinic alone is not a sticker here: say so, and what to do
+                    wiz.preview_html = Markup(
+                        '<div class="alert alert-warning mb-0" role="alert"><strong>%s</strong><br/>%s</div>'
+                    ) % (_("No sticker yet: the clinic is chosen, but none of its orders."),
+                         _("One sticker per Order needs the orders. Pick them in Orders on the left, "
+                           "or press the link under it. For an address label with no order, choose "
+                           "One sticker per: Customer."))
+                else:
+                    wiz.preview_html = Markup(
+                        '<div class="text-muted fst-italic">Select at least one order, or pick the '
+                        'clinics for a customer / route label, to see the sticker.</div>')
                 continue
             stickers = wiz._build_now(copies_override=1)
             wiz.sticker_count = len(stickers) * max(wiz.copies or 1, 1)

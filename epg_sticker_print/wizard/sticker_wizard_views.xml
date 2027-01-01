@@ -13,16 +13,25 @@
                                    placeholder="Doctors / clinics going out today…"/>
                             <field name="order_domain" invisible="1"/>
                             <field name="available_count" invisible="1"/>
+                            <field name="recent_count" invisible="1"/>
                             <field name="order_ids" widget="many2many_tags"
                                    domain="order_domain" options="{'no_create': True}"
                                    placeholder="Their orders — optional for a customer or route label…"/>
                             <div colspan="2" class="mb-2" invisible="not partner_ids">
+                                <!-- the cases that have just come in, first: "all" is every
+                                     order the clinic ever placed (client, 2027-01-01) -->
+                                <button name="action_add_recent_orders" type="object"
+                                        class="btn btn-sm btn-link ps-0 fw-bold"
+                                        invisible="recent_count == 0">
+                                    <i class="fa fa-plus-circle me-1"/>Add the last 3 days' orders
+                                    (<field name="recent_count" class="oe_inline"/>)
+                                </button>
                                 <button name="action_add_partner_orders" type="object"
                                         class="btn btn-sm btn-link ps-0"
                                         invisible="available_count == 0">
                                     <i class="fa fa-plus-circle me-1"/>Add all
                                     <field name="available_count" class="oe_inline"/>
-                                    open order(s)
+                                    order(s)
                                 </button>
                                 <button name="action_clear_orders" type="object"
                                         class="btn btn-sm btn-link text-muted"
@@ -38,7 +47,7 @@
                                 </span>
                                 <span class="text-muted small"
                                       invisible="mode != 'order' or available_count != 0 or order_ids">
-                                    No open orders for the selected clinic(s).
+                                    No orders for the selected clinic(s).
                                 </span>
                             </div>
                             <field name="mode" widget="radio"/>
