@@ -275,6 +275,7 @@
                     hero_img.f="/lab_website/static/src/img/work/packed-for-dispatch.jpg"
                     hero_kicker.f="Send a case"
                     hero_title.f="Three ways to get a case to us"
+                    hero_cta="('Write a case slip', '#case')"
                     hero_text.f="Our executive collects it from your clinic, a courier brings it, or a scan arrives before the patient has left the chair."/>
 
                 <section class="o_lab_sec">
@@ -310,6 +311,8 @@
                         </div>
                     </div>
                 </section>
+
+                <t t-call="lab_website.case_slip" slip_band.f="o_lab_sec_dark"/>
 
                 <section class="o_lab_sec o_lab_sec_paper">
                     <div class="container">

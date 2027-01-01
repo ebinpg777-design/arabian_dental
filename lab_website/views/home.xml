@@ -34,9 +34,11 @@
                                     <a t-attf-href="https://wa.me/#{lab['whatsapp']}" target="_blank" rel="noopener" class="btn o_lab_btn_ghost o_lab_btn_lg"><i class="fa fa-whatsapp me-2"/>WhatsApp the lab</a>
                                 </div>
                                 <ul class="o_lab_hero2_facts">
-                                    <li><strong><span t-att-data-lab-count="content['years']" data-lab-wait="500" t-out="content['years']"/></strong><span>years at the bench</span></li>
-                                    <li><strong><span t-att-data-lab-count="len(services)" data-lab-wait="500" t-out="len(services)"/></strong><span>service lines</span></li>
-                                    <li><strong><span t-att-data-lab-count="lab['google_rating']" data-lab-decimals="1" data-lab-wait="500" t-out="lab['google_rating']"/><i class="fa fa-star" aria-hidden="true"/></strong><span><t t-out="lab['google_reviews']"/> Google reviews</span></li>
+                                    <li t-foreach="stats" t-as="st">
+                                        <strong><span t-if="not st.get('text') or st.get('star')" t-att-data-lab-count="st['n']" t-att-data-lab-decimals="1 if st.get('star') else None" data-lab-wait="500" t-out="st['n']"/><t t-else="" t-out="st['n']"/><i t-if="st.get('star')" class="fa fa-star" aria-hidden="true"/><t t-elif="st['suffix']" t-out="st['suffix']"/></strong>
+                                        <a t-if="st.get('star')" t-att-href="lab['maps']" target="_blank" rel="noopener" t-out="st['short']"/>
+                                        <span t-else="" t-out="st['short']"/>
+                                    </li>
                                 </ul>
                             </div>
                             <div class="o_lab_hero2_art">
@@ -82,6 +84,9 @@
                     </div>
                 </section>
 
+                <!-- ============================================== CASE SLIP -->
+                <t t-call="lab_website.case_slip" slip_band.f="o_lab_sec_dark"/>
+
                 <!-- ============================================== WORK WALL -->
                 <section class="o_lab_sec o_lab_sec_paper" id="work">
                     <div class="container">
@@ -92,26 +97,11 @@
                             </div>
                             <a href="/gallery" class="o_lab_link">Full gallery <i class="fa fa-long-arrow-right ms-1"/></a>
                         </div>
-                        <t t-call="lab_website.work_wall" items="content['home_more']" categories="content['categories']" no_filters="True"
+                        <t t-call="lab_website.work_wall" items="content['home_more']" categories="content['categories']" no_filters="True" grid_class.f="o_lab_wall_swipe o_lab_scroller"
                            more_href.f="/gallery" more_icon.f="fa-th-large" more_title.f="The whole gallery"
                            more_text="'%d photographs' % len(content['work'])"/>
-                        <div class="text-center mt-4">
+                        <div class="text-center mt-4 d-none d-md-block">
                             <a href="/gallery" class="btn o_lab_btn_outline">See all <t t-out="len(content['work'])"/> photographs</a>
-                        </div>
-                    </div>
-                </section>
-
-                <!-- ============================================== NUMBERS -->
-                <section class="o_lab_numbers">
-                    <div class="container">
-                        <div class="row">
-                            <div t-foreach="stats" t-as="st" class="col-6 col-lg-3 o_lab_reveal" t-attf-style="--d: #{st_index * 80}ms">
-                                <div class="o_lab_number">
-                                    <span t-if="st.get('text')" class="o_lab_number_n"><t t-out="st['n']"/><t t-out="st['suffix']"/></span>
-                                    <span t-else="" class="o_lab_number_n"><span t-att-data-lab-count="st['n']" t-out="st['n']"/><t t-out="st['suffix']"/></span>
-                                    <span class="o_lab_number_l" t-out="st['l']"/>
-                                </div>
-                            </div>
                         </div>
                     </div>
                 </section>
@@ -148,13 +138,25 @@
                 </section>
 
                 <!-- ============================================== SCAN TO SEAT -->
-                <section class="o_lab_sec o_lab_sec_dark" id="technology">
+                <section class="o_lab_sec o_lab_sec_paper" id="technology">
                     <div class="container">
-                        <div class="row g-4 g-lg-5 align-items-center">
-                            <div class="col-lg-5 o_lab_reveal">
+                        <!-- On a phone the photograph stands between the words and the
+                             steps, so a step that is tapped is seen to change it. -->
+                        <div class="o_lab_scanseat">
+                            <div class="o_lab_scanseat_head o_lab_reveal">
                                 <span class="o_lab_kicker o_lab_kicker_light">Digital where it helps, hand where it matters</span>
                                 <h2 class="o_lab_h2">From scan to seat</h2>
                                 <p class="o_lab_lead">Send a scan and the case is on the design screen the same day. The ceramist still does the layering and the glaze.</p>
+                            </div>
+                            <div class="o_lab_scanseat_view o_lab_reveal o_lab_curtain">
+                                <div class="o_lab_steps2_view">
+                                    <t t-foreach="content['technology']" t-as="t">
+                                        <img t-if="t['img']" t-att-src="t['img']" t-att-alt="t['title']" loading="lazy" t-attf-class="#{'is-on' if t_first else ''}" t-attf-data-i="#{t_index}"/>
+                                    </t>
+                                    <span class="o_lab_steps2_count"><b>01</b> / <t t-out="'%02d' % len(content['technology'])"/></span>
+                                </div>
+                            </div>
+                            <div class="o_lab_scanseat_steps o_lab_reveal">
                                 <div class="o_lab_steps2" data-interval="4600" role="tablist" aria-label="How a case is made">
                                     <button t-foreach="content['technology']" t-as="t" type="button" role="tab"
                                             t-attf-class="o_lab_step2 #{'is-on' if t_first else ''}" t-att-aria-selected="'true' if t_first else 'false'" t-attf-data-i="#{t_index}">
@@ -164,14 +166,6 @@
                                     </button>
                                 </div>
                                 <a href="/technology" class="btn o_lab_btn_ghost mt-4">How the lab works</a>
-                            </div>
-                            <div class="col-lg-7 o_lab_reveal o_lab_curtain">
-                                <div class="o_lab_steps2_view">
-                                    <t t-foreach="content['technology']" t-as="t">
-                                        <img t-if="t['img']" t-att-src="t['img']" t-att-alt="t['title']" loading="lazy" t-attf-class="#{'is-on' if t_first else ''}" t-attf-data-i="#{t_index}"/>
-                                    </t>
-                                    <span class="o_lab_steps2_count"><b>01</b> / <t t-out="'%02d' % len(content['technology'])"/></span>
-                                </div>
                             </div>
                         </div>
                     </div>
@@ -221,7 +215,7 @@
                                     <span class="o_lab_kicker">Why clinics stay</span>
                                     <h2 class="o_lab_h2">Built around the dentist's day</h2>
                                     <p class="o_lab_lead">A restoration is judged in the chair. Everything the lab does is arranged so that moment goes well.</p>
-                                    <img src="/lab_website/static/src/img/work/bridge-ivy.jpg" alt="Bridge with gum-shade ceramic" class="o_lab_why_img" loading="lazy"/>
+                                    <img src="/lab_website/static/src/img/work/bridge-ivy.jpg" alt="Bridge with gum-shade ceramic" class="o_lab_why_img d-none d-lg-block" loading="lazy"/>
                                 </div>
                             </div>
                             <div class="col-lg-8">
@@ -261,33 +255,14 @@
                     </div>
                 </section>
 
-                <!-- ============================================== REVIEWS -->
-                <section class="o_lab_sec">
+                <!-- ============================================== REVIEWS: shown once the lab
+                     gives some (TESTIMONIALS). The rating itself is in the hero. -->
+                <section t-if="content['testimonials']" class="o_lab_sec">
                     <div class="container">
-                        <div class="row g-4 align-items-stretch">
-                            <div class="col-lg-4 o_lab_reveal">
-                                <div class="o_lab_google">
-                                    <div class="o_lab_google_score"><t t-out="lab['google_rating']"/></div>
-                                    <div class="o_lab_stars" aria-hidden="true"><i class="fa fa-star"/><i class="fa fa-star"/><i class="fa fa-star"/><i class="fa fa-star"/><i class="fa fa-star-half-o"/></div>
-                                    <p>Rated by the clinics that send us work: <t t-out="lab['google_reviews']"/> reviews on Google.</p>
-                                    <a t-att-href="lab['maps']" target="_blank" rel="noopener" class="btn o_lab_btn_outline">Read the reviews</a>
-                                </div>
-                            </div>
-                            <div class="col-lg-8">
-                                <t t-if="content['testimonials']">
-                                    <div id="labQuotes" class="carousel slide o_lab_quotes" data-bs-ride="carousel" data-bs-interval="7000">
-                                        <div class="carousel-inner">
-                                            <div t-foreach="content['testimonials']" t-as="q" t-attf-class="carousel-item #{'active' if q_first else ''}">
-                                                <blockquote class="o_lab_quote"><p t-out="q[0]"/><footer><strong t-out="q[1]"/><span t-out="q[2]"/></footer></blockquote>
-                                            </div>
-                                        </div>
-                                    </div>
-                                </t>
-                                <div t-else="" class="o_lab_promises o_lab_reveal">
-                                    <div class="o_lab_promise"><i class="fa fa-check"/><div><strong>A promised date on every case</strong><span>Given at registration, kept or explained.</span></div></div>
-                                    <div class="o_lab_promise"><i class="fa fa-check"/><div><strong>Photographs on request</strong><span>See the work before it ships.</span></div></div>
-                                    <div class="o_lab_promise"><i class="fa fa-check"/><div><strong>Adjustments as a priority</strong><span>With the original record in front of the technician.</span></div></div>
-                                    <div class="o_lab_promise"><i class="fa fa-check"/><div><strong>One message away</strong><span>Updates and questions on WhatsApp, from the lab.</span></div></div>
+                        <div id="labQuotes" class="carousel slide o_lab_quotes" data-bs-ride="carousel" data-bs-interval="7000">
+                            <div class="carousel-inner">
+                                <div t-foreach="content['testimonials']" t-as="q" t-attf-class="carousel-item #{'active' if q_first else ''}">
+                                    <blockquote class="o_lab_quote"><p t-out="q[0]"/><footer><strong t-out="q[1]"/><span t-out="q[2]"/></footer></blockquote>
                                 </div>
                             </div>
                         </div>

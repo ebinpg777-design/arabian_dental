@@ -7,7 +7,9 @@ a renamed service is one edit. Where a number can be measured from the database 
 many designs are in the catalogue, how many clinics are served — it is, so the site
 cannot quietly drift from what the lab actually does.
 """
+import bisect
 import json
+import math
 import re
 
 from markupsafe import Markup
@@ -338,6 +340,82 @@ TECHNOLOGY = [
     ('fa-paint-brush', 'Ceramic layering', 'The part no machine does: dentine, enamel and effects layered by hand to the shade photographs.'),
     ('fa-check-circle', 'Quality gate', 'Margin, contact, occlusion and shade signed off on the model before the case is packed.'),
 ]
+
+# The case slip: what a clinic can ask for, in the order the chips stand. `service` is
+# the service line whose "what to send" list goes with it, `options` the choices that
+# belong to the work, `whole` is for work made for an arch and not for single teeth, and
+# `shade` is off where the work carries no tooth shade.
+CASE_WORK = [
+    {'key': 'crown', 'label': 'Crown', 'service': 'crown-and-bridge', 'asks': 'Material',
+     'options': ['Monolithic zirconia', 'Layered zirconia', 'Lithium disilicate (e.max)',
+                 'Porcelain fused to metal', 'Full metal', 'PMMA temporary']},
+    {'key': 'bridge', 'label': 'Bridge', 'service': 'crown-and-bridge', 'asks': 'Material',
+     'options': ['Monolithic zirconia', 'Layered zirconia', 'Lithium disilicate (e.max)',
+                 'Porcelain fused to metal', 'Full metal', 'PMMA temporary']},
+    {'key': 'implant', 'label': 'Implant work', 'service': 'implant-prosthetics', 'asks': 'Held by',
+     'options': ['Screw-retained', 'Cement-retained']},
+    {'key': 'veneer', 'label': 'Veneer', 'service': 'veneers-and-aesthetics', 'asks': 'Material',
+     'options': ['Lithium disilicate', 'Feldspathic']},
+    {'key': 'partial', 'label': 'Cast partial', 'service': 'removable-prosthetics'},
+    {'key': 'flexible', 'label': 'Flexible denture', 'service': 'removable-prosthetics'},
+    {'key': 'denture', 'label': 'Complete denture', 'service': 'removable-prosthetics', 'whole': True},
+    {'key': 'guard', 'label': 'Splint or night guard', 'service': 'orthodontic-appliances',
+     'whole': True, 'shade': False},
+    {'key': 'retainer', 'label': 'Retainer', 'service': 'orthodontic-appliances', 'asks': 'Kind',
+     'options': ['Hawley', 'Clear'], 'whole': True, 'shade': False},
+    {'key': 'aligner', 'label': 'Clario aligners', 'service': 'orthodontic-appliances',
+     'whole': True, 'shade': False},
+    {'key': 'other', 'label': 'Something else', 'service': 'orthodontic-appliances'},
+]
+# The VITA classical guide, as its tabs are ordered.
+CASE_SHADES = ['A1', 'A2', 'A3', 'A3.5', 'A4', 'B1', 'B2', 'B3', 'B4', 'C1', 'C2', 'C3', 'C4', 'D2', 'D3', 'D4',
+               'Photo to follow']
+CASE_WAYS = ['Digital scan', 'Please collect it', 'Courier']
+
+
+def _arches():
+    """Where each tooth stands on the slip's drawing, in percent of the drawing.
+
+    Each jaw is half an ellipse, and the teeth share its length out by how wide they
+    are - evened out a good deal, or a lower incisor would be too small for a thumb. The
+    drawing is seen the way a chart is: the patient's right is on the left."""
+    wide, high = 360.0, 480.0
+    half, deep, size = 156.0, 198.0, 40.0
+    widths = {'upper': (8.5, 6.5, 7.5, 7, 7, 10, 10, 9), 'lower': (5.3, 5.9, 6.9, 7, 7.1, 11, 10.5, 10)}
+    # the curve, measured in small steps from the midline to the last molar
+    steps = [i * (math.pi / 2) / 900 for i in range(901)]
+    points = [(half * math.sin(t), deep * math.cos(t)) for t in steps]
+    length = [0.0]
+    for (x0, y0), (x1, y1) in zip(points, points[1:]):
+        length.append(length[-1] + math.hypot(x1 - x0, y1 - y0))
+    out = []
+    for jaw, (right, left) in (('upper', (1, 2)), ('lower', (4, 3))):
+        mean = sum(widths[jaw]) / 8
+        share = [(w + 2 * mean) / 3 for w in widths[jaw]]
+        scale, done = length[-1] / sum(share), 0.0
+        for place, w in enumerate(share, 1):
+            at = bisect.bisect_left(length, (done + w / 2) * scale)
+            done += w
+            t, (x, y) = steps[at], points[at]
+            # the way the tooth faces: square to the curve
+            turn = math.degrees(math.atan2(math.sin(t) / half, math.cos(t) / deep))
+            kind = 'front' if place <= 3 else 'side' if place <= 5 else 'back'
+            for quarter, side in ((right, -1), (left, 1)):
+                up = jaw == 'upper'
+                out.append({
+                    'n': '%d%d' % (quarter, place), 'jaw': jaw, 'kind': kind,
+                    'x': round((wide / 2 + side * x) / wide * 100, 2),
+                    'y': round((high / 2 - 18 - y if up else high / 2 + 18 + y) / high * 100, 2),
+                    'w': round((w * scale - 3) / wide * 100, 2),
+                    'ratio': round((w * scale - 3) / size, 3),
+                    'turn': round(side * turn if up else 180 - side * turn, 1),
+                })
+    # read across, as a chart is: 18 to 28, then 48 to 38
+    across = [str(n) for n in [*range(18, 10, -1), *range(21, 29), *range(48, 40, -1), *range(31, 39)]]
+    return sorted(out, key=lambda tooth: across.index(tooth['n']))
+
+
+CASE_TEETH = _arches()
 
 # The five stages the doctor sees in the portal, so the promise made here and the status
 # shown later are the same thing.
@@ -701,7 +779,18 @@ class Website(models.Model):
             'reels': [self._lab_post(kind, code, date) for kind, code, date in REELS],
             'clario': CLARIO, 'brands': BRANDS, 'technology': technology, 'process': PROCESS, 'reasons': REASONS,
             'courses': COURSES, 'audience': AUDIENCE, 'faq': FAQ, 'roles': ROLES,
+            'case': self._lab_case(),
             'gallery': work, 'testimonials': TESTIMONIALS, 'years': self._lab_years(),
+        }
+
+    @api.model
+    def _lab_case(self):
+        """What the case slip offers, and what to send with each kind of work."""
+        send = {service['slug']: service['send'] for service in SERVICES}
+        return {
+            'work': [dict({'asks': '', 'options': [], 'whole': False, 'shade': True}, **work,
+                          send=send[work['service']]) for work in CASE_WORK],
+            'teeth': CASE_TEETH, 'shades': CASE_SHADES, 'ways': CASE_WAYS,
         }
 
     @api.model
@@ -781,15 +870,18 @@ class Website(models.Model):
         else:
             clinic_domain = None
         clinics = Partner.search_count(clinic_domain) if clinic_domain is not None else 0
-        tiles = [{'n': self._lab_years(), 'suffix': '', 'l': 'Years at the bench, since %d' % LAB['since']}]
+        tiles = [{'n': self._lab_years(), 'suffix': '', 'l': 'Years at the bench, since %d' % LAB['since'],
+                  'short': 'years at the bench'}]
         if designs:
-            tiles.append({'n': _round_down(designs), 'suffix': '+', 'l': 'Restoration designs in the catalogue'})
+            tiles.append({'n': _round_down(designs), 'suffix': '+', 'l': 'Restoration designs in the catalogue',
+                          'short': 'designs we make'})
         if clinics:
-            tiles.append({'n': _round_down(clinics), 'suffix': '+', 'l': 'Clinics served'})
+            tiles.append({'n': _round_down(clinics), 'suffix': '+', 'l': 'Clinics served', 'short': 'clinics served'})
         tiles += [
-            {'n': LAB['google_rating'], 'suffix': ' ★', 'l': 'Google rating, %d reviews' % LAB['google_reviews'], 'text': True},
-            {'n': 6, 'suffix': '', 'l': 'Service lines under one roof'},
-            {'n': 5, 'suffix': '', 'l': 'Case stages you can track live'},
-            {'n': 'Mon – Sat', 'suffix': '', 'l': 'Open 9 AM to 6 PM', 'text': True},
+            {'n': LAB['google_rating'], 'suffix': ' ★', 'l': 'Google rating, %d reviews' % LAB['google_reviews'], 'text': True,
+             'short': '%d Google reviews' % LAB['google_reviews'], 'star': True},
+            {'n': 6, 'suffix': '', 'l': 'Service lines under one roof', 'short': 'service lines'},
+            {'n': 5, 'suffix': '', 'l': 'Case stages you can track live', 'short': 'stages to follow'},
+            {'n': 'Mon – Sat', 'suffix': '', 'l': 'Open 9 AM to 6 PM', 'text': True, 'short': 'open 9 to 6'},
         ]
         return tiles[:4]

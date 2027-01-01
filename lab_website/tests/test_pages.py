@@ -12,7 +12,7 @@ from odoo.tools.binary import BinaryBytes
 
 from ..controllers.main import _sitemap_services
 from ..hooks import _drop_doctor_login, _set_favicon, _tidy_stock_pages, post_init_hook
-from ..models.website import (BRANDS, FAQ, LAB, REELS, SEO, SERVICES, STOCK_DESCRIPTIONS, STORY, WORK,
+from ..models.website import (BRANDS, CASE_TEETH, CASE_WORK, FAQ, LAB, REELS, SEO, SERVICES, STOCK_DESCRIPTIONS, STORY, WORK,
                               _design, _designs, _readable, _round_down)
 
 PAGES = ('/', '/services', '/technology', '/gallery', '/academy', '/about-us',
@@ -86,6 +86,19 @@ class TestPublicPages(HttpCase):
                     self.assertTrue(fh.read(16), code)
         self.assertIn(LAB['academy_instagram'], self.url_open('/academy').text)
 
+    def test_the_case_slip_offers_the_work_and_every_tooth(self):
+        """Home and "Send a case" carry the slip, and it goes to the lab's WhatsApp."""
+        for url in ('/', '/send-a-case'):
+            html = self.url_open(url).text
+            self.assertEqual(html.count('id="case"'), 1, url)
+            self.assertIn('data-wa="%s"' % LAB['whatsapp'], html, url)
+            self.assertEqual(len(re.findall(r'aria-label="Tooth \d\d"', html)), 32, url)
+            for step in '012':
+                self.assertEqual(html.count('data-step="%s"' % step), 2, 'a tab and its step, %s' % url)
+            for work in CASE_WORK:
+                self.assertIn('data-key="%s"' % work['key'], html, url)
+        self.assertIn('href="#case"', self.url_open('/send-a-case').text)
+
     def test_whatsapp_is_one_tap_away_on_every_page(self):
         for url in PAGES:
             self.assertIn('class="o_lab_fab"', self.url_open(url).text, url)
@@ -118,7 +131,7 @@ class TestPublicPages(HttpCase):
         """The script counts these from zero; the page itself carries the figure,
         so a visitor without the script - or a search engine - reads the number."""
         counted = re.findall(r'<span [^>]*data-lab-count="([^"]+)"[^>]*>([^<]*)</span>', self.url_open('/').text)
-        self.assertGreaterEqual(len(counted), 3, 'the three in the hero, at least')
+        self.assertGreaterEqual(len(counted), 3, 'the figures in the hero')
         for target, written in counted:
             self.assertEqual(written.strip(), target)
             float(target)
@@ -494,6 +507,25 @@ class TestServices(TransactionCase):
         slugs = [s['slug'] for s in self.env['website'].lab_services()]
         self.assertEqual(slugs, [s['slug'] for s in SERVICES])
         self.assertIsNone(self.env['website'].lab_service('nope'))
+
+    def test_the_drawn_mouth_holds_each_tooth_once_and_level(self):
+        teeth = {t['n']: t for t in CASE_TEETH}
+        self.assertEqual(set(teeth), {'%d%d' % (q, p) for q in (1, 2, 3, 4) for p in range(1, 9)})
+        self.assertEqual(len(CASE_TEETH), 32)
+        for right, left in ((1, 2), (4, 3)):
+            for place in range(1, 9):
+                a, b = teeth['%d%d' % (right, place)], teeth['%d%d' % (left, place)]
+                self.assertAlmostEqual(a['x'] + b['x'], 100, delta=.05, msg="the patient's right mirrors the left")
+                self.assertLess(a['x'], b['x'], "the patient's right is drawn on the left")
+                self.assertEqual(a['y'], b['y'])
+        for tooth in CASE_TEETH:
+            self.assertEqual(tooth['jaw'], 'upper' if tooth['n'][0] in '12' else 'lower')
+            self.assertGreaterEqual(tooth['w'], 6, 'wide enough for a thumb: %s' % tooth['n'])
+
+    def test_each_work_on_the_slip_says_what_to_send(self):
+        for work in self.env['website'].lab_content()['case']['work']:
+            self.assertTrue(work['send'], work['label'])
+            self.assertEqual(bool(work['asks']), bool(work['options']), work['label'])
 
     def test_the_stats_strip_is_always_four_tiles(self):
         tiles = self.env['website'].lab_stats()

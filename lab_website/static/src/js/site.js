@@ -7,7 +7,7 @@
  * along the header that says how far down the page is, the phone's action bar tucking
  * itself away, the marquee loop, the story player, the work wall and its viewer, the
  * service panels, the case journey, the scan-to-seat steps, the marks under the rows
- * that swipe, the services page's row of chips, the technology page's line and the
+ * that swipe, the case slip, the services page's row of chips, the technology page's line and the
  * academy's programme picker.
  *
  * Two classes on <html>, set by the page's head before anything is drawn, say what the
@@ -1214,7 +1214,262 @@ export class LabConnect extends Interaction {
     }
 }
 
+/*
+ * The case slip. Three steps - the work, the teeth, the details - and a slip that is
+ * written as they are tapped. Nothing is stored or sent from here: the slip becomes the
+ * text of a WhatsApp message the visitor sends, or is copied.
+ */
+export class LabSlip extends Interaction {
+    static selector = ".o_lab_slip";
+
+    start() {
+        const all = (selector) => [...this.el.querySelectorAll(selector)];
+        this.tabs = all(".o_lab_slip_tab");
+        this.steps = all(".o_lab_slip_step");
+        this.teeth = all(".o_lab_tooth");
+        this.jaws = all(".o_lab_mouth_jaw");
+        this.fields = all("[data-field]");
+        this.more = all(".o_lab_slip_more");
+        this.back = this.el.querySelector(".o_lab_slip_back");
+        this.next = this.el.querySelector(".o_lab_slip_next");
+        this.go = this.el.querySelector(".o_lab_slip_go");
+        this.plain = this.go.getAttribute("href");
+        this.reset();
+
+        for (const tab of this.tabs) {
+            this.addListener(tab, "click", () => this.show(parseInt(tab.dataset.step)));
+        }
+        this.addListener(this.back, "click", () => this.show(this.step - 1, true));
+        this.addListener(this.next, "click", () => this.show(this.step + 1, true));
+        for (const row of all("[data-pick]")) {
+            for (const chip of row.querySelectorAll("button")) {
+                this.addListener(chip, "click", () => this.pick(row.dataset.pick, chip));
+            }
+        }
+        for (const tooth of this.teeth) {
+            this.addListener(tooth, "click", () => this.tap(tooth));
+        }
+        for (const jaw of this.jaws) {
+            this.addListener(jaw, "click", () => this.arch(jaw.dataset.jaw));
+        }
+        for (const field of this.fields) {
+            this.addListener(field, "input", () => this.paint());
+        }
+        this.addListener(this.el.querySelector(".o_lab_slip_clear"), "click", () => {
+            this.reset();
+            this.show(0);
+        });
+        this.copier = this.el.querySelector(".o_lab_slip_copy");
+        this.addListener(this.copier, "click", () => this.copy());
+        this.registerCleanup(() => {
+            this.reset();
+            this.show(0);
+        });
+        this.show(0);
+
+        // the slip has its own way to the lab's WhatsApp: while it is being filled in,
+        // the buttons that float over the page keep off it
+        if ("IntersectionObserver" in window) {
+            const observer = new IntersectionObserver((entries) => {
+                root.classList.toggle("o_lab_slip_near", entries[entries.length - 1].isIntersecting);
+            }, { rootMargin: "-45% 0px -45% 0px" });
+            observer.observe(this.el);
+            this.registerCleanup(() => {
+                observer.disconnect();
+                root.classList.remove("o_lab_slip_near");
+            });
+        }
+    }
+
+    reset() {
+        this.chosen = { work: null, option: null, shade: null, way: null };
+        this.picked = new Set();
+        for (const field of this.fields) {
+            field.value = "";
+        }
+        this.paint();
+    }
+
+    get whole() {
+        return Boolean(this.chosen.work && this.chosen.work.dataset.whole);
+    }
+
+    get shaded() {
+        return !this.chosen.work || Boolean(this.chosen.work.dataset.shade);
+    }
+
+    show(step, move = false) {
+        this.step = clamp(step, 0, this.steps.length - 1);
+        this.steps.forEach((el, k) => el.classList.toggle("is-on", k === this.step));
+        this.tabs.forEach((tab, k) => {
+            tab.classList.toggle("is-on", k === this.step);
+            if (k === this.step) {
+                tab.setAttribute("aria-current", "step");
+            } else {
+                tab.removeAttribute("aria-current");
+            }
+        });
+        this.back.hidden = this.step === 0;
+        this.next.hidden = this.step === this.steps.length - 1;
+        this.next.firstChild.textContent = this.step === 0 ? "Next: the teeth" : "Next: the details";
+        if (move) {
+            // the steps differ in height: keep the head of the one that opens in sight
+            const top = this.tabs[0].getBoundingClientRect().top;
+            const clear = parseFloat(root.style.getPropertyValue("--lab-header-h")) || 64;
+            if (top < clear) {
+                window.scrollBy({ top: top - clear - 20, behavior: reduceMotion() ? "auto" : "smooth" });
+            }
+            this.tabs[this.step].focus({ preventScroll: true });
+        }
+    }
+
+    pick(what, chip) {
+        const same = this.chosen[what] === chip;
+        this.chosen[what] = same ? null : chip;
+        if (what === "work") {
+            this.chosen.option = null;
+            if (!this.shaded) {
+                this.chosen.shade = null;
+            }
+            if (this.whole) {
+                // single teeth mean nothing here: what was tapped stands for its arch
+                for (const jaw of ["upper", "lower"]) {
+                    const mine = this.of(jaw);
+                    if (mine.some((n) => this.picked.has(n))) {
+                        mine.forEach((n) => this.picked.add(n));
+                    }
+                }
+            }
+        }
+        this.paint();
+    }
+
+    of(jaw) {
+        return this.teeth.filter((t) => t.dataset.jaw === jaw).map((t) => t.dataset.n);
+    }
+
+    full(jaw) {
+        return this.of(jaw).every((n) => this.picked.has(n));
+    }
+
+    tap(tooth) {
+        if (this.whole) {
+            this.arch(tooth.dataset.jaw);
+            return;
+        }
+        const n = tooth.dataset.n;
+        if (!this.picked.delete(n)) {
+            this.picked.add(n);
+        }
+        this.paint();
+    }
+
+    arch(jaw) {
+        const full = this.full(jaw);
+        this.of(jaw).forEach((n) => (full ? this.picked.delete(n) : this.picked.add(n)));
+        this.paint();
+    }
+
+    /* The teeth in words: a full arch by its name, the rest by number, in the order
+       they stand in the mouth. */
+    words() {
+        const said = [];
+        for (const jaw of ["upper", "lower"]) {
+            if (this.full(jaw)) {
+                said.push(jaw === "upper" ? "Upper arch" : "Lower arch");
+            } else {
+                said.push(...this.of(jaw).filter((n) => this.picked.has(n)));
+            }
+        }
+        return said.join(", ");
+    }
+
+    field(name) {
+        return this.fields.find((f) => f.dataset.field === name).value.trim();
+    }
+
+    rows() {
+        const { work, option, shade, way } = this.chosen;
+        const text = (chip) => (chip ? chip.textContent.trim() : "");
+        const more = work && this.more.find((m) => m.dataset.for === work.dataset.key);
+        const due = this.field("due");
+        return [
+            ["work", "Work", text(work)],
+            ["teeth", "Teeth", this.words()],
+            ["option", more ? more.dataset.asks : "Material", text(option), !work || Boolean(more)],
+            ["shade", "Shade", text(shade), this.shaded],
+            ["way", "Reaches you by", text(way)],
+            ["due", "Needed by", due && new Date(`${due}T00:00`).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" }), Boolean(due)],
+            ["clinic", "Clinic", this.field("clinic"), Boolean(this.field("clinic"))],
+            ["note", "Note", this.field("note"), Boolean(this.field("note"))],
+        ];
+    }
+
+    message(rows) {
+        return ["Hello, I have a case for the lab.", "", ...rows.filter((r) => r[2]).map((r) => `${r[1]}: ${r[2]}`)].join("\n");
+    }
+
+    paint() {
+        const press = (el, on) => {
+            el.classList.toggle("is-on", on);
+            el.setAttribute("aria-pressed", on ? "true" : "false");
+        };
+        for (const row of this.el.querySelectorAll("[data-pick]")) {
+            row.querySelectorAll("button").forEach((chip) => press(chip, this.chosen[row.dataset.pick] === chip));
+        }
+        this.teeth.forEach((tooth) => press(tooth, this.picked.has(tooth.dataset.n)));
+        this.jaws.forEach((jaw) => press(jaw, this.full(jaw.dataset.jaw)));
+        const { work } = this.chosen;
+        this.more.forEach((m) => (m.hidden = !work || m.dataset.for !== work.dataset.key));
+        this.el.querySelector(".o_lab_slip_shade").hidden = !this.shaded;
+
+        const many = this.picked.size;
+        this.el.querySelector(".o_lab_mouth_n").textContent =
+            this.whole ? (many ? this.words() : "Tap an arch")
+            : many ? `${many} ${many === 1 ? "tooth" : "teeth"}` : "Tap the teeth";
+
+        const rows = this.rows();
+        for (const [name, label, value, here = true] of rows) {
+            const row = this.el.querySelector(`[data-row="${name}"]`);
+            row.hidden = !here;
+            row.classList.toggle("is-set", Boolean(value));
+            row.querySelector("dt").textContent = label;
+            row.querySelector("dd").textContent = value || "\u2014";
+        }
+        const any = rows.some((r) => r[2]);
+        this.el.querySelector(".o_lab_slip_clear").hidden = !any;
+        this.text = this.message(rows);
+        this.go.setAttribute("href", any
+            ? `https://wa.me/${this.el.dataset.wa}?text=${encodeURIComponent(this.text)}`
+            : this.plain);
+        const done = [Boolean(work), many > 0, Boolean(this.chosen.shade || this.chosen.way)];
+        this.tabs.forEach((tab, k) => tab.classList.toggle("is-done", done[k]));
+
+        const send = this.el.querySelector(".o_lab_slip_send");
+        const list = work && work.dataset.send ? work.dataset.send.split("|") : [];
+        send.hidden = !list.length;
+        send.querySelector("ul").replaceChildren(...list.map((line) => {
+            const li = document.createElement("li");
+            li.textContent = line;
+            return li;
+        }));
+    }
+
+    async copy() {
+        const label = this.copier.querySelector("span");
+        const was = "Copy the slip";
+        try {
+            await this.waitFor(navigator.clipboard.writeText(this.text));
+            label.textContent = "Copied";
+        } catch {
+            label.textContent = "Copying is blocked here";
+        }
+        this.waitForTimeout(() => (label.textContent = was), 1800);
+    }
+}
+
 const category = registry.category("public.interactions");
+category.add("lab_website.slip", LabSlip);
 category.add("lab_website.connect", LabConnect);
 category.add("lab_website.page", LabPage);
 category.add("lab_website.reveal", LabReveal);

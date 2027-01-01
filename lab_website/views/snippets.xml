@@ -225,7 +225,7 @@
                     <button t-if="n" type="button" class="o_lab_fchip" t-att-data-cat="c[0]" aria-pressed="false"><t t-out="c[1]"/> <b t-out="n"/></button>
                 </t>
             </div>
-            <div class="o_lab_wall_grid">
+            <div t-attf-class="o_lab_wall_grid #{grid_class or ''}">
                 <a t-foreach="items" t-as="w" t-att-href="w['img']" t-attf-class="o_lab_wall_item o_lab_reveal #{'o_lab_wall_wide' if w['wide'] else ''}"
                    t-att-data-cat="w['cat']" t-att-data-caption="w['title']" t-att-data-label="w['cat_label']" data-lab-view="1">
                     <img t-att-src="w['img']" t-att-alt="w['title']" loading="lazy"/>
@@ -247,6 +247,117 @@
             </div>
             <t t-call="lab_website.viewer"/>
         </div>
+    </template>
+
+    <!-- The case slip: the work, the teeth on a drawn mouth, then shade and delivery, and
+         a slip beside them that writes itself as they are tapped. It leaves by the
+         visitor's own WhatsApp; the page sends nothing and keeps nothing. Without
+         script the three steps are not shown and the slip is a plain WhatsApp button. -->
+    <template id="case_slip" name="Case slip">
+        <t t-set="lab" t-value="env['website'].sudo().lab_info()"/>
+        <t t-set="case" t-value="env['website'].sudo().lab_content()['case']"/>
+        <section t-attf-class="o_lab_sec #{slip_band or ''}" id="case">
+            <div class="container">
+                <div class="o_lab_sec_head o_lab_sec_head_row o_lab_reveal">
+                    <div>
+                        <span class="o_lab_kicker">Write a case slip</span>
+                        <h2 class="o_lab_h2">Tap the teeth, send the case</h2>
+                    </div>
+                    <p class="o_lab_slip_lead">Three short steps make a clear prescription. It opens in your own WhatsApp, ready to send to the lab.</p>
+                </div>
+                <div class="o_lab_slip o_lab_reveal" t-att-data-wa="lab['whatsapp']">
+                    <div class="o_lab_slip_pick">
+                        <div class="o_lab_slip_tabs" role="group" aria-label="Steps">
+                            <button t-foreach="['Work', 'Teeth', 'Details']" t-as="tab" type="button" t-attf-data-step="#{tab_index}"
+                                    t-attf-class="o_lab_slip_tab #{'is-on' if tab_first else ''}" t-att-aria-current="'step' if tab_first else None">
+                                <b t-out="tab_index + 1"/><span t-out="tab"/>
+                            </button>
+                        </div>
+
+                        <div class="o_lab_slip_step is-on" data-step="0">
+                            <h3>What do you need?</h3>
+                            <div class="o_lab_slip_chips" data-pick="work">
+                                <button t-foreach="case['work']" t-as="w" type="button" aria-pressed="false" t-att-data-key="w['key']"
+                                        t-att-data-whole="'1' if w['whole'] else None" t-att-data-shade="'1' if w['shade'] else None"
+                                        t-att-data-send="'|'.join(w['send']) if w['key'] != 'other' else None" t-out="w['label']"/>
+                            </div>
+                            <t t-foreach="case['work']" t-as="w">
+                                <div t-if="w['options']" class="o_lab_slip_more" t-att-data-for="w['key']" t-att-data-asks="w['asks']" hidden="hidden">
+                                    <h4><t t-out="w['asks']"/> <small>or leave it to the lab</small></h4>
+                                    <div class="o_lab_slip_chips" data-pick="option">
+                                        <button t-foreach="w['options']" t-as="o" type="button" aria-pressed="false" t-out="o"/>
+                                    </div>
+                                </div>
+                            </t>
+                        </div>
+
+                        <div class="o_lab_slip_step" data-step="1">
+                            <div class="o_lab_mouth">
+                                <button t-foreach="case['teeth']" t-as="t" type="button" aria-pressed="false"
+                                        t-attf-class="o_lab_tooth is-#{t['kind']}" t-att-data-n="t['n']" t-att-data-jaw="t['jaw']"
+                                        t-attf-aria-label="Tooth #{t['n']}"
+                                        t-attf-style="left: #{t['x']}%; top: #{t['y']}%; width: #{t['w']}%; aspect-ratio: #{t['ratio']}; --turn: #{t['turn']}deg">
+                                    <span t-out="t['n']"/>
+                                </button>
+                                <div class="o_lab_mouth_mid">
+                                    <button type="button" class="o_lab_mouth_jaw" data-jaw="upper" aria-pressed="false">Upper arch</button>
+                                    <p aria-live="polite"><strong class="o_lab_mouth_n">Tap the teeth</strong><small class="o_lab_mouth_t">Patient's right is on your left</small></p>
+                                    <button type="button" class="o_lab_mouth_jaw" data-jaw="lower" aria-pressed="false">Lower arch</button>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="o_lab_slip_step" data-step="2">
+                            <div class="o_lab_slip_shade">
+                                <h3>Shade <small>VITA classical</small></h3>
+                                <div class="o_lab_slip_chips is-small" data-pick="shade">
+                                    <button t-foreach="case['shades']" t-as="s" type="button" aria-pressed="false" t-out="s"/>
+                                </div>
+                            </div>
+                            <h3>How will it reach us?</h3>
+                            <div class="o_lab_slip_chips" data-pick="way">
+                                <button t-foreach="case['ways']" t-as="way" type="button" aria-pressed="false" t-out="way"/>
+                            </div>
+                            <div class="o_lab_slip_fields">
+                                <label><span>Clinic and town</span><input type="text" class="form-control" data-field="clinic" maxlength="80" autocomplete="organization"/></label>
+                                <label><span>Needed by</span><input type="date" class="form-control" data-field="due"/></label>
+                                <label class="is-wide"><span>Anything to add</span><input type="text" class="form-control" data-field="note" maxlength="240" placeholder="Implant system, design, a reference of your own"/></label>
+                            </div>
+                        </div>
+
+                        <div class="o_lab_slip_nav">
+                            <button type="button" class="btn o_lab_btn_outline o_lab_slip_back" hidden="hidden"><i class="fa fa-long-arrow-left me-2" aria-hidden="true"/>Back</button>
+                            <button type="button" class="btn o_lab_btn o_lab_slip_next">Next: the teeth<i class="fa fa-long-arrow-right ms-2" aria-hidden="true"/></button>
+                        </div>
+                    </div>
+
+                    <div class="o_lab_slip_paper">
+                        <div class="o_lab_slip_top">
+                            <img src="/lab_website/static/src/img/logo-mark-white.png" alt=""/>
+                            <span><strong>Case slip</strong><small t-out="lab['name']"/></span>
+                            <button type="button" class="o_lab_slip_clear" hidden="hidden">Start again</button>
+                        </div>
+                        <dl class="o_lab_slip_rows">
+                            <div data-row="work"><dt>Work</dt><dd>—</dd></div>
+                            <div data-row="teeth"><dt>Teeth</dt><dd>—</dd></div>
+                            <div data-row="option"><dt>Material</dt><dd>—</dd></div>
+                            <div data-row="shade"><dt>Shade</dt><dd>—</dd></div>
+                            <div data-row="way"><dt>Reaches you by</dt><dd>—</dd></div>
+                            <div data-row="due" hidden="hidden"><dt>Needed by</dt><dd/></div>
+                            <div data-row="clinic" hidden="hidden"><dt>Clinic</dt><dd/></div>
+                            <div data-row="note" hidden="hidden"><dt>Note</dt><dd/></div>
+                        </dl>
+                        <div class="o_lab_slip_send" hidden="hidden">
+                            <strong>Send with it</strong>
+                            <ul/>
+                        </div>
+                        <a t-attf-href="https://wa.me/#{lab['whatsapp']}?text=Hello%2C%20I%20have%20a%20case%20for%20the%20lab." target="_blank" rel="noopener" class="btn o_lab_btn o_lab_btn_lg o_lab_slip_go"><i class="fa fa-whatsapp me-2" aria-hidden="true"/>Send on WhatsApp</a>
+                        <button type="button" class="btn o_lab_link_btn o_lab_slip_copy"><i class="fa fa-clone me-2" aria-hidden="true"/><span>Copy the slip</span></button>
+                        <p class="o_lab_slip_note">This page keeps nothing. Attach photographs or the scan in the chat.</p>
+                    </div>
+                </div>
+            </div>
+        </section>
     </template>
 
     <!-- Full-size viewer for any wall: arrows, swipe, Escape, and a count. Its image

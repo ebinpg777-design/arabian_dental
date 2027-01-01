@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 {
     'name': 'Arabian Dental Lab Website',
-    'version': '20.0.4.5.0',
+    'version': '20.0.4.6.0',
     'summary': "The lab's public site — services, technology, academy, gallery, contact directory",
     'description': """
 Arabian Dental Lab Website
@@ -11,14 +11,16 @@ front-end editor.
 
 * **Home** — the lab's own photographs throughout: a story player in the hero (played
   the way a story plays on Instagram), the six services as opening photo panels, a wall
-  of work that opens into a full-size viewer, the numbers, the five case stages as a
+  of work that opens into a full-size viewer, the five case stages as a
   journey a case travels, "from scan to seat" steps, Clario Aligners, the lab's reels
-  from Instagram (loaded only when scrolled to), why clinics stay, the academy, reviews
-  and a map. No photograph shows twice on a page.
+  from Instagram (loaded only when scrolled to), why clinics stay, the academy and a map. No photograph shows twice on a page.
 * **Services** — an overview and a page per line: crown & bridge, implant prosthetics,
   veneers & aesthetics, removable prosthetics, digital dentistry, orthodontic &
   speciality — each with what the lab offers, what to send, and live examples from
   the catalogue.
+* **Case slip** (home and "Send a case") - the work, the teeth tapped on a drawn mouth,
+  shade and delivery become a clear prescription that opens in the visitor's own
+  WhatsApp. The page sends nothing and keeps nothing.
 * **Technology**, **Gallery** (every photograph once, filtered by kind, with the
   viewer, and the lab's reels), **Academy** (a programme picker that fills in the
   enquiry form, how a batch runs, the Crown Conference Hall, the academy's Instagram), **About**, **Send a case** (three ways, a

@@ -220,7 +220,7 @@ $lab-latin-ext: "U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF
         transition: transform .32s $lab-ease;
     }
     // tucked away while the page's own buttons are in view, or the keyboard is up
-    html.o_lab_js .o_lab_dock.is-away { transform: translateY(105%); }
+    html.o_lab_js .o_lab_dock.is-away, html.o_lab_slip_near .o_lab_dock { transform: translateY(105%); }
     .o_lab_dock + .o_lab_fab { display: none; }
 }
 .o_lab_dock_i {
@@ -436,13 +436,13 @@ html.o_lab_motion {
     li { padding: 0 1.4rem; border-left: 1px solid $lab-line; &:first-child { padding-left: 0; border-left: 0; } }
     strong { display: block; font-family: $lab-display; font-weight: 600; font-size: 1.9rem; color: $lab-ink; line-height: 1.05;
              i { font-size: .85rem; color: #f5b301; margin-left: .25rem; vertical-align: .45em; } }
-    li > span { font-size: .82rem; color: $lab-muted; }
-    // three across on a phone too, a little smaller
+    li > span, li > a { font-size: .82rem; color: $lab-muted; }
+    li > a { text-decoration: underline; text-underline-offset: 3px; &:hover { color: $lab-red; } }
+    // two and two on a phone
     @media (max-width: 575.98px) {
-        flex-wrap: nowrap;
-        li { padding: 0 .8rem; }
-        strong { font-size: 1.45rem; }
-        li > span { font-size: .72rem; }
+        display: grid; grid-template-columns: 1fr 1fr; row-gap: 1.1rem;
+        li:nth-child(odd) { padding-left: 0; border-left: 0; }
+        strong { font-size: 1.6rem; }
     }
 }
 // A figure that counts up keeps the width of its last value while it does, so nothing
@@ -570,7 +570,7 @@ html.o_lab_motion {
     .o_lab_svcpanels { overflow: visible; height: 540px; padding: 0; container-type: inline-size; }
     .o_lab_svcpanel {
         flex: 1 1 0; min-width: 0; height: auto;
-        img { filter: brightness(.6) saturate(.9); }
+        img { filter: brightness(.85); }
         &.is-on { flex-grow: 4.4; img { filter: none; transform: scale(1.03); } }
     }
     // The cards only glide once a visitor has pointed at one (the row's script arms
@@ -579,7 +579,8 @@ html.o_lab_motion {
     .o_lab_svcpanels.is-armed .o_lab_svcpanel { transition: flex-grow .5s $lab-ease; }
     .o_lab_svcpanel_spine {
         display: block; position: absolute; left: 50%; bottom: 1.4rem; z-index: 2; transform: translateX(-50%) rotate(180deg);
-        writing-mode: vertical-rl; white-space: nowrap; font-family: $lab-display; font-weight: 600; font-size: 1.05rem;
+        writing-mode: vertical-rl; white-space: nowrap; font-family: $lab-display; font-weight: 600; font-size: 1rem;
+        background: rgba(12, 17, 15, .8); border-radius: 10px; padding: .9rem .45rem;
         transition: opacity .25s ease .2s;
     }
     .o_lab_svcpanel.is-on .o_lab_svcpanel_spine { opacity: 0; transition-delay: 0s; }
@@ -689,6 +690,17 @@ html.o_lab_motion {
     }
 }
 
+// The home page's short wall: on a phone one row to swipe, each photograph large enough
+// to see the work, instead of four rows of small ones. Its captions are always there.
+.o_lab_wall_swipe .o_lab_wall_cap { opacity: 1; transform: none; }
+@media (max-width: 767.98px) {
+    .o_lab_wall_swipe {
+        display: flex; grid-template-columns: none; overflow-x: auto; scroll-snap-type: x mandatory; scrollbar-width: none;
+        &::-webkit-scrollbar { display: none; }
+        .o_lab_wall_item { flex: 0 0 72%; aspect-ratio: 4 / 5; scroll-snap-align: start; }
+    }
+}
+
 // ------------------------------------------------------------------ viewer
 .o_lab_viewer {
     position: fixed; inset: 0; z-index: 1060; background: rgba(8, 11, 10, .95);
@@ -774,6 +786,14 @@ html:not(.o_lab_js) .o_lab_journey_panel { display: block; }
 .o_lab_journey_k { font-size: .8rem; font-weight: 700; color: $lab-red; }
 
 // ------------------------------------------------------------------ scan to seat
+.o_lab_scanseat {
+    display: grid; gap: 1.5rem;
+    @media (min-width: 992px) {
+        grid-template-columns: 5fr 7fr; grid-template-rows: auto 1fr; column-gap: 3rem; row-gap: 0;
+        .o_lab_scanseat_view { grid-column: 2; grid-row: 1 / 3; align-self: center; }
+    }
+    @media (max-width: 991.98px) { .o_lab_steps2_view { aspect-ratio: 4 / 3; } .o_lab_steps2 { margin-top: 0; } .o_lab_lead { margin-bottom: 0; } }
+}
 .o_lab_steps2 { display: grid; gap: .5rem; margin-top: 1.6rem; }
 .o_lab_step2 {
     position: relative; overflow: hidden; display: grid; grid-template-columns: 40px 1fr; gap: .9rem; align-items: start;
@@ -933,6 +953,16 @@ html:not(.o_lab_js) .o_lab_step2 small { max-height: none; opacity: 1; }
     @include lab-lift;
     // the card's mark fills with the red as the card answers
     @media (hover: hover) { &:hover i { background: $lab-red; color: #fff; } }
+}
+// On a phone a reason is a line with its mark beside it, not a card of its own height.
+@media (max-width: 767.98px) {
+    .o_lab_reasons { gap: .6rem; }
+    .o_lab_reasons .o_lab_reason {
+        display: grid; grid-template-columns: 40px minmax(0, 1fr); column-gap: .9rem; padding: 1rem;
+        i { grid-row: 1 / 3; width: 40px; height: 40px; margin: 0; font-size: 1.05rem; }
+        h3 { font-size: 1rem; margin-bottom: .2rem; }
+        p { font-size: .88rem; line-height: 1.55; }
+    }
 }
 .o_lab_why_img { width: 100%; aspect-ratio: 4 / 5; object-fit: cover; border-radius: 16px; margin-top: 1.5rem; }
 
@@ -1421,3 +1451,110 @@ html:not(.o_lab_js) .o_lab_finder_tools, html:not(.o_lab_js) .o_lab_num_c { disp
     .o_lab_pin:not(.is-lit) b { display: none; }
     .o_lab_finder_save { width: 100%; }
 }
+
+// ------------------------------------------------------------------ the case slip
+// Steps on the left, the slip they write on the right; on a phone the slip follows.
+.o_lab_slip_lead { max-width: 27em; margin: 0; @media (max-width: 767.98px) { font-size: .95rem; } }
+.o_lab_slip {
+    display: grid; gap: 1rem; align-items: start;
+    @media (min-width: 992px) { grid-template-columns: minmax(0, 1fr) 380px; gap: 1.5rem; }
+    [hidden] { display: none !important; }
+    button { font-family: inherit; }
+}
+html:not(.o_lab_js) { .o_lab_slip_pick, .o_lab_slip_rows, .o_lab_slip_copy { display: none; } .o_lab_slip { grid-template-columns: minmax(0, 420px); } }
+.o_lab_slip_pick, .o_lab_slip_paper { background: #fff; border: 1px solid $lab-line; border-radius: 20px; min-width: 0; }
+.o_lab_slip_pick { padding: clamp(1rem, 2.4vw, 1.8rem); display: flex; flex-direction: column; @media (min-width: 992px) { min-height: 480px; } }
+.o_lab_slip_tabs { display: grid; grid-template-columns: repeat(3, 1fr); gap: .4rem; margin-bottom: 1.5rem; }
+.o_lab_slip_tab {
+    display: flex; align-items: center; justify-content: center; gap: .55rem; min-height: 48px; border: 0; border-bottom: 3px solid $lab-line; background: transparent;
+    color: $lab-muted; font-weight: 700; font-size: .95rem; transition: color .15s ease, border-color .15s ease;
+    b { display: grid; place-items: center; width: 24px; height: 24px; border-radius: 50%; background: $lab-mist; font-size: .78rem; color: $lab-ink; }
+    &.is-done { b { background: $lab-ink; color: #fff; } }
+    &.is-on { color: $lab-ink; border-color: $lab-red; b { background: $lab-red; color: #fff; } }
+    &:focus-visible { outline: 3px solid rgba(237, 28, 36, .45); outline-offset: 2px; border-radius: 8px; }
+}
+.o_lab_slip_step {
+    display: none; &.is-on { display: block; animation: lab-fade .3s $lab-ease both; }
+    h3 { font-size: 1.15rem; margin: 0 0 .9rem; small { font-family: $lab-sans; font-weight: 500; font-size: .84rem; color: $lab-muted; letter-spacing: 0; margin-left: .4rem; } }
+    h4 { font-size: 1rem; margin: 0 0 .7rem; small { font-family: $lab-sans; font-weight: 500; font-size: .84rem; color: $lab-muted; letter-spacing: 0; margin-left: .4rem; } }
+}
+@media (prefers-reduced-motion: reduce) { .o_lab_slip_step.is-on { animation: none; } }
+.o_lab_slip_more { margin-top: 1.6rem; padding-top: 1.4rem; border-top: 1px solid $lab-line; }
+.o_lab_slip_shade { margin-bottom: 1.7rem; }
+// on and off are told apart by the fill and by a tick, not by a shade of the same colour
+.o_lab_slip_chips {
+    display: flex; flex-wrap: wrap; gap: .5rem;
+    button {
+        min-height: 46px; padding: 0 1.05rem; border-radius: 12px; border: 1px solid rgba(17, 22, 20, .2); background: #fff; color: $lab-ink; font-weight: 600; font-size: .95rem;
+        transition: background .14s ease, border-color .14s ease, color .14s ease, transform .12s ease;
+        &.is-on { background: $lab-red; border-color: $lab-red; color: #fff; &::before { content: "\2713"; margin-right: .4rem; font-weight: 700; } }
+        @media (hover: hover) { &:hover:not(.is-on) { border-color: $lab-red; color: $lab-red; } }
+        &:active { transform: scale(.97); }
+        &:focus-visible { outline: 3px solid rgba(237, 28, 36, .45); outline-offset: 2px; }
+    }
+    &.is-small button { min-width: 52px; padding: 0 .8rem; min-height: 44px; }
+}
+.o_lab_slip_fields {
+    display: grid; grid-template-columns: 1fr; gap: .9rem; margin-top: 1.7rem;
+    @media (min-width: 576px) { grid-template-columns: 1.4fr 1fr; .is-wide { grid-column: 1 / -1; } }
+    label { display: block; min-width: 0; span { display: block; font-weight: 600; font-size: .88rem; margin-bottom: .35rem; } }
+    .form-control { border-radius: 12px; border: 1px solid rgba(17, 22, 20, .2); min-height: 48px; font-size: 1rem; width: 100%;
+        &:focus { border-color: $lab-red; box-shadow: 0 0 0 3px rgba(237, 28, 36, .15); } }
+}
+.o_lab_slip_nav { display: flex; gap: .6rem; margin-top: auto; padding-top: 1.6rem; .o_lab_slip_next { margin-left: auto; } }
+
+.o_lab_fab { transition: opacity .2s ease, visibility .2s; }
+html.o_lab_slip_near .o_lab_fab { opacity: 0; visibility: hidden; }
+
+// the mouth: two arches, drawn from CASE_TEETH (see models/website.py)
+.o_lab_mouth { position: relative; max-width: 400px; aspect-ratio: 360 / 480; margin: 0 auto; @media (max-width: 575.98px) { margin: 0 -.6rem; } }
+.o_lab_tooth {
+    position: absolute; padding: 0; transform: translate(-50%, -50%) rotate(var(--turn)); transform-origin: center;
+    border: 1.5px solid rgba(17, 22, 20, .28); background: #fff; color: $lab-ink; cursor: pointer; touch-action: manipulation;
+    transition: background .14s ease, border-color .14s ease, color .14s ease, scale .14s ease;
+    span { position: absolute; inset: 0; display: grid; place-items: center; rotate: calc(var(--turn) * -1); font-size: .72rem; font-weight: 700; font-variant-numeric: tabular-nums; }
+    &.is-front { border-radius: 42% 42% 34% 34% / 30% 30% 46% 46%; }
+    &.is-side { border-radius: 44%; }
+    &.is-back { border-radius: 32%; }
+    @media (hover: hover) { &:hover { border-color: $lab-red; background: $lab-red-soft; } }
+    &.is-on { background: $lab-red; border-color: $lab-red-deep; color: #fff; scale: 1.08; z-index: 1; }
+    &:focus-visible { outline: 3px solid rgba(237, 28, 36, .5); outline-offset: 2px; z-index: 2; }
+}
+.o_lab_mouth_mid {
+    position: absolute; left: 24%; right: 24%; top: 27%; bottom: 27%; display: flex; flex-direction: column; align-items: center; justify-content: space-between; text-align: center;
+    p { margin: 0; line-height: 1.3; }
+    strong { display: block; font-family: $lab-display; font-weight: 600; font-size: 1.25rem; }
+    small { display: block; margin-top: .3rem; font-size: .78rem; color: $lab-muted; }
+}
+.o_lab_mouth_jaw {
+    min-height: 44px; padding: 0 1rem; border-radius: 999px; border: 1px solid rgba(17, 22, 20, .2); background: #fff; color: $lab-ink; font-weight: 600; font-size: .88rem;
+    &.is-on { background: $lab-red; border-color: $lab-red; color: #fff; &::before { content: "\2713"; margin-right: .35rem; } }
+    @media (hover: hover) { &:hover:not(.is-on) { border-color: $lab-red; color: $lab-red; } }
+    &:focus-visible { outline: 3px solid rgba(237, 28, 36, .45); outline-offset: 2px; }
+}
+
+// the slip itself
+.o_lab_slip_paper { padding: 0 1.4rem 1.3rem; overflow: hidden; @media (min-width: 992px) { position: sticky; top: calc(var(--lab-header-size, 64px) + 20px); } }
+.o_lab_slip_top {
+    display: flex; align-items: center; gap: .8rem; margin: 0 -1.4rem; padding: 1rem 1.4rem; border-top: 5px solid $lab-red; border-bottom: 1px solid $lab-line;
+    img { width: 36px; height: 36px; object-fit: contain; }
+    strong { display: block; font-family: $lab-display; font-weight: 600; font-size: 1.1rem; line-height: 1.2; }
+    small { color: $lab-muted; font-size: .8rem; }
+}
+.o_lab_slip_clear { margin-left: auto; min-height: 44px; border: 0; background: transparent; color: $lab-red; font-weight: 700; font-size: .85rem; &:hover { text-decoration: underline; } }
+.o_lab_slip_rows {
+    margin: 0;
+    > div { display: grid; grid-template-columns: 7.6rem minmax(0, 1fr); align-items: baseline; gap: .6rem; padding: .62rem 0; border-bottom: 1px dashed rgba(17, 22, 20, .2); }
+    dt { font-weight: 500; font-size: .86rem; color: $lab-muted; }
+    dd { margin: 0; font-weight: 700; overflow-wrap: anywhere; color: rgba(17, 22, 20, .35); }
+    .is-set dd { color: $lab-ink; }
+}
+.o_lab_slip_send {
+    margin-top: 1rem; font-size: .88rem;
+    strong { font-weight: 700; }
+    ul { list-style: none; margin: .35rem 0 0; padding: 0; color: $lab-muted; }
+    li { position: relative; padding-left: 1.1rem; line-height: 1.6; &::before { content: ""; position: absolute; left: 0; top: .62em; width: 7px; height: 7px; border-radius: 2px; background: $lab-red; } }
+}
+.o_lab .o_lab_slip_go { width: 100%; margin-top: 1.1rem; }
+.o_lab .o_lab_slip_copy { display: block; margin: .3rem auto 0; }
+.o_lab_slip .o_lab_slip_note { margin: .3rem 0 0; text-align: center; font-size: .8rem; line-height: 1.5; color: $lab-muted; }
