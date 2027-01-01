@@ -981,3 +981,202 @@ class TestFinishedWork(TransactionCase):
         from odoo.exceptions import UserError
         with self.assertRaises(UserError):
             self.Work.with_user(self.asha).board_export('csv')
+
+    # ------------------------------------------------------------------
+    # The day screen is the report. (client, 2027-01-01: "update the current
+    # dashboard view to the printed view's preview")
+    # ------------------------------------------------------------------
+    def _view(self, user, **asked):
+        return self.Work.with_user(user).board_view(**asked)
+
+    def _page(self, view):
+        from lxml import html
+        return html.fromstring(view['html'])
+
+    @staticmethod
+    def _work_rows(doc):
+        return [' '.join(row.text_content().split())
+                for row in doc.xpath("//table[contains(@class, 'o_fwp_works')]//tr")]
+
+    @freeze_time(NOW)
+    def test_the_day_screen_is_the_report_as_it_would_print(self):
+        today = self._a_day_of_two_jobs()
+        view = self._view(self.asha, who='me')
+        # the way around it: whose, which day, and the days beside it to step through
+        self.assertEqual((view['who'], view['span'], view['day'], view['label']),
+                         ('me', 'day', fields.Date.to_string(today), 'Today'))
+        self.assertEqual(view['person'], {'id': self.asha.id, 'name': 'Fin Asha'})
+        self.assertTrue([day for day in view['strip'] if day['picked'] and day['units'] == 5])
+        self.assertFalse(view['several'], "one person's report has nothing to arrange")
+        self.assertEqual(view['kpi'], {'works': 2, 'units': 5, 'steps': 3})
+        # a piece of the screen, not a page of its own: no letterhead, nothing to run or fetch
+        self.assertFalse(view['html'].lstrip().lower().startswith('<!doctype'))
+        page = self._page(view)
+        self.assertFalse(page.xpath('//script | //link | //iframe | //form | //img'))
+        self.assertFalse(page.xpath('//@*[starts-with(name(), "on")]'))
+        said = page.text_content()
+        for words in ('Technician Work Report', 'Daily report', 'Fin Asha', 'Thu 10 Dec 2026',
+                      'Thursday 10 December 2026', 'Fin Crown', 'Fin Hawley', 'Fin Ceramic, Fin Ortho',
+                      'By work centre', 'Work details'):
+            self.assertIn(words, said)
+        # what is read is what would print: the same works, in the same words
+        self.assertTrue(self._work_rows(page))
+        self.assertEqual(self._work_rows(page), self._work_rows(self._html(self.asha, {}, who='me')))
+        self.assertEqual(view['parts'], [{
+            'id': 'fwp-0', 'label': 'Fin Asha', 'level': 'total', 'inner': False, 'units': 5, 'works': 2}])
+        self.assertEqual(len(page.xpath("//div[@id='fwp-0']")), 1)
+        # the figures alone: the same heading and tables, and no list of works
+        short = self._view(self.asha, who='me', options={'detail': False})
+        self.assertFalse(short['detail'])
+        self.assertFalse(self._page(short).xpath("//table[contains(@class, 'o_fwp_works')]"))
+        self.assertIn('By work centre', self._page(short).text_content())
+
+    @freeze_time(NOW)
+    def test_the_day_screen_lays_the_report_out_in_parts(self):
+        self._two_departments()
+        view = self._view(self.asha, who='all', options={'by': 'both'})
+        self.assertTrue(view['several'])
+        self.assertEqual(view['by'], 'both')
+        self.assertEqual(
+            [(part['label'], part['level'], part['inner']) for part in view['parts']],
+            [('Totals', 'total', False),
+             ('Fin Crowns Dept', 'department', False), ('Fin Asha', 'employee', True),
+             ('Fin Wires Dept', 'department', False), ('Fin Ben', 'employee', True),
+             ('No department', 'department', False), ('Fin Cara', 'employee', True)])
+        page = self._page(view)
+        # every part is on the screen under its name, once, in that order
+        self.assertEqual(page.xpath("//div[contains(@class, 'o_fwr_part')]/@id"),
+                         [part['id'] for part in view['parts']])
+        figures = {part['label']: (part['units'], part['works']) for part in view['parts']}
+        self.assertEqual(figures['Totals'], (9, 3))
+        self.assertEqual((figures['Fin Asha'], figures['Fin Ben'], figures['Fin Cara']), ((5, 2), (3, 1), (4, 1)))
+        # The screen chooses how much and how arranged. What only a file is asked -
+        # the people ticked, no totals, lines to sign on - is not the browser's to send.
+        own = self._view(self.asha, who='all', options={
+            'by': 'employee', 'people': [self.ben.id], 'cover': False, 'sign': True, 'pages': True})
+        self.assertEqual([part['label'] for part in own['parts']], ['Totals', 'Fin Asha', 'Fin Ben', 'Fin Cara'])
+        self.assertFalse(self._page(own).xpath("//table[contains(@class, 'o_fwp_sign')]"))
+        # an arrangement that is none is one report
+        self.assertEqual(self._view(self.asha, who='all', options={'by': 'sideways'})['by'], 'together')
+
+    @freeze_time(NOW)
+    def test_a_row_of_the_report_on_the_screen_says_what_a_tap_reads(self):
+        today = self._two_departments()
+        page = self._page(self._view(self.asha, who='all'))
+        # a technician: every cell of theirs, and the name is what the keyboard stops at
+        who = {cell.get('data-fw-who') for cell in page.xpath("//td[@data-fw-who]")}
+        self.assertEqual(who, {str(user.id) for user in (self.asha, self.ben, self.cara)})
+        named = page.xpath("//td[@data-fw-who and @tabindex]")
+        self.assertEqual(sorted(cell.text_content().strip() for cell in named),
+                         ['Fin Asha', 'Fin Ben', 'Fin Cara'])
+        # a category
+        self.assertEqual({row.get('data-fw-categ') for row in page.xpath("//tr[@data-fw-categ]")},
+                         {str(self.zirconia.id), str(self.wire.id)})
+        # a work opens the last step it was given that day, which the reader may read
+        steps = [int(row.get('data-fw-row')) for row in page.xpath("//tr[@data-fw-row]")]
+        self.assertEqual(len(steps), 3)
+        opened = self.Work.with_user(self.asha).browse(steps)
+        self.assertEqual(set(opened.mapped('finished_on')), {today})
+        crown = opened.filtered(lambda step: step.product_id == self.crown)
+        self.assertEqual(crown.technician_id, self.ben, "the crown's last step of the day was Ben's")
+        # a work centre and a department are read, not tapped
+        self.assertFalse(page.xpath("//tr[@data-fw-day]"), "one day has no days to pick")
+        # a week: each of its days
+        week = self._page(self._view(self.asha, who='all', span='week'))
+        self.assertEqual(week.xpath("//tr[@data-fw-day]/@data-fw-day"), [fields.Date.to_string(today)])
+        # paper has nothing to tap
+        paper = self._html(self.asha, {}, who='all', span='week')
+        self.assertFalse(paper.xpath("//@*[starts-with(name(), 'data-fw')] | //@tabindex"))
+
+    @freeze_time(NOW)
+    def test_the_day_screen_is_read_with_the_readers_rights(self):
+        self._two_departments()
+        # a bench user reads the step at their own bench, as their list and their PDF do
+        theirs = self._view(self.dev, who='all', options={'by': 'employee'})
+        self.assertEqual([part['label'] for part in theirs['parts']], ['Totals', 'Fin Asha'])
+        said = self._page(theirs).text_content()
+        for hidden in ('Fin Ben', 'Fin Cara', 'Fin Hawley'):
+            self.assertNotIn(hidden, said)
+        self.assertEqual(theirs['parts'][0]['units'], 3)
+
+    @freeze_time(NOW)
+    def test_the_day_screen_keeps_the_category_and_the_words_typed(self):
+        self._a_day_of_two_jobs()
+        found = self._view(self.asha, who='me', query='  hawley ')
+        self.assertEqual((found['query'], found['kpi']), ('hawley', {'works': 1, 'units': 2, 'steps': 1}))
+        said = self._page(found).text_content()
+        self.assertIn('Fin Hawley', said)
+        self.assertNotIn('Fin Crown', said)
+        only = self._view(self.asha, who='me', categ_id=self.zirconia.id)
+        self.assertEqual((only['categ_id'], only['category']), (self.zirconia.id, 'Fin Zirconia'))
+        self.assertEqual(only['kpi']['units'], 3)
+        # the days beside it are the person's own days, whatever is left out of the report
+        self.assertTrue([day for day in only['strip'] if day['picked'] and day['units'] == 5])
+
+    @freeze_time(NOW)
+    def test_a_long_list_on_the_screen_is_cut_and_says_so(self):
+        from unittest.mock import patch
+        self._two_departments()
+        short = 'odoo.addons.lab_workcenter_scan.models.finished_work_export.SCREEN_WORKS'
+        with patch(short, 2):
+            view = self._view(self.asha, who='all')
+        page = self._page(view)
+        listed = page.xpath("//table[contains(@class, 'o_fwp_works')]//tr[@data-fw-row]")
+        self.assertEqual(len(listed), 2)
+        cut = ' '.join(page.xpath("//tr[contains(@class, 'o_fwp_cut')]")[0].text_content().split())
+        self.assertIn('The first 2 are listed here, and 1 more are in the total.', cut)
+        # the figures are of all of them: only the list is short
+        total = ' '.join(page.xpath("//table[contains(@class, 'o_fwp_works')]//tr[contains(@class, 'o_fwp_tot')]")[0]
+                         .text_content().split())
+        self.assertEqual(total, 'Total 9 3 works')
+        self.assertEqual(view['kpi'], {'works': 3, 'units': 9, 'steps': 5})
+        # in parts, the first takes what it needs and the next what is left
+        with patch(short, 2):
+            parts = self._page(self._view(self.asha, who='all', options={'by': 'employee'}))
+        rows = {part.get('id'): len(part.xpath(".//tr[@data-fw-row]"))
+                for part in parts.xpath("//div[contains(@class, 'o_fwr_part')]")}
+        self.assertEqual(rows, {'fwp-0': 0, 'fwp-1': 2, 'fwp-2': 0, 'fwp-3': 0})
+        self.assertEqual(len(parts.xpath("//div[contains(@class, 'o_fwp_cut')]")), 2,
+                         "Ben's and Cara's works are said to be there, and how to read them")
+        # nothing is cut on paper
+        with patch(short, 2):
+            paper = self._html(self.asha, {}, who='all')
+        self.assertFalse(paper.xpath("//*[contains(@class, 'o_fwp_cut')]"))
+        self.assertEqual(len(self._work_rows(paper)), len(self._work_rows(self._html(self.asha, {}, who='all'))))
+
+    @freeze_time(NOW)
+    def test_a_leads_team_is_named_on_the_screen_with_nothing_finished(self):
+        """(client, 2026-12-17: "Everyone of the team is not showing in the login technician lead")"""
+        self._a_day_of_two_jobs()        # Asha leads the bench; Cara, posted there, finished nothing
+        page = self._page(self._view(self.asha, who='all'))
+        people = {cell.text_content().strip(): cell.get('data-fw-who')
+                  for cell in page.xpath("//td[@data-fw-who and @tabindex]")}
+        self.assertEqual(people, {'Fin Asha': str(self.asha.id), 'Fin Ben': str(self.ben.id),
+                                  'Fin Cara': str(self.cara.id)})
+        # ...on the screen, where she is looked for; a file lists who has work
+        self.assertNotIn('Fin Cara', self._html(self.asha, {}, who='all').text_content())
+
+    @freeze_time(NOW)
+    def test_the_days_target_on_the_report_says_how_far_it_is(self):
+        today = self._today()
+        self._step(self.crown, self.ceramic, bench_user_id=self.asha.id,
+                   accepted_at=self._at(today, hour=5), handed_over_at=self._at(today))
+        self.env['lab.work.target'].create({'date': today, 'user_id': self.asha.id, 'target': 4})
+        page = self._page(self._view(self.asha, who='me'))
+        said = ' '.join(page.text_content().split())
+        self.assertIn('Day target 1 of 4 jobs · 25%', said)
+        self.assertEqual(page.xpath("//div[contains(@class, 'o_fwp_meter')]/div/@style"), ['width: 25%;'])
+
+    def test_the_report_on_the_screen_is_the_printers_templates(self):
+        """One dress for paper and screen: the screen's piece calls the parts the PDF
+        prints, and the tables wear the ruled grey-blue headings the client asked back
+        (2027-01-01: "red header background is not good. The previous style of table
+        ... was good")."""
+        arch = self.env.ref('lab_workcenter_scan.report_finished_works_board').arch_db
+        self.assertIn('lab_workcenter_scan.report_finished_works_part', arch)
+        self.assertIn('lab_workcenter_scan.report_finished_works_style', arch)
+        style = self.env.ref('lab_workcenter_scan.report_finished_works_style').arch_db
+        heading = style.split('.o_fwp th {')[1].split('}')[0]
+        self.assertIn('background-color: #e3ecee', heading)
+        self.assertIn('border: 1px solid #b9c6cb', heading)
+        self.assertNotIn('#fdeced', style)

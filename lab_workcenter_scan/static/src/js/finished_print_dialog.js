@@ -34,11 +34,16 @@ export class FinishedPrintDialog extends Component {
         format: t.string(),   // 'pdf' or 'xlsx'
         asked: t.object(),    // what the screen shows: day, span, who, categ_id, query
         whose: t.string(),    // what the screen calls everybody the reader may see
+        // how the screen has the report laid out: { detail, by }
+        shown: t.object().optional(),
     });
 
     setup() {
         this.orm = useService("orm");
-        const last = this.remembered();
+        // It opens on the report the screen is showing, and for the rest on the
+        // choices made last time: nobody reading the figures by department
+        // expects the file to come out another way.
+        const last = { ...this.remembered(), ...(this.props.shown || {}) };
         this.state = proxy({
             format: this.props.format,
             detail: last.detail ?? true,

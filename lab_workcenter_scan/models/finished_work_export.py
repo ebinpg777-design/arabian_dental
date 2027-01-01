@@ -33,6 +33,9 @@ from odoo.exceptions import UserError
 # A PDF is for reading: past this many works it carries the figures and says
 # where the list is. A sheet has no such trouble.
 PDF_WORKS = 6000
+# The day screen is the same report, read on a phone: it lists this many works
+# at a time and says how many more there are.
+SCREEN_WORKS = 400
 # Chosen dates: a year is a report, more is the table.
 EXPORT_DAYS = 366
 # More steps than this is not a report of a period, it is the table.
@@ -79,6 +82,104 @@ class LabFinishedWork(models.Model):
             'name': '%s.%s' % (report['file'], fmt),
             'mimetype': mimetype,
             'data': base64.b64encode(content).decode(),
+        }
+
+    @api.model
+    def board_view(self, day=None, span='day', who=None, categ_id=None, query='', options=None):
+        """The day screen: what is being read, and the report of it as it would be
+        printed -> the screen's frame (see `_board_frame`) with 'html', the
+        report's 'parts' to jump to, and how it is laid out.
+
+        The screen used to be cards of its own - a big number, rankings, a list of
+        steps - and the report something else that came out of a printer. Now the
+        screen is the report: the same parts the PDF prints, drawn by the same
+        templates from the same rows with the reader's rights, so what is read is
+        what would print. (client, 2027-01-01: "update the current dashboard view
+        to the printed view's preview")
+
+        `options` takes what the screen lets be chosen - the figures alone or every
+        work ('detail'), and how several people are arranged ('by'). The rest is
+        the screen's own: the totals first, the parts one under another, no lines
+        to sign on."""
+        options = options if isinstance(options, dict) else {}
+        chosen = {
+            'detail': bool(options.get('detail', True)),
+            'by': options.get('by'),
+            'cover': True, 'pages': False, 'days': True, 'splits': True,
+            'steps': False, 'sign': False,
+        }
+        scope = self._board_scope(day, span, who, categ_id)
+        data = self._board_frame(scope)
+        report = self._export_data(data['day'], data['span'], data['who'],
+                                   data['categ_id'], query, chosen)
+        if not scope['person']:
+            # a lead looking for somebody who is missing from the list must be able
+            # to tell "nothing finished yet" from "not on my team" (client, 2026-12-17)
+            listed = {row['id'] for row in report['people']}
+            report['people'] += sorted(
+                ({'id': user.id, 'name': user.name or '', 'works': 0, 'units': 0, 'steps': 0}
+                 for user in self._board_team() if user.id not in listed),
+                key=lambda row: row['name'])
+
+        # The parts, each with a name to jump to; and the works, so many at a time:
+        # the first part takes what it needs, the next what is left.
+        parts, left = [], SCREEN_WORKS
+        for part in report['sheets'][0]:
+            part['anchor'] = 'fwp-%d' % len(parts)
+            if part['listing']:
+                keep = min(len(part['works']), left)
+                left -= keep
+                if keep < len(part['works']):
+                    part['cut'] = len(part['works']) - keep
+                    groups = []
+                    for group in part['groups']:
+                        if keep <= 0:
+                            break
+                        groups.append(dict(group, rows=group['rows'][:keep]))
+                        keep -= len(group['rows'])
+                    part['groups'] = groups
+            whole = part is report
+            parts.append({
+                'id': part['anchor'],
+                # the first of several is the whole of them
+                'label': _("Totals") if whole and report['sections'] else part['whose'],
+                'level': 'total' if whole else part['level'],
+                'inner': report['by'] == 'both' and part['level'] == 'employee' and not whole,
+                'units': part['kpi']['units'],
+                'works': part['kpi']['works'],
+            })
+        values = self._export_values(report)
+        values.update(screen=True, list_works=True)
+        html = self.env['ir.qweb']._render('lab_workcenter_scan.report_finished_works_board', values)
+        data.update({
+            'html': str(html),
+            'parts': parts,
+            'detail': chosen['detail'],
+            'by': report['by'],
+            # one person's report has nothing to arrange
+            'several': not scope['person'],
+            'kpi': report['kpi'],
+            'category': report['category'],
+            'query': report['query'],
+            'title': report['title'],
+            'file': report['file'],
+        })
+        return data
+
+    @api.model
+    def _export_values(self, report):
+        """What the report's templates are drawn from, on paper and on the screen."""
+        return {
+            'doc_ids': [],
+            'doc_model': 'lab.finished.work',
+            'docs': self.env['lab.finished.work'],
+            'company': self.env.company,
+            'report': report,
+            'list_works': report['pdf_listed'] <= PDF_WORKS,
+            'pdf_works': PDF_WORKS,
+            # paper has no rows to tap and never cuts a list short
+            'screen': False,
+            'screen_works': SCREEN_WORKS,
         }
 
     @api.model
@@ -436,6 +537,8 @@ class LabFinishedWork(models.Model):
                 works.append(work)
             work['steps'] += 1
             work['last'] = row['time']
+            # what a tap on the work opens: the last step it was given that day
+            work['row_id'] = row['id']
             for name, value in (('arches', row['arch']), ('benches', row['bench']),
                                 ('people', row['technician'])):
                 if value and value not in work[name]:
@@ -782,12 +885,4 @@ class ReportFinishedWorks(models.AbstractModel):
             report = self.env['lab.finished.work']._export_data(
                 asked.get('day'), asked.get('span') or 'day', asked.get('who'),
                 asked.get('categ_id'), asked.get('query'))
-        return {
-            'doc_ids': [],
-            'doc_model': 'lab.finished.work',
-            'docs': self.env['lab.finished.work'],
-            'company': self.env.company,
-            'report': report,
-            'list_works': report['pdf_listed'] <= PDF_WORKS,
-            'pdf_works': PDF_WORKS,
-        }
+        return self.env['lab.finished.work']._export_values(report)

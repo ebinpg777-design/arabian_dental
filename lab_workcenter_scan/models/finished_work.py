@@ -266,7 +266,6 @@ class LabFinishedWork(models.Model):
         start, end = scope['start'], scope['end']
         who, person, categ_id = scope['who'], scope['person'], scope['categ_id']
         whose, domain = scope['whose'], scope['domain']
-        uid = self.env.uid
         total = self._board_total
 
         kpi = total(domain)
@@ -278,7 +277,31 @@ class LabFinishedWork(models.Model):
 
         listed = domain + ([('categ_id', '=', categ_id)] if categ_id else [])
         works = self.search(listed, limit=BOARD_ROWS, order='finished_at desc, id desc')
-        data = {
+        data = self._board_frame(scope)
+        data.update({
+            'kpi': kpi,
+            'categories': split('categ_id'),
+            'benches': split('workcenter_id'),
+            # ranked only where more than one person is being read
+            'people': [] if person else self._board_with_team(split('technician_id', BOARD_PEOPLE)),
+            'rows': [self._board_row(work) for work in works.sudo()],
+            'row_total': self.search_count(listed) if len(works) == BOARD_ROWS else len(works),
+            'day_target': False,
+            'month': False,
+        })
+        if person:
+            if span == 'day' and self._board_sees_target_of(person):
+                data['day_target'] = self._board_target(day, person)
+            data['month'] = self._board_month(day, today, person)
+        return data
+
+    @api.model
+    def _board_frame(self, scope):
+        """What is being read, as the screen's own controls say it: whose, which
+        period, and the days beside it to step through."""
+        today, day, span = scope['today'], scope['day'], scope['span']
+        start, end, who, person = scope['start'], scope['end'], scope['who'], scope['person']
+        return {
             'today': fields.Date.to_string(today),
             'day': fields.Date.to_string(day),
             'span': span,
@@ -287,26 +310,12 @@ class LabFinishedWork(models.Model):
             'label': self._board_label(start, end, span, today),
             'who': who if who in ('me', 'all') else person.id,
             'person': {'id': person.id, 'name': person.sudo().name} if person else False,
-            'me': {'id': uid, 'name': self.env.user.name},
+            'me': {'id': self.env.uid, 'name': self.env.user.name},
             # what "all" means to this viewer, for the switch's own label
             'bound': self.env.user.has_group('lab_workcenter_scan.group_workcenter_bound'),
-            'kpi': kpi,
-            'strip': self._board_strip(day, span, start, end, today, whose),
-            'categories': split('categ_id'),
-            'benches': split('workcenter_id'),
-            # ranked only where more than one person is being read
-            'people': [] if person else self._board_with_team(split('technician_id', BOARD_PEOPLE)),
-            'categ_id': categ_id,
-            'rows': [self._board_row(work) for work in works.sudo()],
-            'row_total': self.search_count(listed) if len(works) == BOARD_ROWS else len(works),
-            'day_target': False,
-            'month': False,
+            'strip': self._board_strip(day, span, start, end, today, scope['whose']),
+            'categ_id': scope['categ_id'],
         }
-        if person:
-            if span == 'day' and self._board_sees_target_of(person):
-                data['day_target'] = self._board_target(day, person)
-            data['month'] = self._board_month(day, today, person)
-        return data
 
     # ------------------------------------------------------------------
     # WHAT A TOTAL IS. Every sum of works and units - a group of the list, a

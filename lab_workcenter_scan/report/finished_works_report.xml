@@ -46,6 +46,9 @@
         row, so a month is read at a glance before it is read line by line; `total`
         closes the table with the figures at the top of the page, as a row of the
         body and not a foot - a foot is printed again on every page the table runs to.
+
+        On the day screen a row can be tapped: `pick` says what it is a row of (a
+        person, a category, a day) and the row carries which one. Paper has none of it.
     -->
     <template id="report_finished_works_figures">
         <table class="o_fwp_t">
@@ -59,7 +62,11 @@
                 </tr>
             </thead>
             <tbody>
-                <tr t-foreach="rows" t-as="row">
+                <t t-set="tap" t-value="screen and pick"/>
+                <tr t-foreach="rows" t-as="row"
+                    t-att-data-fw-categ="row['id'] if tap == 'categ' and row['id'] else None"
+                    t-att-data-fw-day="str(row['day']) if tap == 'day' else None"
+                    t-att-tabindex="'0' if (tap == 'day' or (tap == 'categ' and row['id'])) else None">
                     <td t-out="row.get('label') or row.get('name')"/>
                     <td t-if="scale" class="o_fwp_barc">
                         <div class="o_fwp_bar" t-attf-style="width: #{max(1, int(round(100.0 * row['units'] / scale)))}%;"/>
@@ -100,11 +107,12 @@
                         <t t-set="row" t-value="rows[at + side] if at + side &lt; len(rows) else None"/>
                         <td t-if="side" class="g"/>
                         <t t-if="row">
-                            <td class="n q" t-out="at + side + 1"/>
-                            <td t-out="row['name']"/>
-                            <td class="n b" t-out="row['units']"/>
-                            <td class="n" t-out="row['works']"/>
-                            <td class="n q" t-out="row['steps']"/>
+                            <t t-set="tap" t-value="row['id'] if screen and pick == 'who' and row['id'] else None"/>
+                            <td class="n q" t-att-data-fw-who="tap" t-out="at + side + 1"/>
+                            <td t-att-data-fw-who="tap" t-att-tabindex="'0' if tap else None" t-out="row['name']"/>
+                            <td class="n b" t-att-data-fw-who="tap" t-out="row['units']"/>
+                            <td class="n" t-att-data-fw-who="tap" t-out="row['works']"/>
+                            <td class="n q" t-att-data-fw-who="tap" t-out="row['steps']"/>
                         </t>
                         <td t-else="" colspan="5" class="g"/>
                     </t>
@@ -120,12 +128,13 @@
             .o_fwp table { width: 100%; border-collapse: collapse; }
             .o_fwp thead { display: table-header-group; }
             .o_fwp tr { page-break-inside: avoid; }
-            /* The headings of the tables: a light band in the lab's own red, the words in
-               a deep red, a red rule under - not a dark bar. A dark bar was the heaviest
-               thing on the sheet, and on an office printer a block of toner.
-               (client, 2027-01-01: "change the black background of headers") */
-            .o_fwp th { background-color: #fdeced; border-bottom: 2px solid #ed1c24; padding: 5px 6px 4px 6px; text-align: left; font-weight: bold; font-size: 9.5px; letter-spacing: .4px; text-transform: uppercase; color: #9c1b21; }
-            .o_fwp td { border-bottom: 1px solid #dfe3e5; padding: 4px 6px; vertical-align: top; }
+            /* The tables as they were before the lab's letterhead came on the page: ruled
+               cells, a pale grey-blue heading with dark words and a dark rule under it.
+               Not a dark bar (client, 2027-01-01: "change the black background of
+               headers") and not a red band (client, same day: "red header background
+               is not good. The previous style of table ... was good, use it"). */
+            .o_fwp th { border: 1px solid #b9c6cb; border-bottom: 2px solid #1f3a44; background-color: #e3ecee; padding: 4px 5px; text-align: left; font-weight: bold; font-size: 10px; text-transform: uppercase; color: #1f3a44; }
+            .o_fwp td { border: 1px solid #d3dbde; padding: 3px 5px; vertical-align: top; }
             .o_fwp .n { text-align: right; white-space: nowrap; }
             .o_fwp .b { font-weight: bold; }
             .o_fwp .q { color: #6b7479; }
@@ -156,8 +165,8 @@
             .o_fwp .o_fwp_whole.o_fwp_leads { margin-bottom: -95px; }
             .o_fwp .o_fwp_whole.o_fwp_leads > tbody > tr > td { padding-bottom: 95px; }
             .o_fwp .o_fwp_whole tr tr { page-break-inside: auto; }
-            .o_fwp .o_fwp_next { margin-top: 24px; border-top: 2px solid #ed1c24; }
-            .o_fwp .o_fwp_next td { border: none; background-color: #f3f4f5; padding: 7px 10px; vertical-align: middle; }
+            .o_fwp .o_fwp_next { margin-top: 24px; border-top: 2px solid #1f3a44; }
+            .o_fwp .o_fwp_next td { border: none; background-color: #eef2f3; padding: 7px 10px; vertical-align: middle; }
             .o_fwp .o_fwp_next .o_fwp_name { font-size: 15px; font-weight: bold; line-height: 1.2; }
 
             /* the sections */
@@ -167,15 +176,18 @@
             .o_fwp .o_fwp_col + .o_fwp_col { margin-left: 2%; }
             .o_fwp .o_fwp_note { color: #6b7479; font-size: 10px; margin-top: 4px; }
             .o_fwp .o_fwp_t td.o_fwp_barc { padding: 6px 6px 0 6px; }
-            .o_fwp .o_fwp_bar { height: 7px; background-color: #9aa3a8; }
-            .o_fwp .o_fwp_tot td { font-weight: bold; background-color: #f3f4f5; border-top: 1px solid #474f54; border-bottom: 1px solid #474f54; }
+            .o_fwp .o_fwp_bar { height: 7px; background-color: #1f3a44; }
+            .o_fwp .o_fwp_tot td { font-weight: bold; background-color: #e3ecee; border-color: #b9c6cb; border-top: 2px solid #1f3a44; }
+            /* the day's target, as much of it as is done */
+            .o_fwp .o_fwp_meter { height: 6px; margin-top: 2px; background-color: #dfe5e7; }
+            .o_fwp .o_fwp_meter div { height: 6px; background-color: #1f3a44; }
 
-            .o_fwp .o_fwp_t td, .o_fwp .o_fwp_t2 td { padding-top: 3px; padding-bottom: 3px; }
             .o_fwp .o_fwp_t2 th.g, .o_fwp .o_fwp_t2 td.g { width: 2%; background-color: #ffffff; border: none; padding: 0; }
 
             /* the works */
             .o_fwp .o_fwp_works td { font-size: 10.5px; }
-            .o_fwp .o_fwp_day td { background-color: #e6e9eb; font-weight: bold; border-bottom: none; }
+            .o_fwp .o_fwp_day td { background-color: #e9eff1; font-weight: bold; border-color: #b9c6cb; border-top: 2px solid #1f3a44; }
+            .o_fwp .o_fwp_cut td { color: #6b7479; background-color: #f6f8f9; }
             .o_fwp .o_fwp_sign { margin-top: 42px; page-break-inside: avoid; }
             .o_fwp .o_fwp_sign td { width: 33%; border: none; padding: 0 22px 0 0; }
             .o_fwp .o_fwp_sign div { border-top: 1px solid #474f54; padding-top: 4px; color: #6b7479; font-size: 10px; }
@@ -239,7 +251,8 @@
                     </t>
                     <td t-elif="r['target']">
                         <div class="o_fwp_k">Day target</div>
-                        <div class="o_fwp_v2"><t t-out="r['target']['done']"/> of <t t-out="r['target']['target']"/> jobs</div>
+                        <div class="o_fwp_v2"><t t-out="r['target']['done']"/> of <t t-out="r['target']['target']"/> jobs <span class="o_fwp_m">· <t t-out="r['target']['pct']"/>%</span></div>
+                        <div class="o_fwp_meter"><div t-attf-style="width: #{r['target']['pct']}%;"/></div>
                     </td>
                 </tr>
             </table>
@@ -273,35 +286,35 @@
             <div class="o_fwp_col">
                 <t t-if="with_days">
                     <h4>Day by day</h4>
-                    <t t-call="lab_workcenter_scan.report_finished_works_figures" first.translate="Day" rows="r['days']" scale="r['day_scale']" total="r['kpi']"/>
+                    <t t-call="lab_workcenter_scan.report_finished_works_figures" first.translate="Day" rows="r['days']" scale="r['day_scale']" total="r['kpi']" pick="'day'"/>
                 </t>
                 <t t-if="r['departments'] and not with_days">
                     <h4>By department</h4>
-                    <t t-call="lab_workcenter_scan.report_finished_works_figures" first.translate="Department" scale="0" total="False" rows="r['departments']"/>
+                    <t t-call="lab_workcenter_scan.report_finished_works_figures" first.translate="Department" scale="0" total="False" rows="r['departments']" pick="False"/>
                 </t>
                 <t t-if="with_splits and not with_days">
                     <h4>By product category</h4>
-                    <t t-call="lab_workcenter_scan.report_finished_works_figures" first.translate="Product category" scale="0" total="False" rows="r['categories']"/>
+                    <t t-call="lab_workcenter_scan.report_finished_works_figures" first.translate="Product category" scale="0" total="False" rows="r['categories']" pick="'categ'"/>
                 </t>
             </div><div class="o_fwp_col" t-if="with_splits or r['departments']">
                 <t t-if="r['departments'] and with_days">
                     <h4>By department</h4>
-                    <t t-call="lab_workcenter_scan.report_finished_works_figures" first.translate="Department" scale="0" total="False" rows="r['departments']"/>
+                    <t t-call="lab_workcenter_scan.report_finished_works_figures" first.translate="Department" scale="0" total="False" rows="r['departments']" pick="False"/>
                 </t>
                 <t t-if="with_splits and with_days">
                     <h4>By product category</h4>
-                    <t t-call="lab_workcenter_scan.report_finished_works_figures" first.translate="Product category" scale="0" total="False" rows="r['categories']"/>
+                    <t t-call="lab_workcenter_scan.report_finished_works_figures" first.translate="Product category" scale="0" total="False" rows="r['categories']" pick="'categ'"/>
                 </t>
                 <t t-if="with_splits and not benches_under">
                     <h4>By work centre</h4>
-                    <t t-call="lab_workcenter_scan.report_finished_works_figures" first.translate="Work centre" scale="0" total="False" rows="r['benches']"/>
+                    <t t-call="lab_workcenter_scan.report_finished_works_figures" first.translate="Work centre" scale="0" total="False" rows="r['benches']" pick="False"/>
                     <div t-if="len(r['benches']) > 1" class="o_fwp_note">A work is counted at every work centre it passed.</div>
                 </t>
             </div>
         </div>
         <t t-if="with_splits and benches_under">
             <div class="o_fwp_lead"><h4>By work centre <span class="o_fwp_m">a work is counted at each one it passed</span></h4></div>
-            <t t-call="lab_workcenter_scan.report_finished_works_pairs" first.translate="Work centre" rows="r['benches']"/>
+            <t t-call="lab_workcenter_scan.report_finished_works_pairs" first.translate="Work centre" rows="r['benches']" pick="False"/>
         </t>
     </template>
 
@@ -320,7 +333,7 @@
                 By technician
                 <span t-if="len(r['people']) > 1" class="o_fwp_m">a work several had a step of is under each of them, and once in the total</span>
             </h4></div>
-            <t t-call="lab_workcenter_scan.report_finished_works_pairs" first.translate="Technician" rows="r['people']"/>
+            <t t-call="lab_workcenter_scan.report_finished_works_pairs" first.translate="Technician" rows="r['people']" pick="'who'"/>
         </t>
         <div t-if="not r['works']" class="o_fwp_note" style="font-size:12px; margin-top:14px;">Nothing was finished in this period.</div>
 
@@ -337,6 +350,11 @@
             <div t-if="not list_works" class="o_fwp_note" style="font-size:11px;">
                 This report has more than <t t-out="pdf_works"/> works: too many to read on paper.
                 The Excel export lists every one of them.
+            </div>
+            <!-- the screen lists so many works at a time (see board_view) -->
+            <div t-elif="r.get('cut') and not r['groups']" class="o_fwp_note o_fwp_cut" style="font-size:11px;">
+                These works are not listed here: the screen lists <t t-out="screen_works"/> at a time.
+                Tap a technician or a day to read fewer, or take the PDF or Excel for every one.
             </div>
             <table t-else="" class="o_fwp_works">
                 <thead>
@@ -358,7 +376,9 @@
                             <td class="n" t-out="g['units']"/>
                             <td><t t-out="g['works']"/> <t t-if="g['works'] == 1">work</t><t t-else="">works</t></td>
                         </tr>
-                        <tr t-foreach="g['rows']" t-as="w">
+                        <tr t-foreach="g['rows']" t-as="w"
+                            t-att-data-fw-row="w.get('row_id') if screen else None"
+                            t-att-tabindex="'0' if screen and w.get('row_id') else None">
                             <td class="n q" t-out="w['no']"/>
                             <td class="q" t-out="w['last']"/>
                             <td>
@@ -384,6 +404,13 @@
                             </td>
                         </tr>
                     </t>
+                    <tr t-if="r.get('cut')" class="o_fwp_cut">
+                        <td colspan="8">
+                            The first <t t-out="r['listed']['works'] - r['cut']"/> are listed here, and
+                            <t t-out="r['cut']"/> more are in the total. Tap a technician or a day to
+                            read fewer, or take the PDF or Excel for every one.
+                        </td>
+                    </tr>
                     <tr class="o_fwp_tot">
                         <td colspan="6">Total</td>
                         <td class="n" t-out="r['listed']['units']"/>
@@ -500,6 +527,32 @@
                 </div>
             </t>
         </t>
+    </template>
+
+    <!--
+        THE SAME REPORT AS THE DAY SCREEN. (client, 2027-01-01: "update the current
+        dashboard view to the printed view's preview")
+
+        Not a picture of the paper and not a window over the screen: the screen
+        itself is the report - the same parts drawn by the same templates from the
+        same rows, so what is read is what would print. There is no letterhead and
+        no page: the parts follow one another, each with a name the screen can
+        jump to, and a row of a person, a category, a day or a work can be tapped.
+        How it sits on a desk and on a phone is in finished_works.scss.
+    -->
+    <template id="report_finished_works_board">
+        <div class="o_fwp o_fwr">
+            <t t-call="lab_workcenter_scan.report_finished_works_style"/>
+            <t t-foreach="report['sheets']" t-as="sheet">
+                <div t-foreach="sheet" t-as="part" class="o_fwr_part" t-att-id="part.get('anchor')">
+                    <t t-call="lab_workcenter_scan.report_finished_works_part" r="part"/>
+                </div>
+            </t>
+            <div class="o_fwp_note" style="margin-top:10px;">
+                A work is a job, counted once a day, with its units once. Steps are counted
+                under every name on them.
+            </div>
+        </div>
     </template>
 
 </odoo>
