@@ -27,7 +27,7 @@ patch(LabStation.prototype, {
         return {
             total: tiles.length,
             running: tiles.filter((m) => m.busy === "run").length,
-            due: tiles.filter((m) => machineDue(m, now) && m.run.here).length,
+            due: tiles.filter((m) => machineDue(m, now) && m.run.can).length,
             free: tiles.filter((m) => !m.busy).length,
         };
     },

@@ -134,6 +134,84 @@ class TestMachineRun(TransactionCase):
         steps[1].with_user(self.tech).action_station_handover()
         self.assertEqual((run.state, run.line_ids.mapped('result')), ('done', ['ok', 'ok']))
 
+    # ------------------------------------------------------------------ closed away from the machine
+    def test_a_job_finished_from_its_order_frees_the_machine(self):
+        """(client, 2027-01-01: "Why the machine 01 is is in grey color. unble to make
+        it free") - its job had been closed as billed; the run went on holding the
+        printer."""
+        jobs = self._jobs(2)
+        run, steps, _result = self._start(jobs)
+        steps[0].button_finish()
+        line = run.line_ids.filtered(lambda l: l.workorder_id == steps[0])
+        self.assertEqual((line.result, run.state), ('ok', 'running'), "one is off, one still on")
+        steps[1].button_finish()
+        self.assertEqual((run.state, run.line_ids.mapped('result')), ('done', ['ok', 'ok']))
+        self.assertTrue(run.finished_at)
+        opened = self.Station.with_user(self.tech).run_open('p%s' % self.printer.id, self.printing.id)
+        self.assertFalse(opened['machine']['run'], "the printer is free to load again")
+
+    def test_a_cancelled_job_leaves_its_run(self):
+        jobs = self._jobs(2)
+        run, steps, _result = self._start(jobs)
+        jobs[0].action_cancel()
+        self.assertEqual((run.state, run.line_ids.workorder_id), ('running', steps[1]))
+        jobs[1].action_cancel()
+        self.assertEqual(run.state, 'cancel', "nothing was made on it")
+        self.assertFalse(run.line_ids)
+
+    def test_a_run_with_nothing_left_on_it_ends_when_its_machine_is_opened(self):
+        """Whatever road closed the job - even one that never told the run."""
+        jobs = self._jobs(1)
+        run, steps, _result = self._start(jobs)
+        self.env.cr.execute("UPDATE mrp_workorder SET state = 'done' WHERE id = %s", [steps.id])
+        steps.invalidate_recordset(['state'])
+        self.assertEqual(run.state, 'running', "the run was not told")
+        opened = self.Station.with_user(self.tech).run_open('p%s' % self.printer.id, self.printing.id)
+        self.assertFalse(opened['machine']['run'])
+        self.assertEqual((run.state, run.line_ids.result), ('done', 'ok'))
+
+    def test_a_new_run_starts_on_a_machine_whose_jobs_were_closed(self):
+        old = self._jobs(1)
+        run, steps, _result = self._start(old)
+        self.env.cr.execute("UPDATE mrp_workorder SET state = 'done' WHERE id = %s", [steps.id])
+        steps.invalidate_recordset(['state'])
+        new_run, _steps, _result = self._start(self._jobs(2))
+        self.assertEqual((run.state, new_run.state), ('done', 'running'))
+
+    def test_a_run_with_a_job_still_in_work_keeps_its_machine(self):
+        jobs = self._jobs(2)
+        run, steps, _result = self._start(jobs)
+        steps[0].button_finish()
+        self.Station.with_user(self.tech).run_open('p%s' % self.printer.id, self.printing.id)
+        self.assertEqual(run.state, 'running')
+        with self.assertRaises(UserError):
+            self._start(self._jobs(1))
+
+    # ------------------------------------------------------------------ the bench that shares the printers
+    def test_someone_posted_to_both_benches_takes_the_run_off_from_either_board(self):
+        """(client, 2027-01-01, a run started at the other bench: the dialog had
+        only Close) - the printers are shared and the same people work both benches."""
+        twin = self.env['mrp.workcenter'].create({
+            'name': 'MR Models', 'scan_confirm': False, 'run_mode': 'printer',
+            'users': [(6, 0, self.tech.ids)]})
+        outsider = self.env['res.users'].create({
+            'name': 'Run Outsider', 'login': 'run_outsider', 'group_ids': self.tech.group_ids.ids})
+        twin.users = [(4, outsider.id)]
+        jobs = self._jobs(2)
+        run, steps, _result = self._start(jobs)
+        key = 'p%s' % self.printer.id
+        seen = self.Station.with_user(self.tech).run_open(key, twin.id)['machine']['run']
+        self.assertEqual((seen['here'], seen['can'], seen['bench']), (False, True, 'MR Printing'))
+        other = self.Station.with_user(outsider).run_open(key, twin.id)['machine']['run']
+        self.assertEqual((other['here'], other['can']), (False, False))
+        with self.assertRaises(UserError):
+            self.Station.with_user(outsider).run_finish(run.id, {}, twin.id)
+        self.assertEqual(run.state, 'running')
+        result = self.Station.with_user(self.tech).run_finish(run.id, {}, twin.id)
+        self.assertEqual((result['good'], run.state), (2, 'done'))
+        self.assertEqual(result['board']['workcenter']['id'], twin.id, "and stays on the board it was on")
+        self.assertTrue(all(steps.mapped('handed_over_at')))
+
     # ------------------------------------------------------------------ sintering
     def test_a_furnace_added_from_the_board_runs_the_sintering(self):
         with self.assertRaises(UserError, msg="the lead adds machines"):

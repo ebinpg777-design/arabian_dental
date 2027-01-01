@@ -94,10 +94,12 @@ class LabMachineRun(models.Model):
         scan plate either."""
         self.ensure_one()
         machine = self.printer_id or self.machine_id
-        other = self.sudo().search([
+        on_it = self.sudo().search([
             ('id', '!=', self.id), ('state', '=', 'running'),
             ('printer_id', '=', self.printer_id.id) if self.printer_id
-            else ('machine_id', '=', self.machine_id.id)], limit=1)
+            else ('machine_id', '=', self.machine_id.id)])
+        on_it._release_finished()
+        other = on_it.filtered(lambda r: r.state == 'running')[:1]
         if other:
             raise UserError(_("%(machine)s already has %(run)s on it (%(n)s job(s)). Take that off "
                               "first, or pick another machine.", machine=machine.display_name,
@@ -198,6 +200,28 @@ class LabMachineRun(models.Model):
                                 self.env.user.name))
         return True
 
+    def _release_finished(self):
+        """A job finished or cancelled away from the machine is no longer on it.
+
+        The run is told when a job is handed on or taken back at the bench. A job
+        can also be closed from its order - finished with a delivery, closed once
+        it is billed, cancelled with its order - and the run then held its machine
+        for work nobody could take off (client, 2027-01-01: "unble to make it
+        free"). A finished job counts as good, a cancelled one leaves the run, and
+        a run with nothing left on it is over."""
+        for run in self.sudo().filtered(lambda r: r.state == 'running'):
+            gone = run.line_ids.filtered(
+                lambda l: l.result == 'pending' and l.workorder_id.state in CLOSED)
+            if not gone:
+                continue
+            made = gone.filtered(lambda l: l.workorder_id.state == 'done')
+            made.write({'result': 'ok'})
+            (gone - made).unlink()
+            run.message_post(body=_(
+                "%(n)s job(s) were finished or cancelled away from the machine: no longer on "
+                "this run.", n=len(gone)))
+            run._close_if_empty()
+
     def _close_if_empty(self):
         """A run whose every job was handed on or taken back one by one is over."""
         for run in self.sudo().filtered(lambda r: r.state == 'running'):
@@ -234,6 +258,23 @@ class MrpWorkorder(models.Model):
         return self.env['lab.machine.run.line'].sudo().search(
             [('workorder_id', 'in', self.ids), ('result', '=', 'pending'),
              ('run_state', '=', 'running')])
+
+    def write(self, vals):
+        res = super().write(vals)
+        # every road to finished or cancelled ends in this write; the run's own
+        # take-off keeps its lines itself (lab_run_sync)
+        if vals.get('state') in CLOSED and not self.env.context.get('lab_run_sync'):
+            lines = self._lab_run_lines()
+            if lines:
+                lines.run_id._release_finished()
+        return res
+
+    def unlink(self):
+        # its line goes with it: a run left with nothing on it must not keep the machine
+        runs = self._lab_run_lines().run_id
+        res = super().unlink()
+        runs._close_if_empty()
+        return res
 
     def action_station_handover(self):
         # a job on a run handed on by itself (its card, a scan) has come off the

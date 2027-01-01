@@ -40,13 +40,15 @@ export function machineLine(tile, now) {
         return _t("Free — tap to load");
     }
     const jobs = _t("%s job(s)", run.jobs);
+    // a run of the bench that shares the machine says whose it is
+    const whose = run.here ? "" : ` · ${run.bench}`;
     if (!run.end_epoch) {
-        return `${jobs} · ${_t("since %s", run.started)}`;
+        return `${jobs} · ${_t("since %s", run.started)}${whose}`;
     }
     const left = Math.round((run.end_epoch - (now || 0)) / 60);
     return left >= 0
-        ? `${jobs} · ${_t("off %(at)s (%(left)s)", { at: run.off_at, left: runSpan(left) })}`
-        : `${jobs} · ${_t("ready since %s", run.off_at)}`;
+        ? `${jobs} · ${_t("off %(at)s (%(left)s)", { at: run.off_at, left: runSpan(left) })}${whose}`
+        : `${jobs} · ${_t("ready since %s", run.off_at)}${whose}`;
 }
 
 export function machinePct(tile, now) {
@@ -65,7 +67,7 @@ export function machineClass(tile, now) {
         o_mr_tile_run: tile.busy === "run",
         o_mr_tile_plate: tile.busy === "plate",
         o_mr_tile_due: machineDue(tile, now),
-        o_mr_tile_other: !!run && !run.here,
+        o_mr_tile_other: !!run && !run.can,
     };
 }
 
@@ -353,7 +355,7 @@ export class RunDialog extends Component {
     }
 
     toggleFailed(job) {
-        if (this.state.busy || job.result !== "pending" || !this.run.here) {
+        if (this.state.busy || job.result !== "pending" || !this.run.can) {
             return;
         }
         const at = this.state.failed.indexOf(job.id);

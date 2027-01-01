@@ -72,6 +72,7 @@ class LabStation(models.AbstractModel):
 
     @api.model
     def _run_row(self, run, bench=None):
+        here = bool(bench and run.workcenter_id == bench)
         return {
             'id': run.id, 'name': run.name, 'state': run.state, 'jobs': run.job_count,
             'units': run.unit_count, 'kind': run._kind_label(),
@@ -80,7 +81,10 @@ class LabStation(models.AbstractModel):
             'minutes': run.minutes, 'note': run.note or '',
             'by': ', '.join(run.user_ids.mapped('name')) or run.started_by_id.name or '',
             'bench': run.workcenter_id.display_name,
-            'here': bool(bench and run.workcenter_id == bench),
+            'here': here,
+            # the printers are shared by two benches, and the same people work both:
+            # whoever is posted to the run's bench takes it off from either board
+            'can': here or bool(self.env['mrp.workorder']._bench_role(run.workcenter_id)),
         }
 
     @api.model
@@ -158,6 +162,12 @@ class LabStation(models.AbstractModel):
         """Everything the machine's dialog shows: the machine, the run on it if
         there is one, and - where it is free - the jobs at the bench it can take."""
         bench, role = self._run_bench(workcenter_id)
+        # a run whose every job was closed away from the machine is over: the tap
+        # that asks about the machine finds it free
+        printers, machines = self._run_machines(bench)
+        self.env['lab.machine.run'].sudo().search([
+            ('state', '=', 'running'), '|', ('printer_id', 'in', printers.ids),
+            ('machine_id', 'in', machines.ids)])._release_finished()
         tile = next((t for t in self._run_tiles(bench) if t['key'] == str(machine_key)), None)
         if not tile:
             raise UserError(_("That machine is not on %s's board.", bench.display_name))
@@ -251,9 +261,10 @@ class LabStation(models.AbstractModel):
         run = self.env['lab.machine.run'].sudo().browse(int(run_id or 0)).exists()
         if not run:
             raise UserError(_("That run no longer exists."))
-        if run.workcenter_id != bench:
-            raise UserError(_("%(run)s belongs to %(bench)s.", run=run.name,
-                              bench=run.workcenter_id.display_name))
+        if run.workcenter_id != bench and not self.env['mrp.workorder']._bench_role(
+                run.workcenter_id):
+            raise UserError(_("%(run)s belongs to %(bench)s: it is taken off by the people of "
+                              "that bench.", run=run.name, bench=run.workcenter_id.display_name))
         return run
 
     @api.model
@@ -265,7 +276,7 @@ class LabStation(models.AbstractModel):
                     machine=run.machine_label, n=good)
         if bad:
             message += ' ' + _("%(n)s failed - back at %(bench)s to run again.", n=bad,
-                               bench=bench.display_name)
+                               bench=run.workcenter_id.display_name)
         return {'board': self.get_station(bench.id, person_id), 'message': message,
                 'good': good, 'bad': bad}
 

@@ -110,17 +110,20 @@
                     <div class="o_mr_progress"><span t-attf-style="width: {{ c.pct }}%"/></div>
                     <div class="o_mr_running_s" t-out="c.text"/>
                 </div>
-                <div t-if="!this.run.here" class="o_mr_note">
-                    This run belongs to <strong t-out="this.run.bench"/>: it is taken off from that bench's board.
+                <div t-if="!this.run.can" class="o_mr_note">
+                    This run belongs to <strong t-out="this.run.bench"/>: it is taken off by the people of that bench.
                 </div>
-                <div t-else="" class="o_mr_hint">
+                <div t-if="this.run.can and !this.run.here" class="o_mr_note o_mr_note_ok">
+                    Started at <strong t-out="this.run.bench"/>. You work there too: take it off from here.
+                </div>
+                <div t-if="this.run.can" class="o_mr_hint">
                     <i class="fa fa-hand-pointer-o me-1" aria-hidden="true"/>Tap only what <strong>failed</strong>.
                     Everything else is handed on in one go.
                 </div>
                 <div class="o_mr_grid">
                     <button t-foreach="this.lines" t-as="job" t-key="job.id" type="button" class="o_mr_job"
                             t-att-class="{ o_mr_job_bad: this.isFailed(job) or job.result === 'failed', o_mr_job_good: job.result === 'ok' }"
-                            t-att-disabled="job.result !== 'pending' or !this.run.here"
+                            t-att-disabled="job.result !== 'pending' or !this.run.can"
                             t-on-click="() => this.toggleFailed(job)">
                         <t t-call="lab_machine_run.JobTile" job="job"
                            icon="(this.isFailed(job) or job.result === 'failed') ? 'fa-times-circle' : 'fa-check-circle'"/>
@@ -151,7 +154,7 @@
 
             <div t-if="this.state.error" class="o_mr_error"><i class="fa fa-exclamation-triangle me-1" title="Problem"/><t t-out="this.state.error"/></div>
             <div class="o_mr_foot">
-                <button t-if="this.mode === 'running' and this.run.here" type="button" class="btn btn-link o_mr_cancel"
+                <button t-if="this.mode === 'running' and this.run.can" type="button" class="btn btn-link o_mr_cancel"
                         t-att-disabled="this.state.busy" t-on-click="() => this.cancelRun()">
                     <i class="fa fa-undo me-1" aria-hidden="true"/>Nothing was made — put them all back
                 </button>
@@ -163,7 +166,7 @@
                     <t t-if="this.state.busy">Starting…</t>
                     <t t-else="">Start on <t t-out="m.code or m.name"/> · <t t-out="this.state.picked.length"/> job(s)</t>
                 </button>
-                <button t-if="this.mode === 'running' and this.run.here and this.pending.length" type="button"
+                <button t-if="this.mode === 'running' and this.run.can and this.pending.length" type="button"
                         class="btn btn-primary o_mr_go" t-att-disabled="this.state.busy" t-on-click="() => this.finish()">
                     <i class="fa fa-share me-1" aria-hidden="true"/>
                     <t t-if="this.state.busy">Saving…</t>

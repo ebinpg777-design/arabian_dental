@@ -87,6 +87,8 @@ $mr-warn: #b7791f;
     .o_mr_flag_late { background: #fdf2dc; color: #8a5a00; }
     .o_mr_flag_again { background: #e6ebf0; color: $mr-ink; }
     .o_mr_note { color: $mr-muted; font-size: 0.82rem; margin: 0.4rem 0; }
+    .o_mr_note_ok { color: $mr-ink; background: #eef5f8; border-left: 3px solid $mr-run; border-radius: 3px;
+                    padding: 0.35rem 0.55rem; }
     .o_mr_hint { margin: 0.5rem 0; font-size: 0.88rem; }
     .o_mr_empty { padding: 1.4rem; text-align: center; color: $mr-muted; .fa { display: block; font-size: 1.7rem; margin-bottom: 0.4rem; } }
 
