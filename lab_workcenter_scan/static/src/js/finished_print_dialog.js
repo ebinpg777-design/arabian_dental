@@ -6,6 +6,7 @@ import { Dialog } from "@web/core/dialog/dialog";
 import { _t } from "@web/core/l10n/translation";
 import { downloadFile } from "@web/core/network/download";
 import { useService } from "@web/core/utils/hooks";
+import { FinishedReportViewer } from "./finished_report_viewer";
 
 const REMEMBER = "lab_finished_works_print";
 const FLAGS = ["detail", "cover", "pages", "days", "splits", "steps", "sign"];
@@ -25,19 +26,25 @@ const ROWS_FIRST = { plain: 24, figures: 12 };
  * It opens on what the screen is showing and on the choices made last time.
  * (client, 2026-12-31: "should be given option needs detailed or not ... print
  * department wise, all employees each employee in a page and more options")
+ *
+ * What comes out is a PDF, an Excel sheet - or the report itself on the screen,
+ * with nothing to download: this window stays under it, so the choices can be
+ * changed and the report read again. (client, 2027-01-01: "get these reports to
+ * view without downloading to PDF or Excel")
  */
 export class FinishedPrintDialog extends Component {
     static template = "lab_workcenter_scan.FinishedPrintDialog";
     static components = { Dialog };
     props = useProps({
         close: t.function(),
-        format: t.string(),   // 'pdf' or 'xlsx'
+        format: t.string(),   // 'pdf', 'xlsx', or 'screen' to read it here
         asked: t.object(),    // what the screen shows: day, span, who, categ_id, query
         whose: t.string(),    // what the screen calls everybody the reader may see
     });
 
     setup() {
         this.orm = useService("orm");
+        this.dialog = useService("dialog");
         const last = this.remembered();
         this.state = proxy({
             format: this.props.format,
@@ -131,13 +138,16 @@ export class FinishedPrintDialog extends Component {
         ];
     }
 
-    /** The parts to leave in or out: only those that change this file. */
+    /** The parts to leave in or out: only those that change what was asked for. */
     get parts() {
         const pdf = this.state.format === "pdf";
+        const screen = this.state.format === "screen";
         const several = this.by !== "together";
         return [
             pdf && several && ["pages", _t("Each on a new page")],
             pdf && several && ["cover", _t("Totals page first")],
+            screen && several && ["pages", _t("Each on a sheet of its own")],
+            screen && several && ["cover", _t("Totals first")],
             this.manyDays && ["days", _t("Day by day")],
             ["splits", _t("Categories and work centres")],
             pdf && ["sign", _t("Signature lines")],
@@ -304,36 +314,63 @@ export class FinishedPrintDialog extends Component {
         return this.chosen.length === 1 ? _t("Technician Work Report") : _t("Production Work Report");
     }
 
+    /** A sheet holds any number of works; a page, on paper or here, is for reading. */
     get tooMany() {
-        return this.state.format === "pdf" && this.state.plan && this.outline.listed > this.state.plan.most;
+        return this.state.format !== "xlsx" && this.state.plan && this.outline.listed > this.state.plan.most;
     }
 
     get cannot() {
         return this.state.busy || this.state.making || !this.chosen.length || this.tooMany;
     }
 
-    /** The file, made on the server from what the reader may read. */
-    async make() {
-        if (this.cannot) {
-            return;
-        }
+    /** What was chosen, as the server reads it. */
+    chosenFor(format) {
         const chosen = this.chosen;
         const options = { by: this.by, ...this.dates };
         for (const flag of FLAGS) {
             options[flag] = this.state[flag];
         }
+        if (format === "screen") {
+            // nobody signs a screen
+            options.sign = false;
+        }
         if (chosen.length < this.state.plan.people.length) {
             options.people = chosen.map((p) => p.id);
         }
+        return { ...this.asked, who: chosen.length === 1 ? chosen[0].id : "all", options };
+    }
+
+    /** The file, made on the server from what the reader may read. */
+    async download(format, asked) {
+        const file = await this.orm.call("lab.finished.work", "board_export", [format], asked);
+        const bytes = Uint8Array.from(atob(file.data), (c) => c.charCodeAt(0));
+        downloadFile(new Blob([bytes], { type: file.mimetype }), file.name, file.mimetype);
+    }
+
+    /** The file - or the report itself, over this window, which stays to be changed. */
+    async make() {
+        if (this.cannot) {
+            return;
+        }
+        const format = this.state.format;
+        const asked = this.chosenFor(format);
         this.state.making = true;
         try {
-            const file = await this.orm.call("lab.finished.work", "board_export", [this.state.format], {
-                ...this.asked, who: chosen.length === 1 ? chosen[0].id : "all", options,
-            });
-            const bytes = Uint8Array.from(atob(file.data), (c) => c.charCodeAt(0));
-            downloadFile(new Blob([bytes], { type: file.mimetype }), file.name, file.mimetype);
-            this.remember();
-            this.props.close();
+            if (format === "screen") {
+                const report = await this.orm.call("lab.finished.work", "board_report", [], asked);
+                // a file asked for from the report is the report being read, not
+                // what this window was changed to since
+                const files = { pdf: this.chosenFor("pdf"), xlsx: this.chosenFor("xlsx") };
+                this.remember();
+                this.dialog.add(FinishedReportViewer, {
+                    report,
+                    download: (kind) => this.download(kind, files[kind]),
+                });
+            } else {
+                await this.download(format, asked);
+                this.remember();
+                this.props.close();
+            }
         } finally {
             this.state.making = false;
         }

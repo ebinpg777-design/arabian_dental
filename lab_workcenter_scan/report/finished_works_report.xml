@@ -502,4 +502,128 @@
         </t>
     </template>
 
+    <!--
+        THE SAME REPORT, READ ON THE SCREEN. (client, 2027-01-01: "get these reports
+        to view without downloading to PDF or Excel")
+
+        Not a picture of the paper: the same parts drawn by the same templates, on a
+        page that scrolls. A sheet is a card; every part has a name the window beside
+        it can jump to; the headings of a list of works stay while its rows go by. On
+        a phone a work is a card of its own and nothing runs off the side.
+
+        It is shown in a frame that runs no script. The styles are all here: the
+        frame has nothing of the web client's.
+    -->
+    <template id="report_finished_works_screen_style">
+        <style>
+            @font-face { font-family: 'Lato'; font-weight: 400; src: url('/web/static/fonts/lato/Lato-Reg-webfont.ttf') format('truetype'); }
+            @font-face { font-family: 'Lato'; font-weight: 700; src: url('/web/static/fonts/lato/Lato-Bol-webfont.ttf') format('truetype'); }
+            * { box-sizing: border-box; }
+            html { background-color: #e9ecf0; }
+            body { margin: 0; padding: 16px 12px 48px 12px; font-family: Lato, Helvetica, Arial, sans-serif; line-height: 1.5; color: #2b3135; -webkit-text-size-adjust: 100%; }
+            .o_fws_sheet { width: 100%; max-width: 820px; margin: 0 auto 16px auto; padding: 18px 28px 14px 28px; background-color: #ffffff; border: 1px solid #d5dadd; border-radius: 4px; }
+            .o_fws_top { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 14px; padding-bottom: 6px; border-bottom: 1px solid #474f54; color: #6b7479; font-size: 11px; }
+            .o_fws_top b { color: #2b3135; }
+            .o_fws_top .o_fws_name { font-size: 14px; }
+            .o_fws_logo { flex: 0 0 auto; height: 36px; width: 230px; }
+            .o_fws_foot { display: flex; justify-content: space-between; gap: 12px; margin-top: 18px; padding-top: 5px; border-top: 1px solid #d5dadd; color: #6b7479; font-size: 10.5px; }
+            .o_fws_part { scroll-margin-top: 10px; }
+            /* no paper under it: the room a heading keeps for its first rows is not needed */
+            .o_fwp .o_fwp_lead, .o_fwp .o_fwp_whole.o_fwp_leads { padding-bottom: 0; margin-bottom: 0; }
+            .o_fwp .o_fwp_whole.o_fwp_leads > tbody > tr > td { padding-bottom: 0; }
+            /* the headings of the works stay while the rows go by; a stuck cell loses the
+               rule under it, so it is drawn inside */
+            .o_fwp .o_fwp_works thead th { position: sticky; top: 0; z-index: 1; border-bottom: none; box-shadow: inset 0 -2px 0 #ed1c24; }
+            /* what was looked for */
+            .o_fwp .o_fwp_works tr.o_fws_hit td { background-color: #fff4c7; }
+            .o_fwp .o_fwp_works tr.o_fws_now td { background-color: #ffdf70; }
+
+            @media (max-width: 640px) {
+                body { padding: 0 0 40px 0; }
+                .o_fws_sheet { max-width: none; margin: 0 0 10px 0; padding: 12px 10px 10px 10px; border-left: none; border-right: none; border-radius: 0; }
+                .o_fws_top { flex-wrap: wrap; gap: 4px 12px; }
+                .o_fws_logo { height: 28px; width: 180px; }
+                .o_fwp { zoom: 1.14; }
+                .o_fwp h2 { font-size: 21px; }
+                .o_fwp .o_fwp_head td, .o_fwp .o_fwp_card td { display: block; width: 100% !important; }
+                .o_fwp .o_fwp_kind { text-align: left; padding-top: 2px; }
+                .o_fwp .o_fwp_card td.o_fwp_period { border-left: none; border-top: 1px solid #d5dadd; }
+                .o_fwp .o_fwp_box tr { display: flex; flex-wrap: wrap; }
+                .o_fwp .o_fwp_box td { flex: 1 1 33%; width: auto !important; padding: 7px 8px 6px 8px; }
+                .o_fwp .o_fwp_box td + td { border-left: none; }
+                .o_fwp .o_fwp_v { font-size: 21px; }
+                .o_fwp .o_fwp_v2 { line-height: 1.6; white-space: normal; }
+                .o_fwp .o_fwp_col { display: block; width: 100%; }
+                .o_fwp .o_fwp_col + .o_fwp_col { margin-left: 0; }
+                .o_fwp .o_fwp_next td { padding: 6px 6px; }
+                /* two lists side by side are one list */
+                .o_fwp .o_fwp_t2 tr { display: grid; grid-template-columns: 26px minmax(0, 1fr) 44px 44px 44px; }
+                .o_fwp .o_fwp_t2 th, .o_fwp .o_fwp_t2 td { width: auto !important; }
+                .o_fwp .o_fwp_t2 .g, .o_fwp .o_fwp_t2 thead th:nth-child(n+6) { display: none; }
+                /* a work is a card: who and how many, then what, then where it went */
+                .o_fwp .o_fwp_works thead { display: none; }
+                .o_fwp .o_fwp_works tr { display: grid; grid-template-columns: 24px minmax(0, 1fr) auto; column-gap: 8px; padding: 6px 2px; border-bottom: 1px solid #dfe3e5; }
+                .o_fwp .o_fwp_works td { border: none; padding: 0; }
+                .o_fwp .o_fwp_works td:nth-child(1) { grid-column: 1; grid-row: 1 / span 4; text-align: left; }
+                .o_fwp .o_fwp_works td:nth-child(3) { grid-column: 2; grid-row: 1; }
+                .o_fwp .o_fwp_works td:nth-child(7) { grid-column: 3; grid-row: 1; }
+                .o_fwp .o_fwp_works td:nth-child(7):before { content: 'Units '; font-weight: normal; color: #6b7479; font-size: 9.5px; }
+                .o_fwp .o_fwp_works td:nth-child(5) { grid-column: 2; grid-row: 2; }
+                .o_fwp .o_fwp_works td:nth-child(2) { grid-column: 3; grid-row: 2; text-align: right; }
+                .o_fwp .o_fwp_works td:nth-child(4) { grid-column: 2; grid-row: 3; color: #6b7479; }
+                .o_fwp .o_fwp_works td:nth-child(6) { grid-column: 3; grid-row: 3; text-align: right; color: #6b7479; font-size: 9.5px; }
+                .o_fwp .o_fwp_works td:nth-child(8) { grid-column: 2 / span 2; grid-row: 4; color: #474f54; }
+                /* a day and the total are a line each: what, units, works */
+                .o_fwp .o_fwp_works tr.o_fwp_day, .o_fwp .o_fwp_works tr.o_fwp_tot { grid-template-columns: minmax(0, 1fr) auto auto; padding: 5px 6px; background-color: #e6e9eb; }
+                .o_fwp .o_fwp_works tr.o_fwp_tot { background-color: #f3f4f5; border-top: 1px solid #474f54; border-bottom: 1px solid #474f54; }
+                .o_fwp .o_fwp_works tr.o_fwp_day td, .o_fwp .o_fwp_works tr.o_fwp_tot td { grid-column: auto; grid-row: auto; background-color: transparent; border: none; color: inherit; font-size: inherit; text-align: left; }
+                .o_fwp .o_fwp_works tr.o_fwp_day td:nth-child(2):before, .o_fwp .o_fwp_works tr.o_fwp_tot td:nth-child(2):before { content: 'Units '; font-weight: normal; color: #6b7479; font-size: 9.5px; }
+                /* a work found is one card of one colour, not a cell each */
+                .o_fwp .o_fwp_works tr.o_fws_hit { background-color: #fff4c7; }
+                .o_fwp .o_fwp_works tr.o_fws_now { background-color: #ffdf70; }
+                .o_fwp .o_fwp_works tr.o_fws_hit td, .o_fwp .o_fwp_works tr.o_fws_now td { background-color: transparent; }
+            }
+        </style>
+    </template>
+
+    <template id="report_finished_works_screen">
+        &lt;!DOCTYPE html&gt;
+        <html lang="en">
+            <head>
+                <meta charset="utf-8"/>
+                <meta name="viewport" content="width=device-width, initial-scale=1"/>
+                <title t-out="report['file']"/>
+                <t t-call="lab_workcenter_scan.report_finished_works_style"/>
+                <t t-call="lab_workcenter_scan.report_finished_works_screen_style"/>
+                <!-- the wordmark once, however many sheets carry it -->
+                <style t-if="company.logo1">
+                    .o_fws_logo { background: url('<t t-out="image_data_uri(company.logo1)"/>') no-repeat left center; background-size: contain; }
+                </style>
+            </head>
+            <body>
+                <t t-set="sheets" t-value="report['sheets']"/>
+                <div t-foreach="sheets" t-as="sheet" class="o_fws_sheet">
+                    <div class="o_fws_top">
+                        <div t-if="company.logo1" class="o_fws_logo"/>
+                        <b t-else="" class="o_fws_name" t-out="company.name"/>
+                        <span><t t-out="sheet[0]['title']"/> · <b t-out="sheet[0]['whose']"/> · <t t-out="sheet[0]['period']"/></span>
+                    </div>
+                    <div class="o_fwp">
+                        <div t-foreach="sheet" t-as="part" class="o_fws_part" t-att-id="part.get('anchor')">
+                            <t t-call="lab_workcenter_scan.report_finished_works_part" r="part"/>
+                        </div>
+                        <div t-if="sheet_last" class="o_fwp_note" style="margin-top:10px;">
+                            A work is a job, counted once a day, with its units once. Steps are counted
+                            under every name on them.
+                        </div>
+                    </div>
+                    <div class="o_fws_foot">
+                        <span>Read <t t-out="report['printed']"/> by <t t-out="report['printed_by']"/></span>
+                        <span t-if="len(sheets) > 1"><t t-out="sheet_index + 1"/> of <t t-out="len(sheets)"/></span>
+                    </div>
+                </div>
+            </body>
+        </html>
+    </template>
+
 </odoo>

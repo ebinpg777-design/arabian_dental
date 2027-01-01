@@ -121,12 +121,12 @@
                     <div t-if="this.state.detail and this.by === 'together'" class="o_fpd_paper_l"><i/><i/><i/><i/><i/></div>
                 </div>
                 <div t-if="this.chosen.length" class="o_fpd_out">
-                    <h3><t t-if="this.state.format === 'pdf'">The pages</t><t t-else="">The sheets</t></h3>
+                    <h3><t t-if="this.state.format === 'pdf'">The pages</t><t t-elif="this.state.format === 'screen'">The parts</t><t t-else="">The sheets</t></h3>
                     <ol>
                         <li t-if="this.state.format === 'xlsx'"><i class="fa fa-bar-chart" aria-hidden="true"/><span>Summary</span></li>
-                        <t t-if="this.state.format === 'pdf' or this.state.detail">
+                        <t t-if="this.state.format !== 'xlsx' or this.state.detail">
                             <li t-foreach="out.parts" t-as="part" t-key="part.key" t-att-class="{ o_fpd_inner: part.inner }"
-                                t-if="this.state.format === 'pdf' or part.key[0] === 'p' or this.by === 'together' or (this.by === 'department' and part.key[0] === 'd')">
+                                t-if="this.state.format !== 'xlsx' or part.key[0] === 'p' or this.by === 'together' or (this.by === 'department' and part.key[0] === 'd')">
                                 <i t-attf-class="fa {{part.icon}}" aria-hidden="true"/><span t-if="this.state.format === 'xlsx' and part.key === 'all'">Works</span><span t-else="" t-out="part.label"/>
                                 <small t-if="this.state.format === 'pdf' and (this.state.pages or this.by === 'together')"><t t-out="part.pages"/> p.</small>
                                 <small t-else=""><t t-out="part.works"/> works</small>
@@ -151,17 +151,24 @@
                             t-on-click="() => { this.state.format = 'pdf'; }"><i class="fa fa-file-pdf-o" aria-hidden="true"/>PDF</button>
                     <button type="button" t-att-class="{ o_fpd_on: this.state.format === 'xlsx' }" t-att-aria-pressed="this.state.format === 'xlsx' ? 'true' : 'false'"
                             t-on-click="() => { this.state.format = 'xlsx'; }"><i class="fa fa-file-excel-o" aria-hidden="true"/>Excel</button>
+                    <!-- the report itself, here: nothing is downloaded -->
+                    <button type="button" class="o_fpd_seg_view" t-att-class="{ o_fpd_on: this.state.format === 'screen' }" t-att-aria-pressed="this.state.format === 'screen' ? 'true' : 'false'"
+                            title="Read the report here, without downloading it"
+                            t-on-click="() => { this.state.format = 'screen'; }"><i class="fa fa-eye" aria-hidden="true"/>View</button>
                 </span>
                 <span class="o_fpd_said" aria-live="polite">
                     <t t-if="this.state.plan and this.chosen.length">
-                        <t t-if="this.tooMany">More than <t t-out="this.state.plan.most"/> works is too long for a PDF: choose Summary, fewer people or Excel.</t>
+                        <t t-if="this.tooMany and this.state.format === 'screen'">More than <t t-out="this.state.plan.most"/> works is too long to read here: choose Summary, fewer people or Excel.</t>
+                        <t t-elif="this.tooMany">More than <t t-out="this.state.plan.most"/> works is too long for a PDF: choose Summary, fewer people or Excel.</t>
+                        <t t-elif="this.state.making and this.state.format === 'screen'">Reading it.</t>
                         <t t-elif="this.state.making">Making it. A long report can take a minute.</t>
+                        <t t-elif="this.state.format === 'screen'">Opens here. Nothing is downloaded.</t>
                         <t t-elif="this.state.format === 'pdf'">About <b><t t-out="this.outline.pages"/> <t t-if="this.outline.pages === 1">page</t><t t-else="">pages</t></b></t>
                     </t>
                 </span>
                 <button type="button" class="o_fpd_go" t-att-disabled="this.cannot" t-on-click="() => this.make()">
-                    <i t-attf-class="fa {{this.state.making ? 'fa-circle-o-notch fa-spin' : 'fa-download'}}" aria-hidden="true"/>
-                    <t t-if="this.state.format === 'pdf'">Download PDF</t><t t-else="">Download Excel</t>
+                    <i t-attf-class="fa {{this.state.making ? 'fa-circle-o-notch fa-spin' : this.state.format === 'screen' ? 'fa-eye' : 'fa-download'}}" aria-hidden="true"/>
+                    <t t-if="this.state.format === 'pdf'">Download PDF</t><t t-elif="this.state.format === 'screen'">View report</t><t t-else="">Download Excel</t>
                 </button>
             </div>
         </t>
