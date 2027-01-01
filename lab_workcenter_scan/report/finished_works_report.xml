@@ -120,7 +120,11 @@
             .o_fwp table { width: 100%; border-collapse: collapse; }
             .o_fwp thead { display: table-header-group; }
             .o_fwp tr { page-break-inside: avoid; }
-            .o_fwp th { background-color: #474f54; padding: 5px 6px; text-align: left; font-weight: bold; font-size: 9.5px; letter-spacing: .4px; text-transform: uppercase; color: #ffffff; }
+            /* The headings of the tables: a light band in the lab's own red, the words in
+               a deep red, a red rule under - not a dark bar. A dark bar was the heaviest
+               thing on the sheet, and on an office printer a block of toner.
+               (client, 2027-01-01: "change the black background of headers") */
+            .o_fwp th { background-color: #fdeced; border-bottom: 2px solid #ed1c24; padding: 5px 6px 4px 6px; text-align: left; font-weight: bold; font-size: 9.5px; letter-spacing: .4px; text-transform: uppercase; color: #9c1b21; }
             .o_fwp td { border-bottom: 1px solid #dfe3e5; padding: 4px 6px; vertical-align: top; }
             .o_fwp .n { text-align: right; white-space: nowrap; }
             .o_fwp .b { font-weight: bold; }
