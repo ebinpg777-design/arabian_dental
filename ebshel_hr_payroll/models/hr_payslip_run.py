@@ -15,6 +15,9 @@ class HrPayslipRun(models.Model):
     _order = 'date_from desc, id desc'
 
     name = fields.Char(compute='_compute_name', store=True, readonly=False, required=True, precompute=True)
+    # the name made from the period and the filters: while the name still is this one it
+    # follows them; a name typed by hand stays
+    name_auto = fields.Char(copy=False, readonly=False)
     company_id = fields.Many2one('res.company', required=True, default=lambda self: self.env.company)
     currency_id = fields.Many2one(related='company_id.currency_id')
     date_from = fields.Date(
@@ -43,11 +46,43 @@ class HrPayslipRun(models.Model):
 
     _dates_check = models.Constraint('CHECK(date_from <= date_to)', 'A pay run ends after it starts.')
 
+    def _make_name(self):
+        """Salary December 2026 - Contract Staff, Trainees - Ceramic"""
+        self.ensure_one()
+        first = format_date(self.env, self.date_from, date_format='MMMM y')
+        last = format_date(self.env, self.date_to, date_format='MMMM y') if self.date_to else first
+        parts = [self.env._("Salary %s", first) if last == first else
+                 self.env._("Salary %(first)s to %(last)s", first=first, last=last)]
+        for records in (self.structure_ids, self.department_ids):
+            names = [name for name in records.mapped('name') if name]
+            if len(names) > 3:
+                names = names[:2] + [self.env._("%s more", len(names) - 2)]
+            if names:
+                parts.append(', '.join(names))
+        return ' - '.join(parts)
+
     @api.depends('date_from')
     def _compute_name(self):
         for run in self:
             if run.date_from and not run.name:
-                run.name = self.env._("Salary %s", format_date(self.env, run.date_from, date_format='MMMM y'))
+                run.name = run._make_name()
+
+    @api.onchange('date_from')
+    def _onchange_date_from(self):
+        """Another month: the period ends with it. A longer period is typed afterwards."""
+        if self.date_from and (not self.date_to or self.date_to < self.date_from
+                               or (self.date_to.year, self.date_to.month) != (self.date_from.year, self.date_from.month)):
+            self.date_to = self.date_from + relativedelta(day=31)
+
+    @api.onchange('date_from', 'date_to', 'structure_ids', 'department_ids')
+    def _onchange_name(self):
+        if not self.date_from or self.state != 'draft':
+            return
+        made = {self.name_auto, self._make_name()}
+        if self._origin.date_from:
+            made.add(self._origin._make_name())
+        if not self.name or self.name in made:
+            self.name = self.name_auto = self._make_name()
 
     @api.depends('slip_ids.net_amount', 'slip_ids.state', 'slip_ids.issue')
     def _compute_totals(self):

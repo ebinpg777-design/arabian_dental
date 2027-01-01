@@ -4,7 +4,7 @@ import io
 from datetime import date
 
 from odoo.exceptions import UserError
-from odoo.tests import tagged
+from odoo.tests import Form, tagged
 
 from .common import PayrollCommon
 
@@ -45,6 +45,41 @@ class TestPayRun(PayrollCommon):
             run.slip_ids[0].action_draft()
         run.action_draft()
         self.assertEqual(set(run.slip_ids.mapped('state')), {'draft'})
+
+    def test_name_follows_period_and_filters(self):
+        other = self.structure.copy({'name': 'Trainees', 'code': 'TRN'})
+        department = self.env['hr.department'].create({'name': 'Ceramic'})
+        form = Form(self.env['hr.payslip.run'])
+        form.date_from = date(2026, 12, 1)
+        self.assertEqual(form.date_to, date(2026, 12, 31), "another month: the period ends with it")
+        self.assertEqual(form.name, 'Salary December 2026')
+        form.structure_ids.add(self.structure)
+        self.assertEqual(form.name, 'Salary December 2026 - Test Monthly')
+        form.structure_ids.add(other)
+        form.department_ids.add(department)
+        self.assertEqual(form.name, 'Salary December 2026 - Test Monthly, Trainees - Ceramic')
+        form.department_ids.remove(id=department.id)
+        form.date_to = date(2027, 1, 31)
+        self.assertEqual(form.name, 'Salary December 2026 to January 2027 - Test Monthly, Trainees')
+        form.date_from = date(2026, 11, 1)
+        self.assertEqual(form.date_to, date(2026, 11, 30))
+        run = form.save()
+        self.assertEqual(run.name, 'Salary November 2026 - Test Monthly, Trainees')
+        # opened again it still follows; a name typed by hand stays
+        with Form(run) as form:
+            form.structure_ids.remove(id=other.id)
+            self.assertEqual(form.name, 'Salary November 2026 - Test Monthly')
+            form.name = 'November, second batch'
+            form.structure_ids.add(other)
+            self.assertEqual(form.name, 'November, second batch')
+        with Form(run) as form:
+            form.structure_ids.remove(id=other.id)
+        self.assertEqual(run.name, 'November, second batch')
+        # made by another program, without a name
+        run = self._run()
+        with Form(run) as form:
+            form.structure_ids.add(other)
+        self.assertEqual(run.name, 'Salary November 2026', "its name was made before its structure was set")
 
     def test_entry_on_many_payslips(self):
         run = self._run()

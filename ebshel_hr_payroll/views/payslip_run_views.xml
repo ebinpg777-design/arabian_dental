@@ -61,6 +61,7 @@
                         </button>
                     </div>
                     <div class="oe_title">
+                        <field name="name_auto" invisible="1"/>
                         <h1><field name="name" readonly="state != 'draft'" placeholder="Salary November 2026"/></h1>
                     </div>
                     <group>
