@@ -82,55 +82,6 @@ class LabFinishedWork(models.Model):
         }
 
     @api.model
-    def board_report(self, day=None, span='day', who=None, categ_id=None, query='', options=None):
-        """The report to be read on the screen, with nothing to download first
-        -> {'name', 'title', 'whose', 'period', 'html', 'parts', 'works'}.
-
-        The same parts the PDF prints, drawn by the same templates from the same
-        rows with the reader's rights - as one page to scroll, each part with a
-        name to jump to. (client, 2027-01-01: "get these reports to view without
-        downloading to PDF or Excel")"""
-        report = self._export_data(day, span, who, categ_id, query, options)
-        parts = []
-        for sheet in report['sheets']:
-            for part in sheet:
-                part['anchor'] = 'fwp-%d' % len(parts)
-                parts.append({
-                    'id': part['anchor'],
-                    # the first of several is the whole of them
-                    'label': _("Totals") if part is report and report['sections'] else part['whose'],
-                    'level': 'total' if part is report else part['level'],
-                    'inner': report['by'] == 'both' and part['level'] == 'employee' and part is not report,
-                    'units': part['kpi']['units'],
-                    'works': part['kpi']['works'],
-                })
-        html = self.env['ir.qweb']._render(
-            'lab_workcenter_scan.report_finished_works_screen', self._export_values(report))
-        return {
-            'name': report['file'],
-            'title': report['title'],
-            'whose': report['whose'],
-            'period': report['period'],
-            'html': str(html),
-            'parts': parts,
-            # how many works are listed for the reader to look through
-            'works': report['pdf_listed'] if report['pdf_listed'] <= PDF_WORKS else 0,
-        }
-
-    @api.model
-    def _export_values(self, report):
-        """What the report's templates are drawn from, on paper and on the screen."""
-        return {
-            'doc_ids': [],
-            'doc_model': 'lab.finished.work',
-            'docs': self.env['lab.finished.work'],
-            'company': self.env.company,
-            'report': report,
-            'list_works': report['pdf_listed'] <= PDF_WORKS,
-            'pdf_works': PDF_WORKS,
-        }
-
-    @api.model
     def export_plan(self, day=None, span='day', who=None, categ_id=None, query='', options=None):
         """What there is to print, for the window that asks how: the period, and
         everybody with work in it under their department, with their figures."""
@@ -831,4 +782,12 @@ class ReportFinishedWorks(models.AbstractModel):
             report = self.env['lab.finished.work']._export_data(
                 asked.get('day'), asked.get('span') or 'day', asked.get('who'),
                 asked.get('categ_id'), asked.get('query'))
-        return self.env['lab.finished.work']._export_values(report)
+        return {
+            'doc_ids': [],
+            'doc_model': 'lab.finished.work',
+            'docs': self.env['lab.finished.work'],
+            'company': self.env.company,
+            'report': report,
+            'list_works': report['pdf_listed'] <= PDF_WORKS,
+            'pdf_works': PDF_WORKS,
+        }

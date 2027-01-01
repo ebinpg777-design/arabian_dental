@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 {
     'name': 'Lab Work Centre Scanning',
-    'version': '20.0.4.17.0',
+    'version': '20.0.4.16.0',
     'summary': 'Move a work order to another work centre by scanning the station QR code',
     'description': """
 Work Centre Scanning
@@ -81,12 +81,10 @@ typing on a shared terminal.
             'lab_workcenter_scan/static/src/js/tech_day.js',
             'lab_workcenter_scan/static/src/xml/tech_day.xml',
             'lab_workcenter_scan/static/src/scss/finished_works.scss',
-            'lab_workcenter_scan/static/src/js/finished_report_viewer.js',
             'lab_workcenter_scan/static/src/js/finished_print_dialog.js',
             'lab_workcenter_scan/static/src/js/finished_works.js',
             'lab_workcenter_scan/static/src/xml/finished_works.xml',
             'lab_workcenter_scan/static/src/xml/finished_print_dialog.xml',
-            'lab_workcenter_scan/static/src/xml/finished_report_viewer.xml',
             'lab_workcenter_scan/static/src/xml/station.xml',
             'lab_workcenter_scan/static/src/xml/doing_it_dialog.xml',
             'lab_workcenter_scan/static/src/xml/pick_jobs_dialog.xml',

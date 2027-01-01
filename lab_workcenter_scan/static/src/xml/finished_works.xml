@@ -43,13 +43,6 @@
                             title="These works as an Excel file">
                         <i class="fa fa-file-excel-o" aria-hidden="true"/><span>Excel</span>
                     </button>
-                    <!-- the same report, read here: nothing is downloaded.
-                         (client, 2027-01-01) -->
-                    <button class="o_fw_list_b o_fw_exp_view"
-                            t-on-click="() => this.exportAs('screen')" aria-label="View"
-                            title="Read these works as a report here, without downloading">
-                        <i class="fa fa-eye" aria-hidden="true"/><span>View</span>
-                    </button>
                 </div>
             </div>
 
