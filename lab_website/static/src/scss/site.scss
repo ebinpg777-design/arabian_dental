@@ -1,15 +1,20 @@
 // Arabian Dental Lab — public site (December 2026 redesign).
 //
-// Built around the lab's own photographs. Light throughout (the all-dark first
-// version was "very blackish", 2026-12-17): white and a cool paper for the bands, the
-// lab's red for the one strong band, a deep grey footer, and the Clario poster's own
-// navy for Clario. The lab's red and grey from its
-// mark, Sora for the headlines and the numbers, Manrope for the rest.
+// Built around the lab's own photographs. Light, but not white (the all-dark first
+// version was "very blackish", 2026-12-17; the all-light one that followed, "full
+// white background, not satisfied", 2027-01-01). The client chose the second of
+// three colourings shown side by side: every page opens on a band of the lab's
+// red with white letters, and under it the sections take a light rose and a cool
+// grey in turn, so no two neighbours are the same and none of them is bare white.
+// The cards stay white: they are what stands out on the bands. A deep grey footer,
+// the Clario poster's own navy for Clario. Sora for the headlines and the numbers,
+// Manrope for the rest.
 //
-// Flat on purpose: solid fills, 1px lines, no gradients, glows or blur. Where words
-// sit on a photograph they sit on a solid translucent plate, not a fade. Built
-// mobile-first - the dentists this is aimed at open it on a phone between patients -
-// and nothing depends on hover.
+// Solid fills and 1px lines; no glows or blur. The one fade is the red of the
+// opening band, which deepens to the right so the photograph beside the words
+// stands on the darker end. Where words sit on a photograph they sit on a solid
+// translucent plate. Built mobile-first - the dentists this is aimed at open it on
+// a phone between patients - and nothing depends on hover.
 //
 // Motion (December 2026): the page is complete and visible as written. What arrives -
 // sections as they are scrolled to, photographs unveiled, the hero's words - is hidden
@@ -28,10 +33,15 @@ $lab-grey:       #606a70;
 $lab-ink:        #111614;
 $lab-night:      #0c110f;   // only under photographs and in the viewer now
 $lab-foot:       #2b3135;   // the footer: a deep grey from the mark's grey, not black
-$lab-mist:       #eef1f2;   // a cool light grey for alternate bands
+$lab-mist:       #e6eaec;   // the cooler, deeper grey band
 $lab-night-2:    #161d1a;
 $lab-night-line: rgba(255, 255, 255, .11);
-$lab-paper:      #f3f4f1;
+$lab-paper:      #eceff1;   // the cool grey band
+$lab-rose:       #f7ecea;   // the warm light band: the ground of every page
+$lab-rose-deep:  #f3dedc;   // the same, a step stronger
+$lab-strip:      #4a4f54;   // the moving strip under the red opening band
+// the opening band of a page: the lab's red, deepening to the right
+$lab-opening:    linear-gradient(120deg, #ed1c24 0%, #c8141b 50%, #8f1a20 100%);
 $lab-line:       rgba(17, 22, 20, .11);
 $lab-muted:      #5b6661;
 $lab-clario:     #042a3a;   // the Clario poster's own ground
@@ -254,6 +264,8 @@ $lab-latin-ext: "U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF
 // ------------------------------------------------------------------ foundations
 .o_lab {
     color: $lab-ink;
+    // the ground under every section that names no band of its own
+    background: $lab-rose;
     overflow-x: clip;
 
     // a headline breaks into lines of like length, a paragraph never ends on one word
@@ -292,8 +304,9 @@ $lab-latin-ext: "U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF
     // The second button: outlined on the light bands, white on Clario and the red band.
     .o_lab_btn_ghost { background: #fff; color: $lab-ink; border-color: rgba(17, 22, 20, .22);
                        &:hover, &:focus { border-color: $lab-red; color: $lab-red; background: #fff; } }
-    .o_lab_clario .o_lab_btn_ghost, .o_lab_ctaband .o_lab_btn_ghost {
-        background: transparent; color: #fff; border-color: rgba(255, 255, 255, .5);
+    .o_lab_clario .o_lab_btn_ghost, .o_lab_ctaband .o_lab_btn_ghost,
+    .o_lab_hero2 .o_lab_btn_ghost, .o_lab_pagehero .o_lab_btn_ghost {
+        background: transparent; color: #fff; border-color: rgba(255, 255, 255, .6);
         &:hover, &:focus { background: rgba(255, 255, 255, .1); border-color: #fff; color: #fff; } }
     .o_lab_clario .o_lab_kicker_light { color: $lab-red-tint; }
     .o_lab_link_btn { padding-left: .4rem; padding-right: .4rem; color: $lab-ink; font-weight: 700;
@@ -308,6 +321,8 @@ $lab-latin-ext: "U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF
     .o_lab_sec_paper { background: $lab-paper; }
     // was the dark band; light now, a step greyer than the paper ones
     .o_lab_sec_dark { background: $lab-mist; }
+    // the case slip's band, on the home page and on its own: grey turning to rose
+    #case { background: linear-gradient(160deg, #dfe3e6, #eed6d4); }
     .o_lab_sec_head {
         max-width: 46em; margin: 0 auto 2.5rem; text-align: center;
         p { color: $lab-muted; }
@@ -392,9 +407,12 @@ body.editor_enable .o_lab .o_lab_curtain > * { clip-path: none !important; opaci
 
 // ------------------------------------------------------------------ home hero
 .o_lab_hero2 {
-    background: $lab-paper; color: $lab-ink; overflow: hidden;
+    background: $lab-opening; color: #fff; overflow: hidden;
     padding: clamp(2.5rem, 6vw, 4.5rem) 0 clamp(3rem, 7vw, 5rem);
-    border-bottom: 1px solid $lab-line;
+    // on the red the first button is white, as it is on the closing band
+    .btn:focus-visible { outline-color: #fff; }
+    .o_lab_btn { background: #fff; border-color: #fff; color: $lab-red-deep;
+                 &:hover, &:focus { background: $lab-rose; border-color: $lab-rose; color: $lab-red-deep; } }
 }
 .o_lab_hero2_grid {
     display: grid; gap: 3rem; align-items: center;
@@ -406,11 +424,11 @@ body.editor_enable .o_lab .o_lab_curtain > * { clip-path: none !important; opaci
     img { width: 26px; height: 26px; object-fit: contain; padding: 3px; border-radius: 50%; background: $lab-paper; }
 }
 .o_lab .o_lab_hero2_title {
-    font-family: $lab-display; font-weight: 700; color: $lab-ink;
+    font-family: $lab-display; font-weight: 700; color: #fff;
     font-size: clamp(3rem, calc(1.5rem + 6.2vw), 6.6rem); line-height: .98; letter-spacing: -.045em;
     margin: 1.4rem 0 1.3rem;
     span { display: block; }
-    em { font-style: normal; color: $lab-red; }
+    em { font-style: normal; color: #ffc9c9; }
 }
 // The hero arrives in order - the badge, the three words one after another, the line
 // under them, the buttons, the figures, and the story card with its deck fanning out
@@ -430,14 +448,14 @@ html.o_lab_motion {
     .o_lab_story_card, .o_lab_story_follow { animation: lab-up .9s $lab-ease .2s backwards; }
     .o_lab_story_ghost { animation: lab-fan .9s $lab-ease .55s backwards; }
 }
-.o_lab .o_lab_hero2_lead { font-size: clamp(1.02rem, calc(.95rem + .35vw), 1.2rem); max-width: 33em; color: $lab-muted; margin: 0; }
+.o_lab .o_lab_hero2_lead { font-size: clamp(1.02rem, calc(.95rem + .35vw), 1.2rem); max-width: 33em; color: #fff; margin: 0; }
 .o_lab_hero2_facts {
     list-style: none; display: flex; flex-wrap: wrap; row-gap: 1rem; margin: 2.2rem 0 0; padding: 0;
-    li { padding: 0 1.4rem; border-left: 1px solid $lab-line; &:first-child { padding-left: 0; border-left: 0; } }
-    strong { display: block; font-family: $lab-display; font-weight: 600; font-size: 1.9rem; color: $lab-ink; line-height: 1.05;
-             i { font-size: .85rem; color: #f5b301; margin-left: .25rem; vertical-align: .45em; } }
-    li > span, li > a { font-size: .82rem; color: $lab-muted; }
-    li > a { text-decoration: underline; text-underline-offset: 3px; &:hover { color: $lab-red; } }
+    li { padding: 0 1.4rem; border-left: 1px solid rgba(255, 255, 255, .3); &:first-child { padding-left: 0; border-left: 0; } }
+    strong { display: block; font-family: $lab-display; font-weight: 600; font-size: 1.9rem; color: #fff; line-height: 1.05;
+             i { font-size: .85rem; color: #ffd24a; margin-left: .25rem; vertical-align: .45em; } }
+    li > span, li > a { font-size: .82rem; color: rgba(255, 255, 255, .92); }
+    li > a { text-decoration: underline; text-underline-offset: 3px; &:hover { color: #fff; } }
     // two and two on a phone
     @media (max-width: 575.98px) {
         display: grid; grid-template-columns: 1fr 1fr; row-gap: 1.1rem;
@@ -514,8 +532,8 @@ html.o_lab_motion {
 .o_lab_story_next { right: 0; width: 62%; }
 .o_lab_story_follow {
     display: flex; justify-content: center; align-items: center; margin-top: 1rem; position: relative; z-index: 2;
-    color: $lab-muted; font-size: .86rem; font-weight: 600; text-decoration: none;
-    &:hover { color: $lab-red; }
+    color: rgba(255, 255, 255, .92); font-size: .86rem; font-weight: 600; text-decoration: none;
+    &:hover { color: #fff; text-decoration: underline; }
 }
 @media (max-width: 575.98px) {
     .o_lab_story { width: unquote("min(78vw, 320px)"); }
@@ -527,7 +545,7 @@ html.o_lab_motion {
 // ------------------------------------------------------------------ marquee
 .o_lab_marquee {
     overflow: hidden; white-space: nowrap; display: flex;
-    background: $lab-red; padding: .95rem 0;
+    background: $lab-strip; padding: .95rem 0;
     .o_lab_marquee_track { display: inline-flex; flex: 0 0 auto; animation: lab-marquee 40s linear infinite; }
     span { font-family: $lab-display; font-weight: 600; font-size: 1.02rem; color: #fff; padding: 0 1rem; display: inline-flex; align-items: center; gap: 2rem; }
     span i { width: 7px; height: 7px; border-radius: 2px; background: #fff; display: inline-block; transform: rotate(45deg); }
@@ -739,7 +757,8 @@ body.o_lab_noscroll { overflow: hidden; }
 
 // ------------------------------------------------------------------ numbers
 .o_lab_numbers {
-    background: #fff; color: $lab-ink; padding: clamp(2.5rem, 5vw, 4rem) 0; border-top: 1px solid $lab-line; border-bottom: 1px solid $lab-line;
+    // it sits between two grey bands, so it takes the deeper rose and not bare white
+    background: $lab-rose-deep; color: $lab-ink; padding: clamp(2.5rem, 5vw, 4rem) 0; border-top: 1px solid $lab-line; border-bottom: 1px solid $lab-line;
     .o_lab_number { text-align: center; padding: .8rem 0; }
     .o_lab_number_n { display: block; font-family: $lab-display; font-weight: 600; font-size: clamp(2.2rem, calc(1.6rem + 2.4vw), 3.8rem); line-height: 1; color: $lab-red; letter-spacing: -.03em; font-variant-numeric: tabular-nums; }
     .o_lab_number_l { display: block; font-size: .84rem; color: $lab-muted; margin-top: .55rem; }
@@ -902,7 +921,7 @@ html:not(.o_lab_js) .o_lab_step2 small { max-height: none; opacity: 1; }
 
 // ------------------------------------------------------------------ academy band (home)
 .o_lab_academy2 {
-    background: $lab-mist; color: $lab-ink; padding: clamp(3.5rem, 8vw, 6rem) 0;
+    background: $lab-rose-deep; color: $lab-ink; padding: clamp(3.5rem, 8vw, 6rem) 0;
 }
 .o_lab_academy2_grid { display: grid; gap: 2.5rem; align-items: center; @media (min-width: 992px) { grid-template-columns: 5fr 7fr; gap: 4rem; } }
 .o_lab_academy2_art {
@@ -910,7 +929,7 @@ html:not(.o_lab_js) .o_lab_step2 small { max-height: none; opacity: 1; }
     @media (min-width: 992px) { min-height: 460px; }
     img { position: absolute; border-radius: 18px; object-fit: cover; }
     img:first-child { left: 0; top: 0; width: 60%; height: 100%; }
-    img:last-child { right: 0; bottom: 8%; width: 54%; aspect-ratio: 4 / 5; border: 6px solid $lab-mist; }
+    img:last-child { right: 0; bottom: 8%; width: 54%; aspect-ratio: 4 / 5; border: 6px solid $lab-rose-deep; }
 }
 .o_lab_academy2_list {
     list-style: none; padding: 0; margin: 1.3rem 0 0; display: grid; gap: .55rem;
@@ -1080,10 +1099,14 @@ html:not(.o_lab_js) .o_lab_batch li::after { transform: scaleX(1); }
 
 // ------------------------------------------------------------------ inner pages
 .o_lab_pagehero {
-    background: $lab-paper; color: $lab-ink; border-bottom: 1px solid $lab-line;
+    background: $lab-opening; color: #fff;
     padding: clamp(2.5rem, 6vw, 4.5rem) 0 clamp(3.5rem, 7vw, 5.5rem);
-    h1 { font-size: clamp(2.2rem, calc(1.3rem + 3.4vw), 4.3rem); line-height: 1.04; letter-spacing: -.04em; margin-bottom: .9rem; }
-    p { color: $lab-muted; max-width: 38em; font-size: clamp(1rem, calc(.95rem + .3vw), 1.15rem); margin-bottom: 0; }
+    h1 { color: #fff; font-size: clamp(2.2rem, calc(1.3rem + 3.4vw), 4.3rem); line-height: 1.04; letter-spacing: -.04em; margin-bottom: .9rem; }
+    p { color: #fff; max-width: 38em; font-size: clamp(1rem, calc(.95rem + .3vw), 1.15rem); margin-bottom: 0; }
+    .o_lab_kicker_light { color: #ffd9da; }
+    a:focus-visible, .btn:focus-visible { outline-color: #fff; }
+    .o_lab_btn { background: #fff; border-color: #fff; color: $lab-red-deep;
+                 &:hover, &:focus { background: $lab-rose; border-color: $lab-rose; color: $lab-red-deep; } }
 }
 .o_lab_pagehero_grid {
     display: grid; gap: 2.4rem; align-items: center;
@@ -1093,20 +1116,20 @@ html:not(.o_lab_js) .o_lab_batch li::after { transform: scaleX(1); }
 // The way back, above a service's name.
 .o_lab_crumbs {
     display: flex; flex-wrap: wrap; align-items: center; gap: .1rem .55rem; margin-bottom: 1.1rem; font-size: .86rem; font-weight: 600;
-    a { color: $lab-muted; text-decoration: none; &:hover { color: $lab-red; }
+    a { color: rgba(255, 255, 255, .85); text-decoration: none; &:hover { color: #fff; text-decoration: underline; }
         @media (pointer: coarse) { display: inline-flex; align-items: center; min-height: 44px; } }
-    i { color: rgba(17, 22, 20, .35); font-size: .8rem; }
-    span { color: $lab-ink; }
+    i { color: rgba(255, 255, 255, .55); font-size: .8rem; }
+    span { color: #fff; }
 }
-// The photograph stands on a red frame set a little down and to the right of it: a
-// line, not a block, so the page stays light.
+// The photograph stands on a frame set a little down and to the right of it: a
+// line, not a block - white, now that the band under it is the red one.
 .o_lab_pagehero_media {
     position: relative; margin: 0 12px 12px 0;
-    &::before { content: ""; position: absolute; inset: 12px -12px -12px 12px; border: 2px solid $lab-red; border-radius: 22px; }
+    &::before { content: ""; position: absolute; inset: 12px -12px -12px 12px; border: 2px solid rgba(255, 255, 255, .8); border-radius: 22px; }
     @media (min-width: 992px) { margin: 0 16px 16px 0; &::before { inset: 16px -16px -16px 16px; } }
 }
 .o_lab_pagehero_art {
-    position: relative; margin: 0; border-radius: 20px; overflow: hidden; border: 1px solid $lab-line; aspect-ratio: 16 / 10; max-height: 300px; background: $lab-mist;
+    position: relative; margin: 0; border-radius: 20px; overflow: hidden; border: 1px solid rgba(255, 255, 255, .35); aspect-ratio: 16 / 10; max-height: 300px; background: $lab-mist;
     img { width: 100%; height: 100%; object-fit: cover; }
     @media (min-width: 992px) { aspect-ratio: 4 / 5; max-height: 470px; }
 }

@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 {
     'name': 'Arabian Dental Lab Website',
-    'version': '20.0.4.6.0',
+    'version': '20.0.4.7.0',
     'summary': "The lab's public site — services, technology, academy, gallery, contact directory",
     'description': """
 Arabian Dental Lab Website
