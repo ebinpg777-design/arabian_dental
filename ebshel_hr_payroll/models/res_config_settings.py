@@ -16,6 +16,8 @@ class ResConfigSettings(models.TransientModel):
     payroll_absence_is_lop = fields.Boolean(related='company_id.payroll_absence_is_lop', readonly=False)
     payroll_limit_leave = fields.Boolean(related='company_id.payroll_limit_leave', readonly=False)
     payroll_leave_days = fields.Float(related='company_id.payroll_leave_days', readonly=False)
+    payroll_net_rounding = fields.Selection(related='company_id.payroll_net_rounding', readonly=False)
+    payroll_net_rounding_to = fields.Integer(related='company_id.payroll_net_rounding_to', readonly=False)
     payroll_pay_days_off_before_joining = fields.Boolean(
         related='company_id.payroll_pay_days_off_before_joining', readonly=False)
     wps_employer_id = fields.Char(related='company_id.wps_employer_id', readonly=False)

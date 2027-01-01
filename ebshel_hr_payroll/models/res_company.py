@@ -45,6 +45,15 @@ class ResCompany(models.Model):
              "pay day. A salary structure can have its own limit.")
     _payroll_leave_days_check = models.Constraint(
         'CHECK(payroll_leave_days >= 0)', 'The paid leave days of a month cannot be below zero.')
+    payroll_net_rounding = fields.Selection(
+        [('none', 'Not rounded'), ('nearest', 'To the nearest'), ('up', 'Always up'), ('down', 'Always down')],
+        string='Round Off Net Pay', default='none', required=True,
+        help="The difference prints on the payslip as its own Round Off line, so the earnings "
+             "less the deductions still come to the net pay.")
+    payroll_net_rounding_to = fields.Integer(
+        'Round Off To', default=1, help="1 = a whole amount, 10 = a multiple of ten.")
+    _payroll_net_rounding_to_check = models.Constraint(
+        'CHECK(payroll_net_rounding_to > 0)', 'The net pay is rounded to 1 or more.')
     payroll_pay_days_off_before_joining = fields.Boolean(
         'Pay the Days Off Before the Joining Day', default=True,
         help="Someone who joins on the first working day of a month is paid the weekly days "

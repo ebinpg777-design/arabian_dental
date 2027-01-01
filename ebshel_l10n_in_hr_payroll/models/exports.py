@@ -408,7 +408,8 @@ class HrPayslipRun(models.Model):
                 continue
             employee = slip.employee_id.sudo()
             wages = sum(slip.line_ids.filtered(
-                lambda l: l.kind == 'earning' and l.rule_id.l10n_in_wps_column != 'advance_paid').mapped('amount'))
+                lambda l: l.kind == 'earning' and l.code != 'ROUND_OFF'
+                and l.rule_id.l10n_in_wps_column != 'advance_paid').mapped('amount'))
             if slip.structure_id.lop_mode == 'deduct':
                 wages -= sum(slip.line_ids.filtered(lambda l: l.code == 'LOP').mapped('amount'))
             sheet.write_string(row, 0, employee.l10n_in_esic_number or '')

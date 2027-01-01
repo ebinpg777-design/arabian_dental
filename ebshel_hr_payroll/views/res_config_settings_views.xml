@@ -23,6 +23,12 @@
                                 <field name="payroll_leave_days" class="oe_inline"/> <span>paid leave days a month</span>
                             </div>
                         </setting>
+                        <setting string="Round Off Net Pay" company_dependent="1" help="Pay whole amounts. The difference is a Round Off line of the payslip. To 1 = a whole amount, to 10 = a multiple of ten.">
+                            <field name="payroll_net_rounding"/>
+                            <div class="content-group mt-2" invisible="payroll_net_rounding == 'none'">
+                                <span>To a multiple of </span><field name="payroll_net_rounding_to" class="oe_inline"/>
+                            </div>
+                        </setting>
                     </block>
                     <block title="Advances &amp; Loans" name="payroll_loans">
                         <setting string="Salary Advance Limit" company_dependent="1" help="The most an employee may ask, in percent of the monthly wage. 0 = no limit.">

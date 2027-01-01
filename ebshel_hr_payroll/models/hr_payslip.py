@@ -461,6 +461,22 @@ class HrPayslip(models.Model):
                 lines.append(dict(values, amount=amount, full_amount=full))
         return lines
 
+    def _round_off_line(self, net):
+        """The line that brings `net` to the amount the company pays, or None."""
+        how, step = self.company_id.payroll_net_rounding, self.company_id.payroll_net_rounding_to or 1
+        if how == 'none' or net <= 0:
+            return None
+        method = {'nearest': 'HALF-UP', 'up': 'UP', 'down': 'DOWN'}[how]
+        amount = self.currency_id.round(
+            float_round(self.currency_id.round(net), precision_rounding=step, rounding_method=method) - net)
+        if self.currency_id.is_zero(amount):
+            return None
+        kind = 'earning' if amount > 0 else 'deduction'
+        category = self.env.ref(
+            'ebshel_hr_payroll.category_allowance' if amount > 0 else 'ebshel_hr_payroll.category_deduction')
+        return {'name': self.env._("Round Off"), 'code': 'ROUND_OFF', 'category_id': category.id, 'kind': kind,
+                'sequence': 490, 'amount': abs(amount), 'full_amount': abs(amount), 'appears_on_payslip': True}
+
     def _sync_loan_inputs(self):
         """The instalments of advances and loans that fall due: one entry each."""
         Entry = self.env['hr.payslip.input']
@@ -514,6 +530,10 @@ class HrPayslip(models.Model):
         totals = defaultdict(float)
         for line in lines:
             totals[line['kind']] += line['amount']
+        round_off = self._round_off_line(totals['earning'] - totals['deduction'])
+        if round_off:
+            lines.append(round_off)
+            totals[round_off['kind']] += round_off['amount']
         self.line_ids.unlink()
         self.write({
             'version_id': version.id,

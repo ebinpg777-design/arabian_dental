@@ -267,3 +267,28 @@ class TestPayslip(PayrollCommon):
         self._leave(self.emp_a, date(2026, 11, 2), date(2026, 11, 5), unpaid=True)
         slip = self._slip(self.emp_a)
         self.assertEqual((slip.days_leave_over, slip.days_lop), (0.0, 4.0))
+
+    def test_net_pay_rounded_off(self):
+        slip = self._slip(self.emp_b)
+        slip.write({'days_lop': 2.0, 'days_manual': True})
+        slip.action_compute()
+        plain = slip.net_amount
+        self.assertNotEqual(plain, round(plain), "the case needs paise")
+        self.assertNotIn('ROUND_OFF', self._amounts(slip))
+        for how, step in (('nearest', 1), ('up', 1), ('down', 1), ('nearest', 10), ('up', 10)):
+            self.company.write({'payroll_net_rounding': how, 'payroll_net_rounding_to': step})
+            slip.action_compute()
+            self.assertEqual(slip.net_amount % step, 0.0)
+            self.assertLess(abs(slip.net_amount - plain), step)
+            self.assertGreaterEqual(slip.net_amount, plain) if how == 'up' else None
+            self.assertLessEqual(slip.net_amount, plain) if how == 'down' else None
+            self.assertLessEqual(abs(slip.net_amount - plain), step / 2) if how == 'nearest' else None
+            self.assertAlmostEqual(slip.gross_amount - slip.deduction_amount, slip.net_amount, 2)
+            line = slip.line_ids.filtered(lambda l: l.code == 'ROUND_OFF')
+            self.assertEqual(len(line), 1, "computing again does not add a second line")
+            self.assertEqual(line.kind, 'earning' if slip.net_amount > plain else 'deduction')
+        # a whole amount needs no line
+        slip.write({'days_lop': 0.0})
+        slip.action_compute()
+        if slip.net_amount % 10 == 0:
+            self.assertNotIn('ROUND_OFF', self._amounts(slip))
