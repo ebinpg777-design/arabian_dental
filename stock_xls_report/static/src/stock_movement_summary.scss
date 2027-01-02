@@ -1,0 +1,111 @@
+// Stock Movement Summary: flat and dense. A sign always comes with the colour.
+$sms-line: #dfe3e8;
+$sms-ink: #1f2933;
+$sms-soft: #5b6672;
+$sms-plus: #1f7a4d;
+$sms-minus: #b42318;
+
+.o_sms {
+    position: relative; background: #f4f6f8; color: $sms-ink; font-size: .875rem;
+
+    h1, h2, p { margin: 0; }
+    h1 { font-size: 1.05rem; font-weight: 700; }
+    button { font: inherit; color: inherit; }
+    button:focus-visible, select:focus-visible, input:focus-visible { outline: 2px solid $primary; outline-offset: 1px; }
+    input[type="date"], select { height: 34px; padding: 0 .5rem; border: 1px solid $sms-line; border-radius: 8px; background: #fff; color: $sms-ink; }
+    select { max-width: 260px; appearance: auto; }
+
+    .o_sms_head, .o_sms_filters { flex: 0 0 auto; display: flex; flex-wrap: wrap; align-items: center; gap: .5rem .75rem; padding: .5rem 1rem; background: #fff; }
+    .o_sms_filters { padding-top: 0; border-bottom: 1px solid $sms-line; }
+    .o_sms_chips { display: flex; flex-wrap: wrap; gap: .3rem; }
+    .o_sms_end { display: flex; align-items: center; gap: .4rem; margin-left: auto; }
+    .o_sms_soft { color: $sms-soft; }
+    .o_sms_warn { color: #8a5300; font-weight: 600; }
+    .o_sms_plus { color: $sms-plus; }
+    .o_sms_minus, .o_sms_neg { color: $sms-minus; }
+    .o_sms_chip, .o_sms_btn { min-height: 34px; padding: 0 .75rem; border: 1px solid #c9d0d7; border-radius: 8px; background: #fff; font-weight: 600; white-space: nowrap; &:hover { background: #eef1f4; } }
+    .o_sms_set { border-color: $primary; }
+    .o_sms_main, .o_sms_main:hover { background: $primary; border-color: $primary; color: #fff; }
+    .o_sms_on, .o_sms_on:hover { background: $primary; border-color: $primary; color: #fff; }
+    .o_sms_link { padding: 0; border: 0; background: none; color: #0b5c86; font-weight: 600; text-decoration: underline; }
+
+    .o_sms_pick { position: relative; }
+    .o_sms_shade { position: fixed; inset: 0; z-index: 20; }
+    .o_sms_dark { background: rgba(20, 28, 36, .35); }
+    .o_sms_menu {
+        position: absolute; top: calc(100% + 4px); left: 0; z-index: 21; width: 290px; max-width: 86vw; max-height: 60vh; overflow-y: auto;
+        padding: .3rem; background: #fff; border: 1px solid $sms-line; border-radius: 10px; box-shadow: 0 8px 24px rgba(20, 28, 36, .16);
+        button { display: flex; align-items: center; gap: .6rem; width: 100%; min-height: 36px; padding: 0 .6rem; border: 0; border-radius: 6px; background: none; text-align: left; &:hover { background: #eef1f4; } }
+        .o_sms_ticked { font-weight: 700; i { color: $primary; } }
+    }
+    .o_sms_search { display: flex; align-items: center; gap: .4rem; height: 34px; margin: 0; padding: 0 .6rem; border: 1px solid $sms-line; border-radius: 8px; color: $sms-soft;
+                    input { width: 220px; border: 0; outline: 0; background: none; color: $sms-ink; } &:focus-within { border-color: $primary; } }
+
+    .o_sms_scroll { flex: 1 1 auto; min-height: 0; overflow-y: auto; padding: .75rem 1rem 1rem; }
+    .o_sms_dim { opacity: .55; }
+    .o_sms_error { display: flex; align-items: center; gap: .75rem; margin-bottom: .75rem; padding: .6rem .9rem; background: #fdecea; border: 1px solid #f3c1bb; border-radius: 10px; color: $sms-minus; font-weight: 600; }
+    .o_sms_empty { padding: 2rem; text-align: center; color: $sms-soft; }
+
+    .o_sms_tiles { display: grid; grid-template-columns: repeat(10, minmax(0, 1fr)); gap: .4rem; margin-bottom: .75rem; }
+    .o_sms_tile {
+        display: flex; flex-direction: column; justify-content: center; gap: .15rem; min-height: 56px; padding: .4rem .6rem; text-align: left;
+        background: #fff; border: 1px solid #c9d0d7; border-radius: 10px; overflow: hidden;
+        span { color: $sms-soft; font-weight: 600; font-size: .8rem; white-space: nowrap; }
+        strong { font-size: 1.05rem; line-height: 1.15; font-variant-numeric: tabular-nums; white-space: nowrap; }
+        &:disabled { border-color: $sms-line; strong { color: #8b96a1; } }
+    }
+    button.o_sms_tile:hover:not(:disabled):not(.o_sms_on) { border-color: $sms-soft; }
+    .o_sms_edge { background: #e9edf1; border-color: #e9edf1; small { margin-right: .15rem; font-weight: 400; } }
+    .o_sms_tile.o_sms_on { background: $primary; span, strong { color: #fff; } }
+
+    .o_sms_card { background: #fff; border: 1px solid $sms-line; border-radius: 12px; overflow: hidden; }
+    .o_sms_bar { display: flex; flex-wrap: wrap; align-items: center; gap: .4rem .9rem; padding: .35rem .75rem; border-bottom: 1px solid $sms-line; min-height: 46px; }
+    .o_sms_tabs button { min-height: 36px; padding: 0 .8rem; border: 0; border-bottom: 3px solid transparent; background: none; font-weight: 600; color: $sms-soft; }
+    .o_sms_tabs .o_sms_tab_on { color: $sms-ink; border-bottom-color: $primary; }
+    .o_sms_switch { display: flex; border: 1px solid #c9d0d7; border-radius: 8px; overflow: hidden; button { min-height: 32px; padding: 0 .8rem; border: 0; background: #fff; font-weight: 600; } .o_sms_on { background: $primary; } }
+
+    .o_sms_wrap { overflow: auto; max-height: calc(100vh - 290px); min-height: 280px; }
+    .o_sms_table {
+        width: 100%; border-collapse: separate; border-spacing: 0; font-variant-numeric: tabular-nums;
+        th, td { height: 32px; padding: 0 .6rem; text-align: right; white-space: nowrap; background: #fff; border-bottom: 1px solid #edf0f3; font-weight: 400; }
+        td button, thead button { padding: 0; border: 0; background: none; }
+        td button:hover { text-decoration: underline; }
+        thead th { position: sticky; top: 0; z-index: 2; background: #f0f3f6; font-weight: 700; button { font-weight: 700; } }
+        tfoot th, tfoot td { position: sticky; bottom: 0; z-index: 2; background: #e9edf1; font-weight: 700; }
+        .o_sms_first { position: sticky; left: 0; z-index: 1; width: 320px; min-width: 320px; max-width: 320px; text-align: left; }
+        thead .o_sms_first, tfoot .o_sms_first { z-index: 3; }
+        .o_sms_first button { display: flex; align-items: center; gap: .5rem; width: 100%; min-height: 32px; padding: 0; border: 0; background: none; text-align: left;
+                              span { overflow: hidden; text-overflow: ellipsis; } small { margin-left: auto; color: $sms-soft; } > i { width: 10px; } }
+        .o_sms_group th, .o_sms_group td { background: #f7f9fa; font-weight: 700; button { font-weight: 700; } }
+        .o_sms_row .o_sms_first { padding-left: 1.6rem; }
+        .o_sms_row:hover th, .o_sms_row:hover td { background: #eef3f7; }
+    }
+    .o_sms_routes .o_sms_first { width: auto; max-width: none; }
+    .o_sms_share { height: 4px; margin: 0 0 6px 18px; background: #e6eaee; border-radius: 2px; div { height: 100%; min-width: 2px; background: $primary; border-radius: 2px; } }
+    .o_sms_side { padding: .05rem .45rem; border: 1px solid currentColor; border-radius: 6px; font-size: .75rem; }
+    .o_sms_side_in { color: $sms-plus; }
+    .o_sms_side_out { color: $sms-minus; }
+
+    .o_sms_panel { position: fixed; top: 0; right: 0; bottom: 0; z-index: 1040; display: flex; flex-direction: column; width: 620px; max-width: 100vw; background: #fff; box-shadow: -8px 0 24px rgba(20, 28, 36, .18); }
+    .o_sms_dark { z-index: 1039; }
+    .o_sms_panel_head { display: flex; align-items: flex-start; gap: 1rem; padding: .8rem 1rem; border-bottom: 1px solid $sms-line; > div { min-width: 0; margin-right: auto; } h2 { font-size: 1rem; font-weight: 700; } }
+    .o_sms_facts { display: flex; gap: 1.75rem; padding: .7rem 1rem; small { display: block; color: $sms-soft; } b { font-size: 1.05rem; font-variant-numeric: tabular-nums; } }
+    .o_sms_moves { flex: 1 1 auto; min-height: 0; overflow-y: auto; border-top: 1px solid $sms-line; }
+    .o_sms_move { display: flex; gap: 1rem; padding: .5rem 1rem; border-bottom: 1px solid #edf0f3; }
+    .o_sms_move_main { flex: 1 1 auto; min-width: 0; overflow-wrap: anywhere; }
+    .o_sms_move_end { display: flex; flex-direction: column; align-items: flex-end; white-space: nowrap; font-variant-numeric: tabular-nums; }
+
+    @media (max-width: 1100px) { .o_sms_tiles { grid-template-columns: repeat(5, minmax(0, 1fr)); } }
+    @media (max-width: 767px) {
+        h1 { width: 100%; }
+        .o_sms_head, .o_sms_filters { padding-left: .6rem; padding-right: .6rem; }
+        .o_sms_scroll { padding: .6rem; }
+        .o_sms_tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); button:disabled { display: none; } }
+        .o_sms_search, .o_sms_pick, .o_sms_filters select { flex: 1 1 100%; max-width: none; }
+        .o_sms_pick > button { width: 100%; text-align: left; }
+        .o_sms_search input { width: 100%; }
+        .o_sms_wrap { max-height: 75vh; }
+        .o_sms_table .o_sms_first { width: 170px; min-width: 170px; max-width: 170px; }
+        .o_sms_routes .o_sms_first { width: 200px; max-width: 200px; button { flex-wrap: wrap; white-space: normal; padding: .3rem 0; } small { margin-left: 0; } }
+    }
+}

@@ -1,0 +1,294 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<templates xml:space="preserve">
+
+<t t-name="stock_xls_report.Summary">
+    <div class="o_sms o_action o_action_delegate_scroll" t-on-keydown="(ev) => this.onKey(ev)">
+        <div class="o_sms_head">
+            <h1>Stock Movement Summary</h1>
+            <div class="o_sms_chips" role="group" aria-label="Period">
+                <button t-foreach="this.periods" t-as="p" t-key="p[0]" type="button" class="o_sms_chip"
+                        t-att-class="{ o_sms_on: this.state.period === p[0] }"
+                        t-att-aria-pressed="this.state.period === p[0] ? 'true' : 'false'"
+                        t-on-click="() => this.setPeriod(p[0])" t-out="p[1]"/>
+            </div>
+            <div t-if="this.state.period === 'own'" class="o_sms_chips">
+                <input type="date" aria-label="From" t-att-value="this.state.from" t-on-change="(ev) => this.setDate('from', ev)"/>
+                <input type="date" aria-label="To" t-att-value="this.state.to" t-on-change="(ev) => this.setDate('to', ev)"/>
+            </div>
+            <span t-elif="this.state.data" class="o_sms_soft" t-out="this.rangeLabel"/>
+            <div class="o_sms_end" t-if="this.state.data">
+                <button type="button" class="o_sms_btn" title="Read again" aria-label="Read again" t-on-click="() => this.load()">
+                    <i class="fa fa-refresh" t-att-class="{ 'fa-spin': this.state.busy }"/>
+                </button>
+                <button type="button" class="o_sms_btn o_sms_main" t-att-disabled="this.state.exporting" t-on-click="() => this.exportExcel()">
+                    <i t-attf-class="fa me-2 {{this.state.exporting ? 'fa-spinner fa-spin' : 'fa-download'}}"/>Excel
+                </button>
+            </div>
+        </div>
+
+        <div t-if="this.state.data" class="o_sms_filters">
+            <div class="o_sms_pick">
+                <button type="button" class="o_sms_btn" t-att-class="{ o_sms_set: this.state.locations.length }"
+                        t-att-aria-expanded="this.state.picker ? 'true' : 'false'"
+                        t-on-click="() => { this.state.picker = !this.state.picker; }">
+                    <i class="fa fa-map-marker me-2"/><t t-out="this.placesLabel"/><i class="fa fa-caret-down ms-2"/>
+                </button>
+                <t t-if="this.state.picker">
+                    <div class="o_sms_shade" t-on-click="() => { this.state.picker = false; }"/>
+                    <div class="o_sms_menu">
+                        <button type="button" t-att-class="{ o_sms_ticked: !this.state.locations.length }"
+                                t-on-click="() => { this.state.locations = []; }">
+                            <i t-attf-class="fa {{this.state.locations.length ? 'fa-square-o' : 'fa-check-square'}}"/>All locations
+                        </button>
+                        <button t-foreach="this.stores" t-as="l" t-key="l.id" type="button"
+                                t-att-class="{ o_sms_ticked: this.state.locations.includes(l.id) }"
+                                t-on-click="() => this.togglePlace(l.id)">
+                            <i t-attf-class="fa {{this.state.locations.includes(l.id) ? 'fa-check-square' : 'fa-square-o'}}"/><t t-out="this.placeName(l.id)"/>
+                        </button>
+                    </div>
+                </t>
+            </div>
+            <select aria-label="Category" t-on-change="(ev) => { this.state.categ = Number(ev.target.value); }">
+                <option value="0">All categories</option>
+                <option t-foreach="this.state.data.categories" t-as="c" t-key="c.id" t-att-value="c.id"
+                        t-att-selected="this.state.categ === c.id" t-out="c.name"/>
+            </select>
+            <label class="o_sms_search">
+                <i class="fa fa-search"/>
+                <input type="search" placeholder="Product name or code" aria-label="Find a product"
+                       t-att-value="this.state.term" t-on-input="(ev) => { this.state.term = ev.target.value; }"/>
+            </label>
+            <button t-if="this.untrackedCount" type="button" class="o_sms_chip" t-att-class="{ o_sms_on: this.state.untracked }"
+                    title="Products Odoo keeps no stock on hand for" t-att-aria-pressed="this.state.untracked ? 'true' : 'false'"
+                    t-on-click="() => { this.state.untracked = !this.state.untracked; }">
+                <i t-attf-class="fa me-2 {{this.state.untracked ? 'fa-check' : 'fa-plus'}}"/>Products not tracked in stock (<t t-out="this.untrackedCount"/>)
+            </button>
+            <button t-if="this.state.only" type="button" class="o_sms_chip o_sms_on" t-on-click="() => this.toggleOnly(this.state.only)">
+                <t t-out="this.labels[this.state.only]"/><i class="fa fa-times ms-2"/>
+            </button>
+            <button t-if="this.narrowed" type="button" class="o_sms_link" t-on-click="() => this.clearAll()">Clear</button>
+        </div>
+
+        <div class="o_sms_scroll">
+            <div t-if="this.state.error" class="o_sms_error" role="alert">
+                <span t-out="this.state.error"/>
+                <button type="button" class="o_sms_btn" t-on-click="() => this.load()">Try again</button>
+            </div>
+            <t t-if="this.state.data">
+                <t t-set="view" t-value="this.view"/>
+                <div class="o_sms_tiles" t-att-class="{ o_sms_dim: this.state.busy }">
+                    <t t-foreach="this.columns" t-as="c" t-key="c.key">
+                        <div t-if="c.key === 'opening' or c.key === 'closing'" class="o_sms_tile o_sms_edge">
+                            <span t-out="c.label"/>
+                            <strong><small t-out="this.state.data.symbol"/><t t-out="this.money(view.tiles[c.index])"/></strong>
+                        </div>
+                        <button t-else="" type="button" class="o_sms_tile"
+                                t-att-class="{ o_sms_on: this.state.only === c.key }"
+                                t-att-disabled="Math.abs(view.tiles[c.index]) &lt; 0.005 and this.state.only !== c.key"
+                                t-att-aria-pressed="this.state.only === c.key ? 'true' : 'false'"
+                                t-on-click="() => this.toggleOnly(c.key)">
+                            <span><i t-if="this.state.only === c.key" class="fa fa-check me-1"/><t t-out="c.label"/></span>
+                            <strong t-att-class="{ o_sms_plus: view.tiles[c.index] >= 0.5, o_sms_minus: view.tiles[c.index] &lt;= -0.5 }">
+                                <t t-if="view.tiles[c.index] >= 0.5">+</t><t t-out="this.figure(view.tiles[c.index], 'value')"/>
+                            </strong>
+                        </button>
+                    </t>
+                </div>
+
+                <div class="o_sms_card" t-att-class="{ o_sms_dim: this.state.busy }">
+                    <div class="o_sms_bar">
+                        <div class="o_sms_tabs" role="tablist">
+                            <button t-foreach="this.tabs" t-as="t" t-key="t[0]" type="button" role="tab"
+                                    t-att-class="{ o_sms_tab_on: this.state.tab === t[0] }"
+                                    t-att-aria-selected="this.state.tab === t[0] ? 'true' : 'false'"
+                                    t-on-click="() => { this.state.tab = t[0]; }" t-out="t[1]"/>
+                        </div>
+                        <t t-if="this.state.tab === 'products'">
+                            <span class="o_sms_soft"><t t-out="view.rows.length"/> products</span>
+                            <span t-if="view.noCost and this.state.mode === 'value'" class="o_sms_warn">
+                                <t t-out="view.noCost"/> without a cost
+                            </span>
+                            <div class="o_sms_end">
+                                <button t-if="view.groups.length > 1" type="button" class="o_sms_btn" t-on-click="() => this.toggleAll(view.groups, view.allOpen)">
+                                    <t t-if="view.allOpen">Close all</t><t t-else="">Open all</t>
+                                </button>
+                                <div class="o_sms_switch" role="group" aria-label="Show">
+                                    <button type="button" t-att-class="{ o_sms_on: this.state.mode === 'value' }" t-att-aria-pressed="this.state.mode === 'value' ? 'true' : 'false'"
+                                            t-on-click="() => { this.state.mode = 'value'; }"><t t-out="this.state.data.symbol"/> Value</button>
+                                    <button type="button" t-att-class="{ o_sms_on: this.state.mode === 'qty' }" t-att-aria-pressed="this.state.mode === 'qty' ? 'true' : 'false'"
+                                            t-on-click="() => { this.state.mode = 'qty'; }">Quantity</button>
+                                </div>
+                            </div>
+                        </t>
+                        <span t-else="" class="o_sms_soft">Values in <t t-out="this.state.data.symbol"/></span>
+                    </div>
+
+                    <div t-if="this.state.tab === 'products'" class="o_sms_wrap">
+                        <table class="o_sms_table">
+                            <thead><tr>
+                                <th class="o_sms_first">Product</th>
+                                <th t-foreach="this.columns" t-as="c" t-key="c.key" t-att-aria-sort="this.state.sort === c.key ? 'descending' : 'none'">
+                                    <button type="button" title="Largest first" t-on-click="() => this.sortBy(c.key)"><t t-out="c.label"/><i t-if="this.state.sort === c.key" class="fa fa-caret-down ms-1"/></button>
+                                </th>
+                            </tr></thead>
+                            <tbody>
+                                <t t-foreach="view.groups" t-as="g" t-key="g.id">
+                                    <tr class="o_sms_group">
+                                        <th class="o_sms_first">
+                                            <button type="button" t-att-aria-expanded="g.isOpen ? 'true' : 'false'" t-on-click="() => this.toggle('g' + g.id, g.isOpen)">
+                                                <i t-attf-class="fa fa-angle-{{g.isOpen ? 'down' : 'right'}}"/><span t-out="g.name" t-att-title="g.name"/><small t-out="g.rows.length"/>
+                                            </button>
+                                        </th>
+                                        <td t-foreach="this.columns" t-as="c" t-key="c.key" t-att-class="{ o_sms_neg: g.total[c.index] &lt; 0 }"
+                                            t-att-title="g.total[c.index] === null ? 'Different units do not add up' : ''" t-out="this.figure(g.total[c.index])"/>
+                                    </tr>
+                                    <t t-if="g.isOpen">
+                                        <tr t-foreach="g.rows" t-as="r" t-key="r.id" class="o_sms_row">
+                                            <th class="o_sms_first">
+                                                <button type="button" title="All movements" t-on-click="() => this.openCell(r, this.columns[0])">
+                                                    <span t-att-title="r.name" t-out="r.name"/>
+                                                    <small><t t-out="r.code"/><t t-if="this.state.mode === 'qty'"><t t-if="r.code"> · </t><t t-out="r.uom"/></t>
+                                                        <b t-if="!r.cost and this.state.mode === 'value'" class="o_sms_warn">no cost</b></small>
+                                                </button>
+                                            </th>
+                                            <td t-foreach="this.columns" t-as="c" t-key="c.key" t-att-class="{ o_sms_neg: r.qty[c.index] &lt; 0 }">
+                                                <button t-if="r.qty[c.index]" type="button" t-on-click="() => this.openCell(r, c)" t-out="this.figure(r[this.state.mode][c.index])"/>
+                                                <t t-else="">–</t>
+                                            </td>
+                                        </tr>
+                                    </t>
+                                </t>
+                            </tbody>
+                            <tfoot t-if="view.rows.length"><tr>
+                                <th class="o_sms_first">Total</th>
+                                <td t-foreach="this.columns" t-as="c" t-key="c.key" t-att-class="{ o_sms_neg: view.total[c.index] &lt; 0 }" t-out="this.figure(view.total[c.index])"/>
+                            </tr></tfoot>
+                        </table>
+                        <p t-if="!view.rows.length" class="o_sms_empty">No stock or movement for this choice.</p>
+                    </div>
+
+                    <t t-if="this.state.tab === 'transfers'">
+                        <t t-set="routes" t-value="this.routes"/>
+                        <div class="o_sms_wrap">
+                            <table class="o_sms_table o_sms_routes">
+                                <thead><tr>
+                                    <th class="o_sms_first">From → To</th><th>Movements</th><th>Quantity</th><th>Value</th>
+                                </tr></thead>
+                                <tbody>
+                                    <t t-foreach="routes.list" t-as="r" t-key="r.key">
+                                        <tr class="o_sms_group">
+                                            <th class="o_sms_first">
+                                                <button type="button" t-att-aria-expanded="r.isOpen ? 'true' : 'false'" t-on-click="() => this.toggle(r.key, r.isOpen)">
+                                                    <i t-attf-class="fa fa-angle-{{r.isOpen ? 'down' : 'right'}}"/>
+                                                    <span><t t-out="this.placeName(r.from)"/> <i class="fa fa-long-arrow-right mx-1"/> <t t-out="this.placeName(r.to)"/></span>
+                                                    <b t-if="r.side" t-attf-class="o_sms_side o_sms_side_{{r.side}}" t-out="r.side === 'in' ? 'In' : 'Out'"/>
+                                                    <small><t t-out="r.rows.length"/> products</small>
+                                                </button>
+                                                <div class="o_sms_share"><div t-attf-style="width: {{r.share}}%"/></div>
+                                            </th>
+                                            <td><button type="button" title="Show the movements" t-on-click="() => this.openRoute(r)" t-out="r.moves"/></td>
+                                            <td/>
+                                            <td><button type="button" title="Show the movements" t-on-click="() => this.openRoute(r)" t-out="this.figure(r.value, 'value')"/></td>
+                                        </tr>
+                                        <t t-if="r.isOpen">
+                                            <tr t-foreach="r.rows" t-as="p" t-key="p.id" class="o_sms_row">
+                                                <th class="o_sms_first">
+                                                    <button type="button" t-on-click="() => this.openRoute(r, p)"><span t-att-title="p.name" t-out="p.name"/>
+                                                        <small><t t-out="p.code"/><b t-if="!p.cost" class="o_sms_warn ms-1">no cost</b></small></button>
+                                                </th>
+                                                <td><button type="button" t-on-click="() => this.openRoute(r, p)" t-out="p.moves"/></td>
+                                                <td><t t-out="this.count(p.qty)"/> <small class="o_sms_soft" t-out="p.uom"/></td>
+                                                <td><button type="button" t-on-click="() => this.openRoute(r, p)" t-out="this.figure(p.value, 'value')"/></td>
+                                            </tr>
+                                        </t>
+                                    </t>
+                                </tbody>
+                                <tfoot t-if="routes.list.length"><tr>
+                                    <th class="o_sms_first">Total
+                                        <small t-if="routes.into or routes.out" class="ms-2">In <t t-out="this.money(routes.into)"/> · Out <t t-out="this.money(routes.out)"/></small>
+                                    </th>
+                                    <td t-out="routes.moves"/><td/><td t-out="this.figure(routes.value, 'value')"/>
+                                </tr></tfoot>
+                            </table>
+                            <p t-if="!routes.list.length" class="o_sms_empty">No transfer for this choice.</p>
+                        </div>
+                    </t>
+
+                    <t t-if="this.state.tab === 'locations'">
+                        <t t-set="places" t-value="this.placeRows"/>
+                        <div class="o_sms_wrap">
+                            <table class="o_sms_table">
+                                <thead><tr>
+                                    <th class="o_sms_first">Location</th>
+                                    <th t-foreach="this.columns" t-as="c" t-key="c.key"><button type="button" title="Largest first" t-on-click="() => this.sortBy(c.key)"><t t-out="c.label"/><i t-if="this.state.sort === c.key" class="fa fa-caret-down ms-1"/></button></th>
+                                </tr></thead>
+                                <tbody>
+                                    <tr t-foreach="places.rows" t-as="r" t-key="r.id" class="o_sms_row">
+                                        <th class="o_sms_first"><button type="button" title="Show its products" t-on-click="() => this.onlyPlace(r.id)"><span t-out="r.name"/></button></th>
+                                        <td t-foreach="this.columns" t-as="c" t-key="c.key" t-att-class="{ o_sms_neg: r.value[c.index] &lt; 0 }" t-out="this.figure(r.value[c.index], 'value')"/>
+                                    </tr>
+                                </tbody>
+                                <tfoot t-if="places.rows.length"><tr>
+                                    <th class="o_sms_first">Total</th>
+                                    <td t-foreach="this.columns" t-as="c" t-key="c.key" t-att-class="{ o_sms_neg: places.total[c.index] &lt; 0 }" t-out="this.figure(places.total[c.index], 'value')"/>
+                                </tr></tfoot>
+                            </table>
+                            <p t-if="!places.rows.length" class="o_sms_empty">No stock or movement for this choice.</p>
+                        </div>
+                    </t>
+                </div>
+                <p class="o_sms_soft mt-2 mb-0">Value = quantity × the product's present cost.</p>
+            </t>
+            <p t-elif="!this.state.error" class="o_sms_empty">Reading the stock…</p>
+        </div>
+
+        <t t-if="this.state.panel">
+            <t t-set="panel" t-value="this.state.panel"/>
+            <div class="o_sms_shade o_sms_dark" t-on-click="() => this.closePanel()"/>
+            <aside class="o_sms_panel" role="dialog" t-att-aria-label="panel.title">
+                <div class="o_sms_panel_head">
+                    <div><h2 t-out="panel.title"/><span class="o_sms_soft" t-out="panel.sub"/></div>
+                    <button type="button" class="o_sms_btn" aria-label="Close" t-on-click="() => this.closePanel()"><i class="fa fa-times"/></button>
+                </div>
+                <p t-if="panel.busy" class="o_sms_empty">Reading the movements…</p>
+                <p t-elif="panel.error" class="o_sms_error" t-out="panel.error"/>
+                <t t-else="">
+                    <div class="o_sms_facts">
+                        <span><small>Movements</small><b t-out="this.count(panel.data.count)"/></span>
+                        <t t-if="panel.card">
+                            <span><small>Opening</small><b><t t-out="this.count(panel.data.opening)"/> <t t-out="panel.unit"/></b></span>
+                            <span><small>Closing</small><b><t t-out="this.count(panel.data.closing)"/> <t t-out="panel.unit"/></b></span>
+                        </t>
+                        <t t-else="">
+                            <span t-if="!panel.many"><small>Quantity</small><b><t t-out="this.count(Math.abs(panel.data.total))"/> <t t-out="panel.unit"/></b></span>
+                            <span><small>Value</small><b><t t-out="this.state.data.symbol"/><t t-out="this.money(Math.abs(panel.data.value), 2)"/></b></span>
+                        </t>
+                    </div>
+                    <p t-if="panel.data.count > panel.data.lines.length" class="o_sms_soft px-3 mb-2">The latest <t t-out="panel.data.lines.length"/> are listed.</p>
+                    <div class="o_sms_moves">
+                        <div t-foreach="panel.data.lines" t-as="m" t-key="m.key" class="o_sms_move">
+                            <div class="o_sms_move_main">
+                                <div>
+                                    <button t-if="m.doc.id" type="button" class="o_sms_link" t-on-click="() => this.openDocument(m.doc)" t-out="m.doc.name"/>
+                                    <b t-else="" t-out="m.doc.name"/>
+                                    <span t-if="m.doc.origin" class="o_sms_soft ms-2" t-out="m.doc.origin"/>
+                                </div>
+                                <div t-if="panel.many" t-out="this.state.data.products[m.product] ? this.state.data.products[m.product].name : ''"/>
+                                <div class="o_sms_soft"><t t-out="m.when"/> · <t t-out="this.short(m.from)"/> → <t t-out="this.short(m.to)"/></div>
+                            </div>
+                            <div class="o_sms_move_end">
+                                <b t-att-class="{ o_sms_minus: !panel.way and m.qty &lt; 0, o_sms_plus: !panel.way and m.qty > 0 }"><t t-if="!panel.way and m.qty > 0">+</t><t t-out="this.count(panel.way ? Math.abs(m.qty) : m.qty)"/>
+                                    <small class="ms-1" t-out="panel.unit or (this.state.data.products[m.product] ? this.state.data.products[m.product].uom : '')"/></b>
+                                <span><t t-out="this.state.data.symbol"/><t t-out="this.money(Math.abs(m.value), 2)"/></span>
+                                <small t-if="panel.card" class="o_sms_soft">Balance <t t-out="this.count(m.balance)"/></small>
+                            </div>
+                        </div>
+                        <p t-if="!panel.data.lines.length" class="o_sms_empty">No movement in this period.</p>
+                    </div>
+                </t>
+            </aside>
+        </t>
+    </div>
+</t>
+
+</templates>

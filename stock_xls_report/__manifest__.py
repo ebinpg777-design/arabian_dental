@@ -1,28 +1,38 @@
 # -*- coding: utf-8 -*-
 {
-    'name': 'Stock Movement Summary (Excel)',
-    'version': '20.0.1.0.0',
+    'name': 'Stock Movement Summary',
+    'version': '20.0.2.0.0',
     'category': 'Inventory',
-    'summary': 'Brand-wise period stock-movement summary (Opening → movements → Closing) in Excel',
+    'summary': 'Opening, movements and closing stock on screen, by quantity or value, with the transfers between locations',
     'description': """
-Brand-Wise Summary of Stock Movement
-====================================
-Re-implemented for Odoo 19 (no report_xlsx, no legacy JS). A period stock-card,
-grouped by product category ("brand") per warehouse:
+Stock Movement Summary
+======================
+A live page in Inventory > Reporting. For any period it shows, per product and
+category, Opening + Purchase + Production + Transfers in - Transfers out - Used
+- Issued to production - Sale +/- Adjustments = Closing, by value or quantity.
 
-Opening Balance | Purchase | Production | Transfers | Adjustments (+/-) |
-Issue to Production | Sale | Closing Balance
+* Transfers: every route between two locations with its value, the products on
+  it and the movements behind it.
+* Locations: the same figures, one row per location.
+* Every figure opens the movements it is made of, and their documents.
+* What is on the screen exports to Excel.
 
-with a quantity / value toggle. Computed from native ``stock.move`` (done moves,
-classified by source/destination location usage). For plain current-stock and
-valuation use the native Inventory reports + list XLSX export.
+Odoo puts no value on a move between two internal locations, so every figure is
+valued the same way: quantity x the product's present cost. That keeps opening
+plus movements equal to closing.
 """,
-    'author': 'Migrated to Odoo 19',
+    'author': 'Ebin P G',
     'depends': ['stock', 'mrp'],
     'data': [
-        'wizard/stock_movement_report_views.xml',
-        'security/ir.access.csv',
+        'views/stock_movement_summary_views.xml',
     ],
+    'assets': {
+        'web.assets_backend': [
+            'stock_xls_report/static/src/stock_movement_summary.js',
+            'stock_xls_report/static/src/stock_movement_summary.xml',
+            'stock_xls_report/static/src/stock_movement_summary.scss',
+        ],
+    },
     'installable': True,
     'application': False,
     'license': 'LGPL-3',
